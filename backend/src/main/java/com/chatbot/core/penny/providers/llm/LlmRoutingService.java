@@ -2,10 +2,12 @@ package com.chatbot.core.penny.providers.llm;
 
 import com.chatbot.core.penny.model.LlmProviderType;
 import com.chatbot.core.penny.model.PennyBot;
+import com.chatbot.core.message.usage.service.UsageBillingService;
+import com.chatbot.core.tenant.infra.TenantContext;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.micrometer.core.instrument.MeterRegistry;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.ObjectProvider;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -20,7 +22,6 @@ import java.util.concurrent.ConcurrentHashMap;
  * Supports primary/fallback configuration per bot.
  */
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class LlmRoutingService {
 
@@ -30,8 +31,36 @@ public class LlmRoutingService {
     private final OllamaLlmProvider ollamaProvider;
     private final CircuitBreakerRegistry circuitBreakerRegistry;
     private final ObjectProvider<MeterRegistry> meterRegistryProvider;
+    private final UsageBillingService usageBillingService;
 
     private final Map<LlmProviderType, CircuitBreaker> circuitBreakers = new ConcurrentHashMap<>();
+
+    public LlmRoutingService(OpenAiLlmProvider openAiProvider,
+                             ClaudeLlmProvider claudeProvider,
+                             GeminiLlmProvider geminiProvider,
+                             OllamaLlmProvider ollamaProvider,
+                             CircuitBreakerRegistry circuitBreakerRegistry,
+                             ObjectProvider<MeterRegistry> meterRegistryProvider) {
+        this(openAiProvider, claudeProvider, geminiProvider, ollamaProvider,
+                circuitBreakerRegistry, meterRegistryProvider, null);
+    }
+
+    @Autowired
+    public LlmRoutingService(OpenAiLlmProvider openAiProvider,
+                             ClaudeLlmProvider claudeProvider,
+                             GeminiLlmProvider geminiProvider,
+                             OllamaLlmProvider ollamaProvider,
+                             CircuitBreakerRegistry circuitBreakerRegistry,
+                             ObjectProvider<MeterRegistry> meterRegistryProvider,
+                             UsageBillingService usageBillingService) {
+        this.openAiProvider = openAiProvider;
+        this.claudeProvider = claudeProvider;
+        this.geminiProvider = geminiProvider;
+        this.ollamaProvider = ollamaProvider;
+        this.circuitBreakerRegistry = circuitBreakerRegistry;
+        this.meterRegistryProvider = meterRegistryProvider;
+        this.usageBillingService = usageBillingService;
+    }
 
     /**
      * Generate response using bot's configured provider with automatic failover
@@ -41,6 +70,15 @@ public class LlmRoutingService {
      * @return LLM response
      */
     public LlmResponse generateResponse(LlmRequest request, PennyBot bot) {
+        Long tenantId = TenantContext.getTenantId();
+        if (usageBillingService != null && tenantId != null) {
+            long estimatedTokens = request != null && request.getMaxTokens() != null
+                    ? Math.max(1L, request.getMaxTokens().longValue()) : 300L;
+            if (!usageBillingService.canUseAiTokens(tenantId, estimatedTokens)) {
+                safeIncrement("penny.llm.package.limit.blocked");
+                return LlmResponse.failure("AI token package limit reached");
+            }
+        }
         LlmProviderType primaryProvider = bot.getProviderType();
         String modelName = bot.getModelName();
         

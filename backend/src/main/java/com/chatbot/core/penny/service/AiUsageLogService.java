@@ -2,6 +2,7 @@ package com.chatbot.core.penny.service;
 
 import com.chatbot.core.penny.model.AiUsageLog;
 import com.chatbot.core.penny.repository.AiUsageLogRepository;
+import com.chatbot.core.message.usage.service.UsageBillingService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -22,6 +23,7 @@ import java.util.UUID;
 public class AiUsageLogService {
 
     private final AiUsageLogRepository aiUsageLogRepository;
+    private final UsageBillingService usageBillingService;
 
     /** Giá USD / 1M tokens (input, output) — ước tính thô, cập nhật khi đổi model. */
     private static final Map<String, double[]> MODEL_PRICING = Map.of(
@@ -52,6 +54,12 @@ public class AiUsageLogService {
                             ? errorMessage.substring(0, 500) : errorMessage)
                     .build();
             aiUsageLogRepository.save(entry);
+            if (usageBillingService != null && "SUCCESS".equals(entry.getStatus())
+                    && totalTokens != null && totalTokens > 0) {
+                usageBillingService.recordEvent(tenantId, null,
+                        UsageBillingService.EVENT_AI_TOKEN, totalTokens,
+                        "ai_usage:" + entry.getId(), "requestType=" + requestType);
+            }
         } catch (Exception e) {
             log.warn("⚠️ Failed to write AI usage log: {}", e.getMessage());
         }

@@ -81,6 +81,7 @@ public class PackageService {
         existing.setDescription(packageEntity.getDescription());
         existing.setMessageLimit(packageEntity.getMessageLimit());
         existing.setChatbotLimit(packageEntity.getChatbotLimit());
+        existing.setAiTokenLimit(packageEntity.getAiTokenLimit() != null ? packageEntity.getAiTokenLimit() : -1);
         existing.setHasPrioritySupport(packageEntity.getHasPrioritySupport());
         existing.setHasAnalytics(packageEntity.getHasAnalytics());
         existing.setHasAdvancedAnalytics(packageEntity.getHasAdvancedAnalytics());
@@ -144,6 +145,7 @@ public class PackageService {
                 .description("Gói miễn phí cho người mới sử dụng")
                 .messageLimit(500)
                 .chatbotLimit(1)
+                .aiTokenLimit(100000)
                 .hasPrioritySupport(false)
                 .hasAnalytics(true)
                 .hasAdvancedAnalytics(false)
@@ -163,6 +165,7 @@ public class PackageService {
                 .description("Gói chuyên nghiệp cho doanh nghiệp vừa và nhỏ")
                 .messageLimit(10000)
                 .chatbotLimit(5)
+                .aiTokenLimit(1000000)
                 .hasPrioritySupport(true)
                 .hasAnalytics(true)
                 .hasAdvancedAnalytics(true)
@@ -183,6 +186,7 @@ public class PackageService {
                 .description("Gói doanh nghiệp đầy đủ tính năng mở rộng")
                 .messageLimit(50000)
                 .chatbotLimit(20)
+                .aiTokenLimit(5000000)
                 .hasPrioritySupport(true)
                 .hasAnalytics(true)
                 .hasAdvancedAnalytics(true)

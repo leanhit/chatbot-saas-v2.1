@@ -22,6 +22,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.HashMap;
 import java.util.Map;
 import com.chatbot.shared.dto.ApiResponse;
+import com.chatbot.shared.storage.UploadSafetyValidator;
 
 /**
  * Avatar Controller
@@ -37,6 +38,7 @@ public class AvatarController {
     private final AvatarStorageService avatarStorageService;
     private final AuthRepository authRepository;
     private final TenantPermissionValidator permissionValidator;
+    private final UploadSafetyValidator uploadSafetyValidator;
 
     private void requireOwnerOrEditor() {
         Long tenantId = TenantContext.getTenantId();
@@ -60,6 +62,7 @@ public class AvatarController {
         }
         
         try {
+            uploadSafetyValidator.validateImage(file, 5L * 1024 * 1024);
             // Get user from authentication
             User user = authRepository.findByEmail(userDetails.getUsername())
                     .orElseThrow(() -> new RuntimeException("User not found"));
@@ -96,6 +99,7 @@ public class AvatarController {
             @Parameter(description = "Logo image file") @RequestParam("file") MultipartFile file) {
         requireOwnerOrEditor();
         try {
+            uploadSafetyValidator.validateImage(file, 10L * 1024 * 1024);
             // Get current tenant ID from context
             Long tenantId = TenantContext.getTenantId();
             if (tenantId == null) {

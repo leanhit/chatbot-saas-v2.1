@@ -1702,6 +1702,8 @@
     "knowledgeBase": "Knowledge Base (RAG)",
     "escalation": "Escalation Tickets",
     "botConfig": "Bot AI Config",
+    "flowBuilder": "Flow Builder",
+    "socialAccounts": "Instagram & Zalo Accounts",
     "metrics": "System Metrics",
     "monitoring": "Real-time Monitoring",
     "pennyAnalytics": "Advanced Analytics",

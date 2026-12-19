@@ -27,6 +27,7 @@ public class PackageMapper {
         p.setDescription(r.description());
         p.setMessageLimit(r.messageLimit());
         p.setChatbotLimit(r.chatbotLimit());
+        p.setAiTokenLimit(r.aiTokenLimit() != null ? r.aiTokenLimit() : -1);
         p.setHasPrioritySupport(r.hasPrioritySupport());
         p.setHasAnalytics(r.hasAnalytics());
         p.setHasAdvancedAnalytics(r.hasAdvancedAnalytics());
@@ -52,6 +53,7 @@ public class PackageMapper {
                 .description(packageEntity.getDescription())
                 .messageLimit(packageEntity.getMessageLimit())
                 .chatbotLimit(packageEntity.getChatbotLimit())
+                .aiTokenLimit(packageEntity.getAiTokenLimit())
                 .hasPrioritySupport(packageEntity.getHasPrioritySupport())
                 .hasAnalytics(packageEntity.getHasAnalytics())
                 .hasAdvancedAnalytics(packageEntity.getHasAdvancedAnalytics())

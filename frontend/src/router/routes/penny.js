@@ -9,6 +9,8 @@ const PennyMonitoringDashboard = () => import("../../views/penny/metrics/PennyMo
 const PennyAnalyticsDashboard = () => import("../../views/penny/metrics/PennyAnalyticsDashboard.vue");
 const EscalationTickets = () => import("../../views/penny/escalation/EscalationTickets.vue");
 const PennyBotConfig = () => import("../../views/penny/config/PennyBotConfig.vue");
+const FlowBuilder = () => import("../../views/penny/flows/FlowBuilder.vue");
+const SocialAccounts = () => import("../../views/penny/connections/SocialAccounts.vue");
 
 export default [
   { path: "/penny-bots", name: "penny-bots", component: BotManagement, meta: { requiresAuth: true, title: "Penny Bot Management" + appname } },
@@ -21,6 +23,8 @@ export default [
   { path: "/penny/analytics", name: "penny-analytics", component: PennyAnalyticsDashboard, meta: { requiresAuth: true, title: "Penny Analytics Dashboard" + appname } },
   { path: "/penny-escalation", name: "penny-escalation", component: EscalationTickets, meta: { requiresAuth: true, title: "Escalation Tickets" + appname } },
   { path: "/penny/bots/:botId/escalation", name: "penny-escalation-legacy", component: EscalationTickets, props: true, meta: { requiresAuth: true, title: "Escalation Tickets" + appname } },
+  { path: "/penny-flows", name: "penny-flows", component: FlowBuilder, meta: { requiresAuth: true, title: "Chatbot Flow Builder" + appname } },
+  { path: "/penny-social-accounts", name: "penny-social-accounts", component: SocialAccounts, meta: { requiresAuth: true, title: "Instagram & Zalo Accounts" + appname } },
   { path: "/penny-bot-config", name: "penny-bot-config", component: PennyBotConfig, meta: { requiresAuth: true, title: "Bot Configuration" + appname } },
   { path: "/penny/bots/:botId/config", name: "penny-bot-config-legacy", component: PennyBotConfig, props: true, meta: { requiresAuth: true, title: "Bot Configuration" + appname } },
 ];

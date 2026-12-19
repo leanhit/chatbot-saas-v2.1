@@ -77,6 +77,12 @@ public class InvoiceService {
                                    LocalDateTime paymentDate) {
         log.info("📄 Generating invoice for reference: {}", referenceCode);
 
+        if (tenantId != null
+                && invoiceRepository.existsByPaymentReferenceAndTenantId(referenceCode, tenantId)) {
+            return invoiceRepository.findByPaymentReferenceAndTenantId(referenceCode, tenantId)
+                    .orElseThrow(() -> new IllegalStateException("Invoice idempotency lookup failed"));
+        }
+
         // Generate invoice number
         String invoiceNumber = generateInvoiceNumber();
 

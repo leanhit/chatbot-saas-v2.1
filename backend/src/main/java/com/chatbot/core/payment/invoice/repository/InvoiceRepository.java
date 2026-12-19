@@ -18,6 +18,8 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
 
     Optional<Invoice> findByInvoiceNumberAndTenantId(String invoiceNumber, Long tenantId);
 
+    Optional<Invoice> findByPaymentReferenceAndTenantId(String paymentReference, Long tenantId);
+
     List<Invoice> findByUserIdOrderByCreatedAtDesc(Long userId);
 
     List<Invoice> findByUserIdAndTenantIdOrderByCreatedAtDesc(Long userId, Long tenantId);
@@ -33,6 +35,8 @@ public interface InvoiceRepository extends JpaRepository<Invoice, Long> {
     List<Invoice> findByCreatedAtBetween(@Param("startDate") LocalDateTime startDate, @Param("endDate") LocalDateTime endDate);
 
     boolean existsByInvoiceNumber(String invoiceNumber);
+
+    boolean existsByPaymentReferenceAndTenantId(String paymentReference, Long tenantId);
 
     @org.springframework.data.jpa.repository.Modifying
     @org.springframework.transaction.annotation.Transactional(value = "sharedTransactionManager", rollbackFor = Exception.class)

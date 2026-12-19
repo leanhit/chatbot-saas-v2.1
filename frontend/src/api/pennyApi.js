@@ -25,6 +25,21 @@ const isValidBotId = (botId) => {
 };
 
 export const pennyApi = {
+    // ========================================
+    // Social channel account foundation (Epic 3.5)
+    // ========================================
+    listSocialAccounts() {
+        return axios.get('/social/accounts').catch(handleApiError);
+    },
+    createSocialAccount(data) {
+        return axios.post('/social/accounts', data).catch(handleApiError);
+    },
+    rotateSocialAccount(id, data) {
+        return axios.post(`/social/accounts/${id}/rotate`, data).catch(handleApiError);
+    },
+    revokeSocialAccount(id) {
+        return axios.post(`/social/accounts/${id}/revoke`).catch(handleApiError);
+    },
     /**
      * Lấy danh sách tất cả các Penny bots của người dùng hiện tại
      */
@@ -563,6 +578,59 @@ export const pennyApi = {
         return axios.post('/penny/knowledge-base/rebuild-embeddings', null, {
             params: { botId }
         }).catch(handleApiError);
+    },
+
+    // ========================================
+    // Flow Builder API (Epic 3.3)
+    // ========================================
+
+    listFlows(botId) {
+        if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
+        return axios.get(`/penny/bots/${botId}/flows`).catch(handleApiError);
+    },
+    createFlow(botId, data) {
+        if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
+        return axios.post(`/penny/bots/${botId}/flows`, data).catch(handleApiError);
+    },
+    getFlow(botId, flowId) {
+        if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
+        return axios.get(`/penny/bots/${botId}/flows/${flowId}`).catch(handleApiError);
+    },
+    updateFlow(botId, flowId, data) {
+        if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
+        return axios.put(`/penny/bots/${botId}/flows/${flowId}`, data).catch(handleApiError);
+    },
+    deleteFlow(botId, flowId) {
+        if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
+        return axios.delete(`/penny/bots/${botId}/flows/${flowId}`).catch(handleApiError);
+    },
+    validateFlow(botId, flowId) {
+        if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
+        return axios.post(`/penny/bots/${botId}/flows/${flowId}/validate`).catch(handleApiError);
+    },
+    dryRunFlow(botId, flowId, input) {
+        if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
+        return axios.post(`/penny/bots/${botId}/flows/${flowId}/dry-run`, { input }).catch(handleApiError);
+    },
+    publishFlow(botId, flowId) {
+        if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
+        return axios.post(`/penny/bots/${botId}/flows/${flowId}/publish`).catch(handleApiError);
+    },
+    rollbackFlow(botId, flowId, version) {
+        if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
+        return axios.post(`/penny/bots/${botId}/flows/${flowId}/rollback`, { version }).catch(handleApiError);
+    },
+    listFlowVersions(botId, flowId) {
+        if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
+        return axios.get(`/penny/bots/${botId}/flows/${flowId}/versions`).catch(handleApiError);
+    },
+    exportFlow(botId, flowId) {
+        if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
+        return axios.get(`/penny/bots/${botId}/flows/${flowId}/export`).catch(handleApiError);
+    },
+    importFlow(botId, flowId, graphJson) {
+        if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
+        return axios.post(`/penny/bots/${botId}/flows/${flowId}/import`, { graphJson }).catch(handleApiError);
     },
 
     /**

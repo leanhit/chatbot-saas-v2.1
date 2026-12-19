@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import com.chatbot.shared.dto.ApiResponse;
+import com.chatbot.shared.storage.UploadSafetyValidator;
 
 /**
  * KnowledgeDocumentController — REST API for knowledge document management
@@ -35,6 +36,7 @@ public class KnowledgeDocumentController {
     private final KnowledgeChunkSearchService knowledgeChunkSearchService;
     private final KnowledgeIndexRebuildService knowledgeIndexRebuildService;
     private final com.chatbot.core.penny.mapper.KnowledgeDocumentMapper knowledgeDocumentMapper;
+    private final UploadSafetyValidator uploadSafetyValidator;
 
     private Long getTenantId() {
         Long tenantId = TenantContext.getTenantId();
@@ -60,18 +62,7 @@ public class KnowledgeDocumentController {
         try {
             log.info("Upload request: document={}, bot={}, tenant={}", documentName, botId, tenantId);
 
-            // Validate file type
-            String fileName = file.getOriginalFilename();
-            if (fileName == null || (!fileName.toLowerCase().endsWith(".pdf") 
-                    && !fileName.toLowerCase().endsWith(".docx") 
-                    && !fileName.toLowerCase().endsWith(".xlsx"))) {
-                return ResponseEntity.badRequest().body(ApiResponse.error("Invalid file type. Only PDF, DOCX, and XLSX are supported."));
-            }
-
-            // Validate file size (max 50MB)
-            if (file.getSize() > 50 * 1024 * 1024) {
-                return ResponseEntity.badRequest().body(ApiResponse.error("File size exceeds 50MB limit."));
-            }
+            uploadSafetyValidator.validateDocument(file, 50L * 1024 * 1024);
 
             PennyKnowledgeDocument document = documentProcessingService.processDocument(
                 file, botId, tenantId, documentName, uploadedBy);
@@ -85,6 +76,8 @@ public class KnowledgeDocumentController {
                 "Document uploaded and processed successfully"
             )));
 
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         } catch (Exception e) {
             log.error("Error uploading document: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -183,6 +176,7 @@ public class KnowledgeDocumentController {
 
         Long tenantId = getTenantId();
         try {
+            uploadSafetyValidator.validateDocument(file, 50L * 1024 * 1024);
             PennyKnowledgeDocument document = documentProcessingService.reprocessDocument(documentId, file, tenantId);
             return ResponseEntity.ok(ApiResponse.success(new UploadResponse(
                 document.getId(),
@@ -192,6 +186,8 @@ public class KnowledgeDocumentController {
                 document.getTotalChunks(),
                 "Document reprocessed successfully"
             )));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         } catch (Exception e) {
             log.error("Error reprocessing document: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

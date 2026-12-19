@@ -50,6 +50,10 @@ public class Package extends BaseEntity {
     
     @Column(name = "chatbot_limit", nullable = false)
     private Integer chatbotLimit;
+
+    @Column(name = "ai_token_limit", nullable = false)
+    @Builder.Default
+    private Integer aiTokenLimit = -1;
     
     @Column(name = "has_priority_support", nullable = false)
     private Boolean hasPrioritySupport;

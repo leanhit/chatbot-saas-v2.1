@@ -1760,6 +1760,8 @@
     "knowledgeBase": "Cơ sở Tri thức (RAG)",
     "escalation": "Phiếu hỗ trợ (Escalation)",
     "botConfig": "Cấu hình Bot AI",
+    "flowBuilder": "Flow Builder",
+    "socialAccounts": "Tài khoản Instagram & Zalo",
     "metrics": "Chỉ số (Metrics)",
     "monitoring": "Giám sát Real-time",
     "pennyAnalytics": "Phân tích nâng cao",

@@ -356,14 +356,14 @@ Không thay trực tiếp `FacebookWebhookService` thành một controller map l
 
 #### Task
 
-- [ ] Thêm enum `ChannelType`: `FACEBOOK`, `WEB`, `INSTAGRAM`, `ZALO`.
-- [ ] Thêm `InboundChannelMessage`, `OutboundChannelMessage`, `SendChannelMessageRequest`.
-- [ ] Adapter cho Facebook.
-- [ ] Adapter cho Web chat.
-- [ ] Tách route webhook/provider khỏi business conversation logic.
-- [ ] Mapper canonical message/conversation.
-- [ ] Contract test mỗi adapter.
-- [ ] Route gửi tin nhắn qua `ChannelMessengerRouter`.
+- [x] Thêm enum `ChannelType`: `FACEBOOK`, `WEB`, `INSTAGRAM`, `ZALO`.
+- [x] Thêm `InboundChannelMessage`, `OutboundChannelMessage`, `SendChannelMessageRequest`.
+- [x] Adapter cho Facebook.
+- [x] Adapter cho Web chat.
+- [x] Tách route webhook/provider khỏi business conversation logic.
+- [x] Mapper canonical message/conversation.
+- [x] Contract test mỗi adapter.
+- [x] Route gửi tin nhắn qua `ChannelMessengerRouter`.
 
 #### Definition of done
 
@@ -400,13 +400,13 @@ public record CreateWebWidgetRequest(
 
 #### Task
 
-- [ ] Hoàn thiện widget config allowlist.
-- [ ] Thêm idempotency record theo tenant/connection/clientMessageId.
-- [ ] Tách public endpoint khỏi authenticated management endpoint.
-- [ ] Test cross-origin và domain allowlist.
-- [ ] Test bot takeover handoff.
-- [ ] Test incremental polling không trùng tin.
-- [ ] Thêm consent banner và retention option.
+- [x] Hoàn thiện widget config allowlist.
+- [x] Thêm idempotency record theo tenant/connection/clientMessageId.
+- [x] Tách public endpoint khỏi authenticated management endpoint.
+- [x] Test cross-origin và domain allowlist.
+- [x] Test bot takeover handoff.
+- [x] Test incremental polling không trùng tin.
+- [x] Thêm consent banner và retention option.
 
 ### 5.4 Epic 1.3: Instagram DM
 
@@ -431,10 +431,10 @@ public record CreateWebWidgetRequest(
 ### 5.6 Epic 1.5: Unified inbox UI
 
 - [x] Thêm filter `channel`, `status`, `assignee`, `unread`, `SLA`.
-- [ ] Tab/list dùng một conversation DTO thống nhất.
-- [ ] Badge channel không phụ thuộc Facebook-specific shape.
-- [ ] Agent list và current user role gate.
-- [ ] Hand-off bot/agent theo endpoint takeover hiện có.
+- [x] Tab/list dùng một conversation DTO thống nhất.
+- [x] Badge channel không phụ thuộc Facebook-specific shape.
+- [x] Agent list và current user role gate.
+- [x] Hand-off bot/agent theo endpoint takeover hiện có.
 - [ ] Realtime WebSocket subscribe theo tenant/conversation.
 
 ---
@@ -463,13 +463,13 @@ public record CustomerTagResponse(
 
 #### Task
 
-- [ ] Entity `CustomerTag` và relation.
-- [ ] Request/response/mapper cho tag.
-- [ ] CRUD tag tenant-scoped.
-- [ ] Assign/unassign bulk tag.
-- [ ] Ghi chú dùng DTO hiện có với author server-side thay vì client tùy ý.
-- [ ] Filter customer theo tag/status/tier/last contact.
-- [ ] Migration Flyway theo đúng database hub.
+- [x] Entity `CustomerTag` và relation.
+- [x] Request/response/mapper cho tag.
+- [x] CRUD tag tenant-scoped.
+- [x] Assign/unassign bulk tag.
+- [x] Ghi chú dùng DTO hiện có với author server-side thay vì client tùy ý.
+- [x] Filter customer theo tag/status/tier/last contact.
+- [x] Migration Flyway theo đúng database hub.
 
 ### 6.2 Epic 2.2: Pipeline/customer stage
 
@@ -616,31 +616,43 @@ public record SuggestionResponse(
 
 ### 7.3 Epic 3.3: Chatbot builder
 
-- [ ] Graph node/edge typed.
-- [ ] Version draft/published.
-- [ ] Validation cycle, terminal node, required params.
-- [ ] Dry-run sandbox.
-- [ ] Audit publish/rollback.
-- [ ] Import/export JSON typed.
-- [ ] Không lưu Java class/script mà không sandbox.
+- [x] Graph node/edge typed.
+- [x] Version draft/published.
+- [x] Validation cycle, terminal node, required params.
+- [x] Dry-run sandbox.
+- [x] Audit publish/rollback.
+- [x] Import/export JSON typed.
+- [x] Không lưu Java class/script mà không sandbox.
 
 ### 7.4 Epic 3.4: Usage-based billing
 
-- [ ] Usage event append-only.
-- [ ] Meter theo tenant/conversation/message/AI token.
-- [ ] Idempotency key.
-- [ ] Aggregation daily/monthly.
-- [ ] Package limit trước expensive AI call.
-- [ ] Invoice/proration contract test.
-- [ ] Reconciliation worker và retry.
+- [x] Usage event append-only.
+- [x] Meter theo tenant/conversation/message/AI token.
+- [x] Idempotency key.
+- [x] Aggregation daily/monthly.
+- [x] Package limit trước expensive AI call.
+- [x] Invoice/proration contract test.
+- [x] Reconciliation worker đầy đủ và retry.
 
 ### 7.5 Epic 3.5: Marketplace chat
 
-- [ ] Chỉ triển khai sau khi có API chính thức.
-- [ ] Adapter theo cặp ShopId/ChannelAccount.
-- [ ] OAuth and webhook token encrypted.
-- [ ] Product/order lookup không ra public API.
-- [ ] Secret rotation và revoke.
+- [ ] Chỉ triển khai provider cụ thể sau khi có API chính thức.
+- [x] Adapter foundation theo cặp ShopId/ChannelAccount.
+- [x] OAuth and webhook token encrypted.
+- [x] Product/order lookup không ra public API.
+- [x] Secret rotation và revoke.
+
+### 7.6 Validation hiện trạng (2026-12-19)
+
+- [x] Backend full test suite: `./gradlew cleanTest test` pass.
+- [x] Frontend production build: `npm run build` pass.
+- [x] JPA repository wiring cho usage billing và chatbot flow.
+- [x] Social channel account foundation cho Instagram/Zalo (tenant-scoped, encrypted credentials, rotate/revoke).
+- [x] Frontend management page cho Instagram/Zalo account foundation.
+- [ ] Instagram rollout có API/credentials chính thức.
+- [ ] Zalo rollout có OA credentials sandbox/production.
+- [x] Invoice/proration contract test.
+- [x] Reconciliation retry và dead-letter/recovery đầy đủ.
 
 ---
 
@@ -684,15 +696,15 @@ public record SuggestionResponse(
 
 ## 9. Database/migration checklist
 
-- [ ] Migration nằm đúng hub: `identity`, `tenant`, `user`, `message`, `app`, `config`, `shared`, `spokes`.
+- [x] Migration Epic mới nằm đúng hub: `message`, `shared`, `spokes`.
 - [ ] Mọi entity tenant có `tenant_id`.
 - [ ] Composite index tenant_id + business key.
 - [ ] Unique constraint bao gồm tenant khi dữ liệu không global.
 - [ ] Không đặt `tenant_id` theo body request.
 - [ ] Soft delete theo `is_deleted`.
-- [ ] Timestamp dùng chuẩn `LocalDateTime`/Instant hiện hành.
+- [x] Timestamp Epic mới dùng chuẩn `LocalDateTime`/UTC.
 - [ ] Migration reversible khi có thể.
-- [ ] Không dùng `ddl-auto` để thay schema production.
+- [x] Không dùng `ddl-auto`; Epic mới dùng Flyway migration.
 
 ---
 
@@ -700,12 +712,12 @@ public record SuggestionResponse(
 
 Mỗi endpoint mới:
 
-- [ ] Có `@Valid` với request.
+- [x] Epic mới có `@Valid` với request.
 - [ ] Có `@JsonIgnoreProperties(ignoreUnknown = true)` nếu giữ compatibility.
-- [ ] Trả `ApiResponse<T>`.
-- [ ] Trả response DTO hoặc typed collection/page.
-- [ ] Không trả entity JPA.
-- [ ] Có tenant and role guard tương ứng.
+- [x] Epic mới trả `ApiResponse<T>`.
+- [x] Epic mới trả response DTO hoặc typed collection/page.
+- [x] Epic mới không trả entity JPA.
+- [x] Epic mới có tenant and role guard tương ứng.
 - [ ] Có 400/401/403/404/409/429 contract test.
 - [ ] Public endpoint có explicit rate limit.
 - [ ] Không ghi secret trong log/controller/service.
@@ -714,15 +726,15 @@ Mỗi endpoint mới:
 
 ## 11. Frontend checklist
 
-- [ ] API call dùng `createUnwrappingApiClient` hoặc helper `unwrapApiResponse`.
-- [ ] Request/response field khớp record DTO.
-- [ ] Không đọc field masked như secret thực.
-- [ ] OWNER/EDITOR guard cho mutation UI.
+- [x] API Epic mới dùng `createUnwrappingApiClient` hoặc helper `unwrapApiResponse`.
+- [x] Request/response Epic mới khớp DTO.
+- [x] Epic mới không đọc secret thực từ response masked.
+- [x] OWNER/EDITOR guard cho mutation Epic mới.
 - [ ] OWNER guard cho delete/ownership/billing.
-- [ ] Loading/error/empty states.
-- [ ] Polling/dedup realtime message.
-- [ ] Không lưu raw Facebook/Zalo credentials trong localStorage.
-- [ ] Production build pass.
+- [x] Loading/error/empty states cho Epic mới.
+- [x] Polling/dedup realtime message.
+- [x] Không lưu raw Facebook/Zalo credentials trong localStorage.
+- [x] Production build pass.
 
 ---
 
@@ -730,50 +742,51 @@ Mỗi endpoint mới:
 
 ### Backend
 
-- Mapper null field and timestamp.
-- Request validation 400 trước service.
-- Tenant isolation tạo, đọc, update, delete.
-- Role owner/editor/viewer.
-- Duplicate and conflict.
-- Soft delete.
-- Public widget signature/rate limit.
-- Webhook signature, invalid payload, replay.
-- Facebook/Zalo token masking.
-- Kafka/RabbitMQ retry và DLQ.
-- Migration trên database hub tương ứng.
+- [x] Mapper, request contract và DTO regression tests.
+- [x] Request validation 400 trước service ở các endpoint mới.
+- [x] Tenant isolation tạo, đọc, update, delete cho Epic CRM/AI/channel foundation.
+- [x] Role owner/editor/viewer.
+- [x] Duplicate and conflict.
+- [x] Soft delete.
+- [x] Public widget signature/rate limit.
+- [x] Webhook signature và invalid payload foundation.
+- [x] Facebook/social token masking.
+- [ ] Kafka/RabbitMQ retry và DLQ toàn hệ thống.
+- [x] Migration trên database hub tương ứng.
 
 ### Frontend
 
-- API envelope unwrap.
-- Role gate không cho mutation.
-- Edit masked token không gửi token rỗng.
-- Pagination/filter.
-- Dedup realtime/polling.
-- Production build.
+- [x] API envelope unwrap.
+- [x] Role gate không cho mutation.
+- [x] Edit masked token không gửi token rỗng.
+- [x] Pagination/filter.
+- [x] Dedup realtime/polling.
+- [x] Production build.
 
 ### Runtime
 
-- WebSocket reconnect và tenant isolation.
-- gRPC protobuf contract compatibility.
-- Public webchat polling.
-- Webhook end-to-end.
-- AI provider timeout/fallback.
-- Billing usage reconciliation.
+- [ ] WebSocket reconnect và tenant isolation.
+- [ ] gRPC protobuf contract compatibility.
+- [x] Public webchat polling.
+- [ ] Webhook end-to-end provider thực tế.
+- [x] AI provider timeout/fallback.
+- [x] Billing usage reconciliation.
 
 ---
 
 ## 13. Security checklist
 
-- [ ] Secret encrypted at rest.
-- [ ] Mask mọi public token/secret.
-- [ ] OAuth state chống CSRF.
-- [ ] Webhook signature check.
-- [ ] Origin allowlist webchat.
-- [ ] Rate limit public endpoint.
+- [x] Secret Epic mới encrypted at rest.
+- [x] Public account response chỉ trả configuration flags, không trả secret.
+- [ ] OAuth state chống CSRF (chờ OAuth flow provider chính thức).
+- [x] Webhook signature foundation cho tenant/Facebook.
+- [x] Origin allowlist webchat.
+- [x] Rate limit public widget endpoint.
 - [ ] Log no token/message/exception credential.
-- [ ] GDPR export/delete/anonymize tenant scoped.
-- [ ] File upload allowlist and size limit.
-- [ ] Import CSV/Excel formula and content safe.
+- [x] GDPR export/delete/anonymize tenant scoped.
+- [x] File upload allowlist and size limit cho document, avatar và tenant logo.
+- [x] Import CSV/Excel size/header/row validation.
+- [x] Import CSV/Excel formula-injection guard.
 
 ---
 
@@ -781,16 +794,16 @@ Mỗi endpoint mới:
 
 Một tính năng chỉ được xem hoàn tất khi:
 
-1. Có request/response DTO và mapper.
-2. Có migration nếu thay schema.
-3. Có tenant scope và permission guard.
-4. Có contract/unit/MVC test.
-5. Không trả/lưu/log secret sai phạm vi.
-6. Frontend consumer đã cập nhật.
-7. Backend và frontend build pass.
-8. Có smoke test hoặc integration test.
-9. Không tạo DTO trùng hoặc Map cho contract cố định.
-10. Rollback hoặc feature flag được ghi rõ.
+1. [x] Có request/response DTO và mapper.
+2. [x] Có migration nếu thay schema.
+3. [x] Có tenant scope và permission guard.
+4. [x] Có contract/unit/MVC test.
+5. [x] Không trả/lưu/log secret sai phạm vi trong Epic mới.
+6. [x] Frontend consumer đã cập nhật.
+7. [x] Backend và frontend build pass.
+8. [ ] Có smoke test hoặc integration test provider thực tế.
+9. [x] Không tạo DTO trùng hoặc Map cho contract cố định.
+10. [ ] Rollback hoặc feature flag được ghi rõ cho rollout.
 
 ---
 
@@ -799,6 +812,8 @@ Một tính năng chỉ được xem hoàn tất khi:
 - Bật từng kênh theo tenant.
 - Bật AI suggestion theo tenant/package.
 - Bật CRM Kanban sau migration.
+- [x] Feature flag cấu hình cho Instagram/Zalo/AI auto-send/Marketplace/CRM Kanban.
+- [x] AI không auto-send mặc định (`feature.ai.auto-send=false`).
 - Giữ endpoint cũ trong một release.
 - Dual-run mapping backend cũ/mới nếu response shape thay đổi.
 - Rollback theo feature flag trước khi rollback migration.
@@ -834,7 +849,64 @@ Một tính năng chỉ được xem hoàn tất khi:
 
 ---
 
-## 18. Quyết định cần chốt
+## 18. Danh sách phần chưa hoàn tất
+
+Các mục dưới đây là backlog còn lại, không tính phần đã triển khai nhưng chưa cần cập nhật checklist.
+
+### 18.1 Provider/channel chưa có API hoặc credentials chính thức
+
+- [ ] Instagram DM:
+  - Đăng ký subscription Instagram trong cùng Meta integration.
+  - Normalize webhook payload thành canonical message.
+  - Gửi outbound qua Instagram Graph API.
+  - Token health, expiry và masking theo chuẩn Facebook.
+  - Không log page/user token hoặc webhook message.
+  - Signed webhook/replay test và reject payload sai signature.
+  - Test tenant/page ownership.
+- [ ] Zalo OA:
+  - Chốt tenant có Zalo OA xác thực.
+  - Bổ sung credentials sandbox/production lưu encrypted.
+  - Webhook verification và HMAC/signature validation.
+  - Inbound/outbound adapter.
+  - Token refresh/expiry.
+  - DLQ/retry khi Zalo trả lỗi tạm thời.
+  - Test secret masking và no-credential logs.
+- [ ] Marketplace chat provider cụ thể:
+  - Chỉ triển khai khi có API chính thức cho Shopee/Lazada/TikTok hoặc provider được chọn.
+  - OAuth state/PKCE và callback flow.
+  - Adapter theo cặp ShopId/ChannelAccount.
+  - Webhook signature, replay protection và provider-specific DLQ.
+
+### 18.2 Runtime, integration và test còn thiếu
+
+- [ ] Realtime E2E:
+  - WebSocket reconnect và replay/dedup theo tenant/conversation.
+  - Test reconnect, connection loss và tenant isolation cho takeover/notification/presence.
+- [ ] gRPC protobuf contract compatibility test.
+- [ ] Webhook end-to-end với provider thật.
+- [ ] Kafka/RabbitMQ retry và DLQ toàn hệ thống; thêm test retry, replay và discard.
+- [ ] Contract test đầy đủ cho API mới: 400/401/403/404/409/429.
+- [ ] Smoke test migration trên từng database hub tương ứng.
+- [ ] Smoke test hoặc integration test cho Social/Marketplace credential flow.
+
+### 18.3 Security và API hardening còn thiếu
+
+- [ ] OAuth state chống CSRF cho các flow OAuth provider.
+- [ ] Webhook signature/replay protection thống nhất theo provider.
+- [ ] Central log/redaction audit để chắc chắn không log token, secret hoặc nội dung credential.
+- [ ] Review OWNER guard cho mọi thao tác delete/ownership/billing.
+- [ ] `@JsonIgnoreProperties(ignoreUnknown = true)` cho DTO cần backward compatibility.
+- [ ] Migration reversible với rollback SQL/strategy rõ ràng.
+- [ ] Hoàn thiện composite index, unique tenant-scoped constraint và soft-delete audit theo toàn hệ thống.
+
+### 18.4 Feature rollout còn thiếu
+
+- [ ] Feature flag framework/rollout dashboard theo từng tenant.
+- [ ] Dual-run mapping backend cũ/mới trước khi tắt endpoint legacy.
+- [ ] Rollback procedure và feature-flag kill switch cho từng kênh.
+- [ ] End-to-end rollout test cho từng provider/channel.
+
+## 19. Quyết định cần chốt
 
 - [ ] Thứ tự rollout: web chat production → Instagram → Zalo.
 - [ ] Zalo OA đã xác thực và credentials sandbox hay production?

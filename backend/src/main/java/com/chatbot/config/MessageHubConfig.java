@@ -22,6 +22,7 @@ import java.util.Properties;
     basePackages = {
         "com.chatbot.core.message.repository",
         "com.chatbot.core.message.store.repository",
+        "com.chatbot.core.message.usage.repository",
         "com.chatbot.core.penny.repository",
         "com.chatbot.core.penny.kb",
         "com.chatbot.core.penny.escalation",
@@ -29,7 +30,8 @@ import java.util.Properties;
         "com.chatbot.core.penny.rules",
         "com.chatbot.core.ai.repository",
         "com.chatbot.core.analytics.repository",
-        "com.chatbot.core.webchat.repository"
+        "com.chatbot.core.webchat.repository",
+        "com.chatbot.core.penny.flow.repository"
     },
     entityManagerFactoryRef = "messageEntityManagerFactory",
     transactionManagerRef = "messageTransactionManager"
@@ -53,6 +55,7 @@ public class MessageHubConfig {
         em.setPackagesToScan(
             "com.chatbot.core.message.model",
             "com.chatbot.core.message.store.model",
+            "com.chatbot.core.message.usage.model",
             "com.chatbot.core.penny.model",
             "com.chatbot.core.penny.kb",
             "com.chatbot.core.penny.escalation",
@@ -60,7 +63,8 @@ public class MessageHubConfig {
             "com.chatbot.core.penny.rules",
             "com.chatbot.core.ai.model",
             "com.chatbot.core.analytics.model",
-            "com.chatbot.core.webchat.model"
+            "com.chatbot.core.webchat.model",
+            "com.chatbot.core.penny.flow.model"
         );
 
         HibernateJpaVendorAdapter vendorAdapter = new HibernateJpaVendorAdapter();

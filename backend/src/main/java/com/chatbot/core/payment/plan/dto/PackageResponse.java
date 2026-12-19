@@ -15,6 +15,7 @@ public record PackageResponse(
         String description,
         Integer messageLimit,
         Integer chatbotLimit,
+        Integer aiTokenLimit,
         Boolean hasPrioritySupport,
         Boolean hasAnalytics,
         Boolean hasAdvancedAnalytics,

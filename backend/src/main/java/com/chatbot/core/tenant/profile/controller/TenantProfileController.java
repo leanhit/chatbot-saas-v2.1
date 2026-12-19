@@ -11,6 +11,7 @@ import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.shared.exceptions.ErrorCode;
+import com.chatbot.shared.storage.UploadSafetyValidator;
 import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -22,12 +23,12 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/tenant")
-@RequiredArgsConstructor
 @Slf4j
 @Tag(name = "Tenant Profile Management", description = "Tenant profile and branding operations")
 public class TenantProfileController {
@@ -35,6 +36,24 @@ public class TenantProfileController {
     private final TenantProfileService tenantProfileService;
     private final TenantRepository tenantRepository;
     private final TenantPermissionValidator permissionValidator;
+    private final UploadSafetyValidator uploadSafetyValidator;
+
+    @Autowired
+    public TenantProfileController(TenantProfileService tenantProfileService,
+                                   TenantRepository tenantRepository,
+                                   TenantPermissionValidator permissionValidator) {
+        this(tenantProfileService, tenantRepository, permissionValidator, new UploadSafetyValidator());
+    }
+
+    public TenantProfileController(TenantProfileService tenantProfileService,
+                                   TenantRepository tenantRepository,
+                                   TenantPermissionValidator permissionValidator,
+                                   UploadSafetyValidator uploadSafetyValidator) {
+        this.tenantProfileService = tenantProfileService;
+        this.tenantRepository = tenantRepository;
+        this.permissionValidator = permissionValidator;
+        this.uploadSafetyValidator = uploadSafetyValidator;
+    }
 
     private Tenant resolveTenantForRead(String tenantKey) {
         Tenant tenant = tenantRepository.findByTenantKey(tenantKey)
@@ -124,30 +143,7 @@ public class TenantProfileController {
             log.info("🔄 [TENANT PROFILE CONTROLLER] Logo upload request - tenantKey: {}, fileName: {}, fileSize: {}", 
                     tenantKey, file.getOriginalFilename(), file.getSize());
             
-            // Validate file
-            if (file == null) {
-                log.error("❌ [TENANT PROFILE CONTROLLER] File is null");
-                throw new IllegalArgumentException("File cannot be null");
-            }
-            
-            // Temporarily allow empty files for debugging
-            if (file.isEmpty()) {
-                log.warn("⚠️ [TENANT PROFILE CONTROLLER] File is empty (size: 0), but allowing for debugging");
-                // throw new IllegalArgumentException("File cannot be empty");
-            }
-            
-            // Validate file type
-            String contentType = file.getContentType();
-            if (contentType == null || !contentType.startsWith("image/")) {
-                log.error("❌ [TENANT PROFILE CONTROLLER] Invalid file type: {}", contentType);
-                throw new IllegalArgumentException("Only image files are allowed");
-            }
-            
-            // Validate file size (max 10MB)
-            if (file.getSize() > 10 * 1024 * 1024) {
-                log.error("413 ERROR - File too large: {} bytes", file.getSize());
-                throw new IllegalArgumentException("File size cannot exceed 10MB");
-            }
+            uploadSafetyValidator.validateImage(file, 10L * 1024 * 1024);
             
             log.info("✅ [TENANT PROFILE CONTROLLER] File validation passed, finding tenant");
             

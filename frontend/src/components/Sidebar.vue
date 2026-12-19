@@ -175,6 +175,22 @@
                   <Icon icon="mdi:cog-outline" class="text-base flex-shrink-0" />
                   <span>{{ $t('sidebar.botConfig') }}</span>
                 </router-link>
+                <router-link
+                  to="/penny-flows"
+                  @click.stop
+                  class="w-full text-left block rounded-md p-2.5 px-3 text-sm hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center gap-2.5 transition-colors"
+                >
+                  <Icon icon="mdi:source-branch" class="text-base flex-shrink-0" />
+                  <span>{{ $t('sidebar.flowBuilder') }}</span>
+                </router-link>
+                <router-link
+                  to="/penny-social-accounts"
+                  @click.stop
+                  class="w-full text-left block rounded-md p-2.5 px-3 text-sm hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center gap-2.5 transition-colors"
+                >
+                  <Icon icon="mdi:instagram" class="text-base flex-shrink-0" />
+                  <span>{{ $t('sidebar.socialAccounts') }}</span>
+                </router-link>
                 <hr class="my-1.5 border-gray-200 dark:border-gray-700" />
                 <router-link
                   to="/penny/metrics"

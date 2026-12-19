@@ -23,6 +23,7 @@ public class MessageUsageService {
     private final TenantPackageService tenantPackageService;
     private final TenantRepository tenantRepository;
     private final RedisTemplate<String, String> redisTemplate;
+    private final UsageBillingService usageBillingService;
 
     private LocalDateTime getBillingPeriodStart(Long tenantId) {
         LocalDateTime now = DateUtils.nowUtcLocalDateTime();
@@ -64,7 +65,13 @@ public class MessageUsageService {
     public void incrementMessageCount(Long tenantId) {
         try {
             String key = getMessageCountKey(tenantId);
-            redisTemplate.opsForValue().increment(key);
+            Long count = redisTemplate.opsForValue().increment(key);
+            if (usageBillingService != null && count != null) {
+                usageBillingService.recordEvent(
+                        tenantId, null, UsageBillingService.EVENT_MESSAGE, 1,
+                        "message_usage:" + tenantId + ":" + key + ":" + count,
+                        null);
+            }
             log.debug("📈 [MessageUsageService] Incremented message count key: {}", key);
         } catch (Exception e) {
             log.error("Failed to increment message count in Redis: {}", e.getMessage());

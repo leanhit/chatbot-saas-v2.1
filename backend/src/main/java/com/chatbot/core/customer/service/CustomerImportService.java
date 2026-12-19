@@ -313,6 +313,15 @@ public class CustomerImportService {
             Map<String, String> row = sheet.rows().get(i);
             boolean rowOk = true;
 
+            for (Map.Entry<String, String> entry : row.entrySet()) {
+                String value = trim(entry.getValue());
+                if (isSpreadsheetFormula(value)) {
+                    errors.add(new ImportRowError(rowNum, entry.getKey(),
+                            "Giá trị không được bắt đầu bằng ký hiệu công thức (=, +, -, @)"));
+                    rowOk = false;
+                }
+            }
+
             String externalId = trim(row.get("externalId"));
             if (externalId.isEmpty()) {
                 errors.add(new ImportRowError(rowNum, "externalId", "externalId là bắt buộc"));
@@ -383,6 +392,12 @@ public class CustomerImportService {
 
     private String trim(String v) {
         return v == null ? "" : v.trim();
+    }
+
+    private boolean isSpreadsheetFormula(String v) {
+        if (v == null || v.isBlank()) return false;
+        char first = v.trim().charAt(0);
+        return first == '=' || first == '+' || first == '-' || first == '@';
     }
 
     private String blankToNull(String v) {

@@ -1,0 +1,79 @@
+package com.chatbot.spokes.marketplace.controller;
+
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.shared.dto.ApiResponse;
+import com.chatbot.spokes.marketplace.dto.MarketplaceChannelAccountDtos.*;
+import com.chatbot.spokes.marketplace.service.MarketplaceChannelAccountService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.*;
+
+import java.security.Principal;
+import java.util.List;
+import java.util.UUID;
+
+@RestController
+@RequestMapping("/api/marketplace/accounts")
+@RequiredArgsConstructor
+public class MarketplaceChannelAccountController {
+
+    private final MarketplaceChannelAccountService service;
+    private final TenantPermissionValidator permissionValidator;
+
+    @GetMapping
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<List<Response>>> list() {
+        return ResponseEntity.ok(ApiResponse.success(service.list()));
+    }
+
+    @PostMapping
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<Response>> create(
+            @Valid @RequestBody CreateRequest request, Principal principal) {
+        requireOwnerOrEditor(principal);
+        try {
+            return ResponseEntity.status(HttpStatus.CREATED)
+                    .body(ApiResponse.success(service.create(request)));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{id}/rotate")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<Response>> rotate(
+            @PathVariable UUID id,
+            @Valid @RequestBody RotateRequest request,
+            Principal principal) {
+        requireOwnerOrEditor(principal);
+        try {
+            return ResponseEntity.ok(ApiResponse.success(service.rotate(id, request)));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
+        }
+    }
+
+    @PostMapping("/{id}/revoke")
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<Void>> revoke(
+            @PathVariable UUID id, Principal principal) {
+        requireOwnerOrEditor(principal);
+        boolean revoked = service.revoke(id);
+        return revoked
+                ? ResponseEntity.ok(ApiResponse.success(null, "Account revoked"))
+                : ResponseEntity.notFound().build();
+    }
+
+    private void requireOwnerOrEditor(Principal principal) {
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null
+                || !permissionValidator.isOwnerOrEditor(tenantId, principal.getName())) {
+            throw new InsufficientPermissionException("Only OWNER or EDITOR can manage marketplace accounts");
+        }
+    }
+}
