@@ -376,6 +376,11 @@
         <div v-show="activeTab === 'diff'" class="tab-panel">
           <DiffToolPanel :bot="selectedBot" />
         </div>
+
+        <!-- Quick Replies Tab -->
+        <div v-show="activeTab === 'quick-replies'" class="tab-panel">
+          <QuickRepliesPanel :bot="selectedBot" />
+        </div>
       </div>
     </div>
 
@@ -430,6 +435,7 @@ import PennyRuleModal from './components/PennyRuleModal.vue'
 import ImportExportPanel from './components/ImportExportPanel.vue'
 import ChangelogPanel from './components/ChangelogPanel.vue'
 import DiffToolPanel from './components/DiffToolPanel.vue'
+import QuickRepliesPanel from './components/QuickRepliesPanel.vue'
 
 export default {
   name: 'PennyRules',
@@ -438,7 +444,8 @@ export default {
     PennyRuleModal,
     ImportExportPanel,
     ChangelogPanel,
-    DiffToolPanel
+    DiffToolPanel,
+    QuickRepliesPanel
   },
   setup() {
     const { t } = useI18n()
@@ -452,7 +459,8 @@ export default {
       { id: 'rules', label: t('penny.rulesManagement'), icon: 'mdi:script-text' },
       { id: 'import-export', label: t('penny.rules.tabs.importExport'), icon: 'mdi:import-export' },
       { id: 'changelog', label: t('penny.rules.tabs.changelog'), icon: 'mdi:history' },
-      { id: 'diff', label: t('penny.rules.tabs.diff'), icon: 'mdi:compare' }
+      { id: 'diff', label: t('penny.rules.tabs.diff'), icon: 'mdi:compare' },
+      { id: 'quick-replies', label: 'Quick Replies', icon: 'mdi:lightning-bolt' }
     ])
 
     // Computed

@@ -212,6 +212,10 @@ public class ResponseTemplateController {
                 templateMap.put("language", template.getLanguage());
                 templateMap.put("priority", template.getPriority());
                 templateMap.put("isActive", template.getIsActive());
+                templateMap.put("templateText", template.getTemplateText());
+                templateMap.put("shortcut", template.getShortcut());
+                templateMap.put("category", template.getCategory());
+                templateMap.put("scope", template.getScope());
                 templateMap.put("usageCount", template.getUsageCount());
                 templateMap.put("createdAt", template.getCreatedAt().toString());
                 templateMap.put("updatedAt", template.getUpdatedAt().toString());
