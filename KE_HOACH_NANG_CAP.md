@@ -545,12 +545,12 @@ public record UpdateFollowUpRequest(
 
 Backend có response template; cần tái cấu trúc thành tenant quick reply chính thống thay tạo model khác:
 
-- [ ] Chuẩn hóa response template DTO thay `Map` nếu contract cố định.
-- [ ] Thêm shortcut, category, scope, active status.
-- [ ] Search/filter theo bot/category/language.
-- [ ] UI insert template vào composer.
-- [ ] Không cho editor thay đổi bot ngoài tenant.
-- [ ] Variable render typed.
+- [x] Chuẩn hóa response template DTO thay `Map` nếu contract cố định (`QuickReplyResponse` cho search; endpoint cũ giữ Map để tương thích).
+- [x] Thêm shortcut, category, scope, active status (migration message V3; `isActive` có sẵn).
+- [x] Search/filter theo bot/category/language (`GET .../templates/search?q=&category=&language=&scope=`).
+- [x] UI insert template vào composer (quick reply picker trong `Chat.vue`).
+- [x] Không cho editor thay đổi bot ngoài tenant (`requireBotAccess` kiểm `PennyBot.tenantId` trên mọi endpoint).
+- [x] Variable render typed (`validateTypedVariables` + `POST .../render` không tăng usageCount).
 
 ### 6.5 Epic 2.5: CRM report
 

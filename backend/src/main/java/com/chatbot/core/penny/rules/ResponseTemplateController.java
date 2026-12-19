@@ -1,8 +1,12 @@
 package com.chatbot.core.penny.rules;
 
+import com.chatbot.core.penny.model.PennyBot;
+import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.penny.rules.dto.CreateResponseTemplateRequest;
+import com.chatbot.core.penny.rules.dto.QuickReplyResponse;
 import com.chatbot.core.penny.rules.dto.UpdateResponseTemplateRequest;
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -23,11 +27,14 @@ import com.chatbot.shared.dto.ApiResponse;
 public class ResponseTemplateController {
 
     private final ResponseTemplateManager responseTemplateManager;
+    private final PennyBotRepository pennyBotRepository;
     private final com.chatbot.core.tenant.service.TenantPermissionValidator permissionValidator;
 
     public ResponseTemplateController(ResponseTemplateManager responseTemplateManager,
+                                      PennyBotRepository pennyBotRepository,
                                       com.chatbot.core.tenant.service.TenantPermissionValidator permissionValidator) {
         this.responseTemplateManager = responseTemplateManager;
+        this.pennyBotRepository = pennyBotRepository;
         this.permissionValidator = permissionValidator;
     }
 
@@ -42,6 +49,27 @@ public class ResponseTemplateController {
     }
 
     /**
+     * Đảm bảo bot thuộc tenant hiện tại — chặn truy cập/sửa bot ngoài tenant.
+     */
+    private void requireBotAccess(String botId) {
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new ResourceNotFoundException("Bot not found");
+        }
+        UUID botUuid;
+        try {
+            botUuid = UUID.fromString(botId);
+        } catch (IllegalArgumentException e) {
+            throw new ResourceNotFoundException("Bot not found");
+        }
+        PennyBot bot = pennyBotRepository.findByIdAndTenantId(botUuid, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Bot not found"));
+        if (!bot.isActive()) {
+            throw new ResourceNotFoundException("Bot not found");
+        }
+    }
+
+    /**
      * Create new response template
      */
     @PostMapping
@@ -50,6 +78,7 @@ public class ResponseTemplateController {
             @RequestBody CreateResponseTemplateRequest request,
             Principal principal) {
         requireOwnerOrEditor();
+        requireBotAccess(botId);
         // Validate tenant context
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -73,6 +102,9 @@ public class ResponseTemplateController {
                 request.getPriority(),
                 request.getVariables(),
                 request.getQuickReplies(),
+                request.getShortcut(),
+                request.getCategory(),
+                request.getScope(),
                 createdBy
             );
             
@@ -109,11 +141,14 @@ public class ResponseTemplateController {
             @RequestBody UpdateResponseTemplateRequest request,
             Principal principal) {
         requireOwnerOrEditor();
+        requireBotAccess(botId);
         String updatedBy = principal.getName();
+        UUID botUuid = UUID.fromString(botId);
         UUID templateUuid = UUID.fromString(templateId);
         
         try {
             ResponseTemplate template = responseTemplateManager.updateTemplate(
+                botUuid,
                 templateUuid,
                 request.name(),
                 request.description(),
@@ -126,6 +161,9 @@ public class ResponseTemplateController {
                 request.isActive(),
                 request.variables(),
                 request.quickReplies(),
+                request.shortcut(),
+                request.category(),
+                request.scope(),
                 updatedBy
             );
             
@@ -158,6 +196,7 @@ public class ResponseTemplateController {
      */
     @GetMapping
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getTemplates(@PathVariable String botId) {
+        requireBotAccess(botId);
         UUID botUuid = UUID.fromString(botId);
         
         List<ResponseTemplate> templates = responseTemplateManager.getTemplatesForBot(botUuid);
@@ -190,7 +229,7 @@ public class ResponseTemplateController {
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getTemplatesByIntent(
             @PathVariable String botId,
             @PathVariable String intent) {
-        
+        requireBotAccess(botId);
         UUID botUuid = UUID.fromString(botId);
         
         List<ResponseTemplate> templates = responseTemplateManager.getTemplatesByIntent(botUuid, intent);
@@ -219,7 +258,7 @@ public class ResponseTemplateController {
             @PathVariable String botId,
             @PathVariable String intent,
             @RequestParam(defaultValue = "vi") String language) {
-        
+        requireBotAccess(botId);
         UUID botUuid = UUID.fromString(botId);
         
         ResponseTemplate template = responseTemplateManager.getBestTemplate(botUuid, intent, language);
@@ -250,11 +289,13 @@ public class ResponseTemplateController {
             @PathVariable String templateId,
             @RequestBody Map<String, Object> variables) {
         requireOwnerOrEditor();
+        requireBotAccess(botId);
+        UUID botUuid = UUID.fromString(botId);
         UUID templateUuid = UUID.fromString(templateId);
         
         try {
             ResponseTemplateManager.TemplateProcessResult result = 
-                responseTemplateManager.processTemplate(templateUuid, variables);
+                responseTemplateManager.processTemplate(botUuid, templateUuid, variables);
             
             Map<String, Object> response = new java.util.HashMap<>();
             response.put("templateId", result.getTemplateId().toString());
@@ -287,10 +328,12 @@ public class ResponseTemplateController {
             @PathVariable String templateId,
             Principal principal) {
         requireOwnerOrEditor();
+        requireBotAccess(botId);
         String deletedBy = principal.getName();
+        UUID botUuid = UUID.fromString(botId);
         UUID templateUuid = UUID.fromString(templateId);
         
-        boolean success = responseTemplateManager.deleteTemplate(templateUuid, deletedBy);
+        boolean success = responseTemplateManager.deleteTemplate(botUuid, templateUuid, deletedBy);
         
         if (success) {
             return ResponseEntity.ok(ApiResponse.success(Map.of(
@@ -310,6 +353,7 @@ public class ResponseTemplateController {
      */
     @GetMapping("/statistics")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getTemplateStatistics(@PathVariable String botId) {
+        requireBotAccess(botId);
         UUID botUuid = UUID.fromString(botId);
         
         ResponseTemplateManager.TemplateStatistics stats = 
@@ -344,7 +388,7 @@ public class ResponseTemplateController {
             @PathVariable String botId,
             @PathVariable String templateId,
             @RequestBody Map<String, Object> variables) {
-        
+        requireBotAccess(botId);
         UUID templateUuid = UUID.fromString(templateId);
         
         try {
@@ -371,6 +415,62 @@ public class ResponseTemplateController {
             )));
         } catch (Exception e) {
             log.error("❌ Error previewing template: {}", e.getMessage(), e);
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", Map.of(
+                "error", "Internal server error"
+            )));
+        }
+    }
+
+    /**
+     * Search quick replies cho composer — filter theo category/language/scope/query.
+     * Trả DTO nhẹ (QuickReplyResponse), không tăng usageCount.
+     */
+    @GetMapping("/search")
+    public ResponseEntity<ApiResponse<List<QuickReplyResponse>>> searchQuickReplies(
+            @PathVariable String botId,
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String language,
+            @RequestParam(required = false) String scope,
+            @RequestParam(required = false) String q) {
+        requireBotAccess(botId);
+        UUID botUuid = UUID.fromString(botId);
+
+        List<QuickReplyResponse> result = responseTemplateManager
+                .searchQuickReplies(botUuid, category, language, scope, q)
+                .stream()
+                .map(t -> new QuickReplyResponse(
+                        t.getId(), t.getName(), t.getDescription(), t.getShortcut(),
+                        t.getCategory(), t.getLanguage(), t.getScope(),
+                        t.getTemplateText(), t.getPriority(), t.getUsageCount()))
+                .collect(Collectors.toList());
+        return ResponseEntity.ok(ApiResponse.success(result));
+    }
+
+    /**
+     * Render template với typed variables — KHÔNG tăng usageCount.
+     * Dùng cho composer preview/insert.
+     */
+    @PostMapping("/{templateId}/render")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> renderTemplate(
+            @PathVariable String botId,
+            @PathVariable String templateId,
+            @RequestBody(required = false) Map<String, Object> variables) {
+        requireBotAccess(botId);
+        UUID botUuid = UUID.fromString(botId);
+        UUID templateUuid = UUID.fromString(templateId);
+
+        try {
+            String rendered = responseTemplateManager.renderTemplate(botUuid, templateUuid, variables);
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
+                "templateId", templateId,
+                "renderedText", rendered
+            )));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
+                "error", e.getMessage()
+            )));
+        } catch (Exception e) {
+            log.error("❌ Error rendering template: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Internal server error"
             )));

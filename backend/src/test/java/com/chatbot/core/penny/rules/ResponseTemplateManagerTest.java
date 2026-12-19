@@ -188,6 +188,18 @@ class ResponseTemplateManagerTest {
 
             assertFalse(result.getIsActive());
         }
+
+        @Test
+        @DisplayName("should reject updates when the template belongs to another bot")
+        void otherBotTemplate_throws() {
+            UUID templateId = UUID.randomUUID();
+            when(templateRepository.findByIdAndBotId(templateId, botId)).thenReturn(Optional.empty());
+
+            assertThrows(IllegalArgumentException.class, () ->
+                manager.updateTemplate(botId, templateId, "Name", null, null, null, null,
+                    null, null, null, null, null, null, null, null, "editor"));
+            verify(templateRepository, never()).save(any());
+        }
     }
 
     // ── getBestTemplate ───────────────────────────────────────────────────────
@@ -324,6 +336,60 @@ class ResponseTemplateManagerTest {
             assertNotNull(result.getQuickReplies());
             assertEquals(1, result.getQuickReplies().size());
         }
+
+        @Test
+        @DisplayName("should scope processing to the requested bot")
+        void processingUsesBotScopedLookup() {
+            UUID templateId = UUID.randomUUID();
+            ResponseTemplate template = buildTemplate(
+                templateId, "Scoped", "greeting", "vi", 1, true, "Hello");
+            when(templateRepository.findByIdAndBotId(templateId, botId)).thenReturn(Optional.of(template));
+            when(templateRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+            manager.processTemplate(botId, templateId, Collections.emptyMap());
+
+            verify(templateRepository).findByIdAndBotId(templateId, botId);
+            verify(templateRepository, never()).findById(templateId);
+        }
+    }
+
+    @Nested
+    @DisplayName("renderTemplate()")
+    class RenderTemplateTests {
+
+        @Test
+        @DisplayName("should use bot-scoped lookup, validate declared types, and not increment usage")
+        void rendersWithoutChangingUsageCount() {
+            UUID templateId = UUID.randomUUID();
+            ResponseTemplate template = buildTemplate(
+                templateId, "Scoped", "greeting", "vi", 1, true,
+                "{{name}}-{{count}}-{{enabled}}-{{date}}");
+            template.setVariables("""
+                {"name":{"type":"string"},"count":{"type":"number"},"enabled":{"type":"boolean"},"date":{"type":"date"}}
+                """);
+            when(templateRepository.findByIdAndBotId(templateId, botId)).thenReturn(Optional.of(template));
+
+            String rendered = manager.renderTemplate(botId, templateId, Map.of(
+                "name", "Ada", "count", 3, "enabled", true, "date", "2025-01-30T12:00:00"));
+
+            assertEquals("Ada-3-true-2025-01-30T12:00:00", rendered);
+            assertEquals(0L, template.getUsageCount());
+            verify(templateRepository, never()).save(any());
+            verify(templateRepository, never()).findById(templateId);
+        }
+
+        @Test
+        @DisplayName("should reject a value that does not match its declared type")
+        void invalidVariableType_throws() {
+            UUID templateId = UUID.randomUUID();
+            ResponseTemplate template = buildTemplate(
+                templateId, "Typed", "greeting", "vi", 1, true, "{{name}}");
+            template.setVariables("{\"name\":{\"type\":\"string\"}}");
+            when(templateRepository.findByIdAndBotId(templateId, botId)).thenReturn(Optional.of(template));
+
+            assertThrows(IllegalArgumentException.class, () ->
+                manager.renderTemplate(botId, templateId, Map.of("name", 42)));
+        }
     }
 
     // ── deleteTemplate ────────────────────────────────────────────────────────
@@ -350,6 +416,16 @@ class ResponseTemplateManagerTest {
                 .when(templateRepository).softDeleteTemplate(templateId);
 
             assertFalse(manager.deleteTemplate(templateId, "admin"));
+        }
+
+        @Test
+        @DisplayName("should not delete a template outside the requested bot")
+        void otherBotTemplate_returnsFalse() {
+            UUID templateId = UUID.randomUUID();
+            when(templateRepository.softDeleteTemplateForBot(templateId, botId)).thenReturn(0);
+
+            assertFalse(manager.deleteTemplate(botId, templateId, "admin"));
+            verify(templateRepository, never()).softDeleteTemplate(templateId);
         }
     }
 

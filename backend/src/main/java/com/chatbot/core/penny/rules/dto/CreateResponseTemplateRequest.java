@@ -16,6 +16,9 @@ public class CreateResponseTemplateRequest {
     private Integer priority;
     private Map<String, Object> variables;
     private List<Map<String, Object>> quickReplies;
+    private String shortcut;
+    private String category;
+    private String scope;
 
     public String getName() {
         return name;
@@ -87,5 +90,29 @@ public class CreateResponseTemplateRequest {
 
     public void setQuickReplies(List<Map<String, Object>> quickReplies) {
         this.quickReplies = quickReplies;
+    }
+
+    public String getShortcut() {
+        return shortcut;
+    }
+
+    public void setShortcut(String shortcut) {
+        this.shortcut = shortcut;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
+    }
+
+    public String getScope() {
+        return scope;
+    }
+
+    public void setScope(String scope) {
+        this.scope = scope;
     }
 }

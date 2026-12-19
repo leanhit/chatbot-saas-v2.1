@@ -16,5 +16,8 @@ public record UpdateResponseTemplateRequest(
         Integer priority,
         Boolean isActive,
         Map<String, Object> variables,
-        List<Map<String, Object>> quickReplies
+        List<Map<String, Object>> quickReplies,
+        String shortcut,
+        String category,
+        String scope
 ) {}

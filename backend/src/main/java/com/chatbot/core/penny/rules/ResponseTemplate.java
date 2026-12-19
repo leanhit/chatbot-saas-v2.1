@@ -68,6 +68,19 @@ public class ResponseTemplate extends BaseEntity {
     @Column(name = "quick_replies", columnDefinition = "TEXT")
     private String quickReplies; // JSON array of quick replies
 
+    /** Gõ tắt để chèn nhanh vào composer, vd: /gia, /cam-on */
+    @Column(name = "shortcut", length = 50)
+    private String shortcut;
+
+    /** Nhóm quick reply tự do, vd: chào-hỏi, báo-giá */
+    @Column(name = "category", length = 100)
+    private String category;
+
+    /** Phạm vi áp dụng: BOT (mặc định) hoặc TENANT */
+    @Column(name = "scope", length = 20)
+    @Builder.Default
+    private String scope = "BOT";
+
     @Column(name = "attachments", columnDefinition = "TEXT")
     private String attachments; // JSON array of attachments
 

@@ -356,7 +356,48 @@
               </p>
             </div>
             
+            <!-- Quick reply picker -->
+            <div v-if="qrOpen" class="mb-2 border border-gray-200 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 shadow-sm">
+              <div class="p-2 border-b dark:border-gray-600">
+                <input
+                  v-model="qrQuery"
+                  @input="onQrQueryInput"
+                  type="text"
+                  placeholder="Tìm quick reply..."
+                  class="w-full px-2 py-1 text-sm border border-gray-300 dark:border-gray-600 rounded dark:bg-gray-700 dark:text-white"
+                />
+              </div>
+              <div class="max-h-48 overflow-y-auto">
+                <div v-if="qrLoading" class="p-3 text-center text-sm text-gray-400">
+                  <Icon icon="mdi:loading" class="animate-spin inline mr-1" /> Đang tải...
+                </div>
+                <div v-else-if="qrItems.length === 0" class="p-3 text-center text-sm text-gray-400">
+                  Không có quick reply nào
+                </div>
+                <button
+                  v-for="item in qrItems"
+                  :key="item.templateId"
+                  @click="insertQuickReply(item)"
+                  class="w-full text-left px-3 py-2 hover:bg-gray-50 dark:hover:bg-gray-700 border-b dark:border-gray-700 last:border-b-0"
+                >
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-medium text-gray-900 dark:text-white">{{ item.name }}</span>
+                    <span v-if="item.shortcut" class="text-[10px] px-1.5 py-0.5 bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300 rounded">{{ item.shortcut }}</span>
+                    <span v-if="item.category" class="text-[10px] px-1.5 py-0.5 bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300 rounded">{{ item.category }}</span>
+                  </div>
+                  <p class="text-xs text-gray-500 dark:text-gray-400 truncate mt-0.5">{{ item.templateText }}</p>
+                </button>
+              </div>
+            </div>
+
             <div class="flex items-center gap-2">
+              <button
+                @click="toggleQuickReplies"
+                :title="qrOpen ? 'Đóng quick reply' : 'Quick reply'"
+                class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700"
+              >
+                <Icon icon="mdi:lightning-bolt" />
+              </button>
               <input
                 v-model="newMessage"
                 @input="startTyping"
@@ -520,6 +561,7 @@ import { useAuthStore } from '@/stores/authStore'
 import { useToast } from '@/composables/useToast'
 import { getRelativeTime } from '@/utils/dateUtils'
 import takeoverWebSocketService from '@/services/takeoverWebSocketService'
+import quickReplyApi from '@/api/quickReplyApi'
 import ConversationItem from '../conversations/components/ConversationItem.vue'
 import RealTimeMessageIndicator from './components/RealTimeMessageIndicator.vue'
 import RealTimeMessageBubble from './components/RealTimeMessageBubble.vue'
@@ -528,6 +570,54 @@ import AiAssistantPanel from '@/components/chat/AiAssistantPanel.vue'
 // Stores & Composables
 const toast = useToast()
 const pennyBotStore = usePennyBotStore()
+
+// Quick replies (Epic 2.4)
+const qrOpen = ref(false)
+const qrQuery = ref('')
+const qrItems = ref([])
+const qrLoading = ref(false)
+let qrDebounce = null
+
+const qrBotId = computed(() => {
+  const bots = pennyBotStore.activeBots || []
+  const id = pennyBotStore.currentBotId || (bots[0] && (bots[0].id || bots[0].botId))
+  return id || null
+})
+
+async function loadQuickReplies() {
+  const botId = qrBotId.value
+  if (!botId) {
+    qrItems.value = []
+    return
+  }
+  qrLoading.value = true
+  try {
+    const res = await quickReplyApi.search(botId, { q: qrQuery.value || undefined })
+    qrItems.value = Array.isArray(res) ? res : []
+  } catch (err) {
+    console.error('Load quick replies error:', err)
+    qrItems.value = []
+  } finally {
+    qrLoading.value = false
+  }
+}
+
+function toggleQuickReplies() {
+  qrOpen.value = !qrOpen.value
+  if (qrOpen.value) loadQuickReplies()
+}
+
+function onQrQueryInput() {
+  clearTimeout(qrDebounce)
+  qrDebounce = setTimeout(loadQuickReplies, 300)
+}
+
+function insertQuickReply(item) {
+  // Chèn templateText thô — agent tự điền {{variables}} nếu cần
+  newMessage.value = item.templateText || ''
+  qrOpen.value = false
+  qrQuery.value = ''
+}
 const pennyConnectionStore = usePennyConnectionStore()
 const notificationStore = useNotificationStore()
 const authStore = useAuthStore()

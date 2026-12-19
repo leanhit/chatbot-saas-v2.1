@@ -34,6 +34,19 @@ public class ResponseTemplateManager {
                                            String templateText, ResponseTemplate.TemplateType templateType,
                                            String language, Integer priority, Map<String, Object> variables,
                                            List<Map<String, Object>> quickReplies, String createdBy) {
+        return createTemplate(botId, name, description, intent, templateText, templateType,
+                language, priority, variables, quickReplies, null, null, null, createdBy);
+    }
+
+    /**
+     * Create new response template (quick-reply fields).
+     */
+    @Transactional
+    public ResponseTemplate createTemplate(UUID botId, String name, String description, String intent,
+                                           String templateText, ResponseTemplate.TemplateType templateType,
+                                           String language, Integer priority, Map<String, Object> variables,
+                                           List<Map<String, Object>> quickReplies,
+                                           String shortcut, String category, String scope, String createdBy) {
         
         log.info("📝 Creating new response template: {} for bot: {}", name, botId);
         
@@ -53,6 +66,9 @@ public class ResponseTemplateManager {
                 .language(language != null ? language : "vi")
                 .priority(priority != null ? priority : 0)
                 .isActive(true)
+                .shortcut(shortcut)
+                .category(category)
+                .scope(scope != null ? scope : "BOT")
                 .createdBy(createdBy)
                 .build();
         
@@ -84,11 +100,42 @@ public class ResponseTemplateManager {
                                          String language, Integer priority, Boolean isActive, 
                                          Map<String, Object> variables, List<Map<String, Object>> quickReplies,
                                          String updatedBy) {
+        return updateTemplate(templateId, name, description, intent, templateText, templateType,
+                language, priority, isActive, variables, quickReplies, null, null, null, updatedBy);
+    }
+
+    /**
+     * Update existing response template (quick-reply fields; null = giữ nguyên).
+     */
+    @Transactional
+    public ResponseTemplate updateTemplate(UUID templateId, String name, String description, String intent,
+                                         String templateText, ResponseTemplate.TemplateType templateType,
+                                         String language, Integer priority, Boolean isActive,
+                                         Map<String, Object> variables, List<Map<String, Object>> quickReplies,
+                                         String shortcut, String category, String scope, String updatedBy) {
+        return updateTemplateInternal(null, templateId, name, description, intent, templateText, templateType,
+                language, priority, isActive, variables, quickReplies, shortcut, category, scope, updatedBy);
+    }
+
+    @Transactional
+    public ResponseTemplate updateTemplate(UUID botId, UUID templateId, String name, String description, String intent,
+                                         String templateText, ResponseTemplate.TemplateType templateType,
+                                         String language, Integer priority, Boolean isActive,
+                                         Map<String, Object> variables, List<Map<String, Object>> quickReplies,
+                                         String shortcut, String category, String scope, String updatedBy) {
+        return updateTemplateInternal(botId, templateId, name, description, intent, templateText, templateType,
+                language, priority, isActive, variables, quickReplies, shortcut, category, scope, updatedBy);
+    }
+
+    private ResponseTemplate updateTemplateInternal(UUID botId, UUID templateId, String name, String description, String intent,
+                                         String templateText, ResponseTemplate.TemplateType templateType,
+                                         String language, Integer priority, Boolean isActive,
+                                         Map<String, Object> variables, List<Map<String, Object>> quickReplies,
+                                         String shortcut, String category, String scope, String updatedBy) {
         
         log.info("🔄 Updating response template: {}", templateId);
         
-        ResponseTemplate template = responseTemplateRepository.findById(templateId)
-                .orElseThrow(() -> new IllegalArgumentException("Template not found: " + templateId));
+        ResponseTemplate template = findTemplate(botId, templateId);
         
         // Update fields
         if (name != null && !name.trim().isEmpty()) {
@@ -114,6 +161,15 @@ public class ResponseTemplateManager {
         }
         if (isActive != null) {
             template.setIsActive(isActive);
+        }
+        if (shortcut != null) {
+            template.setShortcut(shortcut.isBlank() ? null : shortcut.trim());
+        }
+        if (category != null) {
+            template.setCategory(category.isBlank() ? null : category.trim());
+        }
+        if (scope != null) {
+            template.setScope(scope);
         }
         
         // Update complex fields
@@ -142,10 +198,19 @@ public class ResponseTemplateManager {
      */
     @Transactional
     public boolean deleteTemplate(UUID templateId, String deletedBy) {
+        return deleteTemplate(null, templateId, deletedBy);
+    }
+
+    @Transactional
+    public boolean deleteTemplate(UUID botId, UUID templateId, String deletedBy) {
         log.info("🗑️ Deleting response template: {} by: {}", templateId, deletedBy);
         
         try {
-            responseTemplateRepository.softDeleteTemplate(templateId);
+            if (botId == null) {
+                responseTemplateRepository.softDeleteTemplate(templateId);
+            } else if (responseTemplateRepository.softDeleteTemplateForBot(templateId, botId) == 0) {
+                return false;
+            }
             log.info("✅ Response template deleted successfully: {}", templateId);
             return true;
         } catch (Exception e) {
@@ -195,15 +260,117 @@ public class ResponseTemplateManager {
     }
 
     /**
+     * Search quick replies cho composer.
+     */
+    public List<ResponseTemplate> searchQuickReplies(UUID botId, String category,
+                                                     String language, String scope, String query) {
+        String q = (query != null && !query.isBlank()) ? query.trim() : null;
+        return responseTemplateRepository.searchQuickReplies(botId,
+                (category != null && !category.isBlank()) ? category : null,
+                (language != null && !language.isBlank()) ? language : null,
+                (scope != null && !scope.isBlank()) ? scope : null,
+                q);
+    }
+
+    private ResponseTemplate findTemplate(UUID botId, UUID templateId) {
+        return (botId == null
+                ? responseTemplateRepository.findById(templateId)
+                : responseTemplateRepository.findByIdAndBotId(templateId, botId))
+                .orElseThrow(() -> new IllegalArgumentException("Template not found: " + templateId));
+    }
+
+    /**
+     * Render template với typed variables — KHÔNG tăng usageCount
+     * (dùng cho composer preview / insert).
+     */
+    public String renderTemplate(UUID templateId, Map<String, Object> variables) {
+        return renderTemplate(null, templateId, variables);
+    }
+
+    public String renderTemplate(UUID botId, UUID templateId, Map<String, Object> variables) {
+        ResponseTemplate template = findTemplate(botId, templateId);
+        if (!template.getIsActive()) {
+            throw new IllegalArgumentException("Template is not active: " + templateId);
+        }
+        validateTypedVariables(template, variables);
+        return template.processTemplate(variables);
+    }
+
+    /**
+     * Validate giá trị variables theo type khai báo trong biến `variables` JSON.
+     * Format hỗ trợ: {"varName": {"type": "string|number|boolean|date", ...}}
+     * hoặc list [{"name": "...", "type": "..."}]. Nếu không có type → bỏ qua (backward compat).
+     */
+    private void validateTypedVariables(ResponseTemplate template, Map<String, Object> values) {
+        if (template.getVariables() == null || template.getVariables().isBlank() || values == null) {
+            return;
+        }
+        try {
+            Object parsed = objectMapper.readValue(template.getVariables(), Object.class);
+            Map<String, String> types = new java.util.HashMap<>();
+            if (parsed instanceof Map<?, ?> map) {
+                for (Map.Entry<?, ?> e : map.entrySet()) {
+                    if (e.getValue() instanceof Map<?, ?> def && def.get("type") != null) {
+                        types.put(String.valueOf(e.getKey()), String.valueOf(def.get("type")));
+                    }
+                }
+            } else if (parsed instanceof List<?> list) {
+                for (Object item : list) {
+                    if (item instanceof Map<?, ?> def && def.get("name") != null && def.get("type") != null) {
+                        types.put(String.valueOf(def.get("name")), String.valueOf(def.get("type")));
+                    }
+                }
+            }
+            for (Map.Entry<String, String> e : types.entrySet()) {
+                Object value = values.get(e.getKey());
+                if (value == null) continue;
+                boolean ok = switch (e.getValue().toLowerCase()) {
+                    case "string" -> value instanceof String;
+                    case "number" -> value instanceof Number;
+                    case "boolean" -> value instanceof Boolean;
+                    case "date" -> value instanceof String s && isIsoDateTime(s);
+                    default -> throw new IllegalArgumentException(
+                            "Unsupported variable type '" + e.getValue() + "' for variable '" + e.getKey() + "'");
+                };
+                if (!ok) {
+                    throw new IllegalArgumentException(
+                            "Variable '" + e.getKey() + "' expects type " + e.getValue() + " but got " + value.getClass().getSimpleName());
+                }
+            }
+        } catch (JsonProcessingException ex) {
+            // variables JSON lỗi → bỏ qua validation, không chặn render
+            log.debug("Skip typed variable validation for template {}: {}", template.getId(), ex.getMessage());
+        }
+    }
+
+    private boolean isIsoDateTime(String s) {
+        try {
+            java.time.LocalDateTime.parse(s);
+            return true;
+        } catch (Exception e) {
+            try {
+                java.time.OffsetDateTime.parse(s);
+                return true;
+            } catch (Exception e2) {
+                return false;
+            }
+        }
+    }
+
+    /**
      * Process template with variables
      */
     public TemplateProcessResult processTemplate(UUID templateId, Map<String, Object> variables) {
-        ResponseTemplate template = responseTemplateRepository.findById(templateId)
-                .orElseThrow(() -> new IllegalArgumentException("Template not found: " + templateId));
+        return processTemplate(null, templateId, variables);
+    }
+
+    public TemplateProcessResult processTemplate(UUID botId, UUID templateId, Map<String, Object> variables) {
+        ResponseTemplate template = findTemplate(botId, templateId);
         
         if (!template.getIsActive()) {
             throw new IllegalArgumentException("Template is not active: " + templateId);
         }
+        validateTypedVariables(template, variables);
         
         // Increment usage count
         template.incrementUsageCount();
