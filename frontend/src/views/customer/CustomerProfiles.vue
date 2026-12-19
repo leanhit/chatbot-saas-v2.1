@@ -2,13 +2,22 @@
   <div class="p-6">
     <div class="flex justify-between items-center mb-6">
       <h1 class="text-2xl font-bold text-gray-900 dark:text-white">{{ t('customer.title') }}</h1>
-      <button
-        @click="openCreateModal"
-        class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
-      >
-        <Icon icon="mdi:plus" class="inline-block mr-2" />
-        {{ t('customer.addCustomer') }}
-      </button>
+      <div class="flex items-center gap-2">
+        <button
+          @click="viewMode = viewMode === 'list' ? 'pipeline' : 'list'"
+          class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+        >
+          <Icon :icon="viewMode === 'list' ? 'mdi:view-kanban' : 'mdi:view-list'" class="inline-block mr-2" />
+          {{ viewMode === 'list' ? t('customer.pipeline.openBoard') : t('customer.pipeline.backToList') }}
+        </button>
+        <button
+          @click="openCreateModal"
+          class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+        >
+          <Icon icon="mdi:plus" class="inline-block mr-2" />
+          {{ t('customer.addCustomer') }}
+        </button>
+      </div>
     </div>
 
     <!-- Filters -->
@@ -42,6 +51,13 @@
           <option value="PREMIUM">{{ t('customer.tierOptions.premium') }}</option>
           <option value="ENTERPRISE">{{ t('customer.tierOptions.enterprise') }}</option>
         </select>
+        <select
+          v-model="filterTag"
+          class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white"
+        >
+          <option :value="null">{{ t('customer.allTags') }}</option>
+          <option v-for="tag in allTags" :key="tag.id" :value="tag.id">{{ tag.name }}</option>
+        </select>
       </div>
     </div>
 
@@ -54,6 +70,69 @@
     <div v-else-if="error" class="bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200 p-4 rounded-lg">
       {{ error }}
     </div>
+
+    <section v-else-if="viewMode === 'pipeline'" class="space-y-3">
+      <p v-if="pipelineError" class="bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200 p-3 rounded-lg">
+        {{ pipelineError }}
+      </p>
+      <p v-if="canManagePipeline" class="text-sm text-gray-500 dark:text-gray-400">
+        {{ t('customer.pipeline.dragHint') }}
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6 gap-4">
+        <section
+          v-for="stage in pipelineStages"
+          :key="stage"
+          class="min-h-64 bg-gray-100 dark:bg-gray-900/50 rounded-lg p-3"
+          @dragover.prevent
+          @drop.prevent="dropCustomerOnStage(stage)"
+        >
+          <header class="flex items-center justify-between mb-3">
+            <h2 class="font-semibold text-sm text-gray-800 dark:text-gray-200">
+              {{ t(`customer.pipeline.stages.${stage.toLowerCase()}`) }}
+            </h2>
+            <span class="text-xs px-2 py-1 bg-white dark:bg-gray-700 rounded-full">
+              {{ customersForStage(stage).length }}
+            </span>
+          </header>
+          <div class="space-y-2">
+            <article
+              v-for="customer in customersForStage(stage)"
+              :key="customer.id"
+              :draggable="canManagePipeline && movingCustomerId !== customer.id"
+              @dragstart="startCustomerDrag(customer.id)"
+              @dragend="clearCustomerDrag"
+              class="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg p-3 shadow-sm"
+              :class="canManagePipeline ? 'cursor-grab active:cursor-grabbing' : ''"
+            >
+              <button
+                type="button"
+                @click="viewCustomer(customer)"
+                class="text-left text-sm font-medium text-gray-900 dark:text-white hover:text-blue-600 dark:hover:text-blue-400"
+              >
+                {{ customer.name }}
+              </button>
+              <p class="text-xs text-gray-500 dark:text-gray-400 truncate mt-1">{{ customer.email || customer.externalId }}</p>
+              <p class="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                {{ customer.totalConversations || 0 }} {{ t('customer.conversations').toLowerCase() }}
+              </p>
+              <select
+                v-if="canManagePipeline"
+                :value="customer.stage || 'NEW'"
+                :disabled="movingCustomerId === customer.id"
+                @change="moveCustomerToStage(customer.id, $event.target.value)"
+                @click.stop
+                @dragstart.stop
+                class="mt-3 w-full px-2 py-1 text-xs border border-gray-300 dark:border-gray-600 rounded dark:bg-gray-700 dark:text-white disabled:opacity-50"
+              >
+                <option v-for="option in pipelineStages" :key="option" :value="option">
+                  {{ t(`customer.pipeline.stages.${option.toLowerCase()}`) }}
+                </option>
+              </select>
+            </article>
+          </div>
+        </section>
+      </div>
+    </section>
 
     <div v-else-if="filteredCustomers.length === 0" class="text-center py-8 text-gray-600 dark:text-gray-400">
       <Icon icon="mdi:account-off" class="text-4xl mb-2" />
@@ -96,9 +175,21 @@
                   <span class="text-white text-sm font-semibold">{{ customer.name?.charAt(0)?.toUpperCase() || '?' }}</span>
                 </div>
                 <div>
-                  <div class="flex items-center gap-2">
+                  <div class="flex items-center gap-2 flex-wrap">
                     <span class="text-sm font-medium text-gray-900 dark:text-white">{{ customer.name }}</span>
                     <VIPBadge :tier="customer.tier" />
+                    <span
+                      v-for="tag in (customer.customerTags || []).slice(0, 3)"
+                      :key="tag.id"
+                      class="px-1.5 py-0.5 text-[10px] rounded-full border"
+                      :style="tagChipStyle(tag)"
+                    >
+                      {{ tag.name }}
+                    </span>
+                    <span
+                      v-if="(customer.customerTags || []).length > 3"
+                      class="text-[10px] text-gray-400"
+                    >+{{ customer.customerTags.length - 3 }}</span>
                   </div>
                   <div class="text-xs text-gray-500 dark:text-gray-400">{{ customer.externalId }}</div>
                 </div>
@@ -289,11 +380,14 @@ import { useRouter } from 'vue-router'
 import { Icon } from '@iconify/vue'
 import { useI18n } from 'vue-i18n'
 import customerProfileApi from '@/api/customerProfileApi'
+import customerTagApi from '@/api/customerTagApi'
 import VIPBadge from '@/components/customer/VIPBadge.vue'
 import ConfirmModal from '@/components/common/ConfirmModal.vue'
+import { useGatewayTenantStore } from '@/stores/tenant/gateway/myTenantStore'
 
 const { t } = useI18n()
 const router = useRouter()
+const tenantStore = useGatewayTenantStore()
 
 const customers = ref([])
 const loading = ref(true)
@@ -301,10 +395,20 @@ const error = ref(null)
 const searchQuery = ref('')
 const filterStatus = ref('')
 const filterTier = ref('')
+const filterTag = ref(null)
+const allTags = ref([])
 const showModal = ref(false)
 const isEdit = ref(false)
 const showDeleteConfirm = ref(false)
 const customerToDelete = ref(null)
+const viewMode = ref('list')
+const pipelineError = ref(null)
+const draggedCustomerId = ref(null)
+const movingCustomerId = ref(null)
+const pipelineStages = ['NEW', 'CONTACTED', 'QUALIFIED', 'NEGOTIATION', 'WON', 'LOST']
+const canManagePipeline = computed(() =>
+  ['OWNER', 'EDITOR'].includes(tenantStore.currentTenant?.role)
+)
 
 const emptyForm = () => ({
   id: null,
@@ -326,9 +430,67 @@ const filteredCustomers = computed(() => {
     if (q && !customer.name?.toLowerCase().includes(q) && !customer.email?.toLowerCase().includes(q)) return false
     if (filterStatus.value && customer.status !== filterStatus.value) return false
     if (filterTier.value && customer.tier !== filterTier.value) return false
+    if (filterTag.value && !(customer.customerTags || []).some(t => t.id === filterTag.value)) return false
     return true
   })
 })
+
+const customersForStage = (stage) =>
+  filteredCustomers.value.filter(customer => (customer.stage || 'NEW') === stage)
+
+const startCustomerDrag = (customerId) => {
+  if (canManagePipeline.value) draggedCustomerId.value = customerId
+}
+
+const clearCustomerDrag = () => {
+  draggedCustomerId.value = null
+}
+
+const dropCustomerOnStage = (stage) => {
+  if (draggedCustomerId.value !== null) {
+    moveCustomerToStage(draggedCustomerId.value, stage)
+  }
+  clearCustomerDrag()
+}
+
+const moveCustomerToStage = async (customerId, stage) => {
+  const customer = customers.value.find(item => item.id === customerId)
+  if (!customer || !canManagePipeline.value || customer.stage === stage || movingCustomerId.value !== null) return
+
+  pipelineError.value = null
+  movingCustomerId.value = customerId
+  try {
+    await customerProfileApi.updateCustomerStage(customerId, {
+      stage,
+      expectedVersion: customer.version ?? 0
+    })
+    await loadCustomers()
+  } catch (err) {
+    pipelineError.value = err.response?.status === 409
+      ? t('customer.pipeline.staleUpdate')
+      : err.message || t('customer.pipeline.updateFailed')
+    await loadCustomers()
+  } finally {
+    movingCustomerId.value = null
+  }
+}
+
+function tagChipStyle(tag) {
+  const color = tag.color || '#6B7280'
+  return {
+    backgroundColor: color + '22',
+    color: color,
+    borderColor: color + '55',
+  }
+}
+
+async function loadTags() {
+  try {
+    allTags.value = await customerTagApi.getTags()
+  } catch {
+    allTags.value = []
+  }
+}
 
 const loadCustomers = async () => {
   try {
@@ -427,5 +589,6 @@ const closeModal = () => {
 
 onMounted(() => {
   loadCustomers()
+  loadTags()
 })
 </script>

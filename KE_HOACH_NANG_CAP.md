@@ -491,19 +491,20 @@ public enum CustomerPipelineStage {
 
 public record UpdateCustomerStageRequest(
         @NotNull CustomerPipelineStage stage,
+        @NotNull @PositiveOrZero Long expectedVersion,
         @Size(max = 1000) String reason
 ) {}
 ```
 
 #### Task
 
-- [ ] Lưu stage trong customer model.
-- [ ] Audit chuyển stage.
-- [ ] Board Kanban frontend.
-- [ ] Kéo-thả gọi `PATCH`/`PUT` với DTO.
-- [ ] Kiểm tra OWNER/EDITOR.
-- [ ] Index theo tenant/stage/updatedAt.
-- [ ] Test race update và stale ownership.
+- [x] Lưu stage trong customer model.
+- [x] Audit chuyển stage.
+- [x] Board Kanban frontend.
+- [x] Kéo-thả gọi `PATCH` với DTO và optimistic version.
+- [x] Kiểm tra OWNER/EDITOR.
+- [x] Index theo tenant/stage/updatedAt.
+- [x] Test race update và stale ownership.
 
 ### 6.3 Epic 2.3: Follow-up task
 

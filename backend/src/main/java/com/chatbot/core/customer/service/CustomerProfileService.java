@@ -3,6 +3,7 @@ package com.chatbot.core.customer.service;
 import com.chatbot.core.customer.dto.*;
 import com.chatbot.core.customer.mapper.CustomerProfileMapper;
 import com.chatbot.core.customer.model.CustomerNote;
+import com.chatbot.core.customer.model.CustomerPipelineStage;
 import com.chatbot.core.customer.model.CustomerProfile;
 import com.chatbot.core.customer.model.Feedback;
 import com.chatbot.core.customer.repository.CustomerNoteRepository;
@@ -14,10 +15,13 @@ import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.tenant.service.TenantAuditLogService;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import org.springframework.http.HttpStatus;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.util.HashMap;
@@ -155,6 +159,41 @@ public class CustomerProfileService {
 
         CustomerProfile saved = customerProfileRepository.save(profile);
         log.info("Customer profile updated with id: {}", saved.getId());
+        return toDto(saved);
+    }
+
+    @Transactional(value = "appTransactionManager", rollbackFor = Exception.class)
+    public CustomerProfileResponse updatePipelineStage(
+            Long id, UpdateCustomerStageRequest request, Long tenantId, String actorEmail) {
+        CustomerProfile profile = customerProfileRepository.findByIdAndTenantId(id, tenantId)
+                .orElseThrow(() -> new IllegalArgumentException("Customer profile not found for tenant: " + id));
+
+        if (!request.expectedVersion().equals(profile.getVersion())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Customer profile changed since it was loaded; refresh and try again");
+        }
+
+        CustomerPipelineStage previousStage = profile.getPipelineStage();
+        if (previousStage == request.stage()) {
+            return toDto(profile);
+        }
+
+        profile.setPipelineStage(request.stage());
+        CustomerProfile saved;
+        try {
+            saved = customerProfileRepository.saveAndFlush(profile);
+        } catch (ObjectOptimisticLockingFailureException e) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "Customer profile changed concurrently; refresh and try again", e);
+        }
+
+        String details = "customerProfileId=" + id
+                + ", from=" + previousStage
+                + ", to=" + request.stage()
+                + (request.reason() == null || request.reason().isBlank()
+                        ? ""
+                        : ", reason=" + request.reason().trim());
+        auditLogService.logActionAsync(tenantId, actorEmail, "CUSTOMER_PIPELINE_STAGE_CHANGED", details);
         return toDto(saved);
     }
 

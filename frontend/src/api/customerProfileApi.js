@@ -25,6 +25,10 @@ const customerProfileApi = {
     return requestData(axios.put(`/customer/profiles/${id}`, data))
   },
 
+  updateCustomerStage(id, data) {
+    return requestData(axios.patch(`/customer/profiles/${id}/stage`, data))
+  },
+
   // Delete customer profile
   deleteCustomerProfile(id) {
     return requestData(axios.delete(`/customer/profiles/${id}`))

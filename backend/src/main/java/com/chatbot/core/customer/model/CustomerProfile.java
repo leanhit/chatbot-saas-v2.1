@@ -12,7 +12,9 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Customer Profile entity for managing customer information and analytics
@@ -52,6 +54,16 @@ public class CustomerProfile extends BaseTenantEntity {
     @Enumerated(EnumType.STRING)
     private CustomerTier tier;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "pipeline_stage", nullable = false, length = 32)
+    @Builder.Default
+    private CustomerPipelineStage pipelineStage = CustomerPipelineStage.NEW;
+
+    @Version
+    @Column(nullable = false)
+    @Builder.Default
+    private Long version = 0L;
+
     @Column(name = "first_contact_at")
     private LocalDateTime firstContactAt;
 
@@ -75,6 +87,14 @@ public class CustomerProfile extends BaseTenantEntity {
 
     @JdbcTypeCode(SqlTypes.JSON)
     private Map<String, Object> tags;
+
+    /** Customer tags chuẩn (CRM-lite) — quan hệ N-N qua customer_profile_tags */
+    @ManyToMany(fetch = FetchType.LAZY)
+    @JoinTable(name = "customer_profile_tags",
+            joinColumns = @JoinColumn(name = "customer_profile_id"),
+            inverseJoinColumns = @JoinColumn(name = "customer_tag_id"))
+    @Builder.Default
+    private Set<CustomerTag> customerTags = new HashSet<>();
 
     @Column(name = "preferred_language")
     private String preferredLanguage;

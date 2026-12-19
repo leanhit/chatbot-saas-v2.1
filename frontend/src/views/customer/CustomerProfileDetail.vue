@@ -275,7 +275,72 @@
 
               <div>
                 <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Tags</h3>
-                <div v-if="customer.tags && Object.keys(customer.tags).length > 0" class="flex flex-wrap gap-2">
+                <!-- Assigned customer tags (CRM) -->
+                <div class="flex flex-wrap gap-2 mb-2">
+                  <span
+                    v-for="tag in customer.customerTags || []"
+                    :key="tag.id"
+                    class="px-2 py-1 text-xs rounded-full inline-flex items-center gap-1 border"
+                    :style="tagChipStyle(tag)"
+                  >
+                    {{ tag.name }}
+                    <button
+                      @click="unassignTag(tag.id)"
+                      class="hover:opacity-70"
+                      :title="t('common.delete')"
+                    >
+                      <Icon icon="mdi:close" class="text-xs" />
+                    </button>
+                  </span>
+                  <span v-if="!(customer.customerTags || []).length" class="text-sm text-gray-400 dark:text-gray-500">
+                    Chưa có tags
+                  </span>
+                </div>
+                <!-- Assign existing tag -->
+                <div class="flex gap-2 mb-2">
+                  <select
+                    v-model="tagToAssign"
+                    class="flex-1 px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white text-sm"
+                  >
+                    <option :value="null" disabled>Chọn tag để gán...</option>
+                    <option v-for="tag in availableTags" :key="tag.id" :value="tag.id">{{ tag.name }}</option>
+                  </select>
+                  <button
+                    @click="assignSelectedTag"
+                    :disabled="!tagToAssign || tagSaving"
+                    class="px-3 py-1.5 bg-blue-600 text-white rounded-lg text-sm hover:bg-blue-700 disabled:opacity-50"
+                  >
+                    {{ tagSaving ? '...' : 'Gán' }}
+                  </button>
+                </div>
+                <!-- Create + assign new tag -->
+                <div class="flex gap-2 items-center">
+                  <input
+                    v-model="newTagName"
+                    type="text"
+                    maxlength="100"
+                    placeholder="Tag mới..."
+                    class="flex-1 px-3 py-1.5 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white text-sm"
+                  />
+                  <input
+                    v-model="newTagColor"
+                    type="color"
+                    class="w-9 h-9 p-0 border border-gray-300 dark:border-gray-600 rounded cursor-pointer"
+                    title="Màu tag"
+                  />
+                  <button
+                    @click="createAndAssignTag"
+                    :disabled="!newTagName.trim() || tagSaving"
+                    class="px-3 py-1.5 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700 disabled:opacity-50"
+                  >
+                    Tạo & gán
+                  </button>
+                </div>
+              </div>
+              <!-- Legacy free-form tags (JSON map) -->
+              <div v-if="customer.tags && Object.keys(customer.tags).length > 0">
+                <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Tags tuỳ chỉnh (legacy)</h3>
+                <div class="flex flex-wrap gap-2">
                   <span
                     v-for="(val, key) in customer.tags"
                     :key="key"
@@ -284,7 +349,6 @@
                     {{ key }}: {{ val }}
                   </span>
                 </div>
-                <p v-else class="text-sm text-gray-400 dark:text-gray-500">Chưa có tags</p>
               </div>
               <div>
                 <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Thuộc tính tuỳ chỉnh</h3>
@@ -367,6 +431,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { Icon } from '@iconify/vue'
 import { useI18n } from 'vue-i18n'
 import customerProfileApi from '@/api/customerProfileApi'
+import customerTagApi from '@/api/customerTagApi'
 import feedbackApi from '@/api/feedbackApi'
 import VIPBadge from '@/components/customer/VIPBadge.vue'
 import CustomerTimeline from '@/components/customer/CustomerTimeline.vue'
@@ -395,6 +460,20 @@ const customerNotes = ref([])
 const notesLoading = ref(false)
 const newNoteContent = ref('')
 const noteSaving = ref(false)
+
+// Customer tags (CRM-lite)
+const allTags = ref([])
+const tagToAssign = ref(null)
+const newTagName = ref('')
+const newTagColor = ref('#3B82F6')
+const tagSaving = ref(false)
+
+const assignedTagIds = computed(() =>
+  new Set((customer.value?.customerTags || []).map(t => t.id))
+)
+const availableTags = computed(() =>
+  allTags.value.filter(t => !assignedTagIds.value.has(t.id))
+)
 
 const tabs = [
   { id: 'info', label: 'Thông tin', icon: 'mdi:account-details' },
@@ -479,6 +558,77 @@ async function addNote() {
     console.error('Create note error:', err)
   } finally {
     noteSaving.value = false
+  }
+}
+
+async function loadTags() {
+  try {
+    allTags.value = await customerTagApi.getTags()
+  } catch {
+    allTags.value = []
+  }
+}
+
+function tagChipStyle(tag) {
+  const color = tag.color || '#6B7280'
+  return {
+    backgroundColor: color + '22',
+    color: color,
+    borderColor: color + '55',
+  }
+}
+
+async function assignSelectedTag() {
+  if (!tagToAssign.value) return
+  tagSaving.value = true
+  try {
+    await customerTagApi.assignTags({
+      customerProfileId: Number(route.params.id),
+      tagIds: [tagToAssign.value],
+    })
+    tagToAssign.value = null
+    await loadCustomer()
+    await loadTags()
+  } catch (err) {
+    console.error('Assign tag error:', err)
+  } finally {
+    tagSaving.value = false
+  }
+}
+
+async function unassignTag(tagId) {
+  tagSaving.value = true
+  try {
+    await customerTagApi.unassignTags({
+      customerProfileId: Number(route.params.id),
+      tagIds: [tagId],
+    })
+    await loadCustomer()
+    await loadTags()
+  } catch (err) {
+    console.error('Unassign tag error:', err)
+  } finally {
+    tagSaving.value = false
+  }
+}
+
+async function createAndAssignTag() {
+  const name = newTagName.value.trim()
+  if (!name) return
+  tagSaving.value = true
+  try {
+    const created = await customerTagApi.createTag({ name, color: newTagColor.value })
+    await customerTagApi.assignTags({
+      customerProfileId: Number(route.params.id),
+      tagIds: [created.id],
+    })
+    newTagName.value = ''
+    await loadCustomer()
+    await loadTags()
+  } catch (err) {
+    console.error('Create tag error:', err)
+  } finally {
+    tagSaving.value = false
   }
 }
 
@@ -590,5 +740,6 @@ onMounted(async () => {
   loadFeedback()
   loadTimeline()
   loadNotes()
+  loadTags()
 })
 </script>

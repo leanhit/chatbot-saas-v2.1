@@ -33,13 +33,14 @@ public class CustomerProfileController {
     private final TenantPermissionValidator permissionValidator;
     private final com.chatbot.core.customer.mapper.CustomerNoteMapper customerNoteMapper;
 
-    private void requireOwnerOrEditor() {
+    private String requireOwnerOrEditor() {
         Long tenantId = TenantContext.getTenantId();
         String email = permissionValidator.getCurrentUserEmail();
         if (tenantId == null || email == null || !permissionValidator.isOwnerOrEditor(tenantId, email)) {
             throw new InsufficientPermissionException(ErrorCode.INSUFFICIENT_PERMISSION,
-                    "Only tenant owner or editor can delete customer profiles");
+                    "Only tenant owners and editors can perform this action");
         }
+        return email;
     }
 
     @PostMapping
@@ -90,6 +91,16 @@ public class CustomerProfileController {
             @Valid @RequestBody UpdateCustomerProfileRequest request) {
         Long tenantId = TenantContext.getTenantId();
         CustomerProfileResponse updated = customerProfileService.updateCustomerProfile(id, request, tenantId);
+        return ResponseEntity.ok(ApiResponse.success(updated));
+    }
+
+    @PatchMapping("/{id}/stage")
+    public ResponseEntity<ApiResponse<CustomerProfileResponse>> updateCustomerPipelineStage(
+            @PathVariable Long id,
+            @Valid @RequestBody UpdateCustomerStageRequest request) {
+        String actorEmail = requireOwnerOrEditor();
+        CustomerProfileResponse updated = customerProfileService.updatePipelineStage(
+                id, request, TenantContext.getTenantId(), actorEmail);
         return ResponseEntity.ok(ApiResponse.success(updated));
     }
 

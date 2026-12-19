@@ -2220,7 +2220,23 @@
     "language": "Ngôn ngữ",
     "timezone": "Múi giờ",
     "searchPlaceholder": "Tìm kiếm khách hàng...",
+    "allTags": "Tất cả tags",
     "noCustomers": "Không tìm thấy khách hàng",
+    "pipeline": {
+      "openBoard": "Bảng pipeline",
+      "backToList": "Danh sách khách hàng",
+      "dragHint": "Kéo thẻ khách hàng hoặc dùng danh sách chọn giai đoạn để cập nhật pipeline.",
+      "staleUpdate": "Dữ liệu khách hàng đã thay đổi ở nơi khác. Đã tải lại dữ liệu mới nhất.",
+      "updateFailed": "Không thể cập nhật giai đoạn khách hàng.",
+      "stages": {
+        "new": "Mới",
+        "contacted": "Đã liên hệ",
+        "qualified": "Đủ điều kiện",
+        "negotiation": "Đàm phán",
+        "won": "Thành công",
+        "lost": "Thất bại"
+      }
+    },
     "confirmDelete": "Bạn có chắc chắn muốn xóa khách hàng này?",
     "statusOptions": {
       "active": "Hoạt động",

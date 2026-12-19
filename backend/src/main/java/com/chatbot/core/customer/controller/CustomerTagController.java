@@ -1,0 +1,77 @@
+package com.chatbot.core.customer.controller;
+
+import com.chatbot.core.customer.dto.AssignCustomerTagsRequest;
+import com.chatbot.core.customer.dto.CreateCustomerTagRequest;
+import com.chatbot.core.customer.dto.CustomerProfileResponse;
+import com.chatbot.core.customer.dto.CustomerTagResponse;
+import com.chatbot.core.customer.dto.UpdateCustomerTagRequest;
+import com.chatbot.core.customer.mapper.CustomerProfileMapper;
+import com.chatbot.core.customer.service.CustomerTagService;
+import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.shared.dto.ApiResponse;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+/**
+ * Customer tags CRUD + assign/unassign — tenant-scoped.
+ */
+@RestController
+@RequestMapping("/api/customer-tags")
+@RequiredArgsConstructor
+@Slf4j
+public class CustomerTagController {
+
+    private final CustomerTagService customerTagService;
+    private final CustomerProfileMapper customerProfileMapper;
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<CustomerTagResponse>>> list() {
+        return ResponseEntity.ok(ApiResponse.success(
+                customerTagService.listTags(TenantContext.getTenantId())));
+    }
+
+    @PostMapping
+    public ResponseEntity<ApiResponse<CustomerTagResponse>> create(@Valid @RequestBody CreateCustomerTagRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                customerTagService.createTag(request, TenantContext.getTenantId())));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<ApiResponse<CustomerTagResponse>> update(
+            @PathVariable Long id, @Valid @RequestBody UpdateCustomerTagRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(
+                customerTagService.updateTag(id, request, TenantContext.getTenantId())));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<ApiResponse<String>> delete(@PathVariable Long id) {
+        customerTagService.deleteTag(id, TenantContext.getTenantId());
+        return ResponseEntity.ok(ApiResponse.success("Deleted"));
+    }
+
+    /** Filter customers theo tag */
+    @GetMapping("/{id}/profiles")
+    public ResponseEntity<ApiResponse<List<CustomerProfileResponse>>> profilesByTag(@PathVariable Long id) {
+        Long tenantId = TenantContext.getTenantId();
+        List<CustomerProfileResponse> result = customerTagService.getProfilesByTag(id, tenantId)
+                .stream().map(customerProfileMapper::toResponse).toList();
+        return ResponseEntity.ok(ApiResponse.success(result));
+    }
+
+    @PostMapping("/assign")
+    public ResponseEntity<ApiResponse<String>> assign(@Valid @RequestBody AssignCustomerTagsRequest request) {
+        customerTagService.assignTags(request, TenantContext.getTenantId());
+        return ResponseEntity.ok(ApiResponse.success("Tags assigned"));
+    }
+
+    @PostMapping("/unassign")
+    public ResponseEntity<ApiResponse<String>> unassign(@Valid @RequestBody AssignCustomerTagsRequest request) {
+        customerTagService.unassignTags(request, TenantContext.getTenantId());
+        return ResponseEntity.ok(ApiResponse.success("Tags unassigned"));
+    }
+}

@@ -23,4 +23,7 @@ public interface CustomerProfileRepository extends JpaRepository<CustomerProfile
     boolean existsByExternalIdAndTenantId(String externalId, Long tenantId);
 
     boolean existsByIdAndTenantId(Long id, Long tenantId);
+
+    // CRM-lite: filter customers by tag
+    List<CustomerProfile> findByCustomerTagsIdAndTenantId(Long tagId, Long tenantId);
 }

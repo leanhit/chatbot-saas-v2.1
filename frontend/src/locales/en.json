@@ -2162,7 +2162,23 @@
     "language": "Language",
     "timezone": "Timezone",
     "searchPlaceholder": "Search customers...",
+    "allTags": "All tags",
     "noCustomers": "No customers found",
+    "pipeline": {
+      "openBoard": "Pipeline board",
+      "backToList": "Customer list",
+      "dragHint": "Drag a customer card or use its stage selector to update the pipeline.",
+      "staleUpdate": "This customer changed elsewhere. The latest data has been reloaded.",
+      "updateFailed": "Could not update the customer stage.",
+      "stages": {
+        "new": "New",
+        "contacted": "Contacted",
+        "qualified": "Qualified",
+        "negotiation": "Negotiation",
+        "won": "Won",
+        "lost": "Lost"
+      }
+    },
     "confirmDelete": "Are you sure you want to delete this customer?",
     "statusOptions": {
       "active": "Active",

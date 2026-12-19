@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 class CustomerProfileMapperTest {
 
-    private final CustomerProfileMapper mapper = new CustomerProfileMapper();
+    private final CustomerProfileMapper mapper = new CustomerProfileMapper(new CustomerTagMapper());
 
     @Test
     void mapsCustomerProfileFieldsAndEnumNames() {

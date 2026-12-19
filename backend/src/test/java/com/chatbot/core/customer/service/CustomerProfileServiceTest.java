@@ -2,7 +2,10 @@ package com.chatbot.core.customer.service;
 
 import com.chatbot.core.customer.dto.CreateCustomerProfileRequest;
 import com.chatbot.core.customer.dto.UpdateCustomerProfileRequest;
+import com.chatbot.core.customer.dto.UpdateCustomerStageRequest;
 import com.chatbot.core.customer.mapper.CustomerProfileMapper;
+import com.chatbot.core.customer.mapper.CustomerTagMapper;
+import com.chatbot.core.customer.model.CustomerPipelineStage;
 import com.chatbot.core.customer.model.CustomerProfile;
 import com.chatbot.core.customer.repository.CustomerProfileRepository;
 import com.chatbot.core.customer.repository.CustomerNoteRepository;
@@ -24,6 +27,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
 class CustomerProfileServiceTest {
@@ -35,7 +39,7 @@ class CustomerProfileServiceTest {
     @Mock private TenantPermissionValidator permissionValidator;
     @Mock private ConversationRepository conversationRepository;
     @Mock private MessageRepository messageRepository;
-    @Spy private CustomerProfileMapper customerProfileMapper = new CustomerProfileMapper();
+    @Spy private CustomerProfileMapper customerProfileMapper = new CustomerProfileMapper(new CustomerTagMapper());
 
     @InjectMocks
     private CustomerProfileService service;
@@ -186,6 +190,60 @@ class CustomerProfileServiceTest {
         when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(profile(1L, 2L)));
         assertThrows(IllegalArgumentException.class,
             () -> service.updateCustomerProfile(1L, UpdateCustomerProfileRequest.builder().build(), 1L));
+    }
+
+    @Test
+    void updatePipelineStagePersistsAndAuditsChange() {
+        CustomerProfile p = profile(1L, 1L);
+        p.setVersion(4L);
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.saveAndFlush(p)).thenAnswer(invocation -> {
+            p.setVersion(5L);
+            return p;
+        });
+
+        var dto = service.updatePipelineStage(
+                1L,
+                new UpdateCustomerStageRequest(CustomerPipelineStage.CONTACTED, 4L, "Initial call"),
+                1L,
+                "owner@example.com");
+
+        assertEquals("CONTACTED", dto.stage());
+        assertEquals(5L, dto.version());
+        verify(auditLogService).logActionAsync(
+                1L, "owner@example.com", "CUSTOMER_PIPELINE_STAGE_CHANGED",
+                "customerProfileId=1, from=NEW, to=CONTACTED, reason=Initial call");
+    }
+
+    @Test
+    void updatePipelineStageRejectsStaleVersionWithoutSaving() {
+        CustomerProfile p = profile(1L, 1L);
+        p.setVersion(5L);
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> service.updatePipelineStage(
+                        1L,
+                        new UpdateCustomerStageRequest(CustomerPipelineStage.WON, 4L, null),
+                        1L,
+                        "owner@example.com"));
+
+        assertEquals(409, exception.getStatusCode().value());
+        verify(customerProfileRepository, never()).saveAndFlush(any());
+        verify(auditLogService, never()).logActionAsync(anyLong(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void updatePipelineStageScopesLookupToTenant() {
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.updatePipelineStage(
+                        1L,
+                        new UpdateCustomerStageRequest(CustomerPipelineStage.WON, 0L, null),
+                        1L,
+                        "owner@example.com"));
+        verify(customerProfileRepository, never()).saveAndFlush(any());
     }
 
     // ---------- delete ----------

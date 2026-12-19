@@ -1,6 +1,7 @@
 package com.chatbot.core.customer.dto;
 
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -27,5 +28,8 @@ public record CustomerProfileResponse(
         String timezone,
         Boolean isBlocked,
         String blockedReason,
-        LocalDateTime blockedAt
+        LocalDateTime blockedAt,
+        List<CustomerTagResponse> customerTags,
+        String stage,
+        Long version
 ) {}
