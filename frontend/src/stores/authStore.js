@@ -101,7 +101,7 @@ export const useAuthStore = defineStore('auth', () => {
     try {
       // 1. Gọi API Login
       const res = await usersApi.login(credentials)
-      // API returns { data: { data: UserResponse } } so we need to access res.data.data
+      // The API client unwraps the standard ApiResponse envelope.
       const authData = res.data.data || res.data
       if (!authData.token) {
         throw new Error("No token received")

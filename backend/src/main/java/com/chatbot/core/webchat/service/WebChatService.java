@@ -43,9 +43,53 @@ public class WebChatService {
     private final PennyBotManager pennyBotManager;
     private final TakeoverService takeoverService;
     private final WebChatMapper webChatMapper;
+    private final WebChatRateLimiter rateLimiter;
 
     public Optional<WebWidgetConnection> findConnectionByPublicKey(String publicKey) {
-        return connectionRepository.findByPublicKey(publicKey);
+        return connectionRepository.findByPublicKeyAndIsDeletedFalse(publicKey);
+    }
+
+    /**
+     * Kiểm tra Origin/Referer của request có nằm trong allowedDomains của widget không.
+     * allowedDomains là chuỗi phân tách bởi dấu phẩy/chấm phẩy.
+     * Danh sách rỗng = cho phép mọi origin (backward compatible).
+     */
+    public boolean isOriginAllowed(WebWidgetConnection connection, String origin, String referer) {
+        String allowed = connection.getAllowedDomains();
+        if (allowed == null || allowed.isBlank()) {
+            return true;
+        }
+        String host = extractHost(origin != null && !origin.isBlank() ? origin : referer);
+        if (host == null) {
+            // Không có Origin/Referer (server-to-server, curl...) — cho phép,
+            // rate limit + publicKey vẫn là lớp bảo vệ chính
+            return true;
+        }
+        host = host.toLowerCase();
+        for (String domain : allowed.split("[,;\\s]+")) {
+            String d = domain.trim().toLowerCase();
+            if (d.isEmpty()) continue;
+            // Hỗ trợ entry dạng *.example.com — tương đương example.com + subdomain
+            if (d.startsWith("*.")) {
+                d = d.substring(2);
+            }
+            // Cho phép exact match hoặc subdomain (api.example.com khớp example.com)
+            if (host.equals(d) || host.endsWith("." + d)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String extractHost(String url) {
+        if (url == null || url.isBlank()) return null;
+        try {
+            String u = url.trim();
+            if (!u.contains("://")) u = "https://" + u;
+            return java.net.URI.create(u).getHost();
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /**
@@ -55,6 +99,8 @@ public class WebChatService {
     public void handleVisitorMessage(WebWidgetConnection connection, WebChatMessageRequest request) {
         TenantContext.setTenantId(connection.getTenantId());
         try {
+            rateLimiter.checkAndIncrement(connection.getId(), request.visitorId());
+
             Conversation conversation = conversationService.findOrCreate(
                     connection.getId(), request.visitorId(), Channel.WEB);
 

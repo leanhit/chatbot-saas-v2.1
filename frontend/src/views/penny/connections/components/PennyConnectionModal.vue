@@ -87,40 +87,6 @@
                 </select>
               </div>
               
-              <div class="form-group">
-                <label for="priority" class="form-label">
-                  {{ $t('Priority') }}
-                </label>
-                <select
-                  id="priority"
-                  v-model.number="formData.priority"
-                  class="form-select"
-                >
-                  <option
-                    v-for="level in priorityLevels"
-                    :key="level.value"
-                    :value="level.value"
-                  >
-                    {{ level.label }}
-                  </option>
-                </select>
-                <p class="form-help">
-                  {{ getPriorityDescription(formData.priority) }}
-                </p>
-              </div>
-            </div>
-            
-            <div class="form-group full-width">
-              <label for="description" class="form-label">
-                {{ $t('penny.rules.description') }}
-              </label>
-              <textarea
-                id="description"
-                v-model="formData.description"
-                rows="2"
-                class="form-textarea"
-                :placeholder="$t('penny.rules.describeRule')"
-              ></textarea>
             </div>
           </div>
 
@@ -169,30 +135,9 @@
               </div>
               <div class="form-grid">
                 <div class="form-group">
-                  <label for="appSecret" class="form-label">
-                    {{ $t('penny.connections.appSecret') }} <span class="required">*</span>
-                  </label>
-                  <div class="input-with-copy">
-                    <input
-                      id="appSecret"
-                      v-model="formData.appSecret"
-                      type="password"
-                      class="form-input"
-                      :placeholder="$t('Enter Facebook App Secret')"
-                      required
-                    />
-                    <button
-                      type="button"
-                      @click="copyToClipboard(formData.appSecret, 'appSecret')"
-                      class="copy-button"
-                    >
-                      <Icon icon="mdi:content-copy" class="h-4 w-4" />
-                    </button>
-                  </div>
-                </div>
-                <div class="form-group">
                   <label for="pageAccessToken" class="form-label">
-                    {{ $t('Page Access Token') }} <span class="required">*</span>
+                    {{ $t('penny.connections.pageAccessToken') }}
+                    <span v-if="!isEditMode" class="required">*</span>
                   </label>
                   <div class="input-with-copy">
                     <input
@@ -200,8 +145,10 @@
                       v-model="formData.pageAccessToken"
                       type="password"
                       class="form-input"
-                      :placeholder="$t('Enter Page Access Token')"
-                      required
+                      :placeholder="isEditMode
+                        ? $t('penny.connections.leaveBlankToKeepToken')
+                        : $t('penny.connections.enterPageAccessToken')"
+                      :required="!isEditMode"
                     />
                     <button
                       type="button"
@@ -437,6 +384,7 @@
           {{ $t('Cancel') }}
         </button>
         <button
+          v-if="isEditMode"
           type="button"
           @click="testConnection"
           :disabled="!canTestConnection"
@@ -500,17 +448,12 @@ export default {
     const formData = ref({
       botId: props.bot?.id || '',
       connectionName: '',
-      description: '',
       connectionType: '',
-      priority: 50,
       isEnabled: true,
       // Facebook fields
       pageId: '',
       fanpageUrl: '',
-      appSecret: '',
       pageAccessToken: '',
-      verifyToken: '',
-      urlCallback: (typeof window !== 'undefined' && window.location?.origin) ? `${window.location.origin}/webhooks/facebook/pennybot` : 'https://chat.truyenthongviet.vn/webhooks/facebook/pennybot',
       // Webhook fields
       webhookUrl: '',
       webhookMethod: 'POST',
@@ -532,26 +475,16 @@ export default {
       { value: ConnectionType.FACEBOOK, label: 'Facebook Messenger' }
     ]
 
-    const priorityLevels = [
-      { value: 90, label: 'Critical (90)', description: 'Highest priority, checked first' },
-      { value: 70, label: 'High (70)', description: 'High priority connections' },
-      { value: 50, label: 'Medium (50)', description: 'Normal priority connections' },
-      { value: 30, label: 'Low (30)', description: 'Low priority connections' },
-      { value: 10, label: 'Very Low (10)', description: 'Lowest priority, checked last' }
-    ]
-
     const isEditMode = computed(() => !!props.connection)
 
     const canTestConnection = computed(() => {
-      return formData.value.connectionName && 
-             formData.value.connectionType &&
-             isConnectionConfigValid()
+      return isEditMode.value && !!formData.value.pageId
     })
 
     const isConnectionConfigValid = () => {
       switch (formData.value.connectionType) {
         case ConnectionType.FACEBOOK:
-          return formData.value.pageId && formData.value.appSecret && formData.value.pageAccessToken
+          return formData.value.pageId && (isEditMode.value || formData.value.pageAccessToken)
         case ConnectionType.WEBHOOK:
           return formData.value.webhookUrl
         case ConnectionType.API:
@@ -573,11 +506,6 @@ export default {
       return names[botType] || botType
     }
 
-    const getPriorityDescription = (priority) => {
-      const level = priorityLevels.find(l => l.value === priority)
-      return level ? level.description : ''
-    }
-
     const loadAvailableBots = async () => {
       try {
         await pennyBotStore.fetchPennyBots()
@@ -591,9 +519,7 @@ export default {
       // Reset connection-specific fields when type changes
       formData.value.pageId = ''
       formData.value.fanpageUrl = ''
-      formData.value.appSecret = ''
       formData.value.pageAccessToken = ''
-      formData.value.verifyToken = ''
       formData.value.webhookUrl = ''
       formData.value.webhookMethod = 'POST'
       formData.value.webhookTimeout = 30
@@ -641,38 +567,18 @@ export default {
       try {
         // Create connection request object matching backend DTO
         const connectionRequest = {
-          connectionName: formData.value.connectionName,
           connectionType: formData.value.connectionType,
           botId: formData.value.botId,
-          description: formData.value.description,
-          priority: formData.value.priority,
+          botName: formData.value.connectionName,
           pageId: formData.value.pageId,
           fanpageUrl: formData.value.fanpageUrl,
-          pageAccessToken: formData.value.pageAccessToken,
-          appSecret: formData.value.appSecret,
-          verifyToken: formData.value.verifyToken,
-          urlCallback: formData.value.urlCallback || ((typeof window !== 'undefined' && window.location?.origin) ? `${window.location.origin}/webhooks/facebook/pennybot` : 'https://chat.truyenthongviet.vn/webhooks/facebook/pennybot'),
-          isEnabled: true,
-          chatbotProvider: 'PENNYBOT', // Use PENNYBOT instead of BOTPRESS
-          config: {
-            webhookUrl: formData.value.webhookUrl,
-            webhookMethod: formData.value.webhookMethod,
-            webhookTimeout: formData.value.webhookTimeout,
-            webhookHeaders: formData.value.webhookHeaders,
-            apiUrl: formData.value.apiUrl,
-            apiKey: formData.value.apiKey,
-            apiVersion: formData.value.apiVersion,
-            dbHost: formData.value.dbHost,
-            dbPort: formData.value.dbPort,
-            dbName: formData.value.dbName,
-            dbUsername: formData.value.dbUsername,
-            dbPassword: formData.value.dbPassword
-          }
+          pageAccessToken: formData.value.pageAccessToken || undefined,
+          isEnabled: formData.value.isEnabled
         }
 
         if (props.connection) {
           // Update existing connection
-          await pennyConnectionApi.updateConnection(props.connection.id, connectionRequest)
+          await pennyConnectionApi.updateConnection(formData.value.botId, props.connection.id, connectionRequest)
           toast.success('Connection updated successfully')
         } else {
           // Create new connection
@@ -692,110 +598,22 @@ export default {
       if (!canTestConnection.value) return
       
       try {
-        // For Facebook connections, use the old testing method from frontend-old
-        if (formData.value.connectionType === ConnectionType.FACEBOOK) {
-          const testData = {
-            pageId: formData.value.pageId,
-            pageAccessToken: formData.value.pageAccessToken
-          }
-
-          let response
-          if (isEditMode.value && props.connection) {
-            // Test existing connection
-            response = await pennyConnectionApi.testConnection(props.bot.id, props.connection.id, testData)
-          } else {
-            // For new connections, create a temporary connection for testing
-            const tempConnectionData = {
-              connectionName: `TEST_${Date.now()}`,
-              connectionType: ConnectionType.FACEBOOK,
-              pageId: formData.value.pageId,
-              pageAccessToken: formData.value.pageAccessToken,
-              appSecret: formData.value.appSecret,
-              verifyToken: formData.value.verifyToken,
-              urlCallback: formData.value.urlCallback,
-              isEnabled: true
-            }
-            
-            const createdConnection = await pennyConnectionApi.createConnection(props.bot.id, tempConnectionData)
-            response = await pennyConnectionApi.testConnection(props.bot.id, createdConnection.data.connectionId, testData)
-            await pennyConnectionApi.deleteConnection(props.bot.id, createdConnection.data.connectionId)
-          }
-
-          if (response.data.success) {
-            toast.success(`Facebook connection test successful! ${response.data.message || ''}`, 'Test Succeeded')
-          } else {
-            toast.error(response.data.error || 'Facebook connection test failed', 'Test Failed')
-          }
+        const response = await pennyConnectionApi.testConnection(
+          formData.value.botId,
+          props.connection.id,
+          formData.value.pageId
+        )
+        const result = response.data
+        if (result.status === 'VALID') {
+          toast.success(result.message || 'Facebook token is valid', 'Test Succeeded')
+        } else if (result.status === 'EXPIRING_SOON' || result.status === 'UNKNOWN') {
+          toast.warning(result.message || 'Facebook token status needs attention', 'Token Status')
         } else {
-          // For other connection types, use generic testing
-          const testData = {
-            connectionType: formData.value.connectionType,
-            config: getConnectionConfig()
-          }
-
-          let response
-          if (isEditMode.value && props.connection) {
-            // Test existing connection
-            response = await pennyConnectionApi.testConnection(props.bot?.id, props.connection.id, testData)
-          } else {
-            // For new connections, create a temporary connection for testing
-            const tempConnectionData = {
-              connectionName: `TEST_${Date.now()}`,
-              connectionType: formData.value.connectionType,
-              ...getConnectionConfig()
-            }
-            
-            const createdConnection = await pennyConnectionApi.createConnection(props.bot?.id, tempConnectionData)
-            response = await pennyConnectionApi.testConnection(props.bot?.id, createdConnection.data.connectionId, testData)
-            await pennyConnectionApi.deleteConnection(props.bot?.id, createdConnection.data.connectionId)
-          }
-
-          if (response.data.success) {
-            toast.success(`Connection test successful! ${response.data.message || ''}`, 'Test Succeeded')
-          } else {
-            toast.error(response.data.error || 'Connection test failed', 'Test Failed')
-          }
+          toast.error(result.message || 'Facebook token is not valid', 'Test Failed')
         }
       } catch (error) {
         console.error('Failed to test connection:', error)
         toast.error(error, 'Failed to test connection')
-      }
-    }
-
-    const getConnectionConfig = () => {
-      const config = {}
-      switch (formData.value.connectionType) {
-        case ConnectionType.FACEBOOK:
-          return {
-            pageId: formData.value.pageId,
-            appSecret: formData.value.appSecret,
-            pageAccessToken: formData.value.pageAccessToken,
-            verifyToken: formData.value.verifyToken,
-            urlCallback: formData.value.urlCallback
-          }
-        case 'WEBHOOK':
-          return {
-            url: formData.value.webhookUrl,
-            method: formData.value.webhookMethod,
-            timeout: formData.value.webhookTimeout,
-            headers: formData.value.webhookHeaders ? JSON.parse(formData.value.webhookHeaders) : {}
-          }
-        case 'API':
-          return {
-            url: formData.value.apiUrl,
-            key: formData.value.apiKey,
-            version: formData.value.apiVersion
-          }
-        case 'DATABASE':
-          return {
-            host: formData.value.dbHost,
-            port: formData.value.dbPort,
-            database: formData.value.dbName,
-            username: formData.value.dbUsername,
-            password: formData.value.dbPassword
-          }
-        default:
-          return {}
       }
     }
 
@@ -811,8 +629,15 @@ export default {
         await loadAvailableBots()
         
         if (props.connection) {
-          // Populate form with existing connection data
-          Object.assign(formData.value, props.connection)
+          Object.assign(formData.value, {
+            botId: props.connection.botId || props.bot?.id || '',
+            connectionName: props.connection.connectionName || props.connection.name || props.connection.botName || '',
+            connectionType: props.connection.connectionType || ConnectionType.FACEBOOK,
+            pageId: props.connection.pageId || '',
+            fanpageUrl: props.connection.fanpageUrl || '',
+            pageAccessToken: '',
+            isEnabled: props.connection.isEnabled ?? true
+          })
         } else if (props.bot) {
           // Set bot ID if bot is provided
           formData.value.botId = props.bot?.id || ''
@@ -830,13 +655,11 @@ export default {
       isEditMode,
       canTestConnection,
       connectionTypes,
-      priorityLevels,
       onConnectionTypeChange,
       copyToClipboard,
       handleSubmit,
       testConnection,
       getBotTypeDisplayName,
-      getPriorityDescription,
       closeOnBackdrop,
       ConnectionType
     }

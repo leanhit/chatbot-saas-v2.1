@@ -5,6 +5,7 @@ import com.chatbot.core.webchat.dto.WebChatMessageResponse;
 import com.chatbot.core.webchat.model.WebWidgetConnection;
 import com.chatbot.core.webchat.service.WebChatService;
 import com.chatbot.shared.dto.ApiResponse;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,9 +28,11 @@ public class WebChatController {
 
     /** Widget gọi khi load để lấy cấu hình + tin nhắn chào */
     @GetMapping("/{publicKey}/config")
-    public ResponseEntity<ApiResponse<WebChatConfigResponse>> getConfig(@PathVariable String publicKey) {
+    public ResponseEntity<ApiResponse<WebChatConfigResponse>> getConfig(
+            @PathVariable String publicKey, HttpServletRequest httpRequest) {
         return webChatService.findConnectionByPublicKey(publicKey)
                 .filter(c -> Boolean.TRUE.equals(c.getIsActive()) && Boolean.TRUE.equals(c.getIsEnabled()))
+                .filter(c -> isOriginAllowed(c, httpRequest))
                 .map(c -> ResponseEntity.ok(ApiResponse.success(new WebChatConfigResponse(
                         c.getName(), c.getWelcomeMessage()))))
                 .orElseGet(() -> ResponseEntity.notFound().build());
@@ -39,10 +42,9 @@ public class WebChatController {
     @PostMapping("/{publicKey}/messages")
     public ResponseEntity<ApiResponse<String>> sendMessage(
             @PathVariable String publicKey,
-            @Valid @RequestBody WebChatMessageRequest request) {
-        WebWidgetConnection connection = webChatService.findConnectionByPublicKey(publicKey)
-                .filter(c -> Boolean.TRUE.equals(c.getIsActive()) && Boolean.TRUE.equals(c.getIsEnabled()))
-                .orElse(null);
+            @Valid @RequestBody WebChatMessageRequest request,
+            HttpServletRequest httpRequest) {
+        WebWidgetConnection connection = findAllowedConnection(publicKey, httpRequest);
         if (connection == null) {
             return ResponseEntity.notFound().build();
         }
@@ -55,15 +57,35 @@ public class WebChatController {
     public ResponseEntity<ApiResponse<List<WebChatMessageResponse>>> getMessages(
             @PathVariable String publicKey,
             @RequestParam String visitorId,
-            @RequestParam(required = false) Long sinceId) {
-        WebWidgetConnection connection = webChatService.findConnectionByPublicKey(publicKey)
-                .filter(c -> Boolean.TRUE.equals(c.getIsActive()) && Boolean.TRUE.equals(c.getIsEnabled()))
-                .orElse(null);
+            @RequestParam(required = false) Long sinceId,
+            HttpServletRequest httpRequest) {
+        WebWidgetConnection connection = findAllowedConnection(publicKey, httpRequest);
         if (connection == null) {
             return ResponseEntity.notFound().build();
         }
         return ResponseEntity.ok(ApiResponse.success(
                 webChatService.getMessages(connection, visitorId, sinceId)));
+    }
+
+    private WebWidgetConnection findAllowedConnection(String publicKey, HttpServletRequest httpRequest) {
+        return webChatService.findConnectionByPublicKey(publicKey)
+                .filter(c -> Boolean.TRUE.equals(c.getIsActive()) && Boolean.TRUE.equals(c.getIsEnabled()))
+                .filter(c -> isOriginAllowed(c, httpRequest))
+                .orElse(null);
+    }
+
+    private boolean isOriginAllowed(WebWidgetConnection connection, HttpServletRequest httpRequest) {
+        boolean allowed = webChatService.isOriginAllowed(
+                connection,
+                httpRequest.getHeader("Origin"),
+                httpRequest.getHeader("Referer"));
+        if (!allowed) {
+            log.warn("🚫 [WebChat] Origin rejected for widget {}: Origin={}, Referer={}",
+                    connection.getPublicKey(),
+                    httpRequest.getHeader("Origin"),
+                    httpRequest.getHeader("Referer"));
+        }
+        return allowed;
     }
 
     public record WebChatConfigResponse(String name, String welcomeMessage) {}

@@ -1,88 +1,842 @@
 # Kế hoạch nâng cấp chatbot-saas-v2.1
 
-**Ngày tạo:** 17/12/2026
-**Mục tiêu:** Định vị lại sản phẩm thành **Unified Inbox + Chatbot cho doanh nghiệp nhỏ Việt Nam**, theo hướng ưu tiên cao trong `xu-huong.md` (quản lý tin nhắn khách hàng, mô hình freemium B2B).
+**Ngày cập nhật:** 19/12/2026
+**Phiên bản:** 2.0
+**Mục tiêu sản phẩm:** Unified Inbox + CRM-lite + AI cho doanh nghiệp nhỏ Việt Nam.
+**Nguồn chuẩn code:** `KE_HOACH_THONG_NHAT_MODEL_DTO.md`
+
+Tài liệu này là kế hoạch triển khai chi tiết. Mọi thay đổi mới phải tuân theo cấu trúc và convention đã hoàn tất trong bước chuẩn hóa Model–DTO; không thêm entity trực tiếp vào API, không dùng `Map` thay request/response có contract cố định và không bỏ tenant/permission guard.
 
 ---
 
-## 1. Hiện trạng
+## 1. Trạng thái nền tảng cần kế thừa
 
-Dự án đã có sẵn ~70% nền móng:
+Các khả năng hiện có có thể tái sử dụng:
 
-- Multi-tenant SaaS hoàn chỉnh (8 hub DB, gRPC, tenant isolation).
-- Facebook webhook → Penny Bot (chính) / Botpress (fallback).
-- Takeover: agent nhận hội thoại từ bot qua WebSocket real-time.
-- Billing/Wallet/Package/License: sẵn sàng cho mô hình FREE/PRO/BUSINESS.
-- Redis, RabbitMQ (DLQ), MinIO, monitoring.
+- Web chat widget, polling tin nhắn, public key và allowed domains đã có.
+- Facebook webhook, webhook payload, Facebook connection và token health đã có.
+- Conversation, message, takeover, agent, presence và WebSocket đã có.
+- Customer profile, feedback, timeline, customer note đã có.
+- Penny Bot, response template, custom logic và knowledge base đã có.
+- Tenant context, tenant role, package limit và audit có sẵn.
+- `ApiResponse<T>`, validation Jakarta, mapper, record DTO và `X-Tenant-Key` đang là convention hiện hành.
 
-**Điểm yếu:** chỉ hỗ trợ Facebook; thiếu CRM-lite; chưa có kênh chat website/Zalo.
-
----
-
-## 2. Lộ trình nâng cấp (3 phase)
-
-### Phase 1 — Unified Inbox mở rộng kênh (ưu tiên cao nhất)
-
-Mục tiêu: gom tin nhắn từ nhiều kênh vào một inbox chung cho agent.
-
-| # | Tính năng | Mô tả | Độ khó | Ghi chú kỹ thuật |
-|---|-----------|-------|--------|------------------|
-| 1.1 | Web chat widget | Script JS nhúng vào website khách hàng, tin nhắn đi vào cùng inbox | Trung bình | Kênh mới: thêm `ChannelType.WEB`, endpoint public nhận tin nhắn, widget JS + WebSocket |
-| 1.2 | Zalo OA | Nhận/gửi tin nhắn Zalo OA qua Official Account API | Cao | Zalo API yêu cầu xác thực doanh nghiệp; webhook + access token refresh |
-| 1.3 | Instagram DM | Mở rộng Meta webhook hiện có sang Instagram Business | Trung bình | Cùng Meta app, thêm page subscription Instagram |
-| 1.4 | Kênh abstraction layer | Refactor `FacebookWebhookService` → `ChannelAdapter` interface | Trung bình | Điều kiện tiên quyết cho 1.1–1.3; tránh copy-paste per channel |
-| 1.5 | Unified conversation view | UI inbox gom mọi kênh, filter theo kênh/nhân viên/trạng thái | Trung bình | Frontend Vue: tab kênh, badge nguồn tin nhắn |
-
-**Deliverable Phase 1:** Agent xử lý được tin nhắn Facebook + web chat trong cùng một màn hình.
-
-### Phase 2 — CRM-lite (tận dụng dữ liệu hội thoại sẵn có)
-
-| # | Tính năng | Mô tả | Độ khó |
-|---|-----------|-------|--------|
-| 2.1 | Customer profile mở rộng | Tag, ghi chú, nguồn khách, lịch sử mua hàng thủ công | Thấp |
-| 2.2 | Pipeline trạng thái khách | Lead → Đang tư vấn → Chốt → Chăm sóc; kéo-thả trên board | Trung bình |
-| 2.3 | Nhắc follow-up | Tạo task nhắc gọi/chat lại, hiển thị trong inbox | Thấp |
-| 2.4 | Quick reply / mẫu tin nhắn | Thư viện câu trả lời mẫu theo ngành hàng, gán phím tắt | Thấp |
-| 2.5 | Báo cáo cơ bản | Số hội thoại, thời gian phản hồi, agent hiệu suất | Trung bình |
-| 2.6 | Import/export Excel khách hàng | Đồng bộ với workflow hiện tại của SMB Việt Nam | Thấp |
-
-**Deliverable Phase 2:** Sản phẩm đủ sức cạnh tranh với CRM mini trong bảng xếp hạng xu hướng.
-
-### Phase 3 — AI & monetization
-
-| # | Tính năng | Mô tả | Độ khó |
-|---|-----------|-------|--------|
-| 3.1 | Penny Bot nâng cấp | Fine-tune theo dữ liệu hội thoại từng tenant, RAG trên tài liệu sản phẩm | Cao |
-| 3.2 | AI gợi ý trả lời | Agent bấm 1 nút → AI soạn câu trả lời theo context hội thoại | Trung bình |
-| 3.3 | Chatbot builder không cần code | Flow builder trực quan thay vì cấu hình phức tạp | Cao |
-| 3.4 | Gói cước theo usage | Tính phí theo số hội thoại/tin nhắn AI thay vì chỉ theo seat | Trung bình |
-| 3.5 | Tích hợp sàn TMĐT | Shopee/Lazada chat (nếu API cho phép) | Cao |
+Trước mỗi epic, dev phải đối chiếu implementation thực tế với kế hoạch này. Không tạo song song một kiến trúc mới nếu đã có abstraction tương ứng.
 
 ---
 
-## 3. Việc cần làm ngay (Sprint 1 — 2 tuần)
+## 2. Quy tắc bắt buộc cho mọi tính năng mới
 
-1. **Refactor ChannelAdapter** — tách logic kênh khỏi `FacebookWebhookService`, chuẩn bị cho web widget.
-2. **Web chat widget MVP** — endpoint nhận tin nhắn public + widget JS nhúng + hiển thị trong inbox hiện có.
-3. **Customer profile + tag + ghi chú** — bảng `customer_tag`, `customer_note` trong message hub.
-4. **Quick reply templates** — CRUD mẫu tin nhắn, phân quyền theo tenant.
+### 2.1 Ranh giới backend
 
-## 4. Quyết định cần chốt trước khi code
+- Entity chỉ nằm trong `model/` hoặc package persistence.
+- Request input khai báo `*Request`, ưu tiên Java record và `@Valid`.
+- Response public khai báo `*Response`, không trả entity hoặc `Map<String, Object>`.
+- Mapper không đặt trong controller. Request → entity và entity → response đi qua mapper/service boundary rõ ràng.
+- Payload integration provider đặt trong `payload/` hoặc `dto` contract riêng.
+- Dynamic JSON chỉ dùng `Map<String, Object>` khi schema thực sự mở và không thể kiểm soát.
+- Không log secret, full payload nhạy cảm, stack trace chứa credential hoặc exception message từ provider.
+- Public response không expose password, hash, app secret, access token hoặc raw webhook verification token.
+- Không ghi `Map` operation vào controller chỉ để tránh tạo DTO nếu dữ liệu là contract có cấu trúc.
 
-- [ ] Thứ tự kênh: web widget trước (dễ, kiểm soát được) hay Zalo OA trước (thị trường VN lớn)?
-- [ ] Zalo OA: doanh nghiệp đã có Zalo OA xác thực chưa? (yêu cầu bắt buộc của Zalo API)
-- [ ] Mô hình giá: giữ package theo seat hay chuyển sang usage-based?
-- [ ] Có giữ Botpress fallback không hay tập trung Penny Bot?
+### 2.2 Tenant và authorization
 
-## 5. Rủi ro
+- Mọi mutation/query tenant-scoped đọc `TenantContext.getTenantId()`.
+- Entity tenant-scoped kế thừa `BaseTenantEntity` hoặc có tenantId rõ ràng.
+- Repository query bắt buộc có tenant filter hoặc verify tenant bằng service.
+- `OWNER`/`EDITOR` được phép thay đổi dữ liệu vận hành.
+- `VIEWER` chỉ được đọc.
+- `OWNER` là quyền bắt buộc cho owner transfer, xóa tenant/resource, thanh toán và cấu hình nhạy cảm.
+- Guard nằm trước side effect, không chỉ ẩn nút trên frontend.
 
-- **Zalo API**: chính sách thay đổi thường xuyên, cần theo dõi.
-- **Meta API**: review app cho Instagram/TikTok cần thời gian.
-- **Chi phí AI**: Penny Bot per-message cost — cần tính vào gói cước.
-- **Nợ kỹ thuật**: 30 file docs vừa dọn cho thấy nhiều plan dở dang — nên chốt Phase 4 trước khi thêm tính năng mới.
+### 2.3 Contract và compatibility
 
-## 6. KPI đề xuất
+- Mỗi JSON field, enum, timestamp, nullable và HTTP status phải được test.
+- Tránh đổi tên field hiện hành không cần thiết.
+- Thêm field mới bằng backward-compatible default.
+- Partial update dùng `Update*Request` và presence semantically; không bind entity trực tiếp.
+- Với cấu trúc nested động, dùng typed nested DTO khi các field đã biết; giữ `Map` riêng cho metadata/config mở.
+- Frontend sử dụng Axios client đã unwrap `ApiResponse.data`, nhưng có fallback test để tương thích response cũ nếu cần rollout.
 
-- Phase 1: 1 tenant pilot chạy web widget + Facebook trong 1 inbox.
-- Phase 2: 3 tenant trả phí gói PRO dùng CRM-lite.
-- Phase 3: tỷ lệ tin nhắn do AI xử lý > 60% trên tenant pilot.
+---
+
+## 3. Cấu trúc package mẫu
+
+```text
+backend/src/main/java/com/chatbot/core/<feature>/
+├── controller/
+├── dto/
+│   ├── Create<Feature>Request.java
+│   ├── Update<Feature>Request.java
+│   ├── <Feature>Response.java
+│   └── <Feature>FilterRequest.java
+├── mapper/
+│   └── <Feature>Mapper.java
+├── model/
+│   └── <Feature>.java
+├── repository/
+├── service/
+└── exception/
+```
+
+Package mới phải dùng tên domain thực, không đặt DTO chung trong `shared` trừ khi nhiều domain thực sự dùng DTO đó.
+
+---
+
+## 4. Mẫu code chuẩn
+
+### 4.1 Request DTO
+
+```java
+package com.chatbot.core.customer.dto;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record CreateCustomerTagRequest(
+        @NotBlank(message = "name is required")
+        @Size(max = 100)
+        String name,
+
+        @Size(max = 20)
+        String color,
+
+        Boolean isActive
+) {
+    public CreateCustomerTagRequest {
+        if (isActive == null) {
+            isActive = true;
+        }
+    }
+}
+```
+
+### 4.2 Partial update DTO
+
+```java
+package com.chatbot.core.customer.dto;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import jakarta.validation.constraints.Size;
+
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record UpdateCustomerTagRequest(
+        @Size(max = 100) String name,
+        @Size(max = 20) String color,
+        Boolean isActive
+) {}
+```
+
+Khi update cần phân biệt field thiếu và field `null`, dùng Jackson presence hoặc optional semantics ở service. Không dùng một `Update*Request` rồi gán thẳng mọi field.
+
+### 4.3 Response DTO
+
+```java
+package com.chatbot.core.customer.dto;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import com.chatbot.shared.utils.DateUtils;
+
+import java.time.LocalDateTime;
+
+public record CustomerTagResponse(
+        Long id,
+        String name,
+        String color,
+        boolean isActive,
+        @JsonFormat(pattern = DateUtils.API_DATETIME_FORMAT,
+                    timezone = DateUtils.API_TIMEZONE)
+        LocalDateTime createdAt
+) {}
+```
+
+### 4.4 Mapper
+
+```java
+package com.chatbot.core.customer.mapper;
+
+import com.chatbot.core.customer.dto.CustomerTagResponse;
+import com.chatbot.core.customer.model.CustomerTag;
+import org.springframework.stereotype.Component;
+
+@Component
+public class CustomerTagMapper {
+
+    public CustomerTagResponse toResponse(CustomerTag tag) {
+        if (tag == null) {
+            return null;
+        }
+
+        return new CustomerTagResponse(
+                tag.getId(),
+                tag.getName(),
+                tag.getColor(),
+                Boolean.TRUE.equals(tag.getIsActive()),
+                tag.getCreatedAt()
+        );
+    }
+}
+```
+
+### 4.5 Controller
+
+```java
+@RestController
+@RequestMapping("/api/customer/tags")
+@RequiredArgsConstructor
+public class CustomerTagController {
+
+    private final CustomerTagService customerTagService;
+    private final CustomerTagMapper customerTagMapper;
+    private final TenantPermissionValidator permissionValidator;
+
+    @PostMapping
+    public ResponseEntity<ApiResponse<CustomerTagResponse>> create(
+            @Valid @RequestBody CreateCustomerTagRequest request) {
+        requireOwnerOrEditor();
+
+        Long tenantId = TenantContext.getTenantId();
+        CustomerTag created = customerTagService.create(request, tenantId);
+        return ResponseEntity.ok(
+                ApiResponse.success(customerTagMapper.toResponse(created)));
+    }
+
+    @GetMapping
+    public ResponseEntity<ApiResponse<List<CustomerTagResponse>>> list() {
+        Long tenantId = TenantContext.getTenantId();
+        List<CustomerTagResponse> result =
+                customerTagService.list(tenantId).stream()
+                        .map(customerTagMapper::toResponse)
+                        .toList();
+        return ResponseEntity.ok(ApiResponse.success(result));
+    }
+
+    private void requireOwnerOrEditor() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null
+                || !permissionValidator.isOwnerOrEditor(tenantId, email)) {
+            throw new InsufficientPermissionException(
+                    ErrorCode.INSUFFICIENT_PERMISSION,
+                    "Only tenant owner or editor can manage customer tags");
+        }
+    }
+}
+```
+
+Controller chỉ điều phối: validate, tenant context, permission, mapper và service. Không chứa chuyển đổi entity phức tạp hoặc truy vấn repository trực tiếp.
+
+### 4.6 Model tenant-scoped
+
+```java
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@Entity
+@Table(
+    name = "customer_tags",
+    indexes = {
+        @Index(name = "idx_customer_tags_tenant", columnList = "tenant_id"),
+        @Index(name = "idx_customer_tags_name", columnList = "tenant_id,name")
+    },
+    uniqueConstraints = {
+        @UniqueConstraint(name = "uk_customer_tags_tenant_name",
+                          columnNames = {"tenant_id", "name"})
+    }
+)
+public class CustomerTag extends BaseTenantEntity {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 100)
+    private String name;
+
+    @Column(length = 20)
+    private String color;
+
+    @Column(name = "is_active", nullable = false)
+    private Boolean isActive = true;
+
+    @Override
+    public Long getId() {
+        return id;
+    }
+}
+```
+
+### 4.7 Repository
+
+```java
+public interface CustomerTagRepository extends JpaRepository<CustomerTag, Long> {
+
+    List<CustomerTag> findByTenantIdAndIsDeletedFalseOrderByNameAsc(Long tenantId);
+
+    Optional<CustomerTag> findByIdAndTenantIdAndIsDeletedFalse(
+            Long id, Long tenantId);
+
+    boolean existsByTenantIdAndNameIgnoreCaseAndIsDeletedFalse(
+            Long tenantId, String name);
+}
+```
+
+### 4.8 Frontend API
+
+```javascript
+import axiosInstance from '@/plugins/axios'
+import { createUnwrappingApiClient } from './responseUtils'
+
+const axios = createUnwrappingApiClient(axiosInstance)
+
+export const customerTagApi = {
+  list() {
+    return axios.get('/customer/tags')
+  },
+
+  create(data) {
+    return axios.post('/customer/tags', data)
+  },
+
+  update(id, data) {
+    return axios.put(`/customer/tags/${id}`, data)
+  },
+
+  delete(id) {
+    return axios.delete(`/customer/tags/${id}`)
+  }
+}
+```
+
+Frontend chỉ sử dụng DTO shape hiện hành. Không tự đoán `response.data.data` ngoài wrapper chung.
+
+---
+
+## 5. Phase 1 — Unified Inbox và kênh truy cập
+
+### 5.1 Mục tiêu
+
+- Web chat và Facebook xuất hiện trong cùng một conversation.
+- Agent lọc theo kênh, trạng thái, người phụ trách.
+- Thêm Instagram/Zalo bằng adapter thay vì copy logic Facebook.
+- Không làm vỡ public webchat, Facebook webhook và takeover hiện có.
+
+### 5.2 Epic 1.1: Channel abstraction
+
+#### Mô hình thống nhất
+
+```text
+ChannelAdapter
+├── normalizeInbound(payload)
+├── normalizeOutbound(request)
+├── verifyWebhook(request)
+├── sendMessage(request)
+└── fetchConversationIdentity(request)
+```
+
+Adapter mẫu:
+
+```java
+public interface ChannelAdapter {
+    ChannelType getChannelType();
+
+    InboundChannelMessage normalizeInbound(Object payload);
+
+    OutboundChannelMessage normalizeOutbound(SendChannelMessageRequest request);
+
+    void sendMessage(OutboundChannelMessage message);
+}
+```
+
+Không thay trực tiếp `FacebookWebhookService` thành một controller map lớn. Tách provider payload và normalize về một canonical DTO nội bộ.
+
+#### Task
+
+- [ ] Thêm enum `ChannelType`: `FACEBOOK`, `WEB`, `INSTAGRAM`, `ZALO`.
+- [ ] Thêm `InboundChannelMessage`, `OutboundChannelMessage`, `SendChannelMessageRequest`.
+- [ ] Adapter cho Facebook.
+- [ ] Adapter cho Web chat.
+- [ ] Tách route webhook/provider khỏi business conversation logic.
+- [ ] Mapper canonical message/conversation.
+- [ ] Contract test mỗi adapter.
+- [ ] Route gửi tin nhắn qua `ChannelMessengerRouter`.
+
+#### Definition of done
+
+- Facebook gửi tin nhắn không cần nhánh logic đặc thù ngoài adapter.
+- Web chat visitor và Facebook customer đều được lưu vào `Conversation` thống nhất.
+- Không đổi JSON webhook của Facebook.
+- Tenant và connection ownership được validate trước mỗi outbound message.
+
+### 5.3 Epic 1.2: Web chat production readiness
+
+Các khả năng đã có nhưng chưa đủ cho production:
+
+- Widget JS nhúng/popup.
+- CORS origin allowlist theo `allowedDomains`.
+- HMAC hoặc signed public session nếu cần chống spam/forgery.
+- Idempotency theo `clientMessageId`.
+- Rate limit visitor.
+- Polling fallback vẫn bảo toàn thứ tự và no-gap.
+- Badge unread, takeover và bot handoff.
+- Session expiry và reconnect.
+- Xóa/anonymize visitor PII theo retention policy.
+
+#### Request mẫu
+
+```java
+public record CreateWebWidgetRequest(
+        @NotBlank @Size(max = 150) String name,
+        @Size(max = 2000) String welcomeMessage,
+        @Size(max = 50) String botId,
+        @Size(max = 1000) List<@NotBlank String> allowedDomains,
+        Boolean isActive
+) {}
+```
+
+#### Task
+
+- [ ] Hoàn thiện widget config allowlist.
+- [ ] Thêm idempotency record theo tenant/connection/clientMessageId.
+- [ ] Tách public endpoint khỏi authenticated management endpoint.
+- [ ] Test cross-origin và domain allowlist.
+- [ ] Test bot takeover handoff.
+- [ ] Test incremental polling không trùng tin.
+- [ ] Thêm consent banner và retention option.
+
+### 5.4 Epic 1.3: Instagram DM
+
+- [ ] Thêm subscription Instagram trong cùng Meta integration.
+- [ ] Normalize webhook payload thành canonical message.
+- [ ] Gửi outbound qua Instagram Graph API.
+- [ ] Token health/masking theo chuẩn Facebook.
+- [ ] Không log page/user token hoặc webhook message.
+- [ ] Test signed webhook và reject payload sai signature.
+- [ ] Test tenant/page ownership.
+
+### 5.5 Epic 1.4: Zalo OA
+
+- [ ] Chốt tenant có Zalo OA xác thực.
+- [ ] Thêm Zalo credentials lưu encrypted; không public response.
+- [ ] Thêm Zalo webhook verification và signature validation.
+- [ ] Thêm Zalo inbound/outbound adapter.
+- [ ] Thêm Zalo token refresh/expiry.
+- [ ] Thêm DLQ/retry khi Zalo trả lỗi tạm thời.
+- [ ] Test secret masking và no-credential logs.
+
+### 5.6 Epic 1.5: Unified inbox UI
+
+- [x] Thêm filter `channel`, `status`, `assignee`, `unread`, `SLA`.
+- [ ] Tab/list dùng một conversation DTO thống nhất.
+- [ ] Badge channel không phụ thuộc Facebook-specific shape.
+- [ ] Agent list và current user role gate.
+- [ ] Hand-off bot/agent theo endpoint takeover hiện có.
+- [ ] Realtime WebSocket subscribe theo tenant/conversation.
+
+---
+
+## 6. Phase 2 — CRM-lite
+
+### 6.1 Epic 2.1: Tag và ghi chú khách hàng
+
+Tận dụng `CustomerProfile`, `CustomerNote`, feedback và tags hiện có. Không thêm trường CRM mới vào entity bằng raw map nếu contract đã biết.
+
+#### DTO mẫu
+
+```java
+public record AssignCustomerTagRequest(
+        @NotNull Long customerProfileId,
+        @NotEmpty Set<Long> tagIds
+) {}
+
+public record CustomerTagResponse(
+        Long id,
+        String name,
+        String color,
+        boolean isActive
+) {}
+```
+
+#### Task
+
+- [ ] Entity `CustomerTag` và relation.
+- [ ] Request/response/mapper cho tag.
+- [ ] CRUD tag tenant-scoped.
+- [ ] Assign/unassign bulk tag.
+- [ ] Ghi chú dùng DTO hiện có với author server-side thay vì client tùy ý.
+- [ ] Filter customer theo tag/status/tier/last contact.
+- [ ] Migration Flyway theo đúng database hub.
+
+### 6.2 Epic 2.2: Pipeline/customer stage
+
+Stage đề xuất:
+
+```text
+NEW -> CONTACTED -> QUALIFIED -> NEGOTIATION -> WON -> LOST
+```
+
+```java
+public enum CustomerPipelineStage {
+    NEW,
+    CONTACTED,
+    QUALIFIED,
+    NEGOTIATION,
+    WON,
+    LOST
+}
+
+public record UpdateCustomerStageRequest(
+        @NotNull CustomerPipelineStage stage,
+        @Size(max = 1000) String reason
+) {}
+```
+
+#### Task
+
+- [ ] Lưu stage trong customer model.
+- [ ] Audit chuyển stage.
+- [ ] Board Kanban frontend.
+- [ ] Kéo-thả gọi `PATCH`/`PUT` với DTO.
+- [ ] Kiểm tra OWNER/EDITOR.
+- [ ] Index theo tenant/stage/updatedAt.
+- [ ] Test race update và stale ownership.
+
+### 6.3 Epic 2.3: Follow-up task
+
+```java
+public enum FollowUpStatus {
+    OPEN,
+    COMPLETED,
+    CANCELLED
+}
+
+public record CreateFollowUpRequest(
+        @NotNull Long customerProfileId,
+        @NotNull LocalDateTime dueAt,
+        @NotBlank @Size(max = 300) String title,
+        @Size(max = 2000) String note,
+        Long assignedAgentId
+) {}
+
+public record UpdateFollowUpRequest(
+        @Size(max = 300) String title,
+        @Size(max = 2000) String note,
+        LocalDateTime dueAt,
+        Long assignedAgentId,
+        FollowUpStatus status
+) {}
+```
+
+#### Task
+
+- [ ] Entity follow-up tenant-scoped.
+- [ ] CRUD và complete/cancel.
+- [ ] Notification in-app.
+- [ ] Hiển thị trong inbox/customer detail.
+- [ ] Scheduler gửi reminder; không gửi trùng.
+- [ ] Timezone và timestamp contract test.
+
+### 6.4 Epic 2.4: Quick reply
+
+Backend có response template; cần tái cấu trúc thành tenant quick reply chính thống thay tạo model khác:
+
+- [ ] Chuẩn hóa response template DTO thay `Map` nếu contract cố định.
+- [ ] Thêm shortcut, category, scope, active status.
+- [ ] Search/filter theo bot/category/language.
+- [ ] UI insert template vào composer.
+- [ ] Không cho editor thay đổi bot ngoài tenant.
+- [ ] Variable render typed.
+
+### 6.5 Epic 2.5: CRM report
+
+- [ ] Conversation count theo channel/status.
+- [ ] Lead conversion theo stage.
+- [ ] First response time và resolution time.
+- [ ] Agent workload và leaderboard.
+- [ ] Export CSV async nếu volume lớn.
+- [ ] Pagination và period validation.
+
+### 6.6 Epic 2.6: Import/export khách hàng
+
+- [ ] Header allowlist và reject unknown column.
+- [ ] Validation từng row; trả row error có dòng/cột.
+- [ ] Không execute bulk mutation trước khi validate toàn bộ.
+- [ ] Excel/CSV size limit.
+- [ ] Tenant isolate.
+- [ ] Dry-run preview.
+- [ ] Audit number imported/failed/skipped.
+
+---
+
+## 7. Phase 3 — AI và monetization
+
+### 7.1 Epic 3.1: Penny Bot context/RAG
+
+- [ ] Tenant-scoped knowledge index.
+- [ ] Chunking và embedding có tenantId + documentId.
+- [ ] Retrieval filter tenant trước rerank.
+- [ ] Không dùng kết quả embedding cross-tenant.
+- [ ] Prompt không log full user message và secret.
+- [ ] AI usage log tenant/bot/request type/token/cost.
+- [ ] Trả response DTO thay map nếu contract biết.
+- [ ] Circuit breaker và fallback botpress/Penny.
+
+### 7.2 Epic 3.2: AI gợi ý trả lời
+
+```java
+public record GenerateSuggestionRequest(
+        @NotNull Long conversationId,
+        @Size(max = 20) String tone,
+        @Size(max = 20) String language
+) {}
+
+public record SuggestionResponse(
+        Long id,
+        Long conversationId,
+        String text,
+        String model,
+        boolean accepted,
+        LocalDateTime createdAt
+) {}
+```
+
+- [ ] Input chỉ conversationId trong tenant.
+- [ ] Context gồm tin nhắn mới nhất + customer facts được phép.
+- [ ] Không gửi PII/token không cần.
+- [ ] Suggestion không tự gửi vào channel.
+- [ ] Accept/reject event đi analytics.
+- [ ] Timeout/rate limit theo package.
+
+### 7.3 Epic 3.3: Chatbot builder
+
+- [ ] Graph node/edge typed.
+- [ ] Version draft/published.
+- [ ] Validation cycle, terminal node, required params.
+- [ ] Dry-run sandbox.
+- [ ] Audit publish/rollback.
+- [ ] Import/export JSON typed.
+- [ ] Không lưu Java class/script mà không sandbox.
+
+### 7.4 Epic 3.4: Usage-based billing
+
+- [ ] Usage event append-only.
+- [ ] Meter theo tenant/conversation/message/AI token.
+- [ ] Idempotency key.
+- [ ] Aggregation daily/monthly.
+- [ ] Package limit trước expensive AI call.
+- [ ] Invoice/proration contract test.
+- [ ] Reconciliation worker và retry.
+
+### 7.5 Epic 3.5: Marketplace chat
+
+- [ ] Chỉ triển khai sau khi có API chính thức.
+- [ ] Adapter theo cặp ShopId/ChannelAccount.
+- [ ] OAuth and webhook token encrypted.
+- [ ] Product/order lookup không ra public API.
+- [ ] Secret rotation và revoke.
+
+---
+
+## 8. Thứ tự triển khai đề xuất
+
+### Sprint 1 — Contract hardening và web channel
+
+1. Channel type/canonical payload.
+2. Web widget idempotency/rate limit/domain.
+3. Unified inbox filter.
+4. Channel contract test.
+
+### Sprint 2 — CRM foundation
+
+1. Customer tag.
+2. Customer stage.
+3. Customer note hardening.
+4. Follow-up task.
+
+### Sprint 3 — CRM UX and reporting
+
+1. Kanban.
+2. Inbox quick reply.
+3. Conversation response metrics.
+4. Import/export Excel.
+
+### Sprint 4 — AI guardrail
+
+1. Usage events.
+2. RAG tenant isolation.
+3. AI suggestion.
+4. Package limit.
+
+### Sprint 5 — Scale channel
+
+1. Instagram.
+2. Zalo khi credentials/chính sách ổn.
+3. Marketplace chat nếu API/rate limit cho phép.
+
+---
+
+## 9. Database/migration checklist
+
+- [ ] Migration nằm đúng hub: `identity`, `tenant`, `user`, `message`, `app`, `config`, `shared`, `spokes`.
+- [ ] Mọi entity tenant có `tenant_id`.
+- [ ] Composite index tenant_id + business key.
+- [ ] Unique constraint bao gồm tenant khi dữ liệu không global.
+- [ ] Không đặt `tenant_id` theo body request.
+- [ ] Soft delete theo `is_deleted`.
+- [ ] Timestamp dùng chuẩn `LocalDateTime`/Instant hiện hành.
+- [ ] Migration reversible khi có thể.
+- [ ] Không dùng `ddl-auto` để thay schema production.
+
+---
+
+## 10. API checklist
+
+Mỗi endpoint mới:
+
+- [ ] Có `@Valid` với request.
+- [ ] Có `@JsonIgnoreProperties(ignoreUnknown = true)` nếu giữ compatibility.
+- [ ] Trả `ApiResponse<T>`.
+- [ ] Trả response DTO hoặc typed collection/page.
+- [ ] Không trả entity JPA.
+- [ ] Có tenant and role guard tương ứng.
+- [ ] Có 400/401/403/404/409/429 contract test.
+- [ ] Public endpoint có explicit rate limit.
+- [ ] Không ghi secret trong log/controller/service.
+
+---
+
+## 11. Frontend checklist
+
+- [ ] API call dùng `createUnwrappingApiClient` hoặc helper `unwrapApiResponse`.
+- [ ] Request/response field khớp record DTO.
+- [ ] Không đọc field masked như secret thực.
+- [ ] OWNER/EDITOR guard cho mutation UI.
+- [ ] OWNER guard cho delete/ownership/billing.
+- [ ] Loading/error/empty states.
+- [ ] Polling/dedup realtime message.
+- [ ] Không lưu raw Facebook/Zalo credentials trong localStorage.
+- [ ] Production build pass.
+
+---
+
+## 12. Test matrix bắt buộc
+
+### Backend
+
+- Mapper null field and timestamp.
+- Request validation 400 trước service.
+- Tenant isolation tạo, đọc, update, delete.
+- Role owner/editor/viewer.
+- Duplicate and conflict.
+- Soft delete.
+- Public widget signature/rate limit.
+- Webhook signature, invalid payload, replay.
+- Facebook/Zalo token masking.
+- Kafka/RabbitMQ retry và DLQ.
+- Migration trên database hub tương ứng.
+
+### Frontend
+
+- API envelope unwrap.
+- Role gate không cho mutation.
+- Edit masked token không gửi token rỗng.
+- Pagination/filter.
+- Dedup realtime/polling.
+- Production build.
+
+### Runtime
+
+- WebSocket reconnect và tenant isolation.
+- gRPC protobuf contract compatibility.
+- Public webchat polling.
+- Webhook end-to-end.
+- AI provider timeout/fallback.
+- Billing usage reconciliation.
+
+---
+
+## 13. Security checklist
+
+- [ ] Secret encrypted at rest.
+- [ ] Mask mọi public token/secret.
+- [ ] OAuth state chống CSRF.
+- [ ] Webhook signature check.
+- [ ] Origin allowlist webchat.
+- [ ] Rate limit public endpoint.
+- [ ] Log no token/message/exception credential.
+- [ ] GDPR export/delete/anonymize tenant scoped.
+- [ ] File upload allowlist and size limit.
+- [ ] Import CSV/Excel formula and content safe.
+
+---
+
+## 14. Definition of done chung
+
+Một tính năng chỉ được xem hoàn tất khi:
+
+1. Có request/response DTO và mapper.
+2. Có migration nếu thay schema.
+3. Có tenant scope và permission guard.
+4. Có contract/unit/MVC test.
+5. Không trả/lưu/log secret sai phạm vi.
+6. Frontend consumer đã cập nhật.
+7. Backend và frontend build pass.
+8. Có smoke test hoặc integration test.
+9. Không tạo DTO trùng hoặc Map cho contract cố định.
+10. Rollback hoặc feature flag được ghi rõ.
+
+---
+
+## 15. Feature flag và rollout
+
+- Bật từng kênh theo tenant.
+- Bật AI suggestion theo tenant/package.
+- Bật CRM Kanban sau migration.
+- Giữ endpoint cũ trong một release.
+- Dual-run mapping backend cũ/mới nếu response shape thay đổi.
+- Rollback theo feature flag trước khi rollback migration.
+- Không rollback bằng cách đưa entity trực tiếp trở lại API.
+
+---
+
+## 16. Rủi ro và biện pháp
+
+| Rủi ro | Biện pháp |
+|---|---|
+| Zalo/Meta đổi webhook/API | Adapter riêng, version payload, contract test, feature flag |
+| Cross-tenant data leak | Tenant filter ở repository/query/service, integration test |
+| Public widget spam | Rate limit, origin allowlist, visitor session, idempotency |
+| AI chi phí cao | Usage meter, package limit, timeout, fallback |
+| Response shape drift | DTO/mapper test, frontend unwrap helper |
+| Migration hub sai database | Migration per hub, baseline check, integration build |
+| Realtime duplicate/missing message | Idempotency, sinceId, WebSocket reconnect, dedup |
+| Import dữ liệu bẩn | Dry-run, allowlist, row validation, size limit |
+| Secret lộ log/response | Security audit, log tests, masked response |
+
+---
+
+## 17. KPI
+
+- Phase 1: ít nhất 1 tenant pilot chạy Facebook + web chat trong cùng inbox.
+- Channel: 99.9% valid provider event được normalize hoặc đưa DLQ.
+- First response: giảm đáng kể sau Unified Inbox.
+- Phase 2: 3 tenant PRO dùng tag/follow-up/pipeline.
+- CRM: 90% mutation truy cập qua người OWNER/EDITOR.
+- Phase 3: pilot AI xử lý >60% tin nhắn phù hợp nhưng không auto-send khi chưa cho phép.
+- Billing: 100% usage event reconciliation không trùng do idempotency.
+
+---
+
+## 18. Quyết định cần chốt
+
+- [ ] Thứ tự rollout: web chat production → Instagram → Zalo.
+- [ ] Zalo OA đã xác thực và credentials sandbox hay production?
+- [ ] Auto-send AI có bật mặc định cho tenant pilot?
+- [ ] Package billing giữ seat hay chuyển sang usage-based?
+- [ ] Data retention cho visitor/customer/webchat logs?
+- [ ] Giữ Botpress fallback hay tập trung Penny Bot?
+- [ ] CRM export synchronous hay async cho tenant file lớn?

@@ -2,7 +2,6 @@ package com.chatbot.shared.messenger;
 
 import com.chatbot.core.message.store.model.Channel;
 import com.chatbot.core.webchat.repository.WebWidgetConnectionRepository;
-import com.chatbot.spokes.webchat.adapter.WebChannelAdapter;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Primary;
@@ -77,9 +76,10 @@ public class ChannelMessengerRouter implements ChannelMessengerService {
     }
 
     private Channel channelOf(ChannelMessengerService adapter) {
-        if (adapter instanceof WebChannelAdapter) {
-            return Channel.WEB;
+        if (adapter instanceof ChannelAdapter channelAdapter) {
+            return channelAdapter.getChannel();
         }
+        // Legacy fallback cho adapter chưa implement ChannelAdapter
         return Channel.FACEBOOK;
     }
 }

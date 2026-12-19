@@ -1,13 +1,19 @@
 package com.chatbot.spokes.facebook.adapter;
 
-import com.chatbot.shared.messenger.ChannelMessengerService;
+import com.chatbot.core.message.store.model.Channel;
+import com.chatbot.shared.messenger.ChannelAdapter;
 import com.chatbot.shared.messenger.ChannelUserInfo;
+import com.chatbot.shared.messenger.dto.InboundChannelMessage;
+import com.chatbot.shared.messenger.dto.OutboundChannelMessage;
+import com.chatbot.shared.messenger.dto.SendChannelMessageRequest;
 import com.chatbot.spokes.facebook.connection.exception.ConnectionNotFoundException;
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
 import com.chatbot.spokes.facebook.messenger.service.FacebookMessengerService;
 import com.chatbot.spokes.facebook.user.dto.FacebookUserInfo;
 import com.chatbot.spokes.facebook.user.service.FacebookUserService;
+import com.chatbot.spokes.facebook.webhook.dto.FacebookKafkaEvent;
+import com.chatbot.spokes.facebook.webhook.dto.WebhookRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -19,11 +25,86 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class FacebookChannelAdapter implements ChannelMessengerService {
+public class FacebookChannelAdapter implements ChannelAdapter {
 
     private final FacebookConnectionRepository connectionRepository;
     private final FacebookMessengerService facebookMessengerService;
     private final FacebookUserService facebookUserService;
+
+    @Override
+    public Channel getChannel() {
+        return Channel.FACEBOOK;
+    }
+
+    @Override
+    public InboundChannelMessage normalizeInbound(Object payload) {
+        if (!(payload instanceof FacebookKafkaEvent event) || event.messaging() == null) {
+            return null;
+        }
+        WebhookRequest.Messaging messaging = event.messaging();
+        WebhookRequest.Message message = messaging.getMessage();
+
+        String content = null;
+        String messageType = "TEXT";
+        String externalMessageId = null;
+        if (message != null) {
+            externalMessageId = message.getMid();
+            content = message.getText();
+            if ((content == null || content.isBlank()) && message.getAttachments() != null
+                    && !message.getAttachments().isEmpty()) {
+                messageType = "ATTACHMENT";
+            }
+        } else if (messaging.getPostback() != null) {
+            messageType = "POSTBACK";
+            content = messaging.getPostback().getPayload() != null
+                    ? messaging.getPostback().getPayload()
+                    : messaging.getPostback().getTitle();
+        } else {
+            // delivery/read/reaction — không phải tin nhắn mới
+            return null;
+        }
+
+        boolean isEcho = message != null && Boolean.TRUE.equals(message.getIsEcho());
+        Map<String, Object> metadata = new HashMap<>();
+        metadata.put("pageId", event.pageId());
+        metadata.put("tenantId", event.tenantId());
+        if (messaging.getTimestamp() != null) {
+            metadata.put("messagingTimestamp", messaging.getTimestamp());
+        }
+
+        return new InboundChannelMessage(
+                Channel.FACEBOOK,
+                null, // connectionId resolve sau qua pageId -> FacebookConnection
+                event.senderId(),
+                externalMessageId,
+                isEcho ? InboundChannelMessage.SenderType.ECHO : InboundChannelMessage.SenderType.USER,
+                content,
+                messageType,
+                messaging.getTimestamp(),
+                metadata
+        );
+    }
+
+    @Override
+    public OutboundChannelMessage normalizeOutbound(SendChannelMessageRequest request) {
+        if (request == null) {
+            return null;
+        }
+        return new OutboundChannelMessage(
+                request.connectionId(),
+                request.externalUserId(),
+                request.content(),
+                request.messageType() == null ? "TEXT" : request.messageType()
+        );
+    }
+
+    @Override
+    public boolean sendMessage(OutboundChannelMessage message) {
+        if (message == null) {
+            return false;
+        }
+        return sendMessage(message.connectionId(), message.externalUserId(), message.content());
+    }
 
     @Override
     public boolean sendMessage(UUID connectionId, String recipientExternalId, String content) {

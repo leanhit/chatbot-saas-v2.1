@@ -1,7 +1,7 @@
 # Kế hoạch thống nhất Model và DTO
 
-**Cập nhật:** 17/12/2026  
-**Phạm vi:** Backend Java Spring Boot (`backend/src/main/java/com/chatbot/**`) và các API contract liên quan.  
+**Cập nhật:** 19/12/2026
+**Phạm vi:** Backend Java Spring Boot (`backend/src/main/java/com/chatbot/**`) và các API contract liên quan.
 **Mục tiêu:** Phân định rõ model lưu trữ, request/response API và payload tích hợp; thống nhất cách đặt tên, mapping, validation và tenant isolation mà không làm vỡ API hoặc schema hiện tại.
 
 ---
@@ -302,4 +302,9 @@ Thứ tự có thể điều chỉnh theo module đang được sửa, nhưng kh
 - Các service internal/entity trả entity chỉ phục vụ mutation/query hoặc được map ngay trong controller/service boundary.
 - External payload (Facebook webhook, Minio, location, LLM/middleware) có payload riêng hoặc đã có contract test; không đổi shape ngoài phạm vi.
 - Secret hiện hành đã được che ở public response nơi xác định raw token/password/hash; raw token vẫn giữ ở entity/cross-spoke/internal payload khi business logic bắt buộc.
-- Known gaps còn lại: chưa có chứng cứ runtime cho mọi WebSocket/gRPC/protobuf endpoint; chưa có frontend build mới nhất sau mỗi thay đổi cuối, nên thay đổi public contract lớn vẫn phải phát hành qua rollout/versioning và smoke test consumer.
+- Frontend đã được đối chiếu và điều chỉnh theo backend contract hiện tại: bổ sung utility unwrap `ApiResponse.data`, cập nhật request/response customer, feedback, analytics, auth, agent, routing, payment/package/tenant và các call site Penny/Facebook.
+- Luồng Facebook/Penny dùng đúng DTO hiện tại: tạo/cập nhật connection gửi `botId`, `botName`, `pageId`, `fanpageUrl`, `pageAccessToken` và `isEnabled/isActive`; không gửi các secret đã bị backend che hoặc các field legacy không còn được cập nhật.
+- Kết nối Facebook không còn dùng route giả cho test/toggle/health; test và health dùng `/api/facebook/tokens/status/{pageId}`, còn toggle dùng `PUT /api/connection/facebook/{connectionId}` với `isEnabled/isActive`.
+- UI quản lý Facebook/Penny chỉ mở create/edit/toggle/delete/auto-connect cho role tương ứng: OWNER/EDITOR cho mutation quản lý; delete chỉ OWNER. Các handler đã có guard giống UI để chặn gọi thẳng từ event/click bên ngoài.
+- Frontend production build ngày 19/12/2026 pass sau đối chiếu contract; còn warning cũ về Browserslist, `fs.Stats` deprecation và kích thước bundle.
+- Known gaps còn lại: chưa có chứng cứ runtime cho mọi WebSocket/gRPC/protobuf endpoint; frontend build đã pass nhưng chưa thay thế smoke test consumer/runtime.

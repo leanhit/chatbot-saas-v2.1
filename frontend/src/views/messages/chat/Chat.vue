@@ -37,7 +37,7 @@
         <div class="p-4 border-b dark:border-gray-700">
           <div class="flex items-center justify-between mb-4">
             <h2 class="text-lg font-semibold text-gray-900 dark:text-gray-200">{{ $t('messages.conversations') }}</h2>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center justify-end gap-2">
               <!-- SLA Metrics Button -->
               <button
                 @click="showSLAMetrics = true"
@@ -47,26 +47,54 @@
                 SLA Metrics
               </button>
               <!-- Inbox Type Filter -->
-              <select v-model="inboxType" @change="loadConversations"
+              <select v-model="inboxType" @change="applyInboxFilters"
                 class="text-sm border rounded px-2 py-1 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
-                <option value="all">All Conversations</option>
-                <option value="bot">Bot Inbox</option>
-                <option value="agent">Agent Inbox</option>
+                <option value="all">{{ $t('messages.filters.allInboxes') }}</option>
+                <option value="bot">{{ $t('messages.filters.botInbox') }}</option>
+                <option value="agent">{{ $t('messages.filters.agentInbox') }}</option>
               </select>
               <!-- Filter Controls -->
-              <select v-model="filterBot" @change="loadConversations"
+              <select v-model="filterBot"
                 class="text-sm border rounded px-2 py-1 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                 <option value="all">{{ $t('messages.allBots') }}</option>
                 <option v-for="bot in pennyBotStore.activeBots" :key="bot.id" :value="bot.id">
                   {{ bot.name || bot.botName || `Bot ${bot.id}` }}
                 </option>
               </select>
-              <select v-model="filterConnection" @change="loadConversations"
+              <select v-model="filterConnection"
                 class="text-sm border rounded px-2 py-1 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
                 <option value="all">{{ $t('messages.allConnections') }}</option>
                 <option v-for="connection in pennyConnectionStore.activeConnections" :key="connection.id" :value="connection.id">
                   {{ connection.name || connection.connectionName || `${connection.connectionType} - ${connection.id}` }}
                 </option>
+              </select>
+              <select v-model="filterStatus" @change="applyInboxFilters"
+                class="text-sm border rounded px-2 py-1 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                <option value="all">{{ $t('messages.filters.allStatuses') }}</option>
+                <option value="OPEN">{{ $t('messages.filters.open') }}</option>
+                <option value="QUEUED">{{ $t('messages.filters.queued') }}</option>
+                <option value="ACTIVE_AGENT">{{ $t('messages.filters.activeAgent') }}</option>
+                <option value="CLOSED">{{ $t('messages.filters.closed') }}</option>
+              </select>
+              <select v-model="filterAssignee" @change="applyInboxFilters"
+                class="text-sm border rounded px-2 py-1 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                <option value="all">{{ $t('messages.filters.allAssignees') }}</option>
+                <option value="unassigned">{{ $t('messages.filters.unassigned') }}</option>
+                <option v-for="agent in agents" :key="agent.id" :value="String(agent.id)">
+                  {{ agent.name || agent.fullName || agent.email }}
+                </option>
+              </select>
+              <select v-model="filterUnread" @change="applyInboxFilters"
+                class="text-sm border rounded px-2 py-1 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                <option value="all">{{ $t('messages.filters.allReadStates') }}</option>
+                <option value="unread">{{ $t('messages.filters.unread') }}</option>
+                <option value="read">{{ $t('messages.filters.read') }}</option>
+              </select>
+              <select v-model="filterSla" @change="applyInboxFilters"
+                class="text-sm border rounded px-2 py-1 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                <option value="all">{{ $t('messages.filters.allSlaStates') }}</option>
+                <option value="breached">{{ $t('messages.filters.slaBreached') }}</option>
+                <option value="compliant">{{ $t('messages.filters.slaCompliant') }}</option>
               </select>
             </div>
           </div>
@@ -389,8 +417,10 @@
               class="w-full px-3 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white">
               <option value="">All Channels</option>
               <option value="FACEBOOK">Facebook</option>
-              <option value="WEBSITE">Website</option>
+              <option value="WEB">Web Chat</option>
+              <option value="INSTAGRAM">Instagram</option>
               <option value="ZALO">Zalo</option>
+              <option value="WHATSAPP">WhatsApp</option>
             </select>
           </div>
           <div>
@@ -572,6 +602,10 @@ const showAiPanel = ref(false)
 const inboxType = ref('all')
 const filterBot = ref('all')
 const filterConnection = ref('all')
+const filterStatus = ref('all')
+const filterAssignee = ref('all')
+const filterUnread = ref('all')
+const filterSla = ref('all')
 
 // Message pagination state
 const currentMessagePage = ref(0)
@@ -735,30 +769,21 @@ const loadConversations = async () => {
   try {
     loadingConversations.value = true
 
-    let response
-
     const params = {
       page: currentPage.value,
-      size: pageSize.value
+      size: pageSize.value,
+      isTakenOverByAgent: inboxType.value === 'all' ? null : inboxType.value === 'agent',
+      ownerId: filterBot.value === 'all' ? null : filterBot.value,
+      connectionId: filterConnection.value === 'all' ? null : filterConnection.value,
+      status: filterStatus.value === 'all' ? null : filterStatus.value,
+      agentAssignedId: filterAssignee.value === 'all' || filterAssignee.value === 'unassigned'
+        ? null
+        : Number(filterAssignee.value),
+      unassigned: filterAssignee.value === 'unassigned' ? true : null,
+      unread: filterUnread.value === 'all' ? null : filterUnread.value === 'unread',
+      slaBreached: filterSla.value === 'all' ? null : filterSla.value === 'breached'
     }
-
-    // Use different endpoints based on inbox type filter
-    if (inboxType.value === 'bot') {
-      response = await takeoverApi.getBotInboxConversations(params)
-    } else if (inboxType.value === 'agent') {
-      response = await takeoverApi.getAgentInboxConversations(params)
-    } else if (filterConnection.value !== 'all') {
-      response = await takeoverApi.getConversationsByConnectionId(filterConnection.value, params)
-    } else if (filterBot.value !== 'all') {
-      const ownerParams = {
-        ownerId: filterBot.value,
-        page: currentPage.value,
-        size: pageSize.value
-      }
-      response = await takeoverApi.getConversationsByOwnerId(ownerParams)
-    } else {
-      response = await takeoverApi.getConversations(params)
-    }
+    const response = await takeoverApi.getInboxConversations(params)
 
     conversations.value = response.data.content || response.data || []
 
@@ -1041,6 +1066,11 @@ const goToPage = (page) => {
   }
 }
 
+const applyInboxFilters = () => {
+  currentPage.value = 0
+  loadConversations()
+}
+
 const nextPage = () => {
   if (currentPage.value < totalPages.value - 1) {
     currentPage.value++
@@ -1125,10 +1155,15 @@ const getChannelIcon = (channel) => {
   switch (channel) {
     case 'FACEBOOK':
       return 'mdi:facebook'
+    case 'WEB':
     case 'WEBSITE':
       return 'mdi:web'
+    case 'INSTAGRAM':
+      return 'mdi:instagram'
     case 'ZALO':
       return 'mdi:message-text'
+    case 'WHATSAPP':
+      return 'mdi:whatsapp'
     default:
       return 'mdi:chat'
   }
@@ -1171,12 +1206,12 @@ watch(filterBot, async (newBotId) => {
   }
   
   // Reload conversations with new filters
-  loadConversations()
+  applyInboxFilters()
 })
 
 watch(filterConnection, () => {
   // Reload conversations when connection filter changes
-  loadConversations()
+  applyInboxFilters()
 })
 
 // Real-time WebSocket event handlers

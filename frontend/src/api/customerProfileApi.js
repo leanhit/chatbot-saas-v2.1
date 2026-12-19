@@ -1,91 +1,80 @@
 import axios from '@/plugins/axios'
+import { unwrapApiResponse } from './responseUtils'
+
+const requestData = (request) =>
+  request.then(response => unwrapApiResponse(response).data)
 
 const customerProfileApi = {
   // Get all customer profiles with filters
-  async getCustomerProfiles(params = {}) {
-    const response = await axios.get('/customer/profiles', { params })
-    return response.data
+  getCustomerProfiles(params = {}) {
+    return requestData(axios.get('/customer/profiles', { params }))
   },
 
   // Get customer profile by ID
-  async getCustomerProfileById(id) {
-    const response = await axios.get(`/customer/profiles/${id}`)
-    return response.data
+  getCustomerProfileById(id) {
+    return requestData(axios.get(`/customer/profiles/${id}`))
   },
 
   // Create customer profile
-  async createCustomerProfile(data) {
-    const response = await axios.post('/customer/profiles', data)
-    return response.data
+  createCustomerProfile(data) {
+    return requestData(axios.post('/customer/profiles', data))
   },
 
   // Update customer profile
-  async updateCustomerProfile(id, data) {
-    const response = await axios.put(`/customer/profiles/${id}`, data)
-    return response.data
+  updateCustomerProfile(id, data) {
+    return requestData(axios.put(`/customer/profiles/${id}`, data))
   },
 
   // Delete customer profile
-  async deleteCustomerProfile(id) {
-    const response = await axios.delete(`/customer/profiles/${id}`)
-    return response.data
+  deleteCustomerProfile(id) {
+    return requestData(axios.delete(`/customer/profiles/${id}`))
   },
 
   // Update customer conversation statistics
-  async updateCustomerStats(id, data) {
-    const response = await axios.put(`/customer/profiles/${id}/stats`, data)
-    return response.data
+  updateCustomerStats(id, data) {
+    return axios.post(`/customer/profiles/${id}/stats`, data)
   },
 
   // Get customer profiles by status
-  async getCustomerProfilesByStatus(status) {
-    const response = await axios.get('/customer/profiles', { params: { status } })
-    return response.data
+  getCustomerProfilesByStatus(status) {
+    return requestData(axios.get('/customer/profiles', { params: { status } }))
   },
 
   // Get customer profiles by tier
-  async getCustomerProfilesByTier(tier) {
-    const response = await axios.get('/customer/profiles', { params: { tier } })
-    return response.data
+  getCustomerProfilesByTier(tier) {
+    return requestData(axios.get('/customer/profiles', { params: { tier } }))
   },
   // Phase 4: customer timeline
-  async getCustomerTimeline(id) {
-    const response = await axios.get(`/customer/profiles/${id}/timeline`)
-    return response.data
+  getCustomerTimeline(id) {
+    return requestData(axios.get(`/customer/profiles/${id}/timeline`))
   },
 
   // Phase 4: customer notes
-  async getCustomerNotes(id) {
-    const response = await axios.get(`/customer/profiles/${id}/notes`)
-    return response.data
+  getCustomerNotes(id) {
+    return requestData(axios.get(`/customer/profiles/${id}/notes`))
   },
 
-  async createCustomerNote(id, data) {
-    const response = await axios.post(`/customer/profiles/${id}/notes`, data)
-    return response.data
+  createCustomerNote(id, data) {
+    return requestData(axios.post(`/customer/profiles/${id}/notes`, data))
   },
 
-  async deleteCustomerNote(noteId) {
-    const response = await axios.delete(`/customer/profiles/notes/${noteId}`)
-    return response.data
+  deleteCustomerNote(noteId) {
+    return requestData(axios.delete(`/customer/profiles/notes/${noteId}`))
   },
 
   // Phase 4: tier recalculation
-  async recalculateTier(id, force = false) {
-    const response = await axios.post(`/customer/profiles/${id}/recalculate-tier`, null, { params: { force } })
-    return response.data
+  recalculateTier(id, force = false) {
+    return requestData(axios.post(`/customer/profiles/${id}/recalculate-tier`, null, { params: { force } }))
   },
 
   // GDPR: anonymize customer PII (right to erasure)
-  async anonymizeCustomerProfile(id) {
-    const response = await axios.post(`/customer/profiles/${id}/anonymize`)
-    return response.data
+  anonymizeCustomerProfile(id) {
+    return requestData(axios.post(`/customer/profiles/${id}/anonymize`))
   },
 
   // GDPR: export all customer data (right of access)
-  async exportCustomerData(id) {
-    const response = await axios.get(`/customer/profiles/${id}/export`)
-    return response.data
+  exportCustomerData(id) {
+    return requestData(axios.get(`/customer/profiles/${id}/export`))
   },
 }
 

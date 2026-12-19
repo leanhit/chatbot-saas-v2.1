@@ -12,6 +12,7 @@
           </div>
           <div class="header-actions">
             <button
+              v-if="canManageConnections"
               @click="createNewConnection"
               class="create-connection-btn"
             >
@@ -46,7 +47,7 @@
           <Icon icon="mdi:connection" class="h-16 w-16 text-gray-400 mb-4" />
           <h3 class="no-connections-title">{{ $t('penny.connections.noConnectionsYet') }}</h3>
           <p class="no-connections-text">{{ $t('penny.connections.createYourFirstConnection') }}</p>
-          <button @click="createNewConnection" class="create-first-connection-btn">
+          <button v-if="canManageConnections" @click="createNewConnection" class="create-first-connection-btn">
             <Icon icon="mdi:plus" class="h-5 w-5 mr-2" />
             {{ $t('penny.connections.createYourFirstConnection') }}
           </button>
@@ -125,7 +126,7 @@
                   >
                     <td class="connection-name-cell">
                       <div class="connection-name">
-                        {{ connection.connectionName }}
+                        {{ connection.connectionName || connection.name || connection.botName }}
                       </div>
                       <div class="connection-description" v-if="connection.description">
                         {{ connection.description }}
@@ -142,8 +143,9 @@
                         <label class="switch">
                           <input
                             type="checkbox"
-                            v-model="connection.isEnabled"
-                            @change="toggleConnectionStatus(connection)"
+                            :checked="connection.isEnabled"
+                            :disabled="!canManageConnections"
+                            @change="toggleConnectionStatus(connection, $event.target.checked)"
                             class="switch-input"
                           />
                           <span class="switch-slider"></span>
@@ -157,9 +159,9 @@
                       <div class="health-indicator">
                         <div
                           class="health-dot"
-                          :class="getHealthClass(connection.healthStatus)"
+                          :class="getHealthClass(connection)"
                         ></div>
-                        <span class="health-text">{{ getHealthText(connection.healthStatus) }}</span>
+                        <span class="health-text">{{ getHealthText(connection) }}</span>
                         <span v-if="connection.responseTime" class="response-time">
                           ({{ connection.responseTime }}ms)
                         </span>
@@ -167,12 +169,7 @@
                     </td>
                     <td>
                       <div class="priority-indicator">
-                        <span class="priority-badge" :class="getPriorityClass(connection.priority)">
-                          {{ connection.priority }}
-                        </span>
-                        <span class="priority-text">
-                          {{ getPriorityText(connection.priority) }}
-                        </span>
+                        <span class="priority-text">{{ connection.priority ?? '—' }}</span>
                       </div>
                     </td>
                     <td>
@@ -211,6 +208,7 @@
                           <Icon icon="mdi:heart-pulse" class="h-4 w-4" />
                         </button>
                         <button
+                          v-if="canManageConnections"
                           @click="editConnection(connection)"
                           class="action-btn edit"
                           :title="$t('penny.connections.edit')"
@@ -218,6 +216,7 @@
                           <Icon icon="mdi:pencil" class="h-4 w-4" />
                         </button>
                         <button
+                          v-if="canDeleteConnections"
                           @click="deleteConnectionConfirm(connection)"
                           class="action-btn delete"
                           :title="$t('penny.connections.deleteConnection')"
@@ -257,7 +256,7 @@
         </h3>
       </div>
       <p class="text-gray-600 dark:text-gray-400 mb-6">
-        {{ $t('penny.connections.deleteConfirm', { name: connToDelete?.connectionName }) || `Are you sure you want to delete "${connToDelete?.connectionName}"?` }}
+        {{ $t('penny.connections.deleteConfirm', { name: connToDelete?.connectionName || connToDelete?.name || connToDelete?.botName }) || `Are you sure you want to delete "${connToDelete?.connectionName || connToDelete?.name || connToDelete?.botName}"?` }}
       </p>
       <div class="flex justify-end space-x-3">
         <button @click="cancelDeleteConn" class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 transition-colors">
@@ -284,6 +283,7 @@ import {
   ConnectionStatus,
   HealthStatus
 } from '@/types/penny'
+import { useGatewayTenantStore } from '@/stores/tenant/gateway/myTenantStore'
 
 export default {
   name: 'PennyConnectionsModal',
@@ -302,6 +302,7 @@ export default {
     const { t } = useI18n()
     const toast = useToast()
     const pennyConnectionStore = usePennyConnectionStore()
+    const tenantStore = useGatewayTenantStore()
 
     // State
     const showConnectionModal = ref(false)
@@ -314,6 +315,12 @@ export default {
 
     // Computed
     const connections = computed(() => pennyConnectionStore.connections)
+    const canManageConnections = computed(() =>
+      ['OWNER', 'EDITOR'].includes(tenantStore.currentTenant?.role)
+    )
+    const canDeleteConnections = computed(() =>
+      tenantStore.currentTenant?.role === 'OWNER'
+    )
     const loadingConnections = computed(() => pennyConnectionStore.loadingConnections)
     const activeConnections = computed(() => pennyConnectionStore.activeConnections)
     const healthyConnections = computed(() => pennyConnectionStore.healthyConnections)
@@ -337,15 +344,18 @@ export default {
     }
 
     const createNewConnection = () => {
+      if (!canManageConnections.value) return
       emit('createConnection', props.bot)
     }
 
     const editConnection = (connection) => {
+      if (!canManageConnections.value) return
       editingConnection.value = connection
       showConnectionModal.value = true
     }
 
     const deleteConnectionConfirm = (connection) => {
+      if (!canDeleteConnections.value) return
       connToDelete.value = connection
       showDeleteConfirm.value = true
     }
@@ -363,6 +373,7 @@ export default {
     }
 
     const deleteConnection = async (connection) => {
+      if (!canDeleteConnections.value) return
       try {
         await pennyConnectionStore.deleteConnection(props.bot.id, connection.id)
         toast.success('Connection deleted successfully')
@@ -372,10 +383,11 @@ export default {
       }
     }
 
-    const toggleConnectionStatus = async (connection) => {
+    const toggleConnectionStatus = async (connection, isEnabled) => {
+      if (!canManageConnections.value) return
       try {
-        await pennyConnectionStore.toggleConnectionStatus(props.bot.id, connection.id)
-        toast.success(connection.isEnabled ? 'Connection enabled' : 'Connection disabled')
+        await pennyConnectionStore.toggleConnectionStatus(props.bot.id, connection.id, { isEnabled })
+        toast.success(isEnabled ? 'Connection enabled' : 'Connection disabled')
       } catch (error) {
         console.error('Failed to toggle connection status:', error)
         toast.error(error, 'Failed to update connection status')
@@ -385,17 +397,14 @@ export default {
     const testConnection = async (connection) => {
       testingConnection.value = true
       try {
-        const testData = {
-          connectionType: connection.connectionType,
-          config: getConnectionConfig(connection)
-        }
+        const result = await pennyConnectionStore.testConnection(props.bot.id, connection.id, connection.pageId)
 
-        const result = await pennyConnectionStore.testConnection(props.bot.id, connection.id, testData)
-        
-        if (result.success) {
-          toast.success(`Connection test successful! ${result.message || ''}`, 'Test Succeeded')
+        if (result.status === 'VALID') {
+          toast.success(result.message || 'Facebook token is valid', 'Test Succeeded')
+        } else if (result.status === 'EXPIRING_SOON' || result.status === 'UNKNOWN') {
+          toast.warning(result.message || 'Facebook token status needs attention', 'Token Status')
         } else {
-          toast.error(result.error || 'Connection test failed', 'Test Failed')
+          toast.error(result.message || 'Facebook token is not valid', 'Test Failed')
         }
       } catch (error) {
         console.error('Failed to test connection:', error)
@@ -408,23 +417,17 @@ export default {
     const checkHealth = async (connection) => {
       checkingHealth.value = true
       try {
-        await pennyConnectionStore.fetchConnectionHealth(props.bot.id, connection.id)
-        toast.success('Connection health check completed')
+        const result = await pennyConnectionStore.fetchConnectionHealth(props.bot.id, connection.id, connection.pageId)
+        if (result.status === 'VALID') {
+          toast.success(result.message || 'Facebook token is valid')
+        } else {
+          toast.warning(result.message || 'Facebook token status needs attention')
+        }
       } catch (error) {
         console.error('Failed to check connection health:', error)
         toast.error(error, 'Failed to check connection health')
       } finally {
         checkingHealth.value = false
-      }
-    }
-
-    const getConnectionConfig = (connection) => {
-      // Return connection-specific config for testing
-      return {
-        pageId: connection.pageId,
-        webhookUrl: connection.webhookUrl,
-        apiUrl: connection.apiUrl,
-        dbHost: connection.dbHost
       }
     }
 
@@ -440,7 +443,8 @@ export default {
       return names[type] || type
     }
 
-    const getHealthClass = (status) => {
+    const getHealthClass = (connection) => {
+      const status = connection.healthStatus || (connection.isHealthy ? HealthStatus.HEALTHY : HealthStatus.UNKNOWN)
       switch (status) {
         case HealthStatus.HEALTHY:
           return 'healthy'
@@ -455,7 +459,8 @@ export default {
       }
     }
 
-    const getHealthText = (status) => {
+    const getHealthText = (connection) => {
+      const status = connection.healthStatus || (connection.isHealthy ? HealthStatus.HEALTHY : HealthStatus.UNKNOWN)
       switch (status) {
         case HealthStatus.HEALTHY:
           return t('Healthy')
@@ -480,18 +485,6 @@ export default {
         [ConnectionType.DATABASE]: 'mdi:database'
       };
       return icons[type] || 'mdi:connection';
-    }
-
-    const getPriorityClass = (priority) => {
-      if (priority >= 80) return 'high'
-      if (priority >= 50) return 'medium'
-      return 'low'
-    }
-
-    const getPriorityText = (priority) => {
-      if (priority >= 80) return t('High');
-      if (priority >= 50) return t('Medium');
-      return t('Low');
     }
 
     const viewDetails = (connection) => {
@@ -532,6 +525,8 @@ export default {
       loadingConnections,
       activeConnections,
       healthyConnections,
+      canManageConnections,
+      canDeleteConnections,
       filteredConnections,
 
       // Methods
@@ -546,13 +541,10 @@ export default {
       toggleConnectionStatus,
       testConnection,
       checkHealth,
-      getConnectionConfig,
       getConnectionTypeDisplayName,
       getConnectionIcon,
       getHealthClass,
       getHealthText,
-      getPriorityClass,
-      getPriorityText,
       viewDetails,
       formatDateTime,
       closeOnBackdrop,

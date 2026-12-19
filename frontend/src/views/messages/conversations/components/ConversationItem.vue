@@ -139,10 +139,15 @@ const getChannelIcon = (channel) => {
   switch (channel) {
     case 'FACEBOOK':
       return 'mdi:facebook'
+    case 'WEB':
     case 'WEBSITE':
       return 'mdi:web'
+    case 'INSTAGRAM':
+      return 'mdi:instagram'
     case 'ZALO':
       return 'mdi:message-text'
+    case 'WHATSAPP':
+      return 'mdi:whatsapp'
     default:
       return 'mdi:chat'
   }

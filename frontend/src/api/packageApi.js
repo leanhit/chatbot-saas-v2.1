@@ -1,6 +1,9 @@
 // Package API Service
 // This service handles all package related API calls
-import axios from '@/plugins/axios'
+import axiosInstance from '@/plugins/axios'
+import { createUnwrappingApiClient } from './responseUtils'
+
+const axios = createUnwrappingApiClient(axiosInstance)
 
 const packageApi = {
   // Get all active packages

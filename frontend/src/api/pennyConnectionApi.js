@@ -1,5 +1,7 @@
-import axios from '@/plugins/axios'
-import router from '@/router'
+import axiosInstance from '@/plugins/axios'
+import { createUnwrappingApiClient } from './responseUtils'
+
+const axios = createUnwrappingApiClient(axiosInstance)
 
 const handleApiError = (error) => {
   throw error
@@ -11,11 +13,9 @@ const isValidBotId = (botId) => {
   return true;
 };
 
-const getDefaultCallbackUrl = () => {
-  if (typeof window !== 'undefined' && window.location && window.location.origin) {
-    return `${window.location.origin}/webhooks/facebook/pennybot`
-  }
-  return 'https://chat.truyenthongviet.vn/webhooks/facebook/pennybot'
+const getFacebookTokenStatus = (pageId) => {
+  if (!pageId) return Promise.reject(new Error('Page ID is required to check Facebook token status'))
+  return axios.get(`/facebook/tokens/status/${encodeURIComponent(pageId)}`).catch(handleApiError)
 }
 
 export const pennyConnectionApi = {
@@ -42,19 +42,10 @@ export const pennyConnectionApi = {
       const fbData = {
         botId: botId,
         botName: connectionData.connectionName || connectionData.botName,
-        connectionName: connectionData.connectionName,
-        description: connectionData.description,
-        priority: connectionData.priority,
-        connectionType: connectionData.connectionType,
         pageId: connectionData.pageId,
         fanpageUrl: connectionData.fanpageUrl,
         pageAccessToken: connectionData.pageAccessToken,
-        appSecret: connectionData.appSecret,
-        verifyToken: connectionData.verifyToken,
-        urlCallback: connectionData.urlCallback || getDefaultCallbackUrl(),
-        isEnabled: true,
-        chatbotProvider: 'PENNYBOT', // Use PENNYBOT instead of BOTPRESS
-        config: connectionData.config || {}
+        isEnabled: connectionData.isEnabled !== undefined ? connectionData.isEnabled : true
       }
       return axios.post(`/connection/facebook`, fbData).catch(handleApiError)
     }
@@ -71,19 +62,11 @@ export const pennyConnectionApi = {
       const fbData = {
         botId: botId,
         botName: connectionData.connectionName || connectionData.botName,
-        connectionName: connectionData.connectionName,
-        description: connectionData.description,
-        priority: connectionData.priority,
-        connectionType: connectionData.connectionType,
         pageId: connectionData.pageId,
         fanpageUrl: connectionData.fanpageUrl,
         pageAccessToken: connectionData.pageAccessToken,
-        appSecret: connectionData.appSecret,
-        verifyToken: connectionData.verifyToken,
-        urlCallback: connectionData.urlCallback || getDefaultCallbackUrl(),
         isEnabled: connectionData.isEnabled !== undefined ? connectionData.isEnabled : true,
-        chatbotProvider: 'PENNYBOT', // Use PENNYBOT instead of BOTPRESS
-        config: connectionData.config || {}
+        isActive: connectionData.isActive
       }
       return axios.put(`/connection/facebook/${connectionId}`, fbData).catch(handleApiError)
     }
@@ -98,9 +81,9 @@ export const pennyConnectionApi = {
   },
 
   // Test connection
-  testConnection(botId, connectionId, testData) {
+  testConnection(botId, connectionId, pageId) {
     if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
-    return axios.post(`/penny/bots/${botId}/connections/${connectionId}/test`, testData).catch(handleApiError)
+    return getFacebookTokenStatus(pageId)
   },
 
   // Get connection statistics
@@ -110,40 +93,19 @@ export const pennyConnectionApi = {
   },
 
   // Toggle connection status
-  toggleConnectionStatus(botId, connectionId) {
+  toggleConnectionStatus(botId, connectionId, status) {
     if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
-    return axios.post(`/penny/bots/${botId}/connections/${connectionId}/toggle`).catch(handleApiError)
+    return axios.put(`/connection/facebook/${connectionId}`, status).catch(handleApiError)
   },
 
   // Get connection health status
-  getConnectionHealth(botId, connectionId) {
+  getConnectionHealth(botId, connectionId, pageId) {
     if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
-    return axios.get(`/penny/bots/${botId}/connections/${connectionId}/health`).catch(handleApiError)
+    return getFacebookTokenStatus(pageId)
   },
 
-  // Facebook specific methods (from frontend-old)
-  subscribePageToWebhook: (pageId, pageAccessToken) => {
-    return axios.post(
-      `https://graph.facebook.com/v18.0/${pageId}/subscribed_apps`,
-      null,
-      {
-        params: {
-          access_token: pageAccessToken,
-          subscribed_fields: 'messages,messaging_postbacks',
-        },
-      }
-    ).catch(handleApiError)
-  },
-
-  unsubscribePageFromWebhook: (pageId, pageAccessToken) => {
-    return axios.delete(
-      `https://graph.facebook.com/v18.0/${pageId}/subscribed_apps`,
-      {
-        params: {
-          access_token: pageAccessToken,
-        },
-      }
-    ).catch(handleApiError)
+  getFacebookTokenStatus(pageId) {
+    return getFacebookTokenStatus(pageId)
   },
 
   // Auto-connect Facebook pages

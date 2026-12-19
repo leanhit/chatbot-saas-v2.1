@@ -2,6 +2,7 @@ package com.chatbot.core.message.store.service;
 
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.model.ConversationStatus;
+import com.chatbot.core.message.store.dto.ConversationInboxFilterRequest;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.membership.model.TenantRole;
@@ -219,6 +220,38 @@ class ConversationServiceTest {
         assertEquals(1, result.getContent().size());
         assertTrue(result.getContent().get(0).getIsTakenOverByAgent());
         assertEquals(100L, result.getContent().get(0).getAgentAssignedId());
+    }
+
+    @Test
+    void searchInbox_forwardsCombinedFiltersWithinCurrentTenant() {
+        ConversationInboxFilterRequest filters = new ConversationInboxFilterRequest(
+                false, "owner-1", testConnectionId, ConversationStatus.OPEN,
+                100L, true, true, true);
+        Page<Conversation> expected = new PageImpl<>(List.of(createConversation(1L, "user-1")));
+        when(conversationRepository.searchInbox(
+                eq(testTenantId), eq(false), eq("owner-1"), eq(testConnectionId),
+                eq(ConversationStatus.OPEN), eq(100L), eq(true), eq(true), eq(true),
+                any(Pageable.class))).thenReturn(expected);
+
+        Page<Conversation> actual = conversationService.searchInbox(filters, 0, 20);
+
+        assertSame(expected, actual);
+        verify(conversationRepository).searchInbox(
+                eq(testTenantId), eq(false), eq("owner-1"), eq(testConnectionId),
+                eq(ConversationStatus.OPEN), eq(100L), eq(true), eq(true), eq(true),
+                any(Pageable.class));
+    }
+
+    @Test
+    void searchInbox_withoutTenantContext_failsClosed() {
+        TenantContext.clear();
+
+        assertThrows(com.chatbot.shared.exceptions.BaseException.class,
+                () -> conversationService.searchInbox(
+                        new ConversationInboxFilterRequest(null, null, null, null, null, null, null, null),
+                        0, 20));
+        verifyNoInteractions(conversationRepository);
+        TenantContext.setTenantId(testTenantId);
     }
 
     @Test

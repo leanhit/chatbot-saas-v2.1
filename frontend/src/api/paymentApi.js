@@ -1,6 +1,9 @@
 // Payment API Service
 // This service handles all payment related API calls
-import axios from '@/plugins/axios'
+import axiosInstance from '@/plugins/axios'
+import { createUnwrappingApiClient } from './responseUtils'
+
+const axios = createUnwrappingApiClient(axiosInstance)
 
 class PaymentAPI {
   // Create deposit request

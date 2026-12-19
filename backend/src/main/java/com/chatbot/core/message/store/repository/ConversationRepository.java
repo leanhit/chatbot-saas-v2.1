@@ -1,5 +1,6 @@
 package com.chatbot.core.message.store.repository;
 
+import com.chatbot.core.message.store.model.Channel;
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.model.ConversationStatus;
 import org.springframework.data.domain.Page;
@@ -185,6 +186,75 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
         @Param("tenantId") Long tenantId,
         @Param("query") String query,
         Pageable pageable
+    );
+
+    // Unified inbox: filter theo channel
+    @Query("SELECT c FROM Conversation c WHERE c.ownerId = :ownerId AND c.tenantId = :tenantId AND c.channel = :channel ORDER BY c.updatedAt DESC")
+    Page<Conversation> findByOwnerIdAndTenantIdAndChannelOrderByUpdatedAtDesc(
+        @Param("ownerId") String ownerId,
+        @Param("tenantId") Long tenantId,
+        @Param("channel") Channel channel,
+        Pageable pageable
+    );
+
+    // Unified inbox: search kết hợp query + channel
+    @Query("SELECT c FROM Conversation c WHERE c.ownerId = :ownerId AND c.tenantId = :tenantId AND c.channel = :channel AND " +
+           "(LOWER(c.userName) LIKE LOWER(CONCAT('%', :query, '%')) OR LOWER(c.externalUserId) LIKE LOWER(CONCAT('%', :query, '%'))) " +
+           "ORDER BY c.updatedAt DESC")
+    Page<Conversation> searchByOwnerIdAndTenantIdAndChannel(
+        @Param("ownerId") String ownerId,
+        @Param("tenantId") Long tenantId,
+        @Param("query") String query,
+        @Param("channel") Channel channel,
+        Pageable pageable
+    );
+
+    @Query("""
+        SELECT c FROM Conversation c
+        WHERE c.tenantId = :tenantId
+          AND (:isTakenOverByAgent IS NULL OR c.isTakenOverByAgent = :isTakenOverByAgent)
+          AND (:ownerId IS NULL OR c.ownerId = :ownerId)
+          AND (:connectionId IS NULL OR c.connectionId = :connectionId)
+          AND (:status IS NULL OR c.status = :status)
+          AND (:agentAssignedId IS NULL OR c.agentAssignedId = :agentAssignedId)
+          AND (:unassigned IS NULL OR (:unassigned = true AND c.agentAssignedId IS NULL))
+          AND (:unread IS NULL
+               OR (:unread = true AND EXISTS (
+                    SELECT m.id FROM Message m
+                    WHERE m.conversationId = c.id
+                      AND m.tenantId = :tenantId
+                      AND m.sender = 'user'
+                      AND m.isRead = false))
+               OR (:unread = false AND NOT EXISTS (
+                    SELECT m.id FROM Message m
+                    WHERE m.conversationId = c.id
+                      AND m.tenantId = :tenantId
+                      AND m.sender = 'user'
+                      AND m.isRead = false)))
+          AND (:slaBreached IS NULL
+               OR (:slaBreached = true AND COALESCE(c.slaBreachCount, 0) > 0)
+               OR (:slaBreached = false AND COALESCE(c.slaBreachCount, 0) = 0))
+        ORDER BY c.updatedAt DESC
+        """)
+    Page<Conversation> searchInbox(
+        @Param("tenantId") Long tenantId,
+        @Param("isTakenOverByAgent") Boolean isTakenOverByAgent,
+        @Param("ownerId") String ownerId,
+        @Param("connectionId") UUID connectionId,
+        @Param("status") ConversationStatus status,
+        @Param("agentAssignedId") Long agentAssignedId,
+        @Param("unassigned") Boolean unassigned,
+        @Param("unread") Boolean unread,
+        @Param("slaBreached") Boolean slaBreached,
+        Pageable pageable
+    );
+
+    // Web chat PII retention: WEB conversations chưa purge, inactive trước cutoff
+    @Query("SELECT c FROM Conversation c WHERE c.channel = :channel AND c.updatedAt < :cutoff " +
+           "AND (c.externalUserId IS NULL OR c.externalUserId NOT LIKE 'purged_%')")
+    List<Conversation> findByChannelAndUpdatedAtBeforeAndNotPurged(
+        @Param("channel") Channel channel,
+        @Param("cutoff") java.time.LocalDateTime cutoff
     );
 
     // SLA Monitoring: Find all conversations by tenant

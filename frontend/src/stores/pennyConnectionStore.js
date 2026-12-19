@@ -26,9 +26,9 @@ export const usePennyConnectionStore = defineStore('penny-connection', () => {
     return grouped
   })
 
-  const healthyConnections = computed(() => {
-    return connections.value.filter(conn => conn.healthStatus === 'HEALTHY')
-  })
+  const healthyConnections = computed(() =>
+    connections.value.filter(conn => conn.isHealthy === true || conn.healthStatus === 'HEALTHY')
+  )
 
   // Actions
   const fetchConnections = async (botId) => {
@@ -103,10 +103,10 @@ export const usePennyConnectionStore = defineStore('penny-connection', () => {
     }
   }
 
-  const testConnection = async (botId, connectionId, testData) => {
+  const testConnection = async (botId, connectionId, pageId) => {
     testingConnection.value = true
     try {
-      const response = await pennyConnectionApi.testConnection(botId, connectionId, testData)
+      const response = await pennyConnectionApi.testConnection(botId, connectionId, pageId)
       return response.data
     } catch (error) {
       console.error('Failed to test connection:', error)
@@ -116,22 +116,16 @@ export const usePennyConnectionStore = defineStore('penny-connection', () => {
     }
   }
 
-  const toggleConnectionStatus = async (botId, connectionId) => {
+  const toggleConnectionStatus = async (botId, connectionId, status) => {
     try {
-      const response = await pennyConnectionApi.toggleConnectionStatus(botId, connectionId)
-      // Update local state
+      const response = await pennyConnectionApi.toggleConnectionStatus(botId, connectionId, status)
       const connection = connections.value.find(conn => conn.id === connectionId)
       if (connection) {
-        connection.isEnabled = !connection.isEnabled
+        Object.assign(connection, status)
       }
       return response.data
     } catch (error) {
       console.error('Failed to toggle connection status:', error)
-      // Revert change
-      const connection = connections.value.find(conn => conn.id === connectionId)
-      if (connection) {
-        connection.isEnabled = !connection.isEnabled
-      }
       throw error
     }
   }
@@ -147,14 +141,22 @@ export const usePennyConnectionStore = defineStore('penny-connection', () => {
     }
   }
 
-  const fetchConnectionHealth = async (botId, connectionId) => {
+  const fetchConnectionHealth = async (botId, connectionId, pageId) => {
     try {
-      const response = await pennyConnectionApi.getConnectionHealth(botId, connectionId)
-      // Update local state
       const connection = connections.value.find(conn => conn.id === connectionId)
+      const targetPageId = pageId || connection?.pageId
+      const response = await pennyConnectionApi.getConnectionHealth(botId, connectionId, targetPageId)
+      const status = response.data.status
       if (connection) {
-        connection.healthStatus = response.data.status
-        connection.lastHealthCheck = response.data.timestamp
+        connection.healthStatus = status === 'VALID'
+          ? 'HEALTHY'
+          : status === 'EXPIRING_SOON'
+            ? 'WARNING'
+            : ['EXPIRED', 'NOT_FOUND', 'ERROR'].includes(status)
+              ? 'ERROR'
+              : 'UNKNOWN'
+        connection.isHealthy = status === 'VALID'
+        connection.lastHealthCheckAt = response.data.timestamp
       }
       return response.data
     } catch (error) {

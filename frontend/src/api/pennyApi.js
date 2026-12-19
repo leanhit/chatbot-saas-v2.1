@@ -1,8 +1,8 @@
-import axios from '@/plugins/axios';
+import axiosInstance from '@/plugins/axios';
 import router from '@/router';
+import { createUnwrappingApiClient } from './responseUtils'
 import {
   PennyBotDto,
-  PennyBotRequest,
   PennyBotResponse,
   MiddlewareRequest,
   MiddlewareResponse
@@ -11,6 +11,8 @@ import {
 const handleApiError = (error) => {
     throw error;
 };
+
+const axios = createUnwrappingApiClient(axiosInstance)
 
 // Helper kiem tra botId hop le
 const isValidBotId = (botId) => {
@@ -57,8 +59,6 @@ export const pennyApi = {
      * Tạo một Penny bot mới
      */
     createPennyBot(botData) {
-        // Backend expects Map<String, String>, not PennyBotRequest
-        // Remove validation and DTO conversion for now
         return axios.post('/penny/bots', botData)
             .then(response => {
                 // Convert API response to DTO
@@ -73,7 +73,6 @@ export const pennyApi = {
      */
     updatePennyBot(botId, botData) {
         if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
-        // Backend expects Map<String, String>, not PennyBotRequest
         return axios.put(`/penny/bots/${botId}`, botData)
             .then(response => {
                 // Convert API response to DTO

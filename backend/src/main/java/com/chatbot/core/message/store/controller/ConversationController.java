@@ -1,6 +1,7 @@
 package com.chatbot.core.message.store.controller;
 
 import com.chatbot.core.message.store.dto.ConversationResponse;
+import com.chatbot.core.message.store.dto.ConversationInboxFilterRequest;
 import com.chatbot.core.message.store.dto.ChartDataPointResponse;
 import com.chatbot.core.message.store.dto.ActivityResponse;
 import com.chatbot.core.message.store.model.Conversation;
@@ -59,6 +60,16 @@ public class ConversationController {
         log.info("Fetching all conversations, page: " + page + ", size: " + size);
         return conversationResponseEnricher.toResponsePage(
                 conversationService.getConversations(page, size));
+    }
+
+    @GetMapping("/inbox")
+    @Operation(summary = "Search tenant conversations with inbox filters")
+    public Page<ConversationResponse> searchInbox(
+            @ModelAttribute ConversationInboxFilterRequest filters,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        return conversationResponseEnricher.toResponsePage(
+                conversationService.searchInbox(filters, page, size));
     }
 
     // --------------------------------------------------------------------------

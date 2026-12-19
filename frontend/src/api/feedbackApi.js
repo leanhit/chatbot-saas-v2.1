@@ -1,72 +1,65 @@
 import axios from '@/plugins/axios'
+import { unwrapApiResponse } from './responseUtils'
+
+const requestData = (request) =>
+  request.then(response => unwrapApiResponse(response).data)
 
 const feedbackApi = {
   // Get all feedback with filters
-  async getFeedback(params = {}) {
-    const response = await axios.get('/customer/feedback', { params })
-    return response.data
+  getFeedback(params = {}) {
+    return requestData(axios.get('/customer/feedback', { params }))
   },
 
   // Get feedback by ID
-  async getFeedbackById(id) {
-    const response = await axios.get(`/customer/feedback/${id}`)
-    return response.data
+  getFeedbackById(id) {
+    return requestData(axios.get(`/customer/feedback/${id}`))
   },
 
   // Create feedback
-  async createFeedback(data) {
-    const response = await axios.post('/customer/feedback', data)
-    return response.data
+  createFeedback(data) {
+    return requestData(axios.post('/customer/feedback', data))
   },
 
   // Update feedback
-  async updateFeedback(id, data) {
-    const response = await axios.put(`/customer/feedback/${id}`, data)
-    return response.data
+  updateFeedback(id, data) {
+    return requestData(axios.put(`/customer/feedback/${id}`, data))
   },
 
   // Delete feedback
-  async deleteFeedback(id) {
-    const response = await axios.delete(`/customer/feedback/${id}`)
-    return response.data
+  deleteFeedback(id) {
+    return requestData(axios.delete(`/customer/feedback/${id}`))
   },
 
   // Get feedback by customer profile ID
-  async getFeedbackByCustomerProfileId(customerProfileId) {
-    const response = await axios.get('/customer/feedback', { params: { customerProfileId } })
-    return response.data
+  getFeedbackByCustomerProfileId(customerProfileId) {
+    return requestData(axios.get('/customer/feedback', { params: { customerProfileId } }))
   },
 
   // Get feedback by conversation ID
-  async getFeedbackByConversationId(conversationId) {
-    const response = await axios.get('/customer/feedback', { params: { conversationId } })
-    return response.data
+  getFeedbackByConversationId(conversationId) {
+    return requestData(axios.get('/customer/feedback', { params: { conversationId } }))
   },
 
   // Get feedback by status
-  async getFeedbackByStatus(status) {
-    const response = await axios.get('/customer/feedback', { params: { status } })
-    return response.data
+  getFeedbackByStatus(status) {
+    return requestData(axios.get('/customer/feedback', { params: { status } }))
   },
 
   // Get feedback by type
-  async getFeedbackByType(type) {
-    const response = await axios.get('/customer/feedback', { params: { type } })
-    return response.data
+  getFeedbackByType(type) {
+    return requestData(axios.get('/customer/feedback', { params: { type } }))
   },
 
   // Get recent feedback
-  async getRecentFeedback(limit = 10) {
-    const response = await axios.get('/customer/feedback/recent', { params: { limit } })
-    return response.data
+  getRecentFeedback(limit = 10) {
+    return requestData(axios.get('/customer/feedback/recent', { params: { limit } }))
   },
 
   // Get feedback by date range
-  async getFeedbackByDateRange(startDate, endDate) {
-    const response = await axios.get('/customer/feedback', {
+  getFeedbackByDateRange(startDate, endDate) {
+    return requestData(axios.get('/customer/feedback', {
       params: { startDate, endDate }
-    })
-    return response.data
+    }))
   }
 }
 

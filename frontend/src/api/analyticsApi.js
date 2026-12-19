@@ -1,76 +1,64 @@
 import axios from '@/plugins/axios'
+import { unwrapApiResponse } from './responseUtils'
+
+const requestData = (request) =>
+  request.then(response => unwrapApiResponse(response).data)
 
 const analyticsApi = {
   // Customer journey timeline
-  async getCustomerJourney(customerProfileId) {
-    const response = await axios.get(`/analytics/journey/${customerProfileId}`)
-    return response.data
+  getCustomerJourney(customerProfileId) {
+    return requestData(axios.get(`/analytics/journey/${customerProfileId}`))
   },
 
   // Funnel
-  async getFunnel() {
-    const response = await axios.get('/analytics/funnel')
-    return response.data
+  getFunnel() {
+    return requestData(axios.get('/analytics/funnel'))
   },
-  async listFunnelStages() {
-    const response = await axios.get('/analytics/funnel/stages')
-    return response.data
+  listFunnelStages() {
+    return requestData(axios.get('/analytics/funnel/stages'))
   },
-  async createFunnelStage(data) {
-    const response = await axios.post('/analytics/funnel/stages', data)
-    return response.data
+  createFunnelStage(data) {
+    return requestData(axios.post('/analytics/funnel/stages', data))
   },
-  async updateFunnelStage(id, data) {
-    const response = await axios.put(`/analytics/funnel/stages/${id}`, data)
-    return response.data
+  updateFunnelStage(id, data) {
+    return requestData(axios.put(`/analytics/funnel/stages/${id}`, data))
   },
-  async deleteFunnelStage(id) {
-    const response = await axios.delete(`/analytics/funnel/stages/${id}`)
-    return response.data
+  deleteFunnelStage(id) {
+    return requestData(axios.delete(`/analytics/funnel/stages/${id}`))
   },
 
   // Custom reports
-  async listReports() {
-    const response = await axios.get('/reports')
-    return response.data
+  listReports() {
+    return requestData(axios.get('/reports'))
   },
-  async createReport(data) {
-    const response = await axios.post('/reports', data)
-    return response.data
+  createReport(data) {
+    return requestData(axios.post('/reports', data))
   },
-  async updateReport(id, data) {
-    const response = await axios.put(`/reports/${id}`, data)
-    return response.data
+  updateReport(id, data) {
+    return requestData(axios.put(`/reports/${id}`, data))
   },
-  async deleteReport(id) {
-    const response = await axios.delete(`/reports/${id}`)
-    return response.data
+  deleteReport(id) {
+    return requestData(axios.delete(`/reports/${id}`))
   },
-  async generateReport(id) {
-    const response = await axios.post(`/reports/${id}/generate`)
-    return response.data
+  generateReport(id) {
+    return requestData(axios.post(`/reports/${id}/generate`))
   },
-  async getReportResult(id) {
-    const response = await axios.get(`/reports/${id}/result`)
-    return response.data
+  getReportResult(id) {
+    return requestData(axios.get(`/reports/${id}/result`))
   },
 
   // Report schedules
-  async listSchedules() {
-    const response = await axios.get('/reports/schedules')
-    return response.data
+  listSchedules() {
+    return requestData(axios.get('/reports/schedules'))
   },
-  async createSchedule(data) {
-    const response = await axios.post('/reports/schedules', data)
-    return response.data
+  createSchedule(data) {
+    return requestData(axios.post('/reports/schedules', data))
   },
-  async updateSchedule(id, data) {
-    const response = await axios.put(`/reports/schedules/${id}`, data)
-    return response.data
+  updateSchedule(id, data) {
+    return requestData(axios.put(`/reports/schedules/${id}`, data))
   },
-  async deleteSchedule(id) {
-    const response = await axios.delete(`/reports/schedules/${id}`)
-    return response.data
+  deleteSchedule(id) {
+    return requestData(axios.delete(`/reports/schedules/${id}`))
   },
 }
 

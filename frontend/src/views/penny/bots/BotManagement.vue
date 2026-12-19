@@ -342,7 +342,7 @@
 
     <!-- Auto Connect Modal -->
     <PennyAutoConnectModal
-      v-if="showAutoConnectModal && selectedBot"
+      v-if="showAutoConnectModal && selectedBot && canManageConnections"
       :bot="selectedBot"
       @close="showAutoConnectModal = false"
       @connected="handleAutoConnect"
@@ -437,6 +437,7 @@ import PennyRulesModal from '../rules/components/PennyRulesModal.vue'
 import PennyConnectionModal from '../connections/components/PennyConnectionModal.vue'
 import PennyConnectionsModal from '../connections/components/PennyConnectionsModal.vue'
 import PennyAutoConnectModal from '../connections/components/PennyAutoConnectModal.vue'
+import { useGatewayTenantStore } from '@/stores/tenant/gateway/myTenantStore'
 
 export default {
   name: 'PennyBotManagement',
@@ -457,6 +458,7 @@ export default {
     const pennyBotStore = usePennyBotStore()
     const pennyRuleStore = usePennyRuleStore()
     const pennyConnectionStore = usePennyConnectionStore()
+    const tenantStore = useGatewayTenantStore()
 
     // Computed - Use DTOs directly from store and filter invalid bots
     const pennyBots = computed(() => 
@@ -479,6 +481,9 @@ export default {
     // Connection related computed
     const botConnections = computed(() => pennyConnectionStore.connections)
     const loadingConnections = computed(() => pennyConnectionStore.loadingConnections)
+    const canManageConnections = computed(() =>
+      ['OWNER', 'EDITOR'].includes(tenantStore.currentTenant?.role)
+    )
 
     // Modal states
     const showCreateModal = ref(false)
@@ -626,6 +631,7 @@ export default {
     }
 
     const createConnection = (bot) => {
+      if (!canManageConnections.value) return
       if (!bot || !bot.id) {
         console.warn('Invalid bot for connection:', bot)
         return
@@ -903,6 +909,7 @@ export default {
       loadingRules,
       botConnections,
       loadingConnections,
+      canManageConnections,
       showCreateModal,
       showAnalyticsModal,
       showChatModal,

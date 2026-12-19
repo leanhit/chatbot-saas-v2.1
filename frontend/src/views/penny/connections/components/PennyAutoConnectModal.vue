@@ -434,13 +434,20 @@ export default {
         }
 
         const response = await pennyConnectionApi.autoConnectFacebookClient(payload)
+        const result = response.data
+        const isSuccess = result?.isSuccess ?? result?.success
+        if (typeof isSuccess !== 'boolean') {
+          throw new Error('Facebook auto-connect response did not include a success status')
+        }
         results.value = {
-          success: true,
-          message: `Successfully connected ${selectedPagesData.length} pages to your bot.`,
-          connectedPages: selectedPagesData.map(page => page.botName),
-          reactivatedPages: [],
-          inactivePages: [],
-          errors: []
+          success: isSuccess,
+          message: result.message || (isSuccess
+            ? `Successfully connected ${selectedPagesData.length} pages to your bot.`
+            : 'Facebook auto-connect failed.'),
+          connectedPages: result.connectedPages || [],
+          reactivatedPages: result.reactivatedPages || [],
+          inactivePages: result.inactivePages || [],
+          errors: result.errors || []
         }
 
         // Complete progress

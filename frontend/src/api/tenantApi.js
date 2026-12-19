@@ -1,4 +1,5 @@
-import axios from '@/plugins/axios';
+import axiosInstance from '@/plugins/axios';
+import { createUnwrappingApiClient } from './responseUtils'
 import router from '@/router';
 import {
   CreateTenantRequest,
@@ -12,6 +13,8 @@ import {
   validateTenantProfileRequest,
   validateTenantSearchRequest
 } from '@/types/tenant';
+
+const axios = createUnwrappingApiClient(axiosInstance)
 
 export const tenantApi = {
   // Tenant core

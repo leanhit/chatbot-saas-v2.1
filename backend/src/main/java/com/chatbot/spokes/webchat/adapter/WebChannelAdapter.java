@@ -1,13 +1,19 @@
 package com.chatbot.spokes.webchat.adapter;
 
+import com.chatbot.core.message.store.model.Channel;
+import com.chatbot.core.webchat.dto.WebChatMessageRequest;
 import com.chatbot.core.webchat.model.WebWidgetConnection;
 import com.chatbot.core.webchat.repository.WebWidgetConnectionRepository;
-import com.chatbot.shared.messenger.ChannelMessengerService;
+import com.chatbot.shared.messenger.ChannelAdapter;
 import com.chatbot.shared.messenger.ChannelUserInfo;
+import com.chatbot.shared.messenger.dto.InboundChannelMessage;
+import com.chatbot.shared.messenger.dto.OutboundChannelMessage;
+import com.chatbot.shared.messenger.dto.SendChannelMessageRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
+import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -18,9 +24,45 @@ import java.util.UUID;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class WebChannelAdapter implements ChannelMessengerService {
+public class WebChannelAdapter implements ChannelAdapter {
 
     private final WebWidgetConnectionRepository connectionRepository;
+
+    @Override
+    public Channel getChannel() {
+        return Channel.WEB;
+    }
+
+    @Override
+    public InboundChannelMessage normalizeInbound(Object payload) {
+        if (!(payload instanceof WebChatMessageRequest request)) {
+            return null;
+        }
+        return new InboundChannelMessage(
+                Channel.WEB,
+                null, // connectionId được resolve bởi WebChatService qua publicKey
+                request.visitorId(),
+                request.clientMessageId(),
+                InboundChannelMessage.SenderType.USER,
+                request.content(),
+                "TEXT",
+                null,
+                Map.of("visitorName", request.visitorName() == null ? "" : request.visitorName())
+        );
+    }
+
+    @Override
+    public OutboundChannelMessage normalizeOutbound(SendChannelMessageRequest request) {
+        if (request == null) {
+            return null;
+        }
+        return new OutboundChannelMessage(
+                request.connectionId(),
+                request.externalUserId(),
+                request.content(),
+                request.messageType() == null ? "TEXT" : request.messageType()
+        );
+    }
 
     @Override
     public boolean sendMessage(UUID connectionId, String recipientExternalId, String content) {

@@ -7,6 +7,7 @@ import com.chatbot.core.message.store.model.Message;
 import com.chatbot.core.message.store.dto.ConversationStatisticsResponse;
 import com.chatbot.core.message.store.dto.ChartDataPointResponse;
 import com.chatbot.core.message.store.dto.ActivityResponse;
+import com.chatbot.core.message.store.dto.ConversationInboxFilterRequest;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.message.store.repository.ConversationRepository;
@@ -516,9 +517,52 @@ public class ConversationService {
     public Page<Conversation> searchConversations(String ownerId, String query, String channel, String dateRange, int page, int size) {
         Pageable pageable = PageRequest.of(page, size, Sort.by("updatedAt").descending());
         Long tenantId = TenantContext.getTenantId();
-        if (query != null && !query.isBlank()) {
+        Channel channelEnum = parseChannel(channel);
+        boolean hasQuery = query != null && !query.isBlank();
+        if (hasQuery && channelEnum != null) {
+            return conversationRepo.searchByOwnerIdAndTenantIdAndChannel(
+                    ownerId, tenantId, query.trim(), channelEnum, pageable);
+        }
+        if (hasQuery) {
             return conversationRepo.searchByOwnerIdAndTenantId(ownerId, tenantId, query.trim(), pageable);
         }
+        if (channelEnum != null) {
+            return conversationRepo.findByOwnerIdAndTenantIdAndChannelOrderByUpdatedAtDesc(
+                    ownerId, tenantId, channelEnum, pageable);
+        }
         return conversationRepo.findByOwnerIdAndTenantIdOrderByUpdatedAtDesc(ownerId, tenantId, pageable);
+    }
+
+    public Page<Conversation> searchInbox(ConversationInboxFilterRequest filters, int page, int size) {
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new com.chatbot.shared.exceptions.BaseException(
+                    com.chatbot.shared.exceptions.ErrorCode.TENANT_CONTEXT_MISSING,
+                    "Tenant ID not found in context");
+        }
+        Pageable pageable = PageRequest.of(page, size);
+        return conversationRepo.searchInbox(
+                tenantId,
+                filters.isTakenOverByAgent(),
+                filters.ownerId() == null || filters.ownerId().isBlank() ? null : filters.ownerId(),
+                filters.connectionId(),
+                filters.status(),
+                filters.agentAssignedId(),
+                filters.unassigned(),
+                filters.unread(),
+                filters.slaBreached(),
+                pageable);
+    }
+
+    private Channel parseChannel(String channel) {
+        if (channel == null || channel.isBlank()) {
+            return null;
+        }
+        try {
+            return Channel.valueOf(channel.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            log.warn("⚠️ [Conversation] Unknown channel filter '{}', ignoring", channel);
+            return null;
+        }
     }
 }

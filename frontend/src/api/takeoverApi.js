@@ -1,5 +1,9 @@
 // src/api/takeoverApi.js
-import axios from '@/plugins/axios';
+import axiosInstance from '@/plugins/axios';
+import { createUnwrappingApiClient } from './responseUtils'
+
+const axios = createUnwrappingApiClient(axiosInstance)
+
 export const appApi = {
     // -------------------------
     // 1. Lấy Danh sách Conversations (MẶC ĐỊNH - Lấy tất cả)
@@ -8,6 +12,9 @@ export const appApi = {
     getConversations(params) {
         // Gọi đến ConversationController
         return axios.get('/conversations', { params });
+    },
+    getInboxConversations(params) {
+        return axios.get('/conversations/inbox', { params });
     },
     // -------------------------
     // 1a. Bot Inbox: Conversations đang được bot xử lý

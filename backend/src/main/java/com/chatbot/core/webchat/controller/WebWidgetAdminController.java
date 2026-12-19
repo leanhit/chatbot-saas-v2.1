@@ -8,6 +8,7 @@ import com.chatbot.core.webchat.model.WebWidgetConnection;
 import com.chatbot.core.webchat.repository.WebWidgetConnectionRepository;
 import com.chatbot.shared.dto.ApiResponse;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
+import com.chatbot.shared.exceptions.UnauthorizedException;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -36,8 +37,10 @@ public class WebWidgetAdminController {
     @GetMapping
     public ResponseEntity<ApiResponse<List<WebWidgetResponse>>> list() {
         Long tenantId = TenantContext.getTenantId();
-        List<WebWidgetResponse> result = repository.findAll().stream()
-                .filter(c -> tenantId == null || tenantId.equals(c.getTenantId()))
+        if (tenantId == null) {
+            return ResponseEntity.ok(ApiResponse.success(List.of()));
+        }
+        List<WebWidgetResponse> result = repository.findByTenantIdAndIsDeletedFalse(tenantId).stream()
                 .map(webChatMapper::toWidgetResponse)
                 .toList();
         return ResponseEntity.ok(ApiResponse.success(result));
@@ -45,6 +48,9 @@ public class WebWidgetAdminController {
 
     @PostMapping
     public ResponseEntity<ApiResponse<WebWidgetResponse>> create(@Valid @RequestBody CreateWebWidgetRequest request) {
+        if (TenantContext.getTenantId() == null) {
+            throw new UnauthorizedException("Tenant context is required to create a web widget");
+        }
         WebWidgetConnection connection = WebWidgetConnection.builder()
                 .name(request.name())
                 .publicKey(generatePublicKey())
@@ -94,13 +100,12 @@ public class WebWidgetAdminController {
     }
 
     private WebWidgetConnection findForTenant(UUID id) {
-        WebWidgetConnection c = repository.findById(id)
-                .orElseThrow(() -> new ResourceNotFoundException("Web widget not found"));
         Long tenantId = TenantContext.getTenantId();
-        if (tenantId != null && !tenantId.equals(c.getTenantId())) {
+        if (tenantId == null) {
             throw new ResourceNotFoundException("Web widget not found");
         }
-        return c;
+        return repository.findByIdAndTenantIdAndIsDeletedFalse(id, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException("Web widget not found"));
     }
 
     private String generatePublicKey() {

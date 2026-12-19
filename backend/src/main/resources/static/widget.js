@@ -16,6 +16,12 @@
 
     var API_BASE = script.src.replace(/\/widget\.js.*$/, '');
     var STORAGE_KEY = 'chatbot_visitor_' + publicKey;
+    var CONSENT_KEY = 'chatbot_consent_' + publicKey;
+    var consent = localStorage.getItem(CONSENT_KEY); // 'accepted' | 'declined' | null
+
+    // Visitor đã từ chối consent trước đó → không render widget
+    if (consent === 'declined') return;
+
     var visitorId = localStorage.getItem(STORAGE_KEY);
     if (!visitorId) {
         visitorId = 'v_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
@@ -39,7 +45,15 @@
         '.cw-msg.bot,.cw-msg.agent{background:#f1f5f9;color:#1e293b}' +
         '#cw-input-row{display:flex;border-top:1px solid #e2e8f0}' +
         '#cw-input{flex:1;border:none;padding:10px;font-size:14px;outline:none}' +
-        '#cw-send{border:none;background:#2563eb;color:#fff;padding:0 16px;cursor:pointer}';
+        '#cw-send{border:none;background:#2563eb;color:#fff;padding:0 16px;cursor:pointer}' +
+        '#cw-consent{position:fixed;bottom:90px;right:20px;width:340px;background:#fff;' +
+        'border-radius:12px;box-shadow:0 8px 30px rgba(0,0,0,.2);padding:14px;font-family:sans-serif;' +
+        'font-size:13px;color:#334155;z-index:99998}' +
+        '#cw-consent p{margin:0 0 10px}' +
+        '#cw-consent .cw-consent-btns{display:flex;gap:8px;justify-content:flex-end}' +
+        '#cw-consent button{border:none;border-radius:6px;padding:6px 14px;font-size:13px;cursor:pointer}' +
+        '#cw-consent .cw-accept{background:#2563eb;color:#fff}' +
+        '#cw-consent .cw-decline{background:#e2e8f0;color:#334155}';
     document.head.appendChild(css);
 
     var bubble = document.createElement('button');
@@ -57,6 +71,35 @@
 
     document.body.appendChild(bubble);
     document.body.appendChild(panel);
+
+    // ---------- Consent banner ----------
+    var consentBanner = null;
+    if (consent !== 'accepted') {
+        consentBanner = document.createElement('div');
+        consentBanner.id = 'cw-consent';
+        consentBanner.innerHTML =
+            '<p>Chúng tôi sử dụng cookie và lưu trữ thông tin phiên chat để cải thiện trải nghiệm. ' +
+            'Bạn có đồng ý không?</p>' +
+            '<div class="cw-consent-btns">' +
+            '<button class="cw-decline" type="button">Từ chối</button>' +
+            '<button class="cw-accept" type="button">Đồng ý</button>' +
+            '</div>';
+        document.body.appendChild(consentBanner);
+
+        consentBanner.querySelector('.cw-accept').addEventListener('click', function () {
+            localStorage.setItem(CONSENT_KEY, 'accepted');
+            consentBanner.remove();
+            consentBanner = null;
+            startPolling();
+        });
+        consentBanner.querySelector('.cw-decline').addEventListener('click', function () {
+            localStorage.setItem(CONSENT_KEY, 'declined');
+            bubble.style.display = 'none';
+            panel.style.display = 'none';
+            consentBanner.remove();
+            consentBanner = null;
+        });
+    }
 
     var messagesEl = panel.querySelector('#cw-messages');
     var inputEl = panel.querySelector('#cw-input');
@@ -78,6 +121,7 @@
     }
 
     function poll() {
+        if (consent !== 'accepted' && consentBanner) return;
         api('/messages?visitorId=' + encodeURIComponent(visitorId) + '&sinceId=' + lastMessageId)
             .then(function (res) {
                 if (!res || !res.data) return;
@@ -91,6 +135,7 @@
     }
 
     function send() {
+        if (consent !== 'accepted' && consentBanner) return;
         var text = inputEl.value.trim();
         if (!text) return;
         inputEl.value = '';
@@ -116,6 +161,12 @@
         if (e.key === 'Enter') send();
     });
 
+    function startPolling() {
+        if (!pollTimer) {
+            pollTimer = setInterval(poll, 3000);
+        }
+    }
+
     // Load config (tên widget + welcome message)
     api('/config').then(function (res) {
         if (res && res.data) {
@@ -124,5 +175,7 @@
         }
     });
 
-    pollTimer = setInterval(poll, 3000);
+    if (consent === 'accepted') {
+        startPolling();
+    }
 })();

@@ -197,12 +197,14 @@
               
               <div class="flex items-center space-x-2">
                 <button
+                  v-if="canManageConnections"
                   @click="editConnection(connection)"
                   class="text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 text-sm font-medium"
                 >
                   {{ $t('penny.connections.edit') }}
                 </button>
                 <button
+                  v-if="canManageConnections"
                   @click="toggleConnectionStatus(connection)"
                   :class="[
                     'text-sm font-medium',
@@ -214,6 +216,7 @@
                   {{ connection.isActive ? $t('penny.connections.disable') : $t('penny.connections.enable') }}
                 </button>
                 <button
+                  v-if="canDeleteConnections"
                   @click="deleteConnection(connection)"
                   class="text-red-600 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 text-sm font-medium flex items-center gap-1"
                   title="Admin only - Requires admin privileges"
@@ -304,6 +307,9 @@ export default {
     const canManageConnections = computed(() =>
       ['OWNER', 'EDITOR'].includes(tenantStore.currentTenant?.role)
     )
+    const canDeleteConnections = computed(() =>
+      tenantStore.currentTenant?.role === 'OWNER'
+    )
     const connections = computed(() => pennyConnectionStore.connections)
     const activeConnections = computed(() => 
       connections.value.filter(conn => conn.isActive)
@@ -352,9 +358,11 @@ export default {
     }
 
     const toggleConnectionStatus = async (connection) => {
+      if (!canManageConnections.value) return
       try {
-        await pennyConnectionStore.toggleConnectionStatus(currentBotId.value, connection.id)
-        toast.success(connection.isActive ? 'Connection disabled' : 'Connection enabled')
+        const isActive = !connection.isActive
+        await pennyConnectionStore.toggleConnectionStatus(currentBotId.value, connection.id, { isActive })
+        toast.success(isActive ? 'Connection enabled' : 'Connection disabled')
         // Refresh connections to get updated status
         await fetchConnections()
       } catch (error) {
@@ -364,10 +372,12 @@ export default {
     }
 
     const editConnection = (connection) => {
+      if (!canManageConnections.value) return
       editingConnection.value = { ...connection }
     }
 
     const deleteConnection = (connection) => {
+      if (!canDeleteConnections.value) return
       connToDelete.value = connection
       showDeleteConnConfirm.value = true
     }
@@ -519,6 +529,8 @@ export default {
       connections,
       activeConnections,
       healthyConnections,
+      canManageConnections,
+      canDeleteConnections,
       loadingConnections,
       updatingConnection,
       deletingConnection,

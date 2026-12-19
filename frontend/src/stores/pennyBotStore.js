@@ -1,11 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
 import { pennyApi } from '@/api/pennyApi'
-import {
-    PennyBotDto,
-    PennyBotRequest,
-    PennyBotResponse
-} from '@/types/penny'
+import { PennyBotDto } from '@/types/penny'
 
 export const usePennyBotStore = defineStore('penny-bot', () => {
     // State
@@ -74,8 +70,6 @@ export const usePennyBotStore = defineStore('penny-bot', () => {
     const createPennyBot = async (botData) => {
         creatingBot.value = true
         try {
-            // Backend expects Map<String, String>, not PennyBotRequest
-            // Remove validation and DTO conversion for now
             const { data } = await pennyApi.createPennyBot(botData)
             pennyBots.value.push(new PennyBotDto(data))
             return data
@@ -90,7 +84,6 @@ export const usePennyBotStore = defineStore('penny-bot', () => {
     const updatePennyBot = async (botId, botData) => {
         updatingBot.value = true
         try {
-            // Backend expects Map<String, String>, not PennyBotRequest
             const { data } = await pennyApi.updatePennyBot(botId, botData)
             const botDto = new PennyBotDto(data)
             const index = pennyBots.value.findIndex(bot => bot.id === botId)

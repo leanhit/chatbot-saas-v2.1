@@ -1,4 +1,7 @@
-import axios from '@/plugins/axios'
+import axiosInstance from '@/plugins/axios'
+import { createUnwrappingApiClient } from './responseUtils'
+
+const axios = createUnwrappingApiClient(axiosInstance)
 
 const routingApi = {
   // Routing Rules
