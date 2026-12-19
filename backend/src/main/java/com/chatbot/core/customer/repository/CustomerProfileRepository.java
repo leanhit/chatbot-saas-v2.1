@@ -2,6 +2,8 @@ package com.chatbot.core.customer.repository;
 
 import com.chatbot.core.customer.model.CustomerProfile;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -26,4 +28,8 @@ public interface CustomerProfileRepository extends JpaRepository<CustomerProfile
 
     // CRM-lite: filter customers by tag
     List<CustomerProfile> findByCustomerTagsIdAndTenantId(Long tagId, Long tenantId);
+
+    // CRM report: đếm customer theo pipeline stage (snapshot hiện tại)
+    @Query("SELECT p.pipelineStage, COUNT(p) FROM CustomerProfile p WHERE p.tenantId = :tenantId AND p.isDeleted = false GROUP BY p.pipelineStage")
+    List<Object[]> countByPipelineStage(@Param("tenantId") Long tenantId);
 }

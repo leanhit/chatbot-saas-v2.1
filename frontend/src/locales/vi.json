@@ -1781,7 +1781,8 @@
     "slaMonitoring": "Giám sát SLA",
     "escalationTiers": "Cấp độ Leo thang",
     "vipQueue": "Hàng đợi VIP",
-    "segments": "Phân khúc"
+    "segments": "Phân khúc",
+    "crmReport": "Báo cáo CRM"
   },
   "agentStats": {
     "title": "Thống kê Cuộc trò chuyện",

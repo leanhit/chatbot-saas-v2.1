@@ -1723,7 +1723,8 @@
     "slaMonitoring": "SLA Monitoring",
     "escalationTiers": "Escalation Tiers",
     "vipQueue": "VIP Queue",
-    "segments": "Segments"
+    "segments": "Segments",
+    "crmReport": "CRM Report"
   },
   "agentStats": {
     "title": "Conversation Statistics",

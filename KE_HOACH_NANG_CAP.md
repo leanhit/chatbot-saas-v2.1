@@ -554,12 +554,12 @@ Backend có response template; cần tái cấu trúc thành tenant quick reply 
 
 ### 6.5 Epic 2.5: CRM report
 
-- [ ] Conversation count theo channel/status.
-- [ ] Lead conversion theo stage.
-- [ ] First response time và resolution time.
-- [ ] Agent workload và leaderboard.
-- [ ] Export CSV async nếu volume lớn.
-- [ ] Pagination và period validation.
+- [x] Conversation count theo channel/status (`GET /api/crm-reports/overview`).
+- [x] Lead conversion theo stage (`GET /api/crm-reports/lead-conversion`, snapshot pipeline stage + won/qualified rate).
+- [x] First response time và resolution time (`GET /api/crm-reports/response-times`, agent/bot/resolution).
+- [x] Agent workload và leaderboard (`GET /api/crm-reports/agent-workload`, sort resolved desc).
+- [x] Export CSV (`GET /api/crm-reports/export.csv`, sync cap 10k dòng; async job để phase sau nếu volume lớn).
+- [x] Period validation (from/to bắt buộc, from<=to, max 366 ngày → 400); aggregate endpoints không cần pagination.
 
 ### 6.6 Epic 2.6: Import/export khách hàng
 

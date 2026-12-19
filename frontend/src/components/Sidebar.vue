@@ -276,6 +276,14 @@
                   <Icon icon="mdi:chart-pie" class="text-base flex-shrink-0 text-blue-500" />
                   <span>{{ $t('sidebar.segments') }}</span>
                 </router-link>
+                <router-link
+                  to="/customer/crm-report"
+                  @click.stop
+                  class="w-full text-left block rounded-md p-2.5 px-3 text-sm hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center gap-2.5 transition-colors"
+                >
+                  <Icon icon="mdi:chart-timeline-variant" class="text-base flex-shrink-0 text-green-500" />
+                  <span>{{ $t('sidebar.crmReport') }}</span>
+                </router-link>
               </template>
             </menu-accordion>
           </div>

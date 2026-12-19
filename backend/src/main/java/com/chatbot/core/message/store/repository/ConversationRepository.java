@@ -372,4 +372,76 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
     @Transactional(value = "messageTransactionManager", rollbackFor = Exception.class)
     @Query(value = "DELETE FROM conversations WHERE is_deleted = true AND updated_at < :cutoff", nativeQuery = true)
     int purgeSoftDeletedBefore(@Param("cutoff") java.time.LocalDateTime cutoff);
+
+    // ========== CRM Report (Epic 2.5) ==========
+
+    @Query(value = "SELECT COUNT(*) FROM conversations WHERE tenant_id = :tenantId AND created_at BETWEEN :from AND :to " +
+           "AND (is_deleted IS NULL OR is_deleted = false)", nativeQuery = true)
+    Long countInRange(@Param("tenantId") Long tenantId,
+                      @Param("from") java.time.LocalDateTime from,
+                      @Param("to") java.time.LocalDateTime to);
+
+    @Query(value = "SELECT channel, COUNT(*) FROM conversations WHERE tenant_id = :tenantId AND created_at BETWEEN :from AND :to " +
+           "AND (is_deleted IS NULL OR is_deleted = false) GROUP BY channel", nativeQuery = true)
+    List<Object[]> countByChannelInRange(@Param("tenantId") Long tenantId,
+                                         @Param("from") java.time.LocalDateTime from,
+                                         @Param("to") java.time.LocalDateTime to);
+
+    @Query(value = "SELECT status, COUNT(*) FROM conversations WHERE tenant_id = :tenantId AND created_at BETWEEN :from AND :to " +
+           "AND (is_deleted IS NULL OR is_deleted = false) GROUP BY status", nativeQuery = true)
+    List<Object[]> countByStatusInRange(@Param("tenantId") Long tenantId,
+                                        @Param("from") java.time.LocalDateTime from,
+                                        @Param("to") java.time.LocalDateTime to);
+
+    @Query(value = "SELECT resolution_status, COUNT(*) FROM conversations WHERE tenant_id = :tenantId AND created_at BETWEEN :from AND :to " +
+           "AND (is_deleted IS NULL OR is_deleted = false) GROUP BY resolution_status", nativeQuery = true)
+    List<Object[]> countByResolutionStatusInRange(@Param("tenantId") Long tenantId,
+                                                  @Param("from") java.time.LocalDateTime from,
+                                                  @Param("to") java.time.LocalDateTime to);
+
+    @Query(value = "SELECT AVG(EXTRACT(EPOCH FROM (first_agent_response_time - created_at))) FROM conversations " +
+           "WHERE tenant_id = :tenantId AND first_agent_response_time IS NOT NULL AND created_at BETWEEN :from AND :to " +
+           "AND (is_deleted IS NULL OR is_deleted = false)", nativeQuery = true)
+    Double avgFirstAgentResponseSecondsInRange(@Param("tenantId") Long tenantId,
+                                               @Param("from") java.time.LocalDateTime from,
+                                               @Param("to") java.time.LocalDateTime to);
+
+    @Query(value = "SELECT AVG(EXTRACT(EPOCH FROM (first_bot_response_time - created_at))) FROM conversations " +
+           "WHERE tenant_id = :tenantId AND first_bot_response_time IS NOT NULL AND created_at BETWEEN :from AND :to " +
+           "AND (is_deleted IS NULL OR is_deleted = false)", nativeQuery = true)
+    Double avgFirstBotResponseSecondsInRange(@Param("tenantId") Long tenantId,
+                                             @Param("from") java.time.LocalDateTime from,
+                                             @Param("to") java.time.LocalDateTime to);
+
+    @Query(value = "SELECT AVG(EXTRACT(EPOCH FROM (resolution_time - created_at))) FROM conversations " +
+           "WHERE tenant_id = :tenantId AND resolution_time IS NOT NULL AND resolution_time >= created_at " +
+           "AND created_at BETWEEN :from AND :to AND (is_deleted IS NULL OR is_deleted = false)", nativeQuery = true)
+    Double avgResolutionSecondsInRange(@Param("tenantId") Long tenantId,
+                                       @Param("from") java.time.LocalDateTime from,
+                                       @Param("to") java.time.LocalDateTime to);
+
+    @Query(value = "SELECT COUNT(*) FROM conversations WHERE tenant_id = :tenantId AND resolution_time IS NOT NULL " +
+           "AND created_at BETWEEN :from AND :to AND (is_deleted IS NULL OR is_deleted = false)", nativeQuery = true)
+    Long countResolvedInRange(@Param("tenantId") Long tenantId,
+                              @Param("from") java.time.LocalDateTime from,
+                              @Param("to") java.time.LocalDateTime to);
+
+    // Agent workload: per-agent aggregates trong range
+    @Query(value = "SELECT agent_assigned_id, COUNT(*) AS total, " +
+           "SUM(CASE WHEN resolution_status = 'resolved' THEN 1 ELSE 0 END) AS resolved, " +
+           "AVG(EXTRACT(EPOCH FROM (first_agent_response_time - created_at))) AS avg_first_resp_sec, " +
+           "SUM(CASE WHEN status = 'open' THEN 1 ELSE 0 END) AS open_count " +
+           "FROM conversations WHERE tenant_id = :tenantId AND agent_assigned_id IS NOT NULL " +
+           "AND created_at BETWEEN :from AND :to AND (is_deleted IS NULL OR is_deleted = false) " +
+           "GROUP BY agent_assigned_id", nativeQuery = true)
+    List<Object[]> agentWorkloadInRange(@Param("tenantId") Long tenantId,
+                                        @Param("from") java.time.LocalDateTime from,
+                                        @Param("to") java.time.LocalDateTime to);
+
+    // CRM report CSV export: list conversations trong range
+    @Query("SELECT c FROM Conversation c WHERE c.tenantId = :tenantId AND c.createdAt BETWEEN :from AND :to " +
+           "AND c.isDeleted = false ORDER BY c.createdAt")
+    List<Conversation> findForCrmReport(@Param("tenantId") Long tenantId,
+                                        @Param("from") java.time.LocalDateTime from,
+                                        @Param("to") java.time.LocalDateTime to);
 }
