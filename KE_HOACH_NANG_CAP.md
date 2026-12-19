@@ -563,13 +563,13 @@ Backend có response template; cần tái cấu trúc thành tenant quick reply 
 
 ### 6.6 Epic 2.6: Import/export khách hàng
 
-- [ ] Header allowlist và reject unknown column.
-- [ ] Validation từng row; trả row error có dòng/cột.
-- [ ] Không execute bulk mutation trước khi validate toàn bộ.
-- [ ] Excel/CSV size limit.
-- [ ] Tenant isolate.
-- [ ] Dry-run preview.
-- [ ] Audit number imported/failed/skipped.
+- [x] Header allowlist và reject unknown column (`CustomerImportService.HEADER_ALLOWLIST`).
+- [x] Validation từng row; trả row error có dòng/cột (`ImportRowError(row, column, message)`).
+- [x] Không execute bulk mutation trước khi validate toàn bộ (all-or-nothing khi có lỗi).
+- [x] Excel/CSV size limit (≤5MB, ≤5000 dòng; CSV parser + POI xlsx).
+- [x] Tenant isolate (mọi profile gắn `tenantId` từ context; duplicate check theo tenant).
+- [x] Dry-run preview (`POST /api/customer/import/preview`).
+- [x] Audit number imported/failed/skipped (`CUSTOMER_IMPORT` audit log + `ImportResultResponse`).
 
 ---
 

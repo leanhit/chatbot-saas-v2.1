@@ -11,6 +11,23 @@
           {{ viewMode === 'list' ? t('customer.pipeline.openBoard') : t('customer.pipeline.backToList') }}
         </button>
         <button
+          v-if="canManagePipeline"
+          @click="exportCsv"
+          :disabled="exporting"
+          class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-50"
+        >
+          <Icon icon="mdi:file-delimited" class="inline-block mr-2" />
+          {{ exporting ? '...' : 'Export CSV' }}
+        </button>
+        <button
+          v-if="canManagePipeline"
+          @click="openImportModal"
+          class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-700"
+        >
+          <Icon icon="mdi:upload" class="inline-block mr-2" />
+          Import
+        </button>
+        <button
           @click="openCreateModal"
           class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
         >
@@ -361,6 +378,63 @@
       </div>
     </div>
 
+    <!-- Import Modal -->
+    <div v-if="showImportModal" class="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+      <div class="bg-white dark:bg-gray-800 rounded-lg shadow-xl max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
+        <div class="p-6">
+          <h2 class="text-xl font-bold text-gray-900 dark:text-white mb-2">Import khách hàng</h2>
+          <p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
+            Hỗ trợ .csv / .xlsx / .xls (tối đa 5MB, 5000 dòng). Cột bắt buộc: <b>externalId</b>, <b>name</b>.
+            Cột tùy chọn: email, phone, avatarUrl, status, tier, preferredLanguage, timezone, pipelineStage.
+          </p>
+
+          <div class="mb-4">
+            <input type="file" accept=".csv,.xlsx,.xls" @change="onImportFileChange"
+              class="block w-full text-sm text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-lg file:border-0 file:bg-blue-50 file:text-blue-700 dark:file:bg-blue-900/30 dark:file:text-blue-300" />
+          </div>
+
+          <div v-if="importPreview" class="mb-4 border border-gray-200 dark:border-gray-700 rounded-lg p-4">
+            <p class="text-sm font-medium text-gray-900 dark:text-white mb-2">Kết quả kiểm tra (dry-run)</p>
+            <div class="grid grid-cols-4 gap-2 text-center text-sm mb-3">
+              <div class="bg-gray-50 dark:bg-gray-700 rounded p-2"><div class="text-lg font-bold">{{ importPreview.totalRows }}</div><div class="text-xs text-gray-500">Tổng dòng</div></div>
+              <div class="bg-green-50 dark:bg-green-900/30 rounded p-2"><div class="text-lg font-bold text-green-600">{{ importPreview.validRows }}</div><div class="text-xs text-gray-500">Hợp lệ</div></div>
+              <div class="bg-blue-50 dark:bg-blue-900/30 rounded p-2"><div class="text-lg font-bold text-blue-600">{{ importPreview.skipped }}</div><div class="text-xs text-gray-500">Sẽ bỏ qua</div></div>
+              <div class="bg-red-50 dark:bg-red-900/30 rounded p-2"><div class="text-lg font-bold text-red-600">{{ importPreview.failed }}</div><div class="text-xs text-gray-500">Lỗi</div></div>
+            </div>
+            <div v-if="importPreview.errors?.length" class="max-h-40 overflow-y-auto text-xs space-y-1">
+              <div v-for="(e, i) in importPreview.errors" :key="i" class="text-red-600 dark:text-red-400">
+                Dòng {{ e.row }}{{ e.column !== '-' ? ' · ' + e.column : '' }}: {{ e.message }}
+              </div>
+            </div>
+          </div>
+
+          <div v-if="importResult" class="mb-4 border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-900/20 rounded-lg p-4 text-sm">
+            <p class="font-medium text-green-800 dark:text-green-200">
+              Import xong: {{ importResult.imported }} tạo mới, {{ importResult.skipped }} bỏ qua (đã tồn tại), {{ importResult.failed }} lỗi.
+            </p>
+          </div>
+
+          <div v-if="importError" class="mb-4 text-sm text-red-600 dark:text-red-400">{{ importError }}</div>
+
+          <div class="flex justify-end space-x-3">
+            <button type="button" @click="closeImportModal"
+              class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">
+              Đóng
+            </button>
+            <button v-if="!importResult" type="button" @click="runImportPreview" :disabled="!importFile || importLoading"
+              class="px-4 py-2 border border-blue-300 text-blue-600 rounded-lg hover:bg-blue-50 disabled:opacity-50">
+              {{ importLoading ? 'Đang kiểm tra...' : 'Kiểm tra (dry-run)' }}
+            </button>
+            <button v-if="importPreview && !importPreview.errors?.length && !importResult" type="button"
+              @click="runImportExecute" :disabled="importLoading"
+              class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50">
+              {{ importLoading ? 'Đang import...' : 'Xác nhận import' }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Confirm Delete Modal -->
     <ConfirmModal
       v-model="showDeleteConfirm"
@@ -405,6 +479,15 @@ const viewMode = ref('list')
 const pipelineError = ref(null)
 const draggedCustomerId = ref(null)
 const movingCustomerId = ref(null)
+
+// Import/export state (Epic 2.6)
+const showImportModal = ref(false)
+const importFile = ref(null)
+const importPreview = ref(null)
+const importResult = ref(null)
+const importLoading = ref(false)
+const importError = ref('')
+const exporting = ref(false)
 const pipelineStages = ['NEW', 'CONTACTED', 'QUALIFIED', 'NEGOTIATION', 'WON', 'LOST']
 const canManagePipeline = computed(() =>
   ['OWNER', 'EDITOR'].includes(tenantStore.currentTenant?.role)
@@ -472,6 +555,71 @@ const moveCustomerToStage = async (customerId, stage) => {
     await loadCustomers()
   } finally {
     movingCustomerId.value = null
+  }
+}
+
+const onImportFileChange = (e) => {
+  importFile.value = e.target.files?.[0] || null
+  importPreview.value = null
+  importResult.value = null
+  importError.value = ''
+}
+
+const openImportModal = () => {
+  importFile.value = null
+  importPreview.value = null
+  importResult.value = null
+  importError.value = ''
+  showImportModal.value = true
+}
+
+const closeImportModal = () => {
+  showImportModal.value = false
+}
+
+const runImportPreview = async () => {
+  if (!importFile.value) return
+  importLoading.value = true
+  importError.value = ''
+  importResult.value = null
+  try {
+    importPreview.value = await customerProfileApi.importPreview(importFile.value)
+  } catch (e) {
+    importError.value = e?.response?.data?.message || e?.message || 'Kiểm tra file thất bại'
+  } finally {
+    importLoading.value = false
+  }
+}
+
+const runImportExecute = async () => {
+  if (!importFile.value) return
+  importLoading.value = true
+  importError.value = ''
+  try {
+    importResult.value = await customerProfileApi.importExecute(importFile.value)
+    await loadCustomers()
+  } catch (e) {
+    importError.value = e?.response?.data?.message || e?.message || 'Import thất bại'
+  } finally {
+    importLoading.value = false
+  }
+}
+
+const exportCsv = async () => {
+  exporting.value = true
+  try {
+    const res = await customerProfileApi.exportCsv()
+    const blob = new Blob([res.data], { type: 'text/csv' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'customers.csv'
+    link.click()
+    URL.revokeObjectURL(url)
+  } catch (e) {
+    console.error('Export CSV failed:', e)
+  } finally {
+    exporting.value = false
   }
 }
 

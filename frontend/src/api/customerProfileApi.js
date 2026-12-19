@@ -80,6 +80,27 @@ const customerProfileApi = {
   exportCustomerData(id) {
     return requestData(axios.get(`/customer/profiles/${id}/export`))
   },
+
+  // Epic 2.6: bulk import/export
+  importPreview(file) {
+    const fd = new FormData()
+    fd.append('file', file)
+    return requestData(axios.post('/customer/import/preview', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    }))
+  },
+
+  importExecute(file) {
+    const fd = new FormData()
+    fd.append('file', file)
+    return requestData(axios.post('/customer/import/execute', fd, {
+      headers: { 'Content-Type': 'multipart/form-data' }
+    }))
+  },
+
+  exportCsv() {
+    return axios.get('/customer/profiles/export.csv', { responseType: 'blob' })
+  },
 }
 
 export default customerProfileApi

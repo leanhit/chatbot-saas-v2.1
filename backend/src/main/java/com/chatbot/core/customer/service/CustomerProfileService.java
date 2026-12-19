@@ -260,6 +260,39 @@ public class CustomerProfileService {
     }
 
     /**
+     * Export toàn bộ customer profiles của tenant ra CSV (Epic 2.6).
+     */
+    @Transactional(readOnly = true)
+    public String exportAllCustomersCsv(Long tenantId) {
+        List<CustomerProfile> profiles = customerProfileRepository.findByTenantId(tenantId);
+        StringBuilder sb = new StringBuilder();
+        sb.append("id,externalId,name,email,phone,status,tier,pipelineStage,preferredLanguage,timezone,createdAt\n");
+        java.time.format.DateTimeFormatter fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+        for (CustomerProfile p : profiles) {
+            sb.append(p.getId()).append(',')
+              .append(csv(p.getExternalId())).append(',')
+              .append(csv(p.getName())).append(',')
+              .append(csv(p.getEmail())).append(',')
+              .append(csv(p.getPhone())).append(',')
+              .append(csv(p.getStatus() != null ? p.getStatus().name() : "")).append(',')
+              .append(csv(p.getTier() != null ? p.getTier().name() : "")).append(',')
+              .append(csv(p.getPipelineStage() != null ? p.getPipelineStage().name() : "")).append(',')
+              .append(csv(p.getPreferredLanguage())).append(',')
+              .append(csv(p.getTimezone())).append(',')
+              .append(p.getCreatedAt() != null ? p.getCreatedAt().format(fmt) : "").append('\n');
+        }
+        return sb.toString();
+    }
+
+    private String csv(String v) {
+        if (v == null) return "";
+        if (v.contains(",") || v.contains("\"") || v.contains("\n")) {
+            return '"' + v.replace("\"", "\"\"") + '"';
+        }
+        return v;
+    }
+
+    /**
      * GDPR right of access: export all data held for a customer profile.
      */
     @Transactional(readOnly = true)

@@ -120,6 +120,18 @@ public class CustomerProfileController {
         return ResponseEntity.ok(ApiResponse.success(anonymized));
     }
 
+    /** Export toàn bộ customer profiles của tenant ra CSV (Epic 2.6). */
+    @GetMapping("/export.csv")
+    public ResponseEntity<String> exportAllCustomersCsv() {
+        requireOwnerOrEditor();
+        Long tenantId = TenantContext.getTenantId();
+        String csv = customerProfileService.exportAllCustomersCsv(tenantId);
+        return ResponseEntity.ok()
+                .header("Content-Disposition", "attachment; filename=customers-" + tenantId + ".csv")
+                .contentType(org.springframework.http.MediaType.parseMediaType("text/csv"))
+                .body(csv);
+    }
+
     @GetMapping("/{id}/export")
     public ResponseEntity<ApiResponse<Map<String, Object>>> exportCustomerData(@PathVariable Long id) {
         requireOwnerOrEditor();
