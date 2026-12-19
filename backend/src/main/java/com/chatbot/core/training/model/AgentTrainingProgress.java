@@ -2,7 +2,8 @@ package com.chatbot.core.training.model;
 
 import com.chatbot.core.tenant.infra.BaseTenantEntity;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
@@ -11,7 +12,8 @@ import lombok.Builder;
 /**
  * Agent Training Progress entity
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

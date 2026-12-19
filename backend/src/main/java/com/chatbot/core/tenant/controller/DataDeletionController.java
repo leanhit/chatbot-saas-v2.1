@@ -1,6 +1,8 @@
 package com.chatbot.core.tenant.controller;
 
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.dto.CreateDataDeletionRequest;
+import com.chatbot.core.tenant.dto.DataDeletionRequestResponse;
 import com.chatbot.core.tenant.model.DataDeletionRequest;
 import com.chatbot.core.tenant.service.DataDeletionService;
 import com.chatbot.shared.dto.ApiResponse;
@@ -12,7 +14,6 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 
 /**
  * GDPR data deletion request endpoints (Phase 6).
@@ -26,35 +27,38 @@ import java.util.Map;
 public class DataDeletionController {
 
     private final DataDeletionService dataDeletionService;
+    private final com.chatbot.core.tenant.mapper.DataDeletionRequestMapper dataDeletionRequestMapper;
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<DataDeletionRequest>> create(
+    public ResponseEntity<ApiResponse<DataDeletionRequestResponse>> create(
             @AuthenticationPrincipal org.springframework.security.core.userdetails.UserDetails user,
-            @RequestBody Map<String, String> body) {
+            @RequestBody CreateDataDeletionRequest body) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
         }
-        String reason = body.getOrDefault("reason", "");
+        String reason = body.reason() != null ? body.reason() : "";
         DataDeletionRequest request = dataDeletionService.createRequest(
             tenantId, TenantContext.getCurrentTenant(), user.getUsername(), reason);
-        return ResponseEntity.ok(ApiResponse.success(request, "Deletion request created"));
+        return ResponseEntity.ok(ApiResponse.success(dataDeletionRequestMapper.toResponse(request), "Deletion request created"));
     }
 
     @GetMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<List<DataDeletionRequest>>> list() {
+    public ResponseEntity<ApiResponse<List<DataDeletionRequestResponse>>> list() {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
         }
-        return ResponseEntity.ok(ApiResponse.success(dataDeletionService.listRequests(tenantId)));
+        return ResponseEntity.ok(ApiResponse.success(
+            dataDeletionService.listRequests(tenantId).stream()
+                .map(dataDeletionRequestMapper::toResponse).toList()));
     }
 
     @PostMapping("/{id}/cancel")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<DataDeletionRequest>> cancel(
+    public ResponseEntity<ApiResponse<DataDeletionRequestResponse>> cancel(
             @PathVariable Long id,
             @AuthenticationPrincipal org.springframework.security.core.userdetails.UserDetails user) {
         Long tenantId = TenantContext.getTenantId();
@@ -63,7 +67,7 @@ public class DataDeletionController {
         }
         try {
             DataDeletionRequest request = dataDeletionService.cancelRequest(id, tenantId, user.getUsername());
-            return ResponseEntity.ok(ApiResponse.success(request, "Deletion request cancelled"));
+            return ResponseEntity.ok(ApiResponse.success(dataDeletionRequestMapper.toResponse(request), "Deletion request cancelled"));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         }
@@ -71,7 +75,7 @@ public class DataDeletionController {
 
     @PostMapping("/{id}/process")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<ApiResponse<DataDeletionRequest>> process(
+    public ResponseEntity<ApiResponse<DataDeletionRequestResponse>> process(
             @PathVariable Long id,
             @AuthenticationPrincipal org.springframework.security.core.userdetails.UserDetails user) {
         Long tenantId = TenantContext.getTenantId();
@@ -79,8 +83,8 @@ public class DataDeletionController {
             return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
         }
         try {
-            DataDeletionRequest request = dataDeletionService.processRequest(id, user.getUsername());
-            return ResponseEntity.ok(ApiResponse.success(request, "Deletion processed: " + request.getStatus()));
+            DataDeletionRequest request = dataDeletionService.processRequest(id, tenantId, user.getUsername());
+            return ResponseEntity.ok(ApiResponse.success(dataDeletionRequestMapper.toResponse(request), "Deletion processed: " + request.getStatus()));
         } catch (IllegalArgumentException | IllegalStateException e) {
             return ResponseEntity.badRequest().body(ApiResponse.error(e.getMessage()));
         }

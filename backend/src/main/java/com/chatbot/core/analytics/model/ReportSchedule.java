@@ -10,7 +10,8 @@ import java.time.LocalDateTime;
  * Schedule for automatic report generation.
  * nextRunAt is computed from cron expression; lastRunAt tracks execution.
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

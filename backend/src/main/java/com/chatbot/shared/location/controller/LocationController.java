@@ -8,9 +8,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import com.chatbot.shared.location.dto.ProvinceDto;
-import com.chatbot.shared.location.dto.DistrictDto;
-import com.chatbot.shared.location.dto.WardDto;
+import com.chatbot.shared.location.dto.ProvinceResponse;
+import com.chatbot.shared.location.dto.DistrictResponse;
+import com.chatbot.shared.location.dto.WardResponse;
 import com.chatbot.shared.location.service.LocationService;
 
 import java.util.List;
@@ -32,8 +32,8 @@ public class LocationController {
             @ApiResponse(responseCode = "500", description = "Internal server error")
         }
     )
-    public ResponseEntity<List<ProvinceDto>> getProvinces() {
-        return ResponseEntity.ok(locationService.getAllProvinces());
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<List<ProvinceResponse>>> getProvinces() {
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(locationService.getAllProvinces()));
     }
 
     @GetMapping("/districts")
@@ -47,11 +47,11 @@ public class LocationController {
             @ApiResponse(responseCode = "500", description = "Internal server error")
         }
     )
-    public ResponseEntity<List<DistrictDto>> getDistricts(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<List<DistrictResponse>>> getDistricts(
             @RequestParam String provinceCode) {
         
-        List<DistrictDto> districts = locationService.getDistrictsByProvinceCode(provinceCode);
-        return ResponseEntity.ok(districts);
+        List<DistrictResponse> districts = locationService.getDistrictsByProvinceCode(provinceCode);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(districts));
     }
 
     @GetMapping("/wards")
@@ -65,10 +65,10 @@ public class LocationController {
             @ApiResponse(responseCode = "500", description = "Internal server error")
         }
     )
-    public ResponseEntity<List<WardDto>> getWards(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<List<WardResponse>>> getWards(
             @RequestParam String districtCode) {
         
-        List<WardDto> wards = locationService.getWardsByDistrictCode(districtCode);
-        return ResponseEntity.ok(wards);
+        List<WardResponse> wards = locationService.getWardsByDistrictCode(districtCode);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(wards));
     }
 }

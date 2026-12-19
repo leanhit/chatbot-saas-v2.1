@@ -51,7 +51,7 @@
             <!-- AutoConnect Button -->
             <button
               id="btn-auto-connect-fb"
-              v-if="selectedBot"
+              v-if="selectedBot && canManageConnections"
               @click="showAutoConnectModal = true"
               class="inline-flex items-center px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md hover:bg-green-700 transition-colors"
             >
@@ -281,6 +281,7 @@ import 'driver.js/dist/driver.css'
 import { formatDate, formatDateTime } from '@/utils/dateUtils'
 import { usePennyConnectionStore } from '@/stores/pennyConnectionStore'
 import { usePennyBotStore } from '@/stores/pennyBotStore'
+import { useGatewayTenantStore } from '@/stores/tenant/gateway/myTenantStore'
 import { useToast } from '@/composables/useToast'
 import PennyConnectionModal from './components/PennyConnectionModal.vue'
 import PennyAutoConnectModal from './components/PennyAutoConnectModal.vue'
@@ -297,8 +298,12 @@ export default {
     const toast = useToast()
     const pennyConnectionStore = usePennyConnectionStore()
     const pennyBotStore = usePennyBotStore()
+    const tenantStore = useGatewayTenantStore()
 
     // Computed
+    const canManageConnections = computed(() =>
+      ['OWNER', 'EDITOR'].includes(tenantStore.currentTenant?.role)
+    )
     const connections = computed(() => pennyConnectionStore.connections)
     const activeConnections = computed(() => 
       connections.value.filter(conn => conn.isActive)

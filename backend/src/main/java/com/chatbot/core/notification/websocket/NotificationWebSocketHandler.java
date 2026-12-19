@@ -12,6 +12,7 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -178,7 +179,6 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
      * Send notification to a specific user ID with priority
      * Priority levels: urgent, high, medium, low
      */
-    @SuppressWarnings("unchecked")
     public void sendToUserWithPriority(Long userId, Object notification, String priority) {
         if (userId == null) return;
         Set<WebSocketSession> sessions = userSessions.get(userId);
@@ -187,34 +187,32 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
             return;
         }
 
-        // Add priority to notification if it's a Map
-        if (notification instanceof Map) {
-            ((Map<String, Object>) notification).put("priority", priority);
+        Object prioritizedNotification = notification;
+        if (notification instanceof Map<?, ?> notificationMap) {
+            Map<Object, Object> copy = new HashMap<>(notificationMap);
+            copy.put("priority", priority);
+            prioritizedNotification = copy;
         }
 
-        sendToSessions(sessions, notification);
+        sendToSessions(sessions, prioritizedNotification);
     }
 
     /**
      * Send notification to all active sessions in a tenant (includes Redis pub/sub)
      */
-    @SuppressWarnings("unchecked")
     public void broadcastToTenant(Long tenantId, Object notification) {
         if (tenantId == null) return;
 
+        Map<Object, Object> notificationWithTenant = new HashMap<>();
+        if (notification instanceof Map<?, ?> notificationMap) {
+            notificationWithTenant.putAll(notificationMap);
+        } else {
+            notificationWithTenant.put("data", notification);
+        }
+        notificationWithTenant.put("tenantId", tenantId);
+
         // Publish to Redis for cluster-wide broadcast
         try {
-            // Include tenantId in the notification for Redis pub/sub
-            Map<String, Object> notificationWithTenant;
-            if (notification instanceof Map) {
-                notificationWithTenant = new java.util.HashMap<>((Map<String, Object>) notification);
-            } else {
-                notificationWithTenant = new java.util.HashMap<>();
-                notificationWithTenant.put("data", notification);
-            }
-            notificationWithTenant.put("tenantId", tenantId);
-            // Preserve original type if it exists, don't overwrite
-
             String notificationJson = objectMapper.writeValueAsString(notificationWithTenant);
             redisTemplate.convertAndSend(RedisPubSubConfig.WEBSOCKET_NOTIFICATION_TOPIC, notificationJson);
             log.debug("📡 [Redis Pub/Sub] Published notification event for tenant {}", tenantId);
@@ -223,7 +221,7 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
         }
 
         // Also broadcast to local sessions
-        broadcastToTenantLocal(tenantId, notification);
+        broadcastToTenantLocal(tenantId, notificationWithTenant);
     }
 
     /**

@@ -6,6 +6,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
+import com.chatbot.shared.model.BaseEntity;
 
 /**
  * GDPR data deletion request (Phase 6).
@@ -19,7 +20,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class DataDeletionRequest {
+public class DataDeletionRequest extends BaseEntity {
 
     public enum Status { PENDING, PROCESSING, COMPLETED, CANCELLED, FAILED }
 
@@ -40,7 +41,7 @@ public class DataDeletionRequest {
     private String reason;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false)
+    @Column(name = "status", nullable = false, length = 20)
     private Status status;
 
     @Column(name = "scheduled_at")
@@ -55,11 +56,5 @@ public class DataDeletionRequest {
     @Column(name = "result_summary", columnDefinition = "TEXT")
     private String resultSummary;
 
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
 
-    @UpdateTimestamp
-    @Column(name = "updated_at", nullable = false)
-    private LocalDateTime updatedAt;
 }

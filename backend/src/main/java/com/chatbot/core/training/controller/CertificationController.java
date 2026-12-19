@@ -15,6 +15,8 @@ import java.util.List;
 import com.chatbot.core.training.dto.CertificationLevelResponse;
 import com.chatbot.core.training.dto.AgentCertificationResponse;
 import com.chatbot.core.training.dto.CertificationLevelRequest;
+import jakarta.validation.Valid;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/certifications")
@@ -23,6 +25,7 @@ public class CertificationController {
 
     private final CertificationService certificationService;
     private final TenantPermissionValidator permissionValidator;
+    private final com.chatbot.core.training.mapper.TrainingMapper trainingMapper;
 
     private void requireOwnerOrEditor() {
         Long tenantId = TenantContext.getTenantId();
@@ -34,47 +37,47 @@ public class CertificationController {
     }
 
     @GetMapping("/levels")
-    public ResponseEntity<List<CertificationLevelResponse>> getAllCertificationLevels() {
+    public ResponseEntity<ApiResponse<List<CertificationLevelResponse>>> getAllCertificationLevels() {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         List<CertificationLevel> levels = certificationService.getAllCertificationLevels(tenantId);
-        return ResponseEntity.ok(levels.stream().map(CertificationLevelResponse::from).toList());
+        return ResponseEntity.ok(ApiResponse.success(levels.stream().map(trainingMapper::toResponse).toList()));
     }
 
     @PostMapping("/levels")
-    public ResponseEntity<CertificationLevelResponse> createCertificationLevel(@RequestBody CertificationLevelRequest request) {
+    public ResponseEntity<ApiResponse<CertificationLevelResponse>> createCertificationLevel(@Valid @RequestBody CertificationLevelRequest request) {
         requireOwnerOrEditor();
         CertificationLevel level = new CertificationLevel();
-        level.setLevelName(request.getLevelName());
-        level.setDescription(request.getDescription());
-        level.setRequiredTrainingIds(request.getRequiredTrainingIds());
-        level.setRequiredSkillScores(request.getRequiredSkillScores());
-        level.setRequiredStats(request.getRequiredStats());
-        level.setBadgeIcon(request.getBadgeIcon());
-        level.setBadgeColor(request.getBadgeColor());
-        level.setDisplayOrder(request.getDisplayOrder());
-        if (request.getActive() != null) {
-            level.setActive(request.getActive());
+        level.setLevelName(request.levelName());
+        level.setDescription(request.description());
+        level.setRequiredTrainingIds(request.requiredTrainingIds());
+        level.setRequiredSkillScores(request.requiredSkillScores());
+        level.setRequiredStats(request.requiredStats());
+        level.setBadgeIcon(request.badgeIcon());
+        level.setBadgeColor(request.badgeColor());
+        level.setDisplayOrder(request.displayOrder());
+        if (request.active() != null) {
+            level.setActive(request.active());
         }
-        level.setValidityDays(request.getValidityDays());
+        level.setValidityDays(request.validityDays());
         CertificationLevel created = certificationService.createCertificationLevel(level);
-        return ResponseEntity.ok(CertificationLevelResponse.from(created));
+        return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(created)));
     }
 
     @PostMapping("/award")
-    public ResponseEntity<AgentCertificationResponse> awardCertification(
+    public ResponseEntity<ApiResponse<AgentCertificationResponse>> awardCertification(
             @RequestParam Long agentId,
             @RequestParam Long certificationLevelId,
             @RequestParam String issuedBy) {
         requireOwnerOrEditor();
         Long tenantId = TenantContext.getTenantId();
         AgentCertification certification = certificationService.awardCertification(agentId, certificationLevelId, issuedBy, tenantId);
-        return ResponseEntity.ok(AgentCertificationResponse.from(certification));
+        return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(certification)));
     }
 
     @GetMapping("/agent/{agentId}")
-    public ResponseEntity<List<AgentCertificationResponse>> getAgentCertifications(@PathVariable Long agentId) {
+    public ResponseEntity<ApiResponse<List<AgentCertificationResponse>>> getAgentCertifications(@PathVariable Long agentId) {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         List<AgentCertification> certifications = certificationService.getAgentCertifications(agentId, tenantId);
-        return ResponseEntity.ok(certifications.stream().map(AgentCertificationResponse::from).toList());
+        return ResponseEntity.ok(ApiResponse.success(certifications.stream().map(trainingMapper::toResponse).toList()));
     }
 }

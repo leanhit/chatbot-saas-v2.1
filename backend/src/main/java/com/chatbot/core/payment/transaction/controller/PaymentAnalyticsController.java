@@ -19,6 +19,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Collectors;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping({"/api/v1/analytics/payments", "/api/analytics/payments"})
@@ -45,7 +46,7 @@ public class PaymentAnalyticsController {
     @GetMapping("/dashboard")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Get payment dashboard analytics", description = "Summary of monthly/weekly revenue and payment trends")
-    public ResponseEntity<Map<String, Object>> getDashboardAnalytics() {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getDashboardAnalytics() {
         log.info("📊 Fetching payment dashboard analytics");
 
         LocalDateTime now = DateUtils.nowUtcLocalDateTime();
@@ -104,7 +105,7 @@ public class PaymentAnalyticsController {
             "pendingCount", pendingCount
         ));
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     /**
@@ -113,7 +114,7 @@ public class PaymentAnalyticsController {
     @GetMapping("/top-users")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Get top users by spending", description = "Get top spending users within date range")
-    public ResponseEntity<List<Map<String, Object>>> getTopUsers(
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getTopUsers(
             @RequestParam(defaultValue = "10") int limit,
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate) {
@@ -165,7 +166,7 @@ public class PaymentAnalyticsController {
                 })
                 .toList();
 
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(ApiResponse.success(result));
     }
 
     /**
@@ -174,7 +175,7 @@ public class PaymentAnalyticsController {
     @GetMapping("/revenue-summary")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Get revenue summary", description = "Revenue summary for specified date range")
-    public ResponseEntity<Map<String, Object>> getRevenueSummary(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getRevenueSummary(
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate) {
 
@@ -204,7 +205,7 @@ public class PaymentAnalyticsController {
         response.put("startDate", start);
         response.put("endDate", end);
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     /**
@@ -213,7 +214,7 @@ public class PaymentAnalyticsController {
     @GetMapping("/daily-revenue")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Get daily revenue", description = "Daily revenue breakdown for year and month")
-    public ResponseEntity<List<Map<String, Object>>> getDailyRevenue(
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getDailyRevenue(
             @RequestParam(required = false) Integer year,
             @RequestParam(required = false) Integer month) {
 
@@ -247,7 +248,7 @@ public class PaymentAnalyticsController {
             result.add(dayData);
         }
 
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(ApiResponse.success(result));
     }
 
     /**
@@ -256,7 +257,7 @@ public class PaymentAnalyticsController {
     @GetMapping("/trends")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Get payment trends", description = "Payment trends over the specified number of days")
-    public ResponseEntity<Map<String, Object>> getPaymentTrends(@RequestParam(defaultValue = "30") int days) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getPaymentTrends(@RequestParam(defaultValue = "30") int days) {
         log.info("📊 Fetching payment trends: days={}", days);
 
         LocalDateTime since = DateUtils.nowUtcLocalDateTime().minusDays(days);
@@ -276,7 +277,7 @@ public class PaymentAnalyticsController {
         response.put("failedCount", failedCount);
         response.put("pendingCount", pendingCount);
 
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     /**
@@ -285,7 +286,7 @@ public class PaymentAnalyticsController {
     @GetMapping("/package-performance")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Get package performance", description = "Package performance breakdown for date range")
-    public ResponseEntity<List<Map<String, Object>>> getPackagePerformance(
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getPackagePerformance(
             @RequestParam(required = false) String startDate,
             @RequestParam(required = false) String endDate) {
 
@@ -320,7 +321,7 @@ public class PaymentAnalyticsController {
             result.add(item);
         });
 
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(ApiResponse.success(result));
     }
 
     private LocalDateTime parseDate(String dateStr, LocalDateTime defaultValue) {

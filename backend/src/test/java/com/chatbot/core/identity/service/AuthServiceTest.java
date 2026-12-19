@@ -7,6 +7,7 @@ import com.chatbot.core.identity.exception.AuthenticationException;
 import com.chatbot.core.identity.exception.EmailAlreadyExistsException;
 import com.chatbot.core.identity.exception.UserNotFoundException;
 import com.chatbot.core.identity.exception.ValidationException;
+import com.chatbot.core.identity.mapper.AuthUserMapper;
 import com.chatbot.core.identity.model.RefreshToken;
 import com.chatbot.core.identity.model.SystemRole;
 import com.chatbot.core.user.model.User;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -40,6 +42,7 @@ class AuthServiceTest {
     @Mock private RateLimitService rateLimitService;
     @Mock private RefreshTokenService refreshTokenService;
     @Mock private TwoFactorService twoFactorService;
+    @Spy private AuthUserMapper authUserMapper = new AuthUserMapper();
 
     @InjectMocks
     private AuthService service;
@@ -54,18 +57,12 @@ class AuthServiceTest {
     }
 
     private RegisterRequest registerReq(String email, String pw, String confirm) {
-        RegisterRequest r = new RegisterRequest();
-        r.setEmail(email);
-        r.setPassword(pw);
-        r.setConfirmPassword(confirm);
+        RegisterRequest r = RegisterRequest.builder().email(email).password(pw).confirmPassword(confirm).build();
         return r;
     }
 
     private LoginRequest loginReq(String email, String pw, String totp) {
-        LoginRequest r = new LoginRequest();
-        r.setEmail(email);
-        r.setPassword(pw);
-        r.setTotpCode(totp);
+        LoginRequest r = LoginRequest.builder().email(email).password(pw).totpCode(totp).build();
         return r;
     }
 
@@ -122,9 +119,9 @@ class AuthServiceTest {
 
         var resp = service.register(registerReq("first@t.com", "pass", "pass"));
 
-        assertEquals("jwt", resp.getToken());
-        assertEquals("refresh", resp.getRefreshToken());
-        assertEquals("ADMIN", resp.getUser().getSystemRole());
+        assertEquals("jwt", resp.token());
+        assertEquals("refresh", resp.refreshToken());
+        assertEquals("ADMIN", resp.user().systemRole());
         verify(auditService).logRegistrationSuccess("first@t.com");
     }
 
@@ -143,7 +140,7 @@ class AuthServiceTest {
 
         var resp = service.register(registerReq("u@t.com", "pass", "pass"));
 
-        assertEquals("USER", resp.getUser().getSystemRole());
+        assertEquals("USER", resp.user().systemRole());
     }
 
     @Test
@@ -237,8 +234,8 @@ class AuthServiceTest {
 
         var resp = service.login(loginReq("u@t.com", "pass", "123456"));
 
-        assertEquals("jwt", resp.getToken());
-        assertEquals("refresh", resp.getRefreshToken());
+        assertEquals("jwt", resp.token());
+        assertEquals("refresh", resp.refreshToken());
         verify(rateLimitService).resetLoginAttempts("u@t.com");
         verify(auditService).logLoginSuccess("u@t.com");
     }
@@ -255,7 +252,7 @@ class AuthServiceTest {
 
         var resp = service.login(loginReq("u@t.com", "pass", null));
 
-        assertEquals("jwt", resp.getToken());
+        assertEquals("jwt", resp.token());
         verify(rateLimitService).resetLoginAttempts("u@t.com");
     }
 
@@ -263,18 +260,13 @@ class AuthServiceTest {
 
     @Test
     void changePasswordRejectsMismatch() {
-        ChangePasswordRequest req = new ChangePasswordRequest();
-        req.setNewPassword("new1");
-        req.setConfirmPassword("new2");
+        ChangePasswordRequest req = ChangePasswordRequest.builder().newPassword("new1").confirmPassword("new2").build();
         assertThrows(ValidationException.class, () -> service.changePassword("u@t.com", req));
     }
 
     @Test
     void changePasswordRejectsWrongOldPassword() {
-        ChangePasswordRequest req = new ChangePasswordRequest();
-        req.setOldPassword("old");
-        req.setNewPassword("new");
-        req.setConfirmPassword("new");
+        ChangePasswordRequest req = ChangePasswordRequest.builder().oldPassword("old").newPassword("new").confirmPassword("new").build();
         when(authRepository.findByEmail("u@t.com")).thenReturn(Optional.of(user(1L, "u@t.com", "hash")));
         when(passwordEncoder.matches("old", "hash")).thenReturn(false);
 
@@ -283,10 +275,7 @@ class AuthServiceTest {
 
     @Test
     void changePasswordSuccessRevokesAndReturnsNewToken() {
-        ChangePasswordRequest req = new ChangePasswordRequest();
-        req.setOldPassword("old");
-        req.setNewPassword("new");
-        req.setConfirmPassword("new");
+        ChangePasswordRequest req = ChangePasswordRequest.builder().oldPassword("old").newPassword("new").confirmPassword("new").build();
         User u = user(1L, "u@t.com", "hash");
         when(authRepository.findByEmail("u@t.com")).thenReturn(Optional.of(u));
         when(passwordEncoder.matches("old", "hash")).thenReturn(true);
@@ -296,8 +285,8 @@ class AuthServiceTest {
 
         var resp = service.changePassword("u@t.com", req);
 
-        assertEquals("new-jwt", resp.getToken());
-        assertNull(resp.getRefreshToken()); // changePassword returns UserResponse(token, userDto)
+        assertEquals("new-jwt", resp.token());
+        assertNull(resp.refreshToken()); // changePassword returns UserResponse(token, userDto)
         verify(jwtService).revokeAllUserTokens("u@t.com");
         verify(auditService).logPasswordChange("u@t.com");
     }
@@ -320,7 +309,7 @@ class AuthServiceTest {
 
         var dto = service.changeRole(1L, SystemRole.ADMIN);
 
-        assertEquals("ADMIN", dto.getSystemRole());
+        assertEquals("ADMIN", dto.systemRole());
         verify(auditService).logRoleChange(eq("admin"), eq("u@t.com"), eq("USER"), eq("ADMIN"));
     }
 
@@ -364,9 +353,9 @@ class AuthServiceTest {
 
         var resp = service.refreshToken("old-refresh");
 
-        assertEquals("new-access", resp.getAccessToken());
-        assertEquals("new-refresh", resp.getRefreshToken());
-        assertEquals(86400, resp.getExpiresIn());
+        assertEquals("new-access", resp.accessToken());
+        assertEquals("new-refresh", resp.refreshToken());
+        assertEquals(86400, resp.expiresIn());
     }
 
     @Test

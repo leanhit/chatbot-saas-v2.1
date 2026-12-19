@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import jakarta.validation.Valid;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/customer/feedback")
@@ -21,78 +23,78 @@ public class FeedbackController {
     private final FeedbackService feedbackService;
 
     @PostMapping
-    public ResponseEntity<FeedbackDTO> createFeedback(@RequestBody CreateFeedbackRequest request) {
+    public ResponseEntity<ApiResponse<FeedbackResponse>> createFeedback(@Valid @RequestBody CreateFeedbackRequest request) {
         Long tenantId = TenantContext.getTenantId();
-        FeedbackDTO created = feedbackService.createFeedback(request, tenantId);
-        return ResponseEntity.ok(created);
+        FeedbackResponse created = feedbackService.createFeedback(request, tenantId);
+        return ResponseEntity.ok(ApiResponse.success(created));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<FeedbackDTO> getFeedback(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<FeedbackResponse>> getFeedback(@PathVariable Long id) {
         Long tenantId = TenantContext.getTenantId();
-        FeedbackDTO feedback = feedbackService.getFeedbackById(id, tenantId);
-        return ResponseEntity.ok(feedback);
+        FeedbackResponse feedback = feedbackService.getFeedbackById(id, tenantId);
+        return ResponseEntity.ok(ApiResponse.success(feedback));
     }
 
     @GetMapping
-    public ResponseEntity<List<FeedbackDTO>> getAllFeedback() {
+    public ResponseEntity<ApiResponse<List<FeedbackResponse>>> getAllFeedback() {
         Long tenantId = TenantContext.getTenantId();
-        List<FeedbackDTO> feedbackList = feedbackService.getAllFeedback(tenantId);
-        return ResponseEntity.ok(feedbackList);
+        List<FeedbackResponse> feedbackList = feedbackService.getAllFeedback(tenantId);
+        return ResponseEntity.ok(ApiResponse.success(feedbackList));
     }
 
     @GetMapping("/customer/{customerProfileId}")
-    public ResponseEntity<List<FeedbackDTO>> getFeedbackByCustomer(@PathVariable Long customerProfileId) {
+    public ResponseEntity<ApiResponse<List<FeedbackResponse>>> getFeedbackByCustomer(@PathVariable Long customerProfileId) {
         Long tenantId = TenantContext.getTenantId();
-        List<FeedbackDTO> feedbackList = feedbackService.getFeedbackByCustomerProfile(customerProfileId, tenantId);
-        return ResponseEntity.ok(feedbackList);
+        List<FeedbackResponse> feedbackList = feedbackService.getFeedbackByCustomerProfile(customerProfileId, tenantId);
+        return ResponseEntity.ok(ApiResponse.success(feedbackList));
     }
 
     @GetMapping("/conversation/{conversationId}")
-    public ResponseEntity<List<FeedbackDTO>> getFeedbackByConversation(@PathVariable Long conversationId) {
+    public ResponseEntity<ApiResponse<List<FeedbackResponse>>> getFeedbackByConversation(@PathVariable Long conversationId) {
         Long tenantId = TenantContext.getTenantId();
-        List<FeedbackDTO> feedbackList = feedbackService.getFeedbackByConversation(conversationId, tenantId);
-        return ResponseEntity.ok(feedbackList);
+        List<FeedbackResponse> feedbackList = feedbackService.getFeedbackByConversation(conversationId, tenantId);
+        return ResponseEntity.ok(ApiResponse.success(feedbackList));
     }
 
     @GetMapping("/status/{status}")
-    public ResponseEntity<List<FeedbackDTO>> getFeedbackByStatus(@PathVariable String status) {
+    public ResponseEntity<ApiResponse<List<FeedbackResponse>>> getFeedbackByStatus(@PathVariable String status) {
         Long tenantId = TenantContext.getTenantId();
-        List<FeedbackDTO> feedbackList = feedbackService.getFeedbackByStatus(tenantId, status);
-        return ResponseEntity.ok(feedbackList);
+        List<FeedbackResponse> feedbackList = feedbackService.getFeedbackByStatus(tenantId, status);
+        return ResponseEntity.ok(ApiResponse.success(feedbackList));
     }
 
     @GetMapping("/type/{type}")
-    public ResponseEntity<List<FeedbackDTO>> getFeedbackByType(@PathVariable String type) {
+    public ResponseEntity<ApiResponse<List<FeedbackResponse>>> getFeedbackByType(@PathVariable String type) {
         Long tenantId = TenantContext.getTenantId();
-        List<FeedbackDTO> feedbackList = feedbackService.getFeedbackByType(tenantId, type);
-        return ResponseEntity.ok(feedbackList);
+        List<FeedbackResponse> feedbackList = feedbackService.getFeedbackByType(tenantId, type);
+        return ResponseEntity.ok(ApiResponse.success(feedbackList));
     }
 
     @GetMapping("/date-range")
-    public ResponseEntity<List<FeedbackDTO>> getFeedbackByDateRange(
+    public ResponseEntity<ApiResponse<List<FeedbackResponse>>> getFeedbackByDateRange(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate) {
         Long tenantId = TenantContext.getTenantId();
-        List<FeedbackDTO> feedbackList = feedbackService.getFeedbackByDateRange(tenantId, startDate, endDate);
-        return ResponseEntity.ok(feedbackList);
+        List<FeedbackResponse> feedbackList = feedbackService.getFeedbackByDateRange(tenantId, startDate, endDate);
+        return ResponseEntity.ok(ApiResponse.success(feedbackList));
     }
 
     @GetMapping("/recent")
-    public ResponseEntity<List<FeedbackDTO>> getRecentFeedback(@RequestParam(defaultValue = "10") int limit) {
+    public ResponseEntity<ApiResponse<List<FeedbackResponse>>> getRecentFeedback(@RequestParam(defaultValue = "10") int limit) {
         Long tenantId = TenantContext.getTenantId();
-        List<FeedbackDTO> feedbackList = feedbackService.getRecentFeedback(tenantId, limit);
-        return ResponseEntity.ok(feedbackList);
+        List<FeedbackResponse> feedbackList = feedbackService.getRecentFeedback(tenantId, limit);
+        return ResponseEntity.ok(ApiResponse.success(feedbackList));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<FeedbackDTO> updateFeedback(
+    public ResponseEntity<ApiResponse<FeedbackResponse>> updateFeedback(
             @PathVariable Long id,
-            @RequestBody UpdateFeedbackRequest request) {
+            @Valid @RequestBody UpdateFeedbackRequest request) {
         Long tenantId = TenantContext.getTenantId();
         String reviewedBy = getCurrentUserId();
-        FeedbackDTO updated = feedbackService.updateFeedback(id, request, tenantId, reviewedBy);
-        return ResponseEntity.ok(updated);
+        FeedbackResponse updated = feedbackService.updateFeedback(id, request, tenantId, reviewedBy);
+        return ResponseEntity.ok(ApiResponse.success(updated));
     }
 
     private String getCurrentUserId() {

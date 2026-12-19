@@ -1,12 +1,14 @@
 package com.chatbot.spokes.facebook.token.controller;
 
 import com.chatbot.spokes.facebook.token.service.FacebookTokenManager;
+import com.chatbot.spokes.facebook.connection.mapper.FacebookConnectionResponseMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.Map;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/facebook/tokens")
@@ -23,7 +25,7 @@ public class TokenHealthController {
      * Check token status for a specific page
      */
     @GetMapping("/status/{pageId}")
-    public ResponseEntity<Map<String, Object>> getTokenStatus(@PathVariable String pageId) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getTokenStatus(@PathVariable String pageId) {
         try {
             FacebookTokenManager.TokenStatus status = tokenManager.getTokenStatus(pageId);
             
@@ -54,10 +56,11 @@ public class TokenHealthController {
                     break;
             }
             
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(ApiResponse.success(response));
             
         } catch (Exception e) {
-            log.error("❌ Error checking token status for page: {}", pageId, e);
+            log.error("❌ Error checking token status for page {} ({})",
+                    pageId, e.getClass().getSimpleName());
             
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put("pageId", pageId);
@@ -66,7 +69,7 @@ public class TokenHealthController {
             errorResponse.put("error", true);
             errorResponse.put("timestamp", System.currentTimeMillis());
             
-            return ResponseEntity.internalServerError().body(errorResponse);
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", errorResponse));
         }
     }
 
@@ -74,7 +77,7 @@ public class TokenHealthController {
      * Force refresh token for a specific page
      */
     @PostMapping("/refresh/{pageId}")
-    public ResponseEntity<Map<String, Object>> forceRefreshToken(@PathVariable String pageId) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> forceRefreshToken(@PathVariable String pageId) {
         try {
             boolean success = tokenManager.forceRefreshToken(pageId);
             
@@ -85,14 +88,15 @@ public class TokenHealthController {
             
             if (success) {
                 response.put("message", "Token successfully refreshed");
-                return ResponseEntity.ok(response);
+                return ResponseEntity.ok(ApiResponse.success(response));
             } else {
                 response.put("message", "Token refresh failed - check logs for details");
-                return ResponseEntity.badRequest().body(response);
+                return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", response));
             }
             
         } catch (Exception e) {
-            log.error("❌ Error force refreshing token for page: {}", pageId, e);
+            log.error("❌ Error force refreshing token for page {} ({})",
+                    pageId, e.getClass().getSimpleName());
             
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put("pageId", pageId);
@@ -101,7 +105,7 @@ public class TokenHealthController {
             errorResponse.put("error", true);
             errorResponse.put("timestamp", System.currentTimeMillis());
             
-            return ResponseEntity.internalServerError().body(errorResponse);
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", errorResponse));
         }
     }
 
@@ -109,25 +113,24 @@ public class TokenHealthController {
      * Get valid token (with JIT refresh if needed)
      */
     @GetMapping("/valid/{pageId}")
-    public ResponseEntity<Map<String, Object>> getValidToken(@PathVariable String pageId) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getValidToken(@PathVariable String pageId) {
         try {
             String token = tokenManager.getValidToken(pageId);
             
             Map<String, Object> response = new HashMap<>();
             response.put("pageId", pageId);
-            response.put("token", token);
+            response.put("token", FacebookConnectionResponseMapper.MASKED_PAGE_ACCESS_TOKEN);
             response.put("tokenLength", token.length());
             response.put("timestamp", System.currentTimeMillis());
             
-            // Don't return the full token in production for security
-            // This endpoint is mainly for testing/debugging
             response.put("message", "Valid token retrieved (masked for security)");
-            response.put("tokenPreview", token.substring(0, Math.min(10, token.length())) + "...");
+            response.put("tokenPreview", FacebookConnectionResponseMapper.MASKED_PAGE_ACCESS_TOKEN);
             
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(ApiResponse.success(response));
             
         } catch (Exception e) {
-            log.error("❌ Error getting valid token for page: {}", pageId, e);
+            log.error("❌ Error getting valid token for page {} ({})",
+                    pageId, e.getClass().getSimpleName());
             
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put("pageId", pageId);
@@ -135,7 +138,7 @@ public class TokenHealthController {
             errorResponse.put("message", "Failed to get valid token");
             errorResponse.put("timestamp", System.currentTimeMillis());
             
-            return ResponseEntity.internalServerError().body(errorResponse);
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", errorResponse));
         }
     }
 }

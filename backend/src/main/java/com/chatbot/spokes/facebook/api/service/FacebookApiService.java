@@ -63,7 +63,7 @@ public class FacebookApiService {
                 return (List<Map<String, Object>>) response.get("data");
             }
         } catch (Exception e) {
-            log.error("❌ Lỗi khi lấy fanpage từ Facebook: " + e.getMessage());
+            logApiFailure("Fetching Facebook pages", e);
         }
         return List.of();
     }
@@ -88,7 +88,7 @@ public class FacebookApiService {
                 return (String) response.get("access_token");
             }
         } catch (Exception e) {
-            log.error("❌ Lỗi convert user token dài hạn: " + e.getMessage());
+            logApiFailure("Converting Facebook user token", e);
         }
         return null;
     }
@@ -110,7 +110,7 @@ public class FacebookApiService {
                 return (String) response.get("id");
             }
         } catch (Exception e) {
-            log.error("❌ Lỗi khi lấy fbUserId từ token: " + e.getMessage());
+            logApiFailure("Fetching Facebook user ID", e);
         }
         return null;
     }
@@ -133,7 +133,7 @@ public class FacebookApiService {
 
             log.info("✅ Đã đăng ký webhook cho page: " + pageId);
         } catch (Exception e) {
-            log.error("❌ Lỗi khi đăng ký webhook cho page " + pageId + ": " + e.getMessage());
+            logApiFailure("Subscribing Facebook webhook for page " + pageId, e);
         }
     }
 
@@ -171,19 +171,19 @@ public class FacebookApiService {
             }
             
         } catch (WebClientResponseException e) {
-            log.error("❌ Facebook API error: {} - {}", e.getStatusCode(), e.getResponseBodyAsString());
+            log.error("❌ Facebook API error with HTTP status {}", e.getStatusCode().value());
             
             if (e.getStatusCode().value() == 400) {
-                throw new RuntimeException("OAuthException: Invalid or expired user access token", e);
+                throw new RuntimeException("OAuthException: Invalid or expired user access token");
             } else if (e.getStatusCode().value() == 403) {
-                throw new RuntimeException("Forbidden: Insufficient permissions", e);
+                throw new RuntimeException("Forbidden: Insufficient permissions");
             } else {
-                throw new RuntimeException("Facebook API error: " + e.getMessage(), e);
+                throw new RuntimeException("Facebook API error with HTTP status " + e.getStatusCode().value());
             }
             
         } catch (Exception e) {
-            log.error("❌ Failed to refresh page access token", e);
-            throw new RuntimeException("Failed to refresh page access token", e);
+            logApiFailure("Refreshing Facebook page access token", e);
+            throw new RuntimeException("Failed to refresh page access token");
         }
     }
 
@@ -217,16 +217,16 @@ public class FacebookApiService {
                     return data;
                 }
             } else {
-                log.error("❌ Invalid validation response: {}", response);
+                log.error("❌ Invalid validation response from Facebook API");
                 throw new RuntimeException("Invalid validation response");
             }
             
         } catch (WebClientResponseException e) {
-            log.error("❌ Token validation error: {} - {}", e.getStatusCode(), e.getResponseBodyAsString());
-            throw new RuntimeException("Token validation failed", e);
+            log.error("❌ Token validation failed with HTTP status {}", e.getStatusCode().value());
+            throw new RuntimeException("Token validation failed");
         } catch (Exception e) {
-            log.error("❌ Failed to validate token", e);
-            throw new RuntimeException("Token validation failed", e);
+            logApiFailure("Validating Facebook page access token", e);
+            throw new RuntimeException("Token validation failed");
         }
     }
 
@@ -251,8 +251,16 @@ public class FacebookApiService {
             return response;
             
         } catch (Exception e) {
-            log.error("❌ Failed to get page info", e);
-            throw new RuntimeException("Failed to get page info", e);
+            logApiFailure("Fetching Facebook page info", e);
+            throw new RuntimeException("Failed to get page info");
+        }
+    }
+
+    private void logApiFailure(String operation, Exception exception) {
+        if (exception instanceof WebClientResponseException responseException) {
+            log.error("{} failed with HTTP status {}", operation, responseException.getStatusCode().value());
+        } else {
+            log.error("{} failed ({})", operation, exception.getClass().getSimpleName());
         }
     }
 

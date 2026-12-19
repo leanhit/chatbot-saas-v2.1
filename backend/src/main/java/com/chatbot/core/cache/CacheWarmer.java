@@ -109,7 +109,7 @@ public class CacheWarmer {
             List<com.chatbot.core.penny.model.PennyBot> activeBots = pennyBotRepository.findAll();
             int count = 0;
             for (com.chatbot.core.penny.model.PennyBot bot : activeBots) {
-                if (bot.isActive() && bot.isEnabled()) {
+                if (bot. isActive() && bot.isEnabled()) {
                     pennyBotService.getBotById(bot.getId());
                     count++;
                 }

@@ -24,11 +24,11 @@ class TenantDatetimeContractTest {
         Tenant tenant = Tenant.builder()
                 .id(1L).tenantKey("tk").name("T")
                 .expiresAt(LocalDateTime.of(2027, 1, 1, 0, 0))
-                .createdAt(LocalDateTime.of(2026, 1, 1, 0, 0))
                 .packageActivatedAt(LocalDateTime.of(2026, 6, 1, 0, 0))
                 .build();
+        tenant.setCreatedAt(LocalDateTime.of(2026, 1, 1, 0, 0));
 
-        TenantResponse resp = TenantMapper.toResponse(tenant);
+        TenantResponse resp = new TenantMapper().toResponse(tenant);
         JsonNode json = mapper.valueToTree(resp);
 
         for (String field : new String[]{"expiresAt", "createdAt", "packageActivatedAt"}) {
@@ -44,7 +44,7 @@ class TenantDatetimeContractTest {
     void tenantSearchResponse_createdAtHasZSuffix() throws Exception {
         TenantSearchResponse resp = TenantSearchResponse.builder()
                 .tenantKey("tk").name("T")
-                .createdAt(LocalDateTime.of(2026, 1, 1, 0, 0))
+                .createdAt(Instant.parse("2026-01-01T00:00:00Z"))
                 .build();
         JsonNode json = mapper.valueToTree(resp);
         assertTrue(json.get("createdAt").asText().endsWith("Z"));
@@ -63,7 +63,7 @@ class TenantDatetimeContractTest {
     @Test
     void tenantPackageInfo_isExpiredUsesUtcNow() {
         // expiresAt clearly in the past in UTC
-        TenantPackageInfo info = TenantPackageInfo.from(1L, null,
+        TenantPackageInfo info = new com.chatbot.core.tenant.mapper.TenantPackageInfoMapper().toResponse(1L, null,
                 LocalDateTime.of(2020, 1, 1, 0, 0),
                 LocalDateTime.of(2020, 1, 2, 0, 0));
         assertTrue(info.isExpired() || info.isFree());

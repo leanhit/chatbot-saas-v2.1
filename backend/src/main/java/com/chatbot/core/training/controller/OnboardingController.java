@@ -18,6 +18,8 @@ import java.util.List;
 import com.chatbot.core.training.dto.AgentOnboardingTaskResponse;
 import com.chatbot.core.training.dto.AgentOnboardingProgressResponse;
 import com.chatbot.core.training.dto.AgentOnboardingTaskRequest;
+import jakarta.validation.Valid;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/onboarding")
@@ -27,6 +29,7 @@ public class OnboardingController {
     private final OnboardingService onboardingService;
     private final TenantPermissionValidator permissionValidator;
     private final AgentRepository agentRepository;
+    private final com.chatbot.core.training.mapper.TrainingMapper trainingMapper;
 
     private void requireOwnerOrEditor() {
         Long tenantId = TenantContext.getTenantId();
@@ -55,56 +58,56 @@ public class OnboardingController {
     }
 
     @GetMapping("/tasks")
-    public ResponseEntity<List<AgentOnboardingTaskResponse>> getAllOnboardingTasks() {
+    public ResponseEntity<ApiResponse<List<AgentOnboardingTaskResponse>>> getAllOnboardingTasks() {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         List<AgentOnboardingTask> tasks = onboardingService.getAllOnboardingTasks(tenantId);
-        return ResponseEntity.ok(tasks.stream().map(AgentOnboardingTaskResponse::from).toList());
+        return ResponseEntity.ok(ApiResponse.success(tasks.stream().map(trainingMapper::toResponse).toList()));
     }
 
     @PostMapping("/tasks")
-    public ResponseEntity<AgentOnboardingTaskResponse> createOnboardingTask(@RequestBody AgentOnboardingTaskRequest request) {
+    public ResponseEntity<ApiResponse<AgentOnboardingTaskResponse>> createOnboardingTask(@Valid @RequestBody AgentOnboardingTaskRequest request) {
         requireOwnerOrEditor();
         AgentOnboardingTask task = new AgentOnboardingTask();
-        task.setTitle(request.getTitle());
-        task.setDescription(request.getDescription());
-        task.setType(request.getType());
-        task.setTrainingId(request.getTrainingId());
-        task.setRequired(request.getRequired());
-        task.setDisplayOrder(request.getDisplayOrder());
-        task.setStatus(request.getStatus());
-        task.setEstimatedDurationMinutes(request.getEstimatedDurationMinutes());
-        task.setInstructions(request.getInstructions());
-        task.setExternalUrl(request.getExternalUrl());
+        task.setTitle(request.title());
+        task.setDescription(request.description());
+        task.setType(request.type());
+        task.setTrainingId(request.trainingId());
+        task.setRequired(request.required());
+        task.setDisplayOrder(request.displayOrder());
+        task.setStatus(request.status());
+        task.setEstimatedDurationMinutes(request.estimatedDurationMinutes());
+        task.setInstructions(request.instructions());
+        task.setExternalUrl(request.externalUrl());
         AgentOnboardingTask created = onboardingService.createOnboardingTask(task);
-        return ResponseEntity.ok(AgentOnboardingTaskResponse.from(created));
+        return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(created)));
     }
 
     @PostMapping("/progress/start")
-    public ResponseEntity<AgentOnboardingProgressResponse> startTask(
+    public ResponseEntity<ApiResponse<AgentOnboardingProgressResponse>> startTask(
             @RequestParam Long agentId,
             @RequestParam Long taskId) {
         requireSelfAgentOrOwnerOrEditor(agentId);
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         AgentOnboardingProgress progress = onboardingService.startTask(agentId, taskId, tenantId);
-        return ResponseEntity.ok(AgentOnboardingProgressResponse.from(progress));
+        return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(progress)));
     }
 
     @PostMapping("/progress/complete")
-    public ResponseEntity<AgentOnboardingProgressResponse> completeTask(
+    public ResponseEntity<ApiResponse<AgentOnboardingProgressResponse>> completeTask(
             @RequestParam Long agentId,
             @RequestParam Long taskId,
             @RequestParam(required = false) String notes) {
         requireSelfAgentOrOwnerOrEditor(agentId);
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         AgentOnboardingProgress progress = onboardingService.completeTask(agentId, taskId, tenantId, notes);
-        return ResponseEntity.ok(AgentOnboardingProgressResponse.from(progress));
+        return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(progress)));
     }
 
     @GetMapping("/progress/agent/{agentId}")
-    public ResponseEntity<List<AgentOnboardingProgressResponse>> getAgentOnboardingProgress(@PathVariable Long agentId) {
+    public ResponseEntity<ApiResponse<List<AgentOnboardingProgressResponse>>> getAgentOnboardingProgress(@PathVariable Long agentId) {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         List<AgentOnboardingProgress> progress = onboardingService.getAgentOnboardingProgress(agentId, tenantId);
-        return ResponseEntity.ok(progress.stream().map(AgentOnboardingProgressResponse::from).toList());
+        return ResponseEntity.ok(ApiResponse.success(progress.stream().map(trainingMapper::toResponse).toList()));
     }
 
     @PostMapping("/progress/approve")

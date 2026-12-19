@@ -28,7 +28,8 @@ import java.util.Properties;
         "com.chatbot.core.penny.analytics",
         "com.chatbot.core.penny.rules",
         "com.chatbot.core.ai.repository",
-        "com.chatbot.core.analytics.repository"
+        "com.chatbot.core.analytics.repository",
+        "com.chatbot.core.webchat.repository"
     },
     entityManagerFactoryRef = "messageEntityManagerFactory",
     transactionManagerRef = "messageTransactionManager"
@@ -58,7 +59,8 @@ public class MessageHubConfig {
             "com.chatbot.core.penny.analytics",
             "com.chatbot.core.penny.rules",
             "com.chatbot.core.ai.model",
-            "com.chatbot.core.analytics.model"
+            "com.chatbot.core.analytics.model",
+            "com.chatbot.core.webchat.model"
         );
 
         HibernateJpaVendorAdapter vendorAdapter = new HibernateJpaVendorAdapter();

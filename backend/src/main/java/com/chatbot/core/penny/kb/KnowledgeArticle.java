@@ -3,13 +3,15 @@ package com.chatbot.core.penny.kb;
 import com.chatbot.shared.utils.DateUtils;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+import com.chatbot.shared.model.BaseEntity;
 
 /**
  * JPA Entity representing a knowledge base article.
@@ -17,11 +19,12 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "penny_knowledge_articles")
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class KnowledgeArticle {
+public class KnowledgeArticle extends BaseEntity {
 
     @Id
     @Column(name = "id")
@@ -76,16 +79,9 @@ public class KnowledgeArticle {
     @Column(name = "created_by")
     private String createdBy;
 
-    @PrePersist
-    protected void onCreate() {
-        createdAt = DateUtils.nowUtcLocalDateTime();
-        updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
 
-    @PreUpdate
-    protected void onUpdate() {
-        updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
+
+
 
     /**
      * Format article as context snippet for LLM prompt injection.

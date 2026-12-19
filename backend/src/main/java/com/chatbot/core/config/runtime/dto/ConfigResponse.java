@@ -1,24 +1,22 @@
 package com.chatbot.core.config.runtime.dto;
 
-import lombok.Data;
-
 import java.time.LocalDateTime;
+import lombok.Builder;
 
-@Data
-public class ConfigResponse {
-    
-    private Long id;
-    private String configKey;
-    private String configValue;
-    private String defaultValue;
-    private String configType;
-    private String configScope;
-    private Long tenantId;
-    private Long userId;
-    private Boolean isEncrypted;
-    private Boolean isReadonly;
-    private String description;
-    private Integer version;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
-}
+@Builder
+public record ConfigResponse(
+        Long id,
+        String configKey,
+        String configValue,
+        String defaultValue,
+        String configType,
+        String configScope,
+        Long tenantId,
+        Long userId,
+        Boolean isEncrypted,
+        Boolean isReadonly,
+        String description,
+        Integer version,
+        LocalDateTime createdAt,
+        LocalDateTime updatedAt
+) {}

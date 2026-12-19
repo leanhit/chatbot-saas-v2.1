@@ -11,7 +11,8 @@ import org.hibernate.type.SqlTypes;
 import com.chatbot.shared.utils.DateUtils;
 import java.time.LocalDateTime;
 
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -51,11 +52,6 @@ public class Message extends BaseTenantEntity {
     @Column(name = "sent_time")
     private LocalDateTime sentTime; // Thời gian gốc trên nền tảng, có thể null
 
-    // Timestamp
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false)
-    @JsonFormat(pattern = DateUtils.STANDARD_JSON_FORMAT, timezone = DateUtils.STANDARD_TIMEZONE)
-    private LocalDateTime createdAt;
     
     @Column(name = "tenant_id")
     private Long tenantId;

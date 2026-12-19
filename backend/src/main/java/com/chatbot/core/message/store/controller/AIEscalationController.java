@@ -8,6 +8,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.Map;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * REST Controller for AI-based Escalation
@@ -39,23 +40,23 @@ public class AIEscalationController {
      * Get AI analysis results for a conversation
      */
     @GetMapping("/analysis/{conversationId}")
-    public ResponseEntity<Map<String, Object>> getAIAnalysis(@PathVariable Long conversationId) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getAIAnalysis(@PathVariable Long conversationId) {
         Map<String, Object> analysis = aiEscalationService.getAIAnalysis(conversationId);
         if (analysis == null) {
             return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok(analysis);
+        return ResponseEntity.ok(ApiResponse.success(analysis));
     }
 
     /**
      * Check if LLM client is enabled
      */
     @GetMapping("/status")
-    public ResponseEntity<Map<String, Object>> getStatus() {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getStatus() {
         Map<String, Object> status = Map.of(
             "enabled", aiEscalationService.getLLMClient().isEnabled(),
             "provider", aiEscalationService.getLLMClient().getProvider()
         );
-        return ResponseEntity.ok(status);
+        return ResponseEntity.ok(ApiResponse.success(status));
     }
 }

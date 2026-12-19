@@ -1,6 +1,7 @@
 package com.chatbot.core.routing.controller;
 
-import com.chatbot.core.routing.dto.AgentWorkloadDTO;
+import com.chatbot.core.routing.dto.AgentWorkloadDto;
+import com.chatbot.core.routing.dto.AssignConversationRequest;
 import com.chatbot.core.routing.dto.RoutingAssignmentResult;
 import com.chatbot.core.routing.service.IntelligentRoutingService;
 import com.chatbot.core.tenant.infra.TenantContext;
@@ -13,7 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/routing")
@@ -34,28 +35,28 @@ public class AgentWorkloadController {
     }
 
     @GetMapping("/agent-workloads")
-    public ResponseEntity<List<AgentWorkloadDTO>> getAgentWorkloads(
+    public ResponseEntity<ApiResponse<List<AgentWorkloadDto>>> getAgentWorkloads(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String search) {
-        List<AgentWorkloadDTO> workloads = routingService.getAgentWorkloads(status, search);
-        return ResponseEntity.ok(workloads);
+        List<AgentWorkloadDto> workloads = routingService.getAgentWorkloads(status, search);
+        return ResponseEntity.ok(ApiResponse.success(workloads));
     }
 
     @GetMapping("/agent-workloads/{agentId}")
-    public ResponseEntity<AgentWorkloadDTO> getAgentWorkload(@PathVariable Long agentId) {
-        AgentWorkloadDTO workload = routingService.getAgentWorkloadById(agentId);
-        return ResponseEntity.ok(workload);
+    public ResponseEntity<ApiResponse<AgentWorkloadDto>> getAgentWorkload(@PathVariable Long agentId) {
+        AgentWorkloadDto workload = routingService.getAgentWorkloadById(agentId);
+        return ResponseEntity.ok(ApiResponse.success(workload));
     }
 
     @PostMapping("/assign")
-    public ResponseEntity<RoutingAssignmentResult> assignConversation(
-            @RequestBody Map<String, Object> request) {
+    public ResponseEntity<ApiResponse<RoutingAssignmentResult>> assignConversation(
+            @RequestBody AssignConversationRequest request) {
         requireOwnerOrEditor();
-        Long conversationId = ((Number) request.get("conversationId")).longValue();
-        Long agentId = ((Number) request.get("agentId")).longValue();
-        String reason = request.containsKey("reason") ? (String) request.get("reason") : null;
+        Long conversationId = request.conversationId();
+        Long agentId = request.agentId();
+        String reason = request.reason();
         
         RoutingAssignmentResult result = routingService.assignConversationToAgent(conversationId, agentId, reason);
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(ApiResponse.success(result));
     }
 }

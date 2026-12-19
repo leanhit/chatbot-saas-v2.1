@@ -8,6 +8,12 @@ import com.chatbot.core.penny.service.PennyBotApiKeyService;
 import com.chatbot.core.penny.service.PennyBotManager;
 import com.chatbot.core.penny.model.PennyBot;
 import com.chatbot.core.penny.model.PennyBotType;
+import com.chatbot.core.penny.dto.AutoCreatePennyBotRequest;
+import com.chatbot.core.penny.dto.CreatePennyBotApiKeyRequest;
+import com.chatbot.core.penny.dto.CreatePennyBotRequest;
+import com.chatbot.core.penny.dto.ImportPennyBotConfigRequest;
+import com.chatbot.core.penny.dto.PennyBotChatRequest;
+import com.chatbot.core.penny.dto.UpdatePennyBotRequest;
 import com.chatbot.core.penny.rules.BotRuleManager;
 import com.chatbot.core.penny.rules.ResponseTemplateManager;
 import lombok.extern.slf4j.Slf4j;
@@ -23,6 +29,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * Penny Bot Controller - Unified bot management API
@@ -72,17 +79,17 @@ public class PennyBotController {
      * Create new Penny-enhanced bot (OWNER or EDITOR only)
      */
     @PostMapping
-    public ResponseEntity<Map<String, Object>> createBot(
-            @RequestBody Map<String, String> request,
+    public ResponseEntity<ApiResponse<Map<String, Object>>> createBot(
+            @RequestBody CreatePennyBotRequest request,
             Principal principal) {
 
         Long tenantId = getValidatedTenantId();
         String ownerId = principal.getName();
         validateOwnerOrEditor(tenantId, ownerId, "create bots");
 
-        String botName = request.get("botName");
-        String botTypeStr = request.getOrDefault("botType", "CUSTOMER_SERVICE");
-        String description = request.getOrDefault("botDescription", "");
+        String botName = request.getBotName();
+        String botTypeStr = request.getBotType();
+        String description = request.getBotDescription();
 
         PennyBotType botType = PennyBotType.fromString(botTypeStr);
 
@@ -90,7 +97,7 @@ public class PennyBotController {
 
         PennyBot createdBot = pennyBotManager.createBot(ownerId, botName, botType, description);
 
-        return ResponseEntity.ok(Map.of(
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
             "botId", createdBot.getId().toString(),
             "botName", createdBot.getBotName(),
             "botType", createdBot.getBotType().name(),
@@ -99,42 +106,42 @@ public class PennyBotController {
             "ownerId", ownerId,
             "status", "created",
             "message", "Penny bot created successfully"
-        ));
+        )));
     }
     
     /**
      * Auto-create bot for Facebook connection (OWNER or EDITOR only)
      */
     @PostMapping("/auto")
-    public ResponseEntity<Map<String, Object>> autoCreateBot(
-            @RequestBody Map<String, String> request,
+    public ResponseEntity<ApiResponse<Map<String, Object>>> autoCreateBot(
+            @RequestBody AutoCreatePennyBotRequest request,
             Principal principal) {
 
         Long tenantId = getValidatedTenantId();
         String ownerId = principal.getName();
         validateOwnerOrEditor(tenantId, ownerId, "auto-create bots");
 
-        String pageId = request.get("pageId");
+        String pageId = request.pageId();
 
         log.info("🤖 Auto-creating Penny bot for page: {} by owner: {}", pageId, ownerId);
 
         PennyBot createdBot = pennyBotManager.autoCreateBotForConnection(ownerId, pageId);
 
-        return ResponseEntity.ok(Map.of(
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
             "botId", createdBot.getId().toString(),
             "pageId", pageId,
             "ownerId", ownerId,
             "botType", createdBot.getBotType().name(),
             "status", "auto-created",
             "message", "Penny bot auto-created for Facebook connection"
-        ));
+        )));
     }
     
     /**
      * Get all bots for current owner
      */
     @GetMapping
-    public ResponseEntity<List<Map<String, Object>>> getBots(Principal principal) {
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getBots(Principal principal) {
         Long tenantId = getValidatedTenantId();
         String ownerId = principal.getName();
         
@@ -149,7 +156,7 @@ public class PennyBotController {
                 botMap.put("botName", bot.getBotName());
                 botMap.put("botType", bot.getBotType().name());
                 botMap.put("pennyBotId", bot.getPennyBotId());
-                botMap.put("isActive", bot.isActive());
+                botMap.put("isActive", bot. isActive());
                 botMap.put("isEnabled", bot.isEnabled());
                 botMap.put("createdAt", bot.getCreatedAt().toString());
                 botMap.put("description", bot.getDescription() != null ? bot.getDescription() : "");
@@ -157,14 +164,14 @@ public class PennyBotController {
             })
             .collect(Collectors.toList());
         
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     /**
      * Get single bot by ID
      */
     @GetMapping("/{botId}")
-    public ResponseEntity<Map<String, Object>> getBotById(@PathVariable String botId) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getBotById(@PathVariable String botId) {
         Long tenantId = getValidatedTenantId();
         log.info("🔍 Getting bot details for ID: {} in tenant: {}", botId, tenantId);
         
@@ -176,35 +183,35 @@ public class PennyBotController {
         botMap.put("botName", bot.getBotName());
         botMap.put("botType", bot.getBotType().name());
         botMap.put("pennyBotId", bot.getPennyBotId());
-        botMap.put("isActive", bot.isActive());
+        botMap.put("isActive", bot. isActive());
         botMap.put("isEnabled", bot.isEnabled());
         botMap.put("createdAt", bot.getCreatedAt().toString());
         botMap.put("description", bot.getDescription() != null ? bot.getDescription() : "");
         
-        return ResponseEntity.ok(botMap);
+        return ResponseEntity.ok(ApiResponse.success(botMap));
     }
     
     /**
      * Get bot health status
      */
     @GetMapping("/{botId}/health")
-    public ResponseEntity<Map<String, Object>> getBotHealth(@PathVariable String botId) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getBotHealth(@PathVariable String botId) {
         Long tenantId = getValidatedTenantId();
         log.info("🏥 Getting health status for bot: {} in tenant: {}", botId, tenantId);
         
         UUID botUuid = UUID.fromString(botId);
         Map<String, Object> health = pennyBotManager.getBotHealth(botUuid);
         
-        return ResponseEntity.ok(health);
+        return ResponseEntity.ok(ApiResponse.success(health));
     }
     
     /**
      * Update bot information (OWNER or EDITOR only)
      */
     @PutMapping("/{botId}")
-    public ResponseEntity<Map<String, Object>> updateBot(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateBot(
             @PathVariable String botId,
-            @RequestBody Map<String, Object> updates,
+            @RequestBody UpdatePennyBotRequest updates,
             Principal principal) {
 
         Long tenantId = getValidatedTenantId();
@@ -215,24 +222,24 @@ public class PennyBotController {
 
         log.info("📝 Updating Penny bot: {} by owner: {}", botId, ownerId);
 
-        PennyBot updatedBot = pennyBotManager.updateBot(botUuid, updates, ownerId);
+        PennyBot updatedBot = pennyBotManager.updateBot(botUuid, updates.toUpdateMap(), ownerId);
 
-        return ResponseEntity.ok(Map.of(
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
             "botId", updatedBot.getId().toString(),
             "botName", updatedBot.getBotName(),
             "botType", updatedBot.getBotType().name(),
-            "isActive", updatedBot.isActive(),
+            "isActive", updatedBot. isActive(),
             "isEnabled", updatedBot.isEnabled(),
             "description", updatedBot.getDescription() != null ? updatedBot.getDescription() : "",
             "message", "Penny bot updated successfully"
-        ));
+        )));
     }
     
     /**
      * Toggle bot status (active/inactive) (OWNER or EDITOR only)
      */
     @PutMapping("/{botId}/toggle")
-    public ResponseEntity<Map<String, Object>> toggleBotStatus(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> toggleBotStatus(
             @PathVariable String botId,
             @RequestParam boolean enabled,
             Principal principal) {
@@ -247,21 +254,21 @@ public class PennyBotController {
 
         PennyBot updatedBot = pennyBotManager.toggleBotStatus(botUuid, enabled, ownerId);
 
-        return ResponseEntity.ok(Map.of(
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
             "botId", updatedBot.getId().toString(),
             "botName", updatedBot.getBotName(),
-            "isActive", updatedBot.isActive(),
+            "isActive", updatedBot. isActive(),
             "isEnabled", updatedBot.isEnabled(),
             "botType", updatedBot.getBotType().name(),
             "message", "Penny bot status updated successfully"
-        ));
+        )));
     }
     
     /**
      * Get bot analytics
      */
     @GetMapping("/{botId}/analytics")
-    public ResponseEntity<Map<String, Object>> getBotAnalytics(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getBotAnalytics(
             @PathVariable String botId,
             @RequestParam(defaultValue = "7days") String timeRange,
             Principal principal) {
@@ -273,23 +280,23 @@ public class PennyBotController {
         log.info("📊 Getting analytics for bot: {} by owner: {} in tenant: {} with range: {}", botId, ownerId, tenantId, timeRange);
         
         Map<String, Object> analytics = pennyBotManager.getBotAnalytics(botUuid, timeRange, ownerId);
-        return ResponseEntity.ok(analytics);
+        return ResponseEntity.ok(ApiResponse.success(analytics));
     }
     
     /**
      * Chat with bot
      */
     @PostMapping("/{botId}/chat")
-    public ResponseEntity<Map<String, Object>> chatWithBot(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> chatWithBot(
             @PathVariable String botId,
-            @RequestBody Map<String, String> request,
+            @RequestBody PennyBotChatRequest request,
             Principal principal) {
         
         Long tenantId = getValidatedTenantId();
         String ownerId = principal.getName();
         UUID botUuid = UUID.fromString(botId);
-        String message = request.get("message");
-        boolean isTestMode = "true".equals(request.get("testMode"));
+        String message = request.message();
+        boolean isTestMode = "true".equals(request.testMode());
         
         log.info("💬 Chatting with Penny bot: {} by owner: {} in tenant: {} - Message: {} - TestMode: {}", botId, ownerId, tenantId, message, isTestMode);
         
@@ -298,13 +305,13 @@ public class PennyBotController {
             throw new AccessDeniedException("Not authorized to chat with this bot");
         }
         
-        if (!bot.isActive() || !bot.isEnabled()) {
+        if (!bot. isActive() || !bot.isEnabled()) {
             throw new IllegalStateException("Bot is not active. Please activate the bot first.");
         }
         
         String botResponse = pennyBotManager.processMessage(botUuid, message, ownerId, isTestMode);
         
-        return ResponseEntity.ok(Map.of(
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
             "botId", botId,
             "botName", bot.getBotName(),
             "message", message,
@@ -312,16 +319,16 @@ public class PennyBotController {
             "testMode", isTestMode,
             "timestamp", com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime().toString(),
             "status", "success"
-        ));
+        )));
     }
     
     /**
      * Chat with bot (public - requires API key authentication)
      */
     @PostMapping("/{botId}/chat/public")
-    public ResponseEntity<Map<String, Object>> chatWithBotPublic(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> chatWithBotPublic(
             @PathVariable String botId,
-            @RequestBody Map<String, String> request,
+            @RequestBody PennyBotChatRequest request,
             @RequestHeader(value = "X-Public-API-Key", required = false) String apiKey,
             HttpServletRequest httpRequest) {
         
@@ -333,7 +340,7 @@ public class PennyBotController {
         }
         
         UUID botUuid = UUID.fromString(botId);
-        String message = request.get("message");
+        String message = request.message();
         
         log.info("💬 Public chat with Penny bot: {} - Message: {}", botId, message);
         
@@ -352,20 +359,20 @@ public class PennyBotController {
             throw new AccessDeniedException("Invalid or missing API key");
         }
         
-        if (!bot.isActive() || !bot.isEnabled()) {
+        if (!bot. isActive() || !bot.isEnabled()) {
             throw new IllegalStateException("Bot is not active. Please activate the bot first.");
         }
         
         String botResponse = pennyBotManager.processMessage(botUuid, message, "public", false);
         
-        return ResponseEntity.ok(Map.of(
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
             "botId", botId,
             "botName", bot.getBotName(),
             "message", message,
             "response", botResponse,
             "timestamp", com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime().toString(),
             "status", "success"
-        ));
+        )));
     }
     
     private String extractClientIp(HttpServletRequest request) {
@@ -393,24 +400,24 @@ public class PennyBotController {
      * Create a public API key for a bot (OWNER only). Plaintext returned once.
      */
     @PostMapping("/{botId}/api-keys")
-    public ResponseEntity<Map<String, Object>> createApiKey(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> createApiKey(
             @PathVariable String botId,
-            @RequestBody(required = false) Map<String, String> request,
+            @RequestBody(required = false) CreatePennyBotApiKeyRequest request,
             Principal principal) {
         Long tenantId = getValidatedTenantId();
         UUID botUuid = UUID.fromString(botId);
-        String name = request != null ? request.get("name") : null;
+        String name = request != null ? request.name() : null;
 
         Map<String, Object> result = pennyBotApiKeyService.createApiKey(
             botUuid, tenantId, name, principal.getName());
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(ApiResponse.success(result));
     }
 
     /**
      * List public API keys for a bot (OWNER only, metadata only).
      */
     @GetMapping("/{botId}/api-keys")
-    public ResponseEntity<Map<String, Object>> listApiKeys(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> listApiKeys(
             @PathVariable String botId,
             Principal principal) {
         Long tenantId = getValidatedTenantId();
@@ -423,20 +430,20 @@ public class PennyBotController {
             "id", k.getId().toString(),
             "keyPrefix", k.getKeyPrefix(),
             "name", k.getName() != null ? k.getName() : "",
-            "isActive", k.isActive(),
+            "isActive", k. isActive(),
             "expiresAt", k.getExpiresAt() != null ? k.getExpiresAt().toString() : "",
             "lastUsedAt", k.getLastUsedAt() != null ? k.getLastUsedAt().toString() : "",
             "createdAt", k.getCreatedAt().toString()
         )).collect(Collectors.toList());
 
-        return ResponseEntity.ok(Map.of("apiKeys", keyList));
+        return ResponseEntity.ok(ApiResponse.success(Map.of("apiKeys", keyList)));
     }
 
     /**
      * Revoke a public API key (OWNER only).
      */
     @DeleteMapping("/{botId}/api-keys/{keyId}")
-    public ResponseEntity<Map<String, String>> revokeApiKey(
+    public ResponseEntity<ApiResponse<Map<String, String>>> revokeApiKey(
             @PathVariable String botId,
             @PathVariable String keyId,
             Principal principal) {
@@ -445,14 +452,14 @@ public class PennyBotController {
         UUID keyUuid = UUID.fromString(keyId);
 
         pennyBotApiKeyService.revokeApiKey(keyUuid, botUuid, tenantId, principal.getName());
-        return ResponseEntity.ok(Map.of("message", "API key revoked", "keyId", keyId));
+        return ResponseEntity.ok(ApiResponse.success(Map.of("message", "API key revoked", "keyId", keyId)));
     }
     
     /**
      * Delete bot (hard delete) (OWNER or EDITOR only)
      */
     @DeleteMapping("/{botId}")
-    public ResponseEntity<Map<String, String>> deleteBot(
+    public ResponseEntity<ApiResponse<Map<String, String>>> deleteBot(
             @PathVariable String botId,
             Principal principal) {
 
@@ -467,10 +474,10 @@ public class PennyBotController {
         boolean success = pennyBotManager.deleteBot(botUuid, ownerId);
 
         if (success) {
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "message", "Penny bot deleted successfully",
                 "botId", botId
-            ));
+            )));
         } else {
             throw new IllegalStateException("Failed to delete Penny bot - unknown reason");
         }
@@ -481,7 +488,7 @@ public class PennyBotController {
      * This is for PennyBotConfig page - exports complete bot configuration
      */
     @GetMapping("/{botId}/config/export")
-    public ResponseEntity<Map<String, Object>> exportFullBotConfig(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> exportFullBotConfig(
             @PathVariable String botId,
             Principal principal) {
 
@@ -562,7 +569,7 @@ public class PennyBotController {
             "templatesCount", templates.size()
         );
 
-        return ResponseEntity.ok(exportData);
+        return ResponseEntity.ok(ApiResponse.success(exportData));
     }
 
     /**
@@ -571,9 +578,9 @@ public class PennyBotController {
      */
     @PostMapping("/{botId}/config/import")
     @Transactional(rollbackFor = Exception.class)
-    public ResponseEntity<Map<String, Object>> importFullBotConfig(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> importFullBotConfig(
             @PathVariable String botId,
-            @RequestBody Map<String, Object> importData,
+            @RequestBody ImportPennyBotConfigRequest importData,
             Principal principal) {
 
         Long tenantId = getValidatedTenantId();
@@ -595,8 +602,7 @@ public class PennyBotController {
 
         try {
             // Import bot settings
-            @SuppressWarnings("unchecked")
-            Map<String, Object> botConfig = (Map<String, Object>) importData.get("botConfig");
+            Map<String, Object> botConfig = importData.botConfig();
             if (botConfig != null) {
                 if (botConfig.containsKey("businessName")) {
                     bot.setBusinessName((String) botConfig.get("businessName"));
@@ -662,8 +668,7 @@ public class PennyBotController {
             }
 
             // Import rules (using CustomLogicController's import logic)
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> rules = (List<Map<String, Object>>) importData.get("rules");
+            List<Map<String, Object>> rules = importData.rules();
             if (rules != null) {
                 for (Map<String, Object> ruleData : rules) {
                     try {
@@ -700,8 +705,7 @@ public class PennyBotController {
             }
 
             // Import templates
-            @SuppressWarnings("unchecked")
-            List<Map<String, Object>> templates = (List<Map<String, Object>>) importData.get("templates");
+            List<Map<String, Object>> templates = importData.templates();
             if (templates != null) {
                 for (Map<String, Object> templateData : templates) {
                     try {
@@ -745,13 +749,13 @@ public class PennyBotController {
                 log.info("✅ Imported {} templates", importedTemplates);
             }
 
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "message", "Bot configuration imported successfully",
                 "importedRules", importedRules,
                 "importedTemplates", importedTemplates,
                 "errors", errors,
                 "status", errors == 0 ? "success" : "partial_success"
-            ));
+            )));
 
         } catch (Exception e) {
             log.error("❌ Failed to import bot configuration: {}", e.getMessage(), e);

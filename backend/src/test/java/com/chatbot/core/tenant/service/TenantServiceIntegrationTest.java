@@ -1,5 +1,6 @@
 package com.chatbot.core.tenant.service;
 
+import com.chatbot.core.tenant.mapper.TenantMapper;
 import com.chatbot.core.tenant.dto.CreateTenantRequest;
 import com.chatbot.core.tenant.dto.TenantResponse;
 import com.chatbot.core.tenant.model.Tenant;
@@ -20,6 +21,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -52,6 +54,7 @@ public class TenantServiceIntegrationTest {
     @Mock private AgentProvisioningService agentProvisioningService;
     @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private PlatformTransactionManager tenantTransactionManager;
+    @Spy private TenantMapper tenantMapper = new TenantMapper();
 
     @InjectMocks
     private TenantService tenantService;
@@ -80,8 +83,7 @@ public class TenantServiceIntegrationTest {
 
     @Test
     void testCreateTenant() {
-        CreateTenantRequest request = new CreateTenantRequest();
-        request.setName("Integration Test Tenant");
+        CreateTenantRequest request = CreateTenantRequest.builder().name("Integration Test Tenant").build();
         
         Tenant mockTenant = new Tenant();
         mockTenant.setId(10L);
@@ -92,9 +94,9 @@ public class TenantServiceIntegrationTest {
         
         TenantResponse saved = tenantService.createTenant(request);
         
-        assertNotNull(saved.getId());
-        assertEquals("Integration Test Tenant", saved.getName());
-        assertEquals("uuid-1234", saved.getTenantKey());
+        assertNotNull(saved.id());
+        assertEquals("Integration Test Tenant", saved.name());
+        assertEquals("uuid-1234", saved.tenantKey());
         
         verify(tenantRepository, times(1)).save(any(Tenant.class));
     }

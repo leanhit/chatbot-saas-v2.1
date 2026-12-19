@@ -2,6 +2,7 @@ package com.chatbot.core.tenant.professional.mapper;
 
 import com.chatbot.core.tenant.professional.dto.TenantProfessionalRequest;
 import com.chatbot.core.tenant.professional.dto.TenantProfessionalResponse;
+import com.chatbot.shared.utils.DateUtils;
 import com.chatbot.core.tenant.professional.model.TenantProfessional;
 import org.springframework.stereotype.Component;
 
@@ -30,8 +31,8 @@ public class TenantProfessionalMapper {
                 .availability(professional.getAvailability())
                 .hourlyRate(professional.getHourlyRate())
                 .portfolioUrl(professional.getPortfolioUrl())
-                .createdAt(professional.getCreatedAt())
-                .updatedAt(professional.getUpdatedAt())
+                .createdAt(DateUtils.toInstant(professional.getCreatedAt()))
+                .updatedAt(DateUtils.toInstant(professional.getUpdatedAt()))
                 .build();
     }
 
@@ -41,20 +42,20 @@ public class TenantProfessionalMapper {
         }
 
         return TenantProfessional.builder()
-                .jobTitle(request.getJobTitle())
-                .department(request.getDepartment())
-                .company(request.getCompany())
-                .linkedinUrl(request.getLinkedinUrl())
-                .website(request.getWebsite())
-                .location(request.getLocation())
-                .skills(request.getSkills())
-                .experience(request.getExperience())
-                .education(request.getEducation())
-                .certifications(request.getCertifications())
-                .languages(request.getLanguages())
-                .availability(request.getAvailability())
-                .hourlyRate(request.getHourlyRate())
-                .portfolioUrl(request.getPortfolioUrl())
+                .jobTitle(request.jobTitle())
+                .department(request.department())
+                .company(request.company())
+                .linkedinUrl(request.linkedinUrl())
+                .website(request.website())
+                .location(request.location())
+                .skills(request.skills())
+                .experience(request.experience())
+                .education(request.education())
+                .certifications(request.certifications())
+                .languages(request.languages())
+                .availability(request.availability())
+                .hourlyRate(request.hourlyRate())
+                .portfolioUrl(request.portfolioUrl())
                 // tenant will be set separately
                 .build();
     }

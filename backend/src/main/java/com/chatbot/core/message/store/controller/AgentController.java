@@ -2,9 +2,11 @@ package com.chatbot.core.message.store.controller;
 
 import com.chatbot.core.membership.model.MembershipStatus;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
-import com.chatbot.core.message.store.dto.AgentConversationStatsDTO;
-import com.chatbot.core.message.store.dto.AgentRequestDTO;
-import com.chatbot.core.message.store.dto.AgentResponseDTO;
+import com.chatbot.core.message.store.dto.AgentConversationStatsResponse;
+import com.chatbot.core.message.store.dto.AgentRequest;
+import com.chatbot.core.message.store.dto.AgentResponse;
+import com.chatbot.core.message.store.dto.UpdateAgentStatusRequest;
+import com.chatbot.core.message.store.mapper.AgentMapper;
 import com.chatbot.core.message.store.model.Agent;
 import com.chatbot.core.message.store.service.AgentConversationStatsService;
 import com.chatbot.core.message.store.service.AgentProvisioningService;
@@ -27,6 +29,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * Agent Management Controller
@@ -46,6 +49,7 @@ import java.util.Map;
 public class AgentController {
 
     private final AgentService agentService;
+    private final AgentMapper agentMapper;
     private final AgentProvisioningService agentProvisioningService;
     private final AgentConversationStatsService agentStatsService;
     private final TenantPermissionValidator permissionValidator;
@@ -56,7 +60,7 @@ public class AgentController {
 
     @GetMapping
     @Operation(summary = "Get all agents for current tenant (paginated)")
-    public ResponseEntity<Page<AgentResponseDTO>> getAgents(
+    public ResponseEntity<ApiResponse<Page<AgentResponse>>> getAgents(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "createdAt") String sortBy,
@@ -75,51 +79,51 @@ public class AgentController {
         int start = (int) pageable.getOffset();
         int end = Math.min((start + pageable.getPageSize()), agents.size());
         
-        List<AgentResponseDTO> dtoList = agents.subList(start, end).stream()
-                .map(AgentResponseDTO::fromEntity)
+        List<AgentResponse> dtoList = agents.subList(start, end).stream()
+                .map(agentMapper::toResponse)
                 .toList();
         
-        Page<AgentResponseDTO> dtoPage = new org.springframework.data.domain.PageImpl<>(
+        Page<AgentResponse> dtoPage = new org.springframework.data.domain.PageImpl<>(
                 dtoList, pageable, agents.size());
         
-        return ResponseEntity.ok(dtoPage);
+        return ResponseEntity.ok(ApiResponse.success(dtoPage));
     }
 
     @GetMapping("/active")
     @Operation(summary = "Get active agents for current tenant")
-    public ResponseEntity<List<AgentResponseDTO>> getActiveAgents() {
+    public ResponseEntity<ApiResponse<List<AgentResponse>>> getActiveAgents() {
         Long tenantId = requireTenantId();
         if (tenantId == null) return ResponseEntity.badRequest().build();
         requireActiveMember(tenantId);
-        return ResponseEntity.ok(agentService.getActiveAgentDTOsByTenant(tenantId));
+        return ResponseEntity.ok(ApiResponse.success(agentService.getActiveAgentDTOsByTenant(tenantId)));
     }
 
     @GetMapping("/available")
     @Operation(summary = "Get available agents (online and can accept more conversations)")
-    public ResponseEntity<List<AgentResponseDTO>> getAvailableAgents() {
+    public ResponseEntity<ApiResponse<List<AgentResponse>>> getAvailableAgents() {
         Long tenantId = requireTenantId();
         if (tenantId == null) return ResponseEntity.badRequest().build();
         requireActiveMember(tenantId);
-        return ResponseEntity.ok(agentService.getAvailableAgentDTOs(tenantId));
+        return ResponseEntity.ok(ApiResponse.success(agentService.getAvailableAgentDTOs(tenantId)));
     }
 
     @GetMapping("/stats")
     @Operation(summary = "Get agent statistics for current tenant")
-    public ResponseEntity<AgentService.AgentStats> getAgentStats() {
+    public ResponseEntity<ApiResponse<AgentService.AgentStats>> getAgentStats() {
         Long tenantId = requireTenantId();
         if (tenantId == null) return ResponseEntity.badRequest().build();
         requireActiveMember(tenantId);
-        return ResponseEntity.ok(agentService.getAgentStats(tenantId));
+        return ResponseEntity.ok(ApiResponse.success(agentService.getAgentStats(tenantId)));
     }
 
     @GetMapping("/{id}")
     @Operation(summary = "Get agent by ID")
-    public ResponseEntity<AgentResponseDTO> getAgent(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<AgentResponse>> getAgent(@PathVariable Long id) {
         Long tenantId = requireTenantId();
         if (tenantId == null) return ResponseEntity.badRequest().build();
         requireActiveMember(tenantId);
         return agentService.getAgentDTOById(id)
-                .map(ResponseEntity::ok)
+                .map(dto -> ResponseEntity.ok(ApiResponse.success(dto)))
                 .orElse(ResponseEntity.notFound().build());
     }
 
@@ -130,13 +134,13 @@ public class AgentController {
      */
     @GetMapping("/{id}/conversation-stats")
     @Operation(summary = "Get conversation stats for a specific agent (OWNER only)")
-    public ResponseEntity<AgentConversationStatsDTO> getAgentConversationStats(
+    public ResponseEntity<ApiResponse<AgentConversationStatsResponse>> getAgentConversationStats(
             @PathVariable Long id,
             @RequestParam(defaultValue = "7d") String period) {
         Long tenantId = requireTenantId();
         if (tenantId == null) return ResponseEntity.badRequest().build();
         if (!isOwner(tenantId)) return forbidden("Only OWNER can view agent stats");
-        return ResponseEntity.ok(agentStatsService.getAgentStats(id, tenantId, period));
+        return ResponseEntity.ok(ApiResponse.success(agentStatsService.getAgentStats(id, tenantId, period)));
     }
 
     /**
@@ -144,12 +148,12 @@ public class AgentController {
      */
     @GetMapping("/leaderboard")
     @Operation(summary = "Get agent leaderboard (OWNER only)")
-    public ResponseEntity<List<AgentConversationStatsDTO>> getLeaderboard(
+    public ResponseEntity<ApiResponse<List<AgentConversationStatsResponse>>> getLeaderboard(
             @RequestParam(defaultValue = "7d") String period) {
         Long tenantId = requireTenantId();
         if (tenantId == null) return ResponseEntity.badRequest().build();
         if (!isOwner(tenantId)) return forbidden("Only OWNER can view leaderboard");
-        return ResponseEntity.ok(agentStatsService.getLeaderboard(tenantId, period));
+        return ResponseEntity.ok(ApiResponse.success(agentStatsService.getLeaderboard(tenantId, period)));
     }
 
     // POST /agents removed — Agents are auto-provisioned when a TenantMember becomes ACTIVE.
@@ -164,15 +168,15 @@ public class AgentController {
      */
     @PutMapping("/{id}")
     @Operation(summary = "Update existing agent (OWNER only)")
-    public ResponseEntity<AgentResponseDTO> updateAgent(
+    public ResponseEntity<ApiResponse<AgentResponse>> updateAgent(
             @PathVariable Long id, 
-            @Valid @RequestBody AgentRequestDTO agentRequestDTO) {
+            @Valid @RequestBody AgentRequest agentRequestDto) {
         Long tenantId = requireTenantId();
         if (tenantId == null) return ResponseEntity.badRequest().build();
         if (!isOwner(tenantId)) return forbidden("Only OWNER can update agents");
         try {
-            AgentResponseDTO updated = agentService.updateAgentFromDTO(id, agentRequestDTO, tenantId);
-            return ResponseEntity.ok(updated);
+            AgentResponse updated = agentService.updateAgentFromDto(id, agentRequestDto, tenantId);
+            return ResponseEntity.ok(ApiResponse.success(updated));
         } catch (com.chatbot.shared.exceptions.ResourceNotFoundException e) {
             return ResponseEntity.notFound().build();
         } catch (IllegalArgumentException e) {
@@ -207,12 +211,12 @@ public class AgentController {
     @Operation(summary = "Update agent status (OWNER or self)")
     public ResponseEntity<Void> updateAgentStatus(
             @PathVariable Long id,
-            @RequestBody Map<String, String> request) {
+            @Valid @RequestBody UpdateAgentStatusRequest request) {
         Long tenantId = requireTenantId();
         if (tenantId == null) return ResponseEntity.badRequest().build();
         if (!isOwnerOrSelf(tenantId, id)) return forbidden("Only OWNER or the agent themselves can update status");
         try {
-            Agent.AgentStatus status = Agent.AgentStatus.valueOf(request.get("status"));
+            Agent.AgentStatus status = Agent.AgentStatus.valueOf(request.status());
             agentService.updateAgentStatus(id, status);
             return ResponseEntity.ok().build();
         } catch (IllegalArgumentException e) {
@@ -248,28 +252,27 @@ public class AgentController {
      */
     @PostMapping("/repair/{userId}")
     @Operation(summary = "Repair missing Agent profile for an active member (OWNER only)")
-    public ResponseEntity<?> repairAgentForMember(@PathVariable Long userId) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> repairAgentForMember(@PathVariable Long userId) {
         Long tenantId = requireTenantId();
         if (tenantId == null) {
-            return ResponseEntity.badRequest().body(com.chatbot.shared.dto.ErrorResponse.fromMessage("Tenant context is missing"));
+            return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context is missing"));
         }
 
         String currentEmail = permissionValidator.getCurrentUserEmail();
         if (!isOwner(tenantId)) {
-            return ResponseEntity.status(403).body(com.chatbot.shared.dto.ErrorResponse.fromMessage("Only OWNER can repair agent profiles"));
+            return ResponseEntity.status(403).body(ApiResponse.error("Only OWNER can repair agent profiles"));
         }
 
         // Validate the target user is an ACTIVE member of this tenant
         boolean isActiveMember = tenantMemberRepository
                 .existsByTenant_IdAndUserIdAndStatus(tenantId, userId, MembershipStatus.ACTIVE);
         if (!isActiveMember) {
-            return ResponseEntity.badRequest().body(
-                    com.chatbot.shared.dto.ErrorResponse.fromMessage("User " + userId + " is not an active member of this tenant"));
+            return ResponseEntity.badRequest().body(ApiResponse.error("User " + userId + " is not an active member of this tenant"));
         }
 
         User user = userRepository.findById(userId).orElse(null);
         if (user == null) {
-            return ResponseEntity.badRequest().body(com.chatbot.shared.dto.ErrorResponse.fromMessage("User not found: " + userId));
+            return ResponseEntity.badRequest().body(ApiResponse.error("User not found: " + userId));
         }
 
         String fullName = (user.getProfile() != null) ? user.getProfile().getFullName() : user.getEmail();
@@ -278,10 +281,10 @@ public class AgentController {
         try {
             agentProvisioningService.repairAgentForMember(tenantId, userId, user.getEmail(), fullName, avatar);
             log.info("[AgentController] Repaired agent for userId={} in tenantId={} by {}", userId, tenantId, currentEmail);
-            return ResponseEntity.ok(Map.of("message", "Agent repaired for userId=" + userId));
+            return ResponseEntity.ok(ApiResponse.success(Map.of("message", "Agent repaired for userId=" + userId)));
         } catch (Exception e) {
             log.error("[AgentController] Repair failed for userId={} in tenantId={}: {}", userId, tenantId, e.getMessage(), e);
-            return ResponseEntity.internalServerError().body(com.chatbot.shared.dto.ErrorResponse.fromMessage("Repair failed"));
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Repair failed"));
         }
     }
 

@@ -1,6 +1,8 @@
 package com.chatbot.config;
 
 import com.chatbot.shared.utils.DateUtils;
+import com.google.protobuf.Message;
+import com.google.protobuf.util.JsonFormat;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -64,6 +66,15 @@ public class JacksonConfig {
             }
         });
         mapper.registerModule(utcDateTimeModule);
+
+        SimpleModule protobufModule = new SimpleModule("ProtobufJsonModule");
+        protobufModule.addSerializer(Message.class, new JsonSerializer<Message>() {
+            @Override
+            public void serialize(Message value, JsonGenerator gen, SerializerProvider serializers) throws IOException {
+                gen.writeRawValue(JsonFormat.printer().print(value));
+            }
+        });
+        mapper.registerModule(protobufModule);
 
         return mapper;
     }

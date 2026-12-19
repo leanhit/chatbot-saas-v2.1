@@ -191,18 +191,18 @@ class AppServiceGrpcImpl extends AppServiceGrpc.AppServiceImplBase {
     
     // Helper methods for conversion between DTOs and gRPC messages
     private com.chatbot.core.app.registry.dto.RegisterAppRequest convertToRegisterAppRequest(RegisterAppRequest request) {
-        com.chatbot.core.app.registry.dto.RegisterAppRequest dto = new com.chatbot.core.app.registry.dto.RegisterAppRequest();
-        dto.setName(request.getName());
-        dto.setDisplayName(request.getDisplayName());
-        dto.setDescription(request.getDescription());
-        dto.setAppType(com.chatbot.core.app.registry.model.AppType.valueOf(request.getAppType()));
-        dto.setVersion(request.getVersion());
-        dto.setApiEndpoint(request.getApiEndpoint());
-        dto.setWebhookUrl(request.getWebhookUrl());
-        dto.setConfigSchema(request.getConfigSchema());
-        dto.setDefaultConfig(request.getDefaultConfig());
-        dto.setIsPublic(request.getIsPublic());
-        return dto;
+        return com.chatbot.core.app.registry.dto.RegisterAppRequest.builder()
+                .name(request.getName())
+                .displayName(request.getDisplayName())
+                .description(request.getDescription())
+                .appType(com.chatbot.core.app.registry.model.AppType.valueOf(request.getAppType()))
+                .version(request.getVersion())
+                .apiEndpoint(request.getApiEndpoint())
+                .webhookUrl(request.getWebhookUrl())
+                .configSchema(request.getConfigSchema())
+                .defaultConfig(request.getDefaultConfig())
+                .isPublic(request.getIsPublic())
+                .build();
     }
     
     private RegisterAppResponse convertToRegisterAppGrpcResponse(AppResponse appResponse) {
@@ -230,12 +230,12 @@ class AppServiceGrpcImpl extends AppServiceGrpc.AppServiceImplBase {
     }
     
     private com.chatbot.core.app.subscription.dto.SubscribeAppRequest convertToSubscribeAppRequest(SubscribeAppRequest request) {
-        com.chatbot.core.app.subscription.dto.SubscribeAppRequest dto = new com.chatbot.core.app.subscription.dto.SubscribeAppRequest();
-        dto.setAppId(request.getAppId());
-        dto.setTenantId(request.getTenantId());
-        dto.setSubscriptionPlan(com.chatbot.core.app.subscription.model.SubscriptionPlan.valueOf(request.getSubscriptionPlan()));
-        dto.setAutoRenew(request.getAutoRenew());
-        return dto;
+        return com.chatbot.core.app.subscription.dto.SubscribeAppRequest.builder()
+                .appId(request.getAppId())
+                .tenantId(request.getTenantId())
+                .subscriptionPlan(com.chatbot.core.app.subscription.model.SubscriptionPlan.valueOf(request.getSubscriptionPlan()))
+                .autoRenew(request.getAutoRenew())
+                .build();
     }
     
     private SubscribeAppResponse convertToSubscribeAppGrpcResponse(SubscriptionResponse subscriptionResponse) {
@@ -253,23 +253,23 @@ class AppServiceGrpcImpl extends AppServiceGrpc.AppServiceImplBase {
     
     private AppGrpcMessage convertToAppGrpcMessage(AppResponse appResponse) {
         AppGrpcMessage.Builder builder = AppGrpcMessage.newBuilder()
-            .setId(appResponse.getId())
-            .setName(appResponse.getName())
-            .setDisplayName(appResponse.getDisplayName())
-            .setDescription(appResponse.getDescription())
-            .setAppType(appResponse.getAppType().toString())
-            .setStatus(appResponse.getStatus().toString())
-            .setIsActive(appResponse.getIsActive())
-            .setIsPublic(appResponse.getIsPublic());
+            .setId(appResponse.id())
+            .setName(appResponse.name())
+            .setDisplayName(appResponse.displayName())
+            .setDescription(appResponse.description())
+            .setAppType(appResponse.appType().toString())
+            .setStatus(appResponse.status().toString())
+            .setIsActive(appResponse.isActive())
+            .setIsPublic(appResponse.isPublic());
         
-        if (appResponse.getVersion() != null) {
-            builder.setVersion(appResponse.getVersion());
+        if (appResponse.version() != null) {
+            builder.setVersion(appResponse.version());
         }
-        if (appResponse.getApiEndpoint() != null) {
-            builder.setApiEndpoint(appResponse.getApiEndpoint());
+        if (appResponse.apiEndpoint() != null) {
+            builder.setApiEndpoint(appResponse.apiEndpoint());
         }
-        if (appResponse.getWebhookUrl() != null) {
-            builder.setWebhookUrl(appResponse.getWebhookUrl());
+        if (appResponse.webhookUrl() != null) {
+            builder.setWebhookUrl(appResponse.webhookUrl());
         }
         
         return builder.build();
@@ -277,22 +277,22 @@ class AppServiceGrpcImpl extends AppServiceGrpc.AppServiceImplBase {
     
     private SubscriptionGrpcMessage convertToSubscriptionGrpcMessage(SubscriptionResponse subscriptionResponse) {
         SubscriptionGrpcMessage.Builder builder = SubscriptionGrpcMessage.newBuilder()
-            .setId(subscriptionResponse.getId())
-            .setAppId(subscriptionResponse.getApp().getId())
-            .setTenantId(subscriptionResponse.getTenantId())
-            .setUserId(subscriptionResponse.getUserId())
-            .setSubscriptionPlan(subscriptionResponse.getSubscriptionPlan().toString())
-            .setSubscriptionStatus(subscriptionResponse.getSubscriptionStatus().toString())
-            .setAutoRenew(subscriptionResponse.getAutoRenew());
+            .setId(subscriptionResponse.id())
+            .setAppId(subscriptionResponse.app().id())
+            .setTenantId(subscriptionResponse.tenantId())
+            .setUserId(subscriptionResponse.userId())
+            .setSubscriptionPlan(subscriptionResponse.subscriptionPlan().toString())
+            .setSubscriptionStatus(subscriptionResponse.subscriptionStatus().toString())
+            .setAutoRenew(subscriptionResponse.autoRenew());
         
-        if (subscriptionResponse.getSubscriptionStart() != null) {
-            builder.setSubscriptionStart(subscriptionResponse.getSubscriptionStart().toString());
+        if (subscriptionResponse.subscriptionStart() != null) {
+            builder.setSubscriptionStart(subscriptionResponse.subscriptionStart().toString());
         }
-        if (subscriptionResponse.getSubscriptionEnd() != null) {
-            builder.setSubscriptionEnd(subscriptionResponse.getSubscriptionEnd().toString());
+        if (subscriptionResponse.subscriptionEnd() != null) {
+            builder.setSubscriptionEnd(subscriptionResponse.subscriptionEnd().toString());
         }
-        if (subscriptionResponse.getTrialEnd() != null) {
-            builder.setTrialEnd(subscriptionResponse.getTrialEnd().toString());
+        if (subscriptionResponse.trialEnd() != null) {
+            builder.setTrialEnd(subscriptionResponse.trialEnd().toString());
         }
         
         return builder.build();

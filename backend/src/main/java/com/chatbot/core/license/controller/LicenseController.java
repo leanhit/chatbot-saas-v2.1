@@ -1,12 +1,12 @@
 package com.chatbot.core.license.controller;
 
+import com.chatbot.core.license.dto.GenerateActivationTokenRequest;
 import com.chatbot.core.license.dto.CreateLicenseRequest;
 import com.chatbot.core.license.dto.LicenseResponse;
 import com.chatbot.core.license.dto.UpdateLicenseRequest;
 import com.chatbot.core.license.service.LicenseService;
 import com.chatbot.core.identity.security.CustomUserDetails;
 import com.chatbot.core.identity.service.JwtService;
-import com.chatbot.shared.dto.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -47,7 +47,7 @@ public class LicenseController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Unauthorized - License expired or inactive")
         }
     )
-    public ResponseEntity<LicenseResponse> getMyLicense(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<LicenseResponse>> getMyLicense(
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails currentUser,
             @RequestHeader(value = "X-License-Token", required = false) String licenseToken) {
         if (currentUser == null || currentUser.getUser() == null) {
@@ -69,24 +69,24 @@ public class LicenseController {
             
             // Generate License JWT token for local app verification
             String userEmail = currentUser.getUser().getEmail();
-            Long expiration = response.getExp() != null 
-                ? response.getExp() 
-                : (response.getExpiresAt() != null ? response.getExpiresAt().getEpochSecond() : null);
+            Long expiration = response.exp() != null
+                ? response.exp()
+                : (response.expiresAt() != null ? response.expiresAt().getEpochSecond() : null);
             
             if (expiration != null) {
                 String token = jwtService.generateLicenseToken(
                     userEmail,
                     userId,
                     expiration,
-                    response.getFeatures(),
-                    response.getModules(),
-                    response.getLimits()
+                    response.features(),
+                    response.modules(),
+                    response.limits()
                 );
-                response.setToken(token);
+                response = response.withToken(token);
                 log.info("Generated license JWT token for user: {}", userId);
             }
             
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
         } catch (Exception e) {
             log.error("Failed to fetch license for user {}: {}", userId, e.getMessage(), e);
             throw e;
@@ -105,7 +105,7 @@ public class LicenseController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Access denied - Admin or Cloud Service role required")
         }
     )
-    public ResponseEntity<LicenseResponse> createLicense(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<LicenseResponse>> createLicense(
             @Parameter(description = "License creation details", required = true)
             @Valid @RequestBody CreateLicenseRequest request,
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails currentUser) {
@@ -114,35 +114,35 @@ public class LicenseController {
         }
         
         // Additional validation: Only cloud service can create licenses with specific features
-        if (request.getFeatures() != null && !request.getFeatures().isEmpty()) {
+        if (request.features() != null && !request.features().isEmpty()) {
             // Verify this is a cloud service operation
             boolean isCloudService = currentUser.getAuthorities().stream()
                 .anyMatch(auth -> "ROLE_CLOUD_SERVICE".equals(auth.getAuthority()));
             
             if (!isCloudService) {
                 log.warn("Non-cloud service user {} attempted to create license with features: {}", 
-                    currentUser.getUser().getEmail(), request.getFeatures());
+                    currentUser.getUser().getEmail(), request.features());
                 return ResponseEntity.status(HttpStatus.FORBIDDEN)
                     .build();
             }
         }
         
-        log.info("Creating license for user: {} by {}", request.getUserId(), 
+        log.info("Creating license for user: {} by {}", request.userId(),
             currentUser.getUser().getEmail());
         
         try {
             LicenseResponse response = licenseService.createLicense(request);
             
             // Verify license was properly signed by cloud
-            if (response.getExp() != null && !jwtService.verifyLicenseSignedByCloud(response.toString())) {
-                log.error("License creation failed - invalid signature for user: {}", request.getUserId());
+            if (response.exp() != null && !jwtService.verifyLicenseSignedByCloud(response.toString())) {
+                log.error("License creation failed - invalid signature for user: {}", request.userId());
                 return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .build();
             }
             
-            return ResponseEntity.status(HttpStatus.CREATED).body(response);
+            return ResponseEntity.status(HttpStatus.CREATED).body(com.chatbot.shared.dto.ApiResponse.success(response));
         } catch (Exception e) {
-            log.error("License creation failed for user {}: {}", request.getUserId(), e.getMessage(), e);
+            log.error("License creation failed for user {}: {}", request.userId(), e.getMessage(), e);
             return ResponseEntity.badRequest().build();
         }
     }
@@ -159,7 +159,7 @@ public class LicenseController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Access denied - Admin role required")
         }
     )
-    public ResponseEntity<LicenseResponse> updateLicense(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<LicenseResponse>> updateLicense(
             @Parameter(description = "License ID", required = true)
             @PathVariable Long licenseId,
             @Parameter(description = "License update details", required = true)
@@ -167,7 +167,7 @@ public class LicenseController {
         
         log.info("Updating license: {} by admin", licenseId);
         LicenseResponse response = licenseService.updateLicense(licenseId, request);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
 
     @DeleteMapping("/{licenseId}")
@@ -181,15 +181,14 @@ public class LicenseController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Access denied - Admin role required")
         }
     )
-    public ResponseEntity<ApiResponse<String>> revokeLicense(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<String>> revokeLicense(
             @Parameter(description = "License ID", required = true)
             @PathVariable Long licenseId) {
         
         log.info("Revoking license: {} by admin", licenseId);
         licenseService.revokeLicense(licenseId);
         
-        ApiResponse<String> response = ApiResponse.success("License " + licenseId + " has been revoked", "License revoked successfully");
-        
+        com.chatbot.shared.dto.ApiResponse<String> response = com.chatbot.shared.dto.ApiResponse.success("License " + licenseId + " has been revoked", "License revoked successfully");
         return ResponseEntity.ok(response);
     }
 
@@ -203,15 +202,14 @@ public class LicenseController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Access denied - Admin role required")
         }
     )
-    public ResponseEntity<ApiResponse<String>> revokeAllLicensesForUser(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<String>> revokeAllLicensesForUser(
             @Parameter(description = "User ID", required = true)
             @PathVariable Long userId) {
         
         log.info("Revoking all licenses for user: {} by admin", userId);
         licenseService.revokeLicenseForUser(userId);
         
-        ApiResponse<String> response = ApiResponse.success("All active licenses for user " + userId + " have been revoked", "All licenses revoked successfully for user " + userId);
-        
+        com.chatbot.shared.dto.ApiResponse<String> response = com.chatbot.shared.dto.ApiResponse.success("All active licenses for user " + userId + " have been revoked", "All licenses revoked successfully for user " + userId);
         return ResponseEntity.ok(response);
     }
 
@@ -224,7 +222,7 @@ public class LicenseController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No active license found")
         }
     )
-    public ResponseEntity<ApiResponse<Boolean>> checkFeatureAccess(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<Boolean>> checkFeatureAccess(
             @Parameter(description = "Feature name to check", required = true)
             @PathVariable String feature,
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails currentUser) {
@@ -234,8 +232,7 @@ public class LicenseController {
         Long userId = currentUser.getUser().getId();
         boolean hasFeature = licenseService.hasFeature(userId, feature);
         
-        ApiResponse<Boolean> response = ApiResponse.success(hasFeature, "Feature access checked for: " + feature);
-        
+        com.chatbot.shared.dto.ApiResponse<Boolean> response = com.chatbot.shared.dto.ApiResponse.success(hasFeature, "Feature access checked for: " + feature);
         return ResponseEntity.ok(response);
     }
 
@@ -248,7 +245,7 @@ public class LicenseController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No active license found")
         }
     )
-    public ResponseEntity<ApiResponse<Boolean>> checkModuleAccess(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<Boolean>> checkModuleAccess(
             @Parameter(description = "Module name to check", required = true)
             @PathVariable String module,
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails currentUser) {
@@ -258,8 +255,7 @@ public class LicenseController {
         Long userId = currentUser.getUser().getId();
         boolean hasModule = licenseService.hasModule(userId, module);
         
-        ApiResponse<Boolean> response = ApiResponse.success(hasModule, "Module access checked for: " + module);
-        
+        com.chatbot.shared.dto.ApiResponse<Boolean> response = com.chatbot.shared.dto.ApiResponse.success(hasModule, "Module access checked for: " + module);
         return ResponseEntity.ok(response);
     }
 
@@ -272,7 +268,7 @@ public class LicenseController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "No active license found")
         }
     )
-    public ResponseEntity<ApiResponse<Integer>> getLimit(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<Integer>> getLimit(
             @Parameter(description = "Limit key (e.g., 'bots', 'storage')", required = true)
             @PathVariable String limitKey,
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails currentUser) {
@@ -282,8 +278,7 @@ public class LicenseController {
         Long userId = currentUser.getUser().getId();
         Integer limit = licenseService.getLimit(userId, limitKey);
         
-        ApiResponse<Integer> response = ApiResponse.success(limit, "Limit retrieved for: " + limitKey);
-        
+        com.chatbot.shared.dto.ApiResponse<Integer> response = com.chatbot.shared.dto.ApiResponse.success(limit, "Limit retrieved for: " + limitKey);
         return ResponseEntity.ok(response);
     }
 
@@ -342,9 +337,9 @@ public class LicenseController {
             }
             
             // Generate License JWT with deviceId claim
-            Long expiration = licenseResponse.getExp() != null 
-                ? licenseResponse.getExp() 
-                : (licenseResponse.getExpiresAt() != null ? licenseResponse.getExpiresAt().getEpochSecond() : null);
+            Long expiration = licenseResponse.exp() != null
+                ? licenseResponse.exp()
+                : (licenseResponse.expiresAt() != null ? licenseResponse.expiresAt().getEpochSecond() : null);
             
             if (expiration == null) {
                 expiration = System.currentTimeMillis() / 1000 + (86400 * 30);
@@ -355,9 +350,9 @@ public class LicenseController {
                 userId,
                 deviceId,
                 expiration,
-                licenseResponse.getFeatures(),
-                licenseResponse.getModules(),
-                licenseResponse.getLimits()
+                licenseResponse.features(),
+                licenseResponse.modules(),
+                licenseResponse.limits()
             );
             
             // HTTP 302 Redirect to Local callback with token and state
@@ -387,10 +382,10 @@ public class LicenseController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Access denied")
         }
     )
-    public ResponseEntity<ApiResponse<Map<String, Object>>> generateActivationToken(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<Map<String, Object>>> generateActivationToken(
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails currentUser,
             @Parameter(description = "License configuration", required = false)
-            @RequestBody(required = false) Map<String, Object> licenseConfig) {
+            @RequestBody(required = false) GenerateActivationTokenRequest licenseConfig) {
         if (currentUser == null || currentUser.getUser() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
@@ -404,21 +399,16 @@ public class LicenseController {
             if (licenseService.hasActiveLicense(userId)) {
                 log.warn("User {} already has active license", userId);
                 return ResponseEntity.badRequest()
-                    .body(ApiResponse.<Map<String, Object>>error("User already has active license"));
+                    .body(com.chatbot.shared.dto.ApiResponse.<Map<String, Object>>error("User already has active license"));
             }
             
             // Default license configuration
-            List<String> features = licenseConfig != null && licenseConfig.containsKey("features") 
-                ? (List<String>) licenseConfig.get("features")
-                : List.of("facebook", "zalo");
-                
-            List<String> modules = licenseConfig != null && licenseConfig.containsKey("modules")
-                ? (List<String>) licenseConfig.get("modules") 
-                : List.of("reengage", "ai-reply");
-                
-            Map<String, Integer> limits = licenseConfig != null && licenseConfig.containsKey("limits")
-                ? (Map<String, Integer>) licenseConfig.get("limits")
-                : Map.of("bots", 2, "storage", 1000);
+            GenerateActivationTokenRequest config = licenseConfig != null
+                ? licenseConfig
+                : new GenerateActivationTokenRequest();
+            List<String> features = config.getFeatures();
+            List<String> modules = config.getModules();
+            Map<String, Integer> limits = config.getLimits();
             
             // Generate expiration (30 days from now)
             Long expiration = System.currentTimeMillis() / 1000 + (86400 * 30);
@@ -442,12 +432,12 @@ public class LicenseController {
             );
             
             log.info("Activation token generated for user: {}, redirect: {}", userEmail, redirectUrl);
-            return ResponseEntity.ok(ApiResponse.success(response, "Token generated successfully"));
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response, "Token generated successfully"));
             
         } catch (Exception e) {
             log.error("Failed to generate activation token for user {}: {}", userId, e.getMessage(), e);
             return ResponseEntity.badRequest()
-                .body(ApiResponse.<Map<String, Object>>error("Failed to generate token"));
+                .body(com.chatbot.shared.dto.ApiResponse.<Map<String, Object>>error("Failed to generate token"));
         }
     }
 
@@ -465,18 +455,18 @@ public class LicenseController {
         summary = "Get public key for license verification",
         description = "Returns the RSA public key in PEM format for local app to verify license JWT signatures"
     )
-    public ResponseEntity<ApiResponse<String>> getPublicKey() {
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<String>> getPublicKey() {
         try {
             String publicKeyPem = jwtService.getPublicKeyPem();
             if (publicKeyPem == null || publicKeyPem.isEmpty()) {
                 return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .body(ApiResponse.error("Public key not configured"));
+                    .body(com.chatbot.shared.dto.ApiResponse.error("Public key not configured"));
             }
-            return ResponseEntity.ok(ApiResponse.success(publicKeyPem, "Public key retrieved successfully"));
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(publicKeyPem, "Public key retrieved successfully"));
         } catch (Exception e) {
             log.error("Failed to retrieve public key: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(ApiResponse.error("Failed to retrieve public key"));
+                .body(com.chatbot.shared.dto.ApiResponse.error("Failed to retrieve public key"));
         }
     }
 
@@ -490,7 +480,7 @@ public class LicenseController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "User already has active license")
         }
     )
-    public ResponseEntity<ApiResponse<Map<String, Object>>> activationCallback(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<Map<String, Object>>> activationCallback(
             @Parameter(description = "Activation token", required = true)
             @RequestParam String token,
             @Parameter(description = "Redirect URL (optional)", required = false)
@@ -503,14 +493,14 @@ public class LicenseController {
             if (!jwtService.verifyLicenseSignedByCloud(token)) {
                 log.warn("Invalid callback token - not signed by cloud");
                 return ResponseEntity.badRequest()
-                    .body(ApiResponse.<Map<String, Object>>error("Invalid activation token - signature verification failed"));
+                    .body(com.chatbot.shared.dto.ApiResponse.<Map<String, Object>>error("Invalid activation token - signature verification failed"));
             }
             
             // Check if token is expired
             if (jwtService.isLicenseExpired(token)) {
                 log.warn("Activation token has expired");
                 return ResponseEntity.badRequest()
-                    .body(ApiResponse.<Map<String, Object>>error("Activation token has expired"));
+                    .body(com.chatbot.shared.dto.ApiResponse.<Map<String, Object>>error("Activation token has expired"));
             }
             
             // Extract user info from token
@@ -524,7 +514,7 @@ public class LicenseController {
             if (licenseService.hasActiveLicense(userId)) {
                 log.warn("User {} already has active license", userId);
                 return ResponseEntity.status(HttpStatus.CONFLICT)
-                    .body(ApiResponse.<Map<String, Object>>error("User already has active license"));
+                    .body(com.chatbot.shared.dto.ApiResponse.<Map<String, Object>>error("User already has active license"));
             }
             
             // Extract license data from token
@@ -557,12 +547,12 @@ public class LicenseController {
                 "message", "License activated successfully"
             );
             
-            return ResponseEntity.ok(ApiResponse.success(data, "License activated successfully"));
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(data, "License activated successfully"));
             
         } catch (Exception e) {
             log.error("Failed to process activation callback: {}", e.getMessage(), e);
             return ResponseEntity.badRequest()
-                .body(ApiResponse.<Map<String, Object>>error("Failed to activate license"));
+                .body(com.chatbot.shared.dto.ApiResponse.<Map<String, Object>>error("Failed to activate license"));
         }
     }
 
@@ -571,14 +561,14 @@ public class LicenseController {
         summary = "Get user bound devices",
         description = "Returns list of active device bindings for current authenticated user"
     )
-    public ResponseEntity<ApiResponse<List<com.chatbot.core.license.dto.DeviceBindingResponse>>> getUserDevices(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<List<com.chatbot.core.license.dto.DeviceBindingResponse>>> getUserDevices(
             @AuthenticationPrincipal CustomUserDetails currentUser) {
         if (currentUser == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(ApiResponse.error("Unauthorized"));
+                .body(com.chatbot.shared.dto.ApiResponse.error("Unauthorized"));
         }
         List<com.chatbot.core.license.dto.DeviceBindingResponse> devices = licenseService.getUserDevices(currentUser.getUser().getId());
-        return ResponseEntity.ok(ApiResponse.success(devices, "User devices retrieved successfully"));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(devices, "User devices retrieved successfully"));
     }
 
     @DeleteMapping("/devices/{deviceId}")
@@ -586,14 +576,14 @@ public class LicenseController {
         summary = "Unbind device",
         description = "Revokes device binding for specified deviceId"
     )
-    public ResponseEntity<ApiResponse<String>> unbindDevice(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<String>> unbindDevice(
             @PathVariable String deviceId,
             @AuthenticationPrincipal CustomUserDetails currentUser) {
         if (currentUser == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                .body(ApiResponse.error("Unauthorized"));
+                .body(com.chatbot.shared.dto.ApiResponse.error("Unauthorized"));
         }
         licenseService.unbindDevice(currentUser.getUser().getId(), deviceId);
-        return ResponseEntity.ok(ApiResponse.success("Device unbound successfully", "Hủy liên kết thiết bị thành công"));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success("Device unbound successfully", "Hủy liên kết thiết bị thành công"));
     }
 }

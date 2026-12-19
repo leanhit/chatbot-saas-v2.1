@@ -317,7 +317,7 @@ public class DocumentProcessingService {
         PennyBot bot = pennyBotRepository.findByIdAndTenantId(botId, tenantId)
             .orElseThrow(() -> new IllegalArgumentException(
                 "Bot not found for tenant " + tenantId + ": " + botId));
-        if (!bot.isActive()) {
+        if (!bot. isActive()) {
             throw new IllegalStateException("Bot is not active: " + botId);
         }
     }

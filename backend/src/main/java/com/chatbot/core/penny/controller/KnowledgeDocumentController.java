@@ -1,5 +1,6 @@
 package com.chatbot.core.penny.controller;
 
+import com.chatbot.core.penny.dto.KnowledgeDocumentResponse;
 import com.chatbot.core.penny.model.PennyKnowledgeDocument;
 import com.chatbot.core.penny.service.DocumentProcessingService;
 import com.chatbot.core.tenant.infra.TenantContext;
@@ -13,6 +14,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 import java.util.UUID;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * KnowledgeDocumentController — REST API for knowledge document management
@@ -27,6 +29,7 @@ import java.util.UUID;
 public class KnowledgeDocumentController {
 
     private final DocumentProcessingService documentProcessingService;
+    private final com.chatbot.core.penny.mapper.KnowledgeDocumentMapper knowledgeDocumentMapper;
 
     private Long getTenantId() {
         Long tenantId = TenantContext.getTenantId();
@@ -42,7 +45,7 @@ public class KnowledgeDocumentController {
      */
     @PostMapping("/upload")
     @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
-    public ResponseEntity<?> uploadDocument(
+    public ResponseEntity<ApiResponse<UploadResponse>> uploadDocument(
             @RequestParam("file") MultipartFile file,
             @RequestParam("botId") UUID botId,
             @RequestParam("documentName") String documentName,
@@ -57,34 +60,30 @@ public class KnowledgeDocumentController {
             if (fileName == null || (!fileName.toLowerCase().endsWith(".pdf") 
                     && !fileName.toLowerCase().endsWith(".docx") 
                     && !fileName.toLowerCase().endsWith(".xlsx"))) {
-                return ResponseEntity.badRequest().body(
-                    new ErrorResponse("Invalid file type. Only PDF, DOCX, and XLSX are supported.")
-                );
+                return ResponseEntity.badRequest().body(ApiResponse.error("Invalid file type. Only PDF, DOCX, and XLSX are supported."));
             }
 
             // Validate file size (max 50MB)
             if (file.getSize() > 50 * 1024 * 1024) {
-                return ResponseEntity.badRequest().body(
-                    new ErrorResponse("File size exceeds 50MB limit.")
-                );
+                return ResponseEntity.badRequest().body(ApiResponse.error("File size exceeds 50MB limit."));
             }
 
             PennyKnowledgeDocument document = documentProcessingService.processDocument(
                 file, botId, tenantId, documentName, uploadedBy);
 
-            return ResponseEntity.ok(new UploadResponse(
+            return ResponseEntity.ok(ApiResponse.success(new UploadResponse(
                 document.getId(),
                 document.getDocumentName(),
                 document.getStatus(),
                 document.getTotalPages(),
                 document.getTotalChunks(),
                 "Document uploaded and processed successfully"
-            ));
+            )));
 
         } catch (Exception e) {
             log.error("Error uploading document: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ErrorResponse("Failed to process document"));
+                .body(ApiResponse.error("Failed to process document"));
         }
     }
 
@@ -94,18 +93,19 @@ public class KnowledgeDocumentController {
      */
     @GetMapping("/documents")
     @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
-    public ResponseEntity<?> getDocuments(
+    public ResponseEntity<ApiResponse<List<KnowledgeDocumentResponse>>> getDocuments(
             @RequestParam UUID botId) {
 
         Long tenantId = getTenantId();
         try {
-            List<PennyKnowledgeDocument> documents = documentProcessingService
-                .getDocumentsByBotAndTenant(botId, tenantId);
-            return ResponseEntity.ok(documents);
+            List<KnowledgeDocumentResponse> documents = documentProcessingService
+                .getDocumentsByBotAndTenant(botId, tenantId).stream()
+                .map(knowledgeDocumentMapper::toResponse).toList();
+            return ResponseEntity.ok(ApiResponse.success(documents));
         } catch (Exception e) {
             log.error("Error fetching documents: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ErrorResponse("Failed to fetch documents"));
+                .body(ApiResponse.error("Failed to fetch documents"));
         }
     }
 
@@ -115,18 +115,18 @@ public class KnowledgeDocumentController {
      */
     @GetMapping("/documents/{documentId}")
     @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
-    public ResponseEntity<?> getDocument(@PathVariable UUID documentId) {
+    public ResponseEntity<ApiResponse<KnowledgeDocumentResponse>> getDocument(@PathVariable UUID documentId) {
         Long tenantId = getTenantId();
         try {
             PennyKnowledgeDocument document = documentProcessingService.getDocument(documentId, tenantId);
             if (document == null) {
                 return ResponseEntity.notFound().build();
             }
-            return ResponseEntity.ok(document);
+            return ResponseEntity.ok(ApiResponse.success(knowledgeDocumentMapper.toResponse(document)));
         } catch (Exception e) {
             log.error("Error fetching document: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ErrorResponse("Failed to fetch document"));
+                .body(ApiResponse.error("Failed to fetch document"));
         }
     }
 
@@ -136,15 +136,15 @@ public class KnowledgeDocumentController {
      */
     @DeleteMapping("/documents/{documentId}")
     @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
-    public ResponseEntity<?> deleteDocument(@PathVariable UUID documentId) {
+    public ResponseEntity<ApiResponse<SuccessResponse>> deleteDocument(@PathVariable UUID documentId) {
         Long tenantId = getTenantId();
         try {
             documentProcessingService.deleteDocument(documentId, tenantId);
-            return ResponseEntity.ok(new SuccessResponse("Document deleted successfully"));
+            return ResponseEntity.ok(ApiResponse.success(new SuccessResponse("Document deleted successfully")));
         } catch (Exception e) {
             log.error("Error deleting document: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ErrorResponse("Failed to delete document"));
+                .body(ApiResponse.error("Failed to delete document"));
         }
     }
 
@@ -154,15 +154,15 @@ public class KnowledgeDocumentController {
      */
     @DeleteMapping("/documents/bot/{botId}")
     @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
-    public ResponseEntity<?> deleteDocumentsByBot(@PathVariable UUID botId) {
+    public ResponseEntity<ApiResponse<SuccessResponse>> deleteDocumentsByBot(@PathVariable UUID botId) {
         Long tenantId = getTenantId();
         try {
             documentProcessingService.deleteDocumentsByBot(botId, tenantId);
-            return ResponseEntity.ok(new SuccessResponse("All documents for bot deleted successfully"));
+            return ResponseEntity.ok(ApiResponse.success(new SuccessResponse("All documents for bot deleted successfully")));
         } catch (Exception e) {
             log.error("Error deleting documents for bot: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ErrorResponse("Failed to delete documents"));
+                .body(ApiResponse.error("Failed to delete documents"));
         }
     }
 
@@ -172,31 +172,30 @@ public class KnowledgeDocumentController {
      */
     @PostMapping("/documents/{documentId}/reprocess")
     @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
-    public ResponseEntity<?> reprocessDocument(
+    public ResponseEntity<ApiResponse<UploadResponse>> reprocessDocument(
             @PathVariable UUID documentId,
             @RequestParam("file") MultipartFile file) {
 
         Long tenantId = getTenantId();
         try {
             PennyKnowledgeDocument document = documentProcessingService.reprocessDocument(documentId, file, tenantId);
-            return ResponseEntity.ok(new UploadResponse(
+            return ResponseEntity.ok(ApiResponse.success(new UploadResponse(
                 document.getId(),
                 document.getDocumentName(),
                 document.getStatus(),
                 document.getTotalPages(),
                 document.getTotalChunks(),
                 "Document reprocessed successfully"
-            ));
+            )));
         } catch (Exception e) {
             log.error("Error reprocessing document: {}", e.getMessage(), e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                .body(new ErrorResponse("Failed to reprocess document"));
+                .body(ApiResponse.error("Failed to reprocess document"));
         }
     }
 
     // Response DTOs
 
-    public record ErrorResponse(String error) {}
     public record SuccessResponse(String message) {}
     public record UploadResponse(
         UUID documentId,

@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/customer/profiles")
@@ -30,6 +31,7 @@ public class CustomerProfileController {
     private final CustomerTimelineService customerTimelineService;
     private final CustomerSegmentationService customerSegmentationService;
     private final TenantPermissionValidator permissionValidator;
+    private final com.chatbot.core.customer.mapper.CustomerNoteMapper customerNoteMapper;
 
     private void requireOwnerOrEditor() {
         Long tenantId = TenantContext.getTenantId();
@@ -41,54 +43,54 @@ public class CustomerProfileController {
     }
 
     @PostMapping
-    public ResponseEntity<CustomerProfileDTO> createCustomerProfile(@RequestBody CreateCustomerProfileRequest request) {
+    public ResponseEntity<ApiResponse<CustomerProfileResponse>> createCustomerProfile(@Valid @RequestBody CreateCustomerProfileRequest request) {
         Long tenantId = TenantContext.getTenantId();
-        CustomerProfileDTO created = customerProfileService.createCustomerProfile(request, tenantId);
-        return ResponseEntity.ok(created);
+        CustomerProfileResponse created = customerProfileService.createCustomerProfile(request, tenantId);
+        return ResponseEntity.ok(ApiResponse.success(created));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<CustomerProfileDTO> getCustomerProfile(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<CustomerProfileResponse>> getCustomerProfile(@PathVariable Long id) {
         Long tenantId = TenantContext.getTenantId();
-        CustomerProfileDTO profile = customerProfileService.getCustomerProfileById(id, tenantId);
-        return ResponseEntity.ok(profile);
+        CustomerProfileResponse profile = customerProfileService.getCustomerProfileById(id, tenantId);
+        return ResponseEntity.ok(ApiResponse.success(profile));
     }
 
     @GetMapping("/external/{externalId}")
-    public ResponseEntity<CustomerProfileDTO> getCustomerProfileByExternalId(@PathVariable String externalId) {
+    public ResponseEntity<ApiResponse<CustomerProfileResponse>> getCustomerProfileByExternalId(@PathVariable String externalId) {
         Long tenantId = TenantContext.getTenantId();
-        CustomerProfileDTO profile = customerProfileService.getCustomerProfileByExternalId(externalId, tenantId);
-        return ResponseEntity.ok(profile);
+        CustomerProfileResponse profile = customerProfileService.getCustomerProfileByExternalId(externalId, tenantId);
+        return ResponseEntity.ok(ApiResponse.success(profile));
     }
 
     @GetMapping
-    public ResponseEntity<List<CustomerProfileDTO>> getAllCustomerProfiles() {
+    public ResponseEntity<ApiResponse<List<CustomerProfileResponse>>> getAllCustomerProfiles() {
         Long tenantId = TenantContext.getTenantId();
-        List<CustomerProfileDTO> profiles = customerProfileService.getAllCustomerProfiles(tenantId);
-        return ResponseEntity.ok(profiles);
+        List<CustomerProfileResponse> profiles = customerProfileService.getAllCustomerProfiles(tenantId);
+        return ResponseEntity.ok(ApiResponse.success(profiles));
     }
 
     @GetMapping("/status/{status}")
-    public ResponseEntity<List<CustomerProfileDTO>> getCustomerProfilesByStatus(@PathVariable String status) {
+    public ResponseEntity<ApiResponse<List<CustomerProfileResponse>>> getCustomerProfilesByStatus(@PathVariable String status) {
         Long tenantId = TenantContext.getTenantId();
-        List<CustomerProfileDTO> profiles = customerProfileService.getCustomerProfilesByStatus(tenantId, status);
-        return ResponseEntity.ok(profiles);
+        List<CustomerProfileResponse> profiles = customerProfileService.getCustomerProfilesByStatus(tenantId, status);
+        return ResponseEntity.ok(ApiResponse.success(profiles));
     }
 
     @GetMapping("/tier/{tier}")
-    public ResponseEntity<List<CustomerProfileDTO>> getCustomerProfilesByTier(@PathVariable String tier) {
+    public ResponseEntity<ApiResponse<List<CustomerProfileResponse>>> getCustomerProfilesByTier(@PathVariable String tier) {
         Long tenantId = TenantContext.getTenantId();
-        List<CustomerProfileDTO> profiles = customerProfileService.getCustomerProfilesByTier(tenantId, tier);
-        return ResponseEntity.ok(profiles);
+        List<CustomerProfileResponse> profiles = customerProfileService.getCustomerProfilesByTier(tenantId, tier);
+        return ResponseEntity.ok(ApiResponse.success(profiles));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<CustomerProfileDTO> updateCustomerProfile(
+    public ResponseEntity<ApiResponse<CustomerProfileResponse>> updateCustomerProfile(
             @PathVariable Long id,
-            @RequestBody UpdateCustomerProfileRequest request) {
+            @Valid @RequestBody UpdateCustomerProfileRequest request) {
         Long tenantId = TenantContext.getTenantId();
-        CustomerProfileDTO updated = customerProfileService.updateCustomerProfile(id, request, tenantId);
-        return ResponseEntity.ok(updated);
+        CustomerProfileResponse updated = customerProfileService.updateCustomerProfile(id, request, tenantId);
+        return ResponseEntity.ok(ApiResponse.success(updated));
     }
 
     @DeleteMapping("/{id}")
@@ -100,28 +102,28 @@ public class CustomerProfileController {
     }
 
     @PostMapping("/{id}/anonymize")
-    public ResponseEntity<CustomerProfileDTO> anonymizeCustomerProfile(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<CustomerProfileResponse>> anonymizeCustomerProfile(@PathVariable Long id) {
         requireOwnerOrEditor();
         Long tenantId = TenantContext.getTenantId();
-        CustomerProfileDTO anonymized = customerProfileService.anonymizeCustomerProfile(id, tenantId);
-        return ResponseEntity.ok(anonymized);
+        CustomerProfileResponse anonymized = customerProfileService.anonymizeCustomerProfile(id, tenantId);
+        return ResponseEntity.ok(ApiResponse.success(anonymized));
     }
 
     @GetMapping("/{id}/export")
-    public ResponseEntity<Map<String, Object>> exportCustomerData(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> exportCustomerData(@PathVariable Long id) {
         requireOwnerOrEditor();
         Long tenantId = TenantContext.getTenantId();
         Map<String, Object> export = customerProfileService.exportCustomerData(id, tenantId);
-        return ResponseEntity.ok(export);
+        return ResponseEntity.ok(ApiResponse.success(export));
     }
 
     @PostMapping("/{id}/stats")
     public ResponseEntity<Void> updateConversationStats(
             @PathVariable Long id,
-            @RequestBody UpdateStatsRequest request) {
+            @Valid @RequestBody UpdateStatsRequest request) {
         Long tenantId = TenantContext.getTenantId();
         customerProfileService.updateConversationStats(
-                id, tenantId, request.getMessageCount(), request.getResponseTimeSeconds());
+                id, tenantId, request.messageCount(), request.responseTimeSeconds());
         // Phase 4: auto-upgrade tier after stats change (never downgrades)
         try {
             customerSegmentationService.recalculateTier(id, tenantId, false);
@@ -134,30 +136,30 @@ public class CustomerProfileController {
     // ===== Phase 4: Timeline =====
 
     @GetMapping("/{id}/timeline")
-    public ResponseEntity<List<TimelineEventDTO>> getCustomerTimeline(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<List<TimelineEventResponse>>> getCustomerTimeline(@PathVariable Long id) {
         Long tenantId = TenantContext.getTenantId();
-        List<TimelineEventDTO> timeline = customerTimelineService.getTimeline(id, tenantId);
-        return ResponseEntity.ok(timeline);
+        List<TimelineEventResponse> timeline = customerTimelineService.getTimeline(id, tenantId);
+        return ResponseEntity.ok(ApiResponse.success(timeline));
     }
 
     // ===== Phase 4: Notes =====
 
     @GetMapping("/{id}/notes")
-    public ResponseEntity<List<CustomerNoteDTO>> getCustomerNotes(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<List<CustomerNoteResponse>>> getCustomerNotes(@PathVariable Long id) {
         Long tenantId = TenantContext.getTenantId();
-        List<CustomerNoteDTO> notes = customerNoteService.getNotesForCustomer(id, tenantId)
-            .stream().map(CustomerNoteDTO::from).toList();
-        return ResponseEntity.ok(notes);
+        List<CustomerNoteResponse> notes = customerNoteService.getNotesForCustomer(id, tenantId)
+            .stream().map(customerNoteMapper::toResponse).toList();
+        return ResponseEntity.ok(ApiResponse.success(notes));
     }
 
     @PostMapping("/{id}/notes")
-    public ResponseEntity<CustomerNoteDTO> createCustomerNote(
+    public ResponseEntity<ApiResponse<CustomerNoteResponse>> createCustomerNote(
             @PathVariable Long id,
             @Valid @RequestBody CreateCustomerNoteRequest request) {
         Long tenantId = TenantContext.getTenantId();
         CustomerNote note = customerNoteService.createNote(
             id, request.content(), request.authorId(), request.authorName(), tenantId);
-        return ResponseEntity.ok(CustomerNoteDTO.from(note));
+        return ResponseEntity.ok(ApiResponse.success(customerNoteMapper.toResponse(note)));
     }
 
     @DeleteMapping("/notes/{noteId}")
@@ -170,27 +172,27 @@ public class CustomerProfileController {
     // ===== Phase 4: Segmentation =====
 
     @PostMapping("/{id}/recalculate-tier")
-    public ResponseEntity<?> recalculateTier(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> recalculateTier(
             @PathVariable Long id,
             @RequestParam(defaultValue = "false") boolean force) {
         Long tenantId = TenantContext.getTenantId();
         try {
             var profile = customerSegmentationService.recalculateTier(id, tenantId, force);
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "id", profile.getId(),
-                "tier", profile.getTier() != null ? profile.getTier().name() : null));
+                "tier", profile.getTier() != null ? profile.getTier().name() : null)));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         } catch (SecurityException e) {
-            return ResponseEntity.status(403).body(com.chatbot.shared.dto.ErrorResponse.fromMessage("Request failed"));
+            return ResponseEntity.status(403).body(ApiResponse.error("Request failed"));
         }
     }
 
     @PostMapping("/recalculate-tiers")
-    public ResponseEntity<?> recalculateAllTiers(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> recalculateAllTiers(
             @RequestParam(defaultValue = "false") boolean force) {
         Long tenantId = TenantContext.getTenantId();
         int changed = customerSegmentationService.recalculateAllForTenant(tenantId, force);
-        return ResponseEntity.ok(Map.of("changed", changed));
+        return ResponseEntity.ok(ApiResponse.success(Map.of("changed", changed)));
     }
 }

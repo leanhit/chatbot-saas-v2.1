@@ -20,7 +20,8 @@ import java.util.Map;
  * Routing rule entity for attribute-based conversation routing
  * Implements Phase 1.3: Attribute-based Routing
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -89,16 +90,7 @@ public class RoutingRule extends BaseTenantEntity {
     @NotNull(message = "Rule type is required")
     private RoutingRuleType ruleType;
 
-    // Timestamp
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false)
-    @JsonFormat(pattern = DateUtils.STANDARD_JSON_FORMAT, timezone = DateUtils.STANDARD_TIMEZONE)
-    private LocalDateTime createdAt;
 
-    @UpdateTimestamp
-    @Column(name = "updated_at", nullable = false)
-    @JsonFormat(pattern = DateUtils.STANDARD_JSON_FORMAT, timezone = DateUtils.STANDARD_TIMEZONE)
-    private LocalDateTime updatedAt;
 
     @Column(name = "tenant_id")
     private Long tenantId;

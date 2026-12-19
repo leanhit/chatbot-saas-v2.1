@@ -34,8 +34,8 @@ public class TenantAuditLogService {
                     .userEmail(userEmail)
                     .action(action)
                     .details(details)
-                    .createdAt(DateUtils.nowUtcLocalDateTime())
                     .build();
+            entry.setCreatedAt(com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime());
             auditLogRepository.save(entry);
         } catch (Exception e) {
             // Audit log không được làm fail luồng chính

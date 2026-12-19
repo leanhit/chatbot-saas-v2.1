@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.dto.ApiResponse;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/merchant/payment")
@@ -25,6 +27,7 @@ import com.chatbot.shared.utils.DateUtils;
 public class MerchantPaymentController {
 
     private final MerchantPaymentService merchantPaymentService;
+    private final com.chatbot.core.payment.merchant.mapper.MerchantMapper merchantMapper;
 
     /**
      * Create a new payment session
@@ -34,8 +37,8 @@ public class MerchantPaymentController {
         summary = "Create payment session",
         description = "Create a new payment session for merchant checkout"
     )
-    public ResponseEntity<MerchantPaymentResponse> createPaymentSession(
-            @RequestBody MerchantPaymentRequest request,
+    public ResponseEntity<ApiResponse<MerchantPaymentResponse>> createPaymentSession(
+            @Valid @RequestBody MerchantPaymentRequest request,
             HttpServletRequest httpRequest) {
 
         log.info("🏪 Creating merchant payment session");
@@ -48,7 +51,7 @@ public class MerchantPaymentController {
             }
 
             MerchantPaymentResponse response = merchantPaymentService.createPaymentSession(request, merchantId);
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(ApiResponse.success(response));
 
         } catch (Exception e) {
             log.error("❌ Failed to create payment session: {}", e.getMessage());
@@ -64,12 +67,12 @@ public class MerchantPaymentController {
         summary = "Get session status",
         description = "Get the status of a payment session"
     )
-    public ResponseEntity<MerchantPaymentSessionResponse> getSessionStatus(@PathVariable String sessionId) {
+    public ResponseEntity<ApiResponse<MerchantPaymentSessionResponse>> getSessionStatus(@PathVariable String sessionId) {
         log.info("🏪 Getting session status: {}", sessionId);
 
         try {
             MerchantPaymentSession session = merchantPaymentService.getSessionStatus(sessionId);
-            return ResponseEntity.ok(MerchantPaymentSessionResponse.from(session));
+            return ResponseEntity.ok(ApiResponse.success(merchantMapper.toResponse(session)));
         } catch (Exception e) {
             log.error("❌ Failed to get session status: {}", e.getMessage());
             return ResponseEntity.notFound().build();
@@ -84,12 +87,12 @@ public class MerchantPaymentController {
         summary = "Cancel session",
         description = "Cancel a pending payment session"
     )
-    public ResponseEntity<MerchantPaymentSessionResponse> cancelSession(@PathVariable String sessionId) {
+    public ResponseEntity<ApiResponse<MerchantPaymentSessionResponse>> cancelSession(@PathVariable String sessionId) {
         log.info("🏪 Cancelling session: {}", sessionId);
 
         try {
             MerchantPaymentSession session = merchantPaymentService.cancelSession(sessionId);
-            return ResponseEntity.ok(MerchantPaymentSessionResponse.from(session));
+            return ResponseEntity.ok(ApiResponse.success(merchantMapper.toResponse(session)));
         } catch (Exception e) {
             log.error("❌ Failed to cancel session: {}", e.getMessage());
             return ResponseEntity.badRequest().build();
@@ -104,7 +107,7 @@ public class MerchantPaymentController {
         summary = "Get merchant sessions",
         description = "Get all payment sessions for the authenticated merchant"
     )
-    public ResponseEntity<List<MerchantPaymentSessionResponse>> getMerchantSessions(HttpServletRequest httpRequest) {
+    public ResponseEntity<ApiResponse<List<MerchantPaymentSessionResponse>>> getMerchantSessions(HttpServletRequest httpRequest) {
         log.info("🏪 Getting merchant sessions");
 
         try {
@@ -114,8 +117,8 @@ public class MerchantPaymentController {
             }
 
             List<MerchantPaymentSessionResponse> sessions = merchantPaymentService.getMerchantSessions(merchantId)
-                    .stream().map(MerchantPaymentSessionResponse::from).toList();
-            return ResponseEntity.ok(sessions);
+                    .stream().map(merchantMapper::toResponse).toList();
+            return ResponseEntity.ok(ApiResponse.success(sessions));
         } catch (Exception e) {
             log.error("❌ Failed to get merchant sessions: {}", e.getMessage());
             return ResponseEntity.badRequest().build();
@@ -130,11 +133,11 @@ public class MerchantPaymentController {
         summary = "Health check",
         description = "Check if merchant payment API is healthy"
     )
-    public ResponseEntity<Map<String, Object>> healthCheck() {
-        return ResponseEntity.ok(Map.of(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> healthCheck() {
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
             "status", "healthy",
             "service", "merchant-payment-gateway",
             "timestamp", com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime()
-        ));
+        )));
     }
 }

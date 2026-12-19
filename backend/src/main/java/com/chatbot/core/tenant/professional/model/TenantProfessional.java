@@ -6,10 +6,11 @@ import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.model.BaseEntity;
 
 @Entity
 @Table(
-    name = "tenant_professionals",
+    name = "tenant_professional_profiles",
     indexes = {
         @Index(name = "idx_tenant_professional_tenant", columnList = "tenant_id")
     }
@@ -19,7 +20,7 @@ import com.chatbot.shared.utils.DateUtils;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class TenantProfessional {
+public class TenantProfessional extends BaseEntity {
 
     /**
      * Dùng chung ID với Tenant (giống UserInfo ↔ Auth)
@@ -52,16 +53,16 @@ public class TenantProfessional {
     @Column(name = "location")
     private String location;
 
-    @Column(name = "skills")
+    @Column(name = "skills", columnDefinition = "TEXT")
     private String skills;
 
-    @Column(name = "experience")
+    @Column(name = "experience", columnDefinition = "TEXT")
     private String experience;
 
-    @Column(name = "education")
+    @Column(name = "education", columnDefinition = "TEXT")
     private String education;
 
-    @Column(name = "certifications")
+    @Column(name = "certifications", columnDefinition = "TEXT")
     private String certifications;
 
     @Column(name = "languages")
@@ -70,27 +71,15 @@ public class TenantProfessional {
     @Column(name = "availability")
     private String availability;
 
-    @Column(name = "hourly_rate")
+    @Column(name = "hourly_rate", length = 100)
     private String hourlyRate;
 
     @Column(name = "portfolio_url")
     private String portfolioUrl;
 
-    // ===== audit =====
-    @Column(name = "created_at")
-    private LocalDateTime createdAt;
 
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
 
-    @PrePersist
-    void prePersist() {
-        createdAt = DateUtils.nowUtcLocalDateTime();
-        updatedAt = createdAt;
-    }
 
-    @PreUpdate
-    void preUpdate() {
-        updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
+
+
 }

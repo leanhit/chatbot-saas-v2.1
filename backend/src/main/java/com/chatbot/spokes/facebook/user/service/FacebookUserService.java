@@ -76,10 +76,12 @@ public class FacebookUserService {
                     }
                 }
             }
-            log.error("Facebook API error getting user info for psid {} on page {}: {}", psid, pageId, e.getResponseBodyAsString(), e);
+            log.error("Facebook API error getting user info for psid {} on page {} (HTTP {})",
+                    psid, pageId, e.getStatusCode().value());
             return null;
         } catch (Exception e) {
-            log.error("Unexpected error getting user info for psid {} on page {}", psid, pageId, e);
+            log.error("Unexpected error getting user info for psid {} on page {} ({})",
+                    psid, pageId, e.getClass().getSimpleName());
             return null;
         }
     }
@@ -173,7 +175,7 @@ public class FacebookUserService {
                 return newUser;
             });
 
-        user.updateFromFacebook(userInfo.getName(), userInfo.getProfilePic());
+        user.updateFromFacebook(userInfo.name(), userInfo.profilePic());
         return mapToUserInfo(facebookUserRepository.save(user));
     }
 

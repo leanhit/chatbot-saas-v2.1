@@ -2,6 +2,7 @@ package com.chatbot.core.tenant.controller;
 
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.tenant.dto.*;
+import com.chatbot.core.membership.dto.TransferOwnershipRequest;
 import com.chatbot.core.tenant.mapper.TenantMapper;
 import com.chatbot.core.tenant.service.TenantService;
 import com.chatbot.core.tenant.profile.service.TenantProfileService;
@@ -22,7 +23,6 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
 import java.util.List;
-import java.util.Map;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -33,6 +33,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/tenants")
@@ -46,6 +47,7 @@ public class TenantController {
     private final TenantRepository tenantRepository;
     private final TenantMembershipFacade tenantMembershipFacade;
     private final TenantPermissionValidator permissionValidator;
+    private final TenantMapper tenantMapper;
     private final com.chatbot.core.membership.service.TenantMemberService tenantMemberService;
 
 
@@ -85,12 +87,12 @@ public class TenantController {
             @Parameter(description = "Tenant creation details", required = true)
             @Valid @RequestBody CreateTenantRequest request) {
         log.info("🏗️ [TenantController] Starting tenant creation");
-        log.info("📋 [TenantController] Request data: name={}, visibility={}", request.getName(), request.getVisibility());
+        log.info("📋 [TenantController] Request data: name={}, visibility={}", request.name(), request.visibility());
         
         try {
             TenantResponse response = tenantService.createTenant(request);
             log.info("✅ [TenantController] Tenant created successfully: tenantKey={}, name={}", 
-                    response.getTenantKey(), response.getName());
+                    response.tenantKey(), response.name());
             return response;
         } catch (Exception e) {
             log.error("❌ [TenantController] Failed to create tenant: {}", e.getMessage(), e);
@@ -207,12 +209,7 @@ public class TenantController {
 
         String currentUserEmail = permissionValidator.getCurrentUserEmail();
 
-        TenantSearchRequest request = new TenantSearchRequest();
-        request.setKeyword(keyword);
-        request.setPage(page);
-        request.setSize(size);
-        request.setSortBy(sortBy);
-        request.setSortDirection(sortDirection);
+        TenantSearchRequest request = new TenantSearchRequest(keyword, page, size, sortBy, sortDirection);
 
         return tenantService.searchTenants(request, currentUserEmail);
     }
@@ -313,7 +310,7 @@ public class TenantController {
             log.info("✅ [TenantController] Logo updated successfully for tenant: {}", tenantKey);
             
             // Return tenant response directly to avoid redundant query
-            return TenantMapper.toResponse(tenant);
+            return tenantMapper.toResponse(tenant);
             
         } catch (ResponseStatusException e) {
             // Re-throw ResponseStatusException as-is
@@ -365,7 +362,7 @@ public class TenantController {
     ) {
         Long tenantId = tenantMembershipFacade.getTenantIdByKey(tenantKey);
         User user = permissionValidator.getCurrentUser();
-        tenantMembershipFacade.createInvitation(tenantId, inviteData.getEmail(), inviteData.getRole().name(), user);
+        tenantMembershipFacade.createInvitation(tenantId, inviteData.email(), inviteData.role().name(), user);
     }
 
     /**
@@ -435,7 +432,7 @@ public class TenantController {
             @PathVariable Long userId,
             @Valid @RequestBody com.chatbot.core.membership.dto.UpdateMemberRoleRequest request) {
         Long tenantId = tenantMembershipFacade.getTenantIdByKey(tenantKey);
-        tenantMembershipFacade.updateRole(tenantId, userId, request.getRole());
+        tenantMembershipFacade.updateRole(tenantId, userId, request.role());
     }
 
     /**
@@ -456,7 +453,7 @@ public class TenantController {
             @PathVariable Long requestId,
             @Valid @RequestBody com.chatbot.core.membership.dto.UpdateJoinRequest request) {
         Long tenantId = tenantMembershipFacade.getTenantIdByKey(tenantKey);
-        tenantMembershipFacade.updateJoinRequest(tenantId, requestId, request.getStatus());
+        tenantMembershipFacade.updateJoinRequest(tenantId, requestId, request.status());
     }
 
     /**
@@ -464,11 +461,11 @@ public class TenantController {
      */
     @PostMapping("/key/{tenantKey}/invitations/bulk")
     @Operation(summary = "Bulk invite users", description = "Send multiple invitations to users for a tenant")
-    public ResponseEntity<List<InvitationResponse>> bulkInvite(
+    public ResponseEntity<ApiResponse<List<InvitationResponse>>> bulkInvite(
             @PathVariable String tenantKey,
-            @RequestBody BulkInvitationRequest request) {
-        List<InvitationResponse> results = tenantMembershipFacade.bulkInviteUsers(tenantKey, request.getInvitations());
-        return ResponseEntity.ok(results);
+            @Valid @RequestBody BulkInvitationRequest request) {
+        List<InvitationResponse> results = tenantMembershipFacade.bulkInviteUsers(tenantKey, request.invitations());
+        return ResponseEntity.ok(ApiResponse.success(results));
     }
 
     /**
@@ -478,13 +475,9 @@ public class TenantController {
     @Operation(summary = "Transfer ownership", description = "Transfer ownership from current owner to another member")
     public ResponseEntity<Void> transferOwnership(
             @PathVariable String tenantKey,
-            @RequestBody Map<String, Long> request) {
+            @Valid @RequestBody TransferOwnershipRequest request) {
         Long tenantId = tenantMembershipFacade.getTenantIdByKey(tenantKey);
-        Long newOwnerId = request.get("newOwnerId");
-        if (newOwnerId == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "newOwnerId is required");
-        }
-        tenantMemberService.transferOwnership(tenantId, newOwnerId);
+        tenantMemberService.transferOwnership(tenantId, request.newOwnerId());
         return ResponseEntity.ok().build();
     }
 

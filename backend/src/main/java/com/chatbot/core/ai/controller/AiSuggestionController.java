@@ -1,6 +1,6 @@
 package com.chatbot.core.ai.controller;
 
-import com.chatbot.core.ai.dto.AiSuggestionDTO;
+import com.chatbot.core.ai.dto.AiSuggestionResponse;
 import com.chatbot.core.ai.dto.GenerateSuggestionRequest;
 import com.chatbot.core.ai.dto.RejectSuggestionRequest;
 import com.chatbot.core.ai.model.AiSuggestion;
@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * AI suggestion endpoints for agent assistance (Phase 5).
@@ -26,50 +27,51 @@ import java.util.Map;
 public class AiSuggestionController {
 
     private final AiSuggestionService aiSuggestionService;
+    private final com.chatbot.core.ai.mapper.AiMapper aiMapper;
 
     @PostMapping("/generate")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<?> generateSuggestion(@Valid @RequestBody GenerateSuggestionRequest request) {
+    public ResponseEntity<ApiResponse<?>> generateSuggestion(@Valid @RequestBody GenerateSuggestionRequest request) {
         var result = aiSuggestionService.generateSuggestion(request.conversationId(), request.agentId());
         if (result.isPresent()) {
-            return ResponseEntity.ok(AiSuggestionDTO.from(result.get()));
+            return ResponseEntity.ok(ApiResponse.success(aiMapper.toResponse(result.get())));
         }
-        return ResponseEntity.ok(Map.of(
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
             "status", "unavailable",
-            "message", "AI suggestion could not be generated (provider unavailable or no context)"));
+            "message", "AI suggestion could not be generated (provider unavailable or no context)")));
     }
 
     @GetMapping("/conversation/{conversationId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<List<AiSuggestionDTO>> getSuggestionsForConversation(@PathVariable Long conversationId) {
-        List<AiSuggestionDTO> suggestions = aiSuggestionService.getSuggestionsForConversation(conversationId)
-            .stream().map(AiSuggestionDTO::from).toList();
-        return ResponseEntity.ok(suggestions);
+    public ResponseEntity<ApiResponse<List<AiSuggestionResponse>>> getSuggestionsForConversation(@PathVariable Long conversationId) {
+        List<AiSuggestionResponse> suggestions = aiSuggestionService.getSuggestionsForConversation(conversationId)
+            .stream().map(aiMapper::toResponse).toList();
+        return ResponseEntity.ok(ApiResponse.success(suggestions));
     }
 
     @GetMapping("/pending")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<List<AiSuggestionDTO>> getPendingSuggestions() {
-        List<AiSuggestionDTO> suggestions = aiSuggestionService.getPendingSuggestions()
-            .stream().map(AiSuggestionDTO::from).toList();
-        return ResponseEntity.ok(suggestions);
+    public ResponseEntity<ApiResponse<List<AiSuggestionResponse>>> getPendingSuggestions() {
+        List<AiSuggestionResponse> suggestions = aiSuggestionService.getPendingSuggestions()
+            .stream().map(aiMapper::toResponse).toList();
+        return ResponseEntity.ok(ApiResponse.success(suggestions));
     }
 
     @PostMapping("/{id}/accept")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<?> acceptSuggestion(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<AiSuggestionResponse>> acceptSuggestion(@PathVariable Long id) {
         return aiSuggestionService.acceptSuggestion(id)
-            .map(s -> ResponseEntity.ok(AiSuggestionDTO.from(s)))
+            .map(s -> ResponseEntity.ok(ApiResponse.success(aiMapper.toResponse(s))))
             .orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping("/{id}/reject")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<?> rejectSuggestion(@PathVariable Long id,
+    public ResponseEntity<ApiResponse<AiSuggestionResponse>> rejectSuggestion(@PathVariable Long id,
                                               @RequestBody(required = false) RejectSuggestionRequest request) {
         String note = request != null ? request.note() : null;
         return aiSuggestionService.rejectSuggestion(id, note)
-            .map(s -> ResponseEntity.ok(AiSuggestionDTO.from(s)))
+            .map(s -> ResponseEntity.ok(ApiResponse.success(aiMapper.toResponse(s))))
             .orElse(ResponseEntity.notFound().build());
     }
 }

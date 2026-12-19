@@ -1,10 +1,11 @@
 package com.chatbot.spokes.minio.image.category.service;
 
 import lombok.RequiredArgsConstructor;
-import com.chatbot.spokes.minio.image.category.dto.CategoryRequestDTO;
-import com.chatbot.spokes.minio.image.category.dto.CategoryResponseDTO;
+import com.chatbot.spokes.minio.image.category.dto.CategoryRequest;
+import com.chatbot.spokes.minio.image.category.dto.CategoryResponse;
 import com.chatbot.spokes.minio.image.category.model.Category; // Correct import for Category model
 import com.chatbot.spokes.minio.image.category.repository.CategoryRepository;
+import com.chatbot.spokes.minio.image.category.mapper.CategoryMapper;
 import com.chatbot.core.tenant.infra.TenantContext;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -22,78 +23,67 @@ class CategoryService {
 
 
     private final CategoryRepository categoryRepository;
-
-    // --- Entity -> DTO ---
-    private CategoryResponseDTO convertToResponseDTO(Category category) {
-        return new CategoryResponseDTO(
-            category.getId(),
-            category.getName(),
-            category.getDescription(),
-            category.getCreatedAt(),
-            category.getUpdatedAt(),
-            category.getTenantId()
-        );
-    }
+    private final CategoryMapper categoryMapper;
     
     // --- CREATE ---
     @Transactional
-    public CategoryResponseDTO createCategory(CategoryRequestDTO requestDTO) {
+    public CategoryResponse createCategory(CategoryRequest requestDto) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             throw new RuntimeException("Không tìm thấy tenant ID trong context khi tạo danh mục");
         }
         
-        if (categoryRepository.findByNameAndTenantId(requestDTO.getName(), tenantId).isPresent()) {
-            throw new IllegalArgumentException("Danh mục đã tồn tại với tên: " + requestDTO.getName());
+        if (categoryRepository.findByNameAndTenantId(requestDto.name(), tenantId).isPresent()) {
+            throw new IllegalArgumentException("Danh mục đã tồn tại với tên: " + requestDto.name());
         }
         Category newCategory = new Category();
-        newCategory.setName(requestDTO.getName());
-        newCategory.setDescription(requestDTO.getDescription());
+        newCategory.setName(requestDto.name());
+        newCategory.setDescription(requestDto.description());
         // tenantId sẽ được tự động gán trong @PrePersist của BaseTenantEntity
         Category savedCategory = categoryRepository.save(newCategory);
-        return convertToResponseDTO(savedCategory);
+        return categoryMapper.toResponse(savedCategory);
     }
 
     // --- CREATE GLOBAL (no tenant context) ---
     @Transactional
-    public CategoryResponseDTO createCategoryGlobal(CategoryRequestDTO requestDTO) {
+    public CategoryResponse createCategoryGlobal(CategoryRequest requestDto) {
         // Check if global category already exists
-        if (categoryRepository.findByNameAndTenantIdIsNull(requestDTO.getName()).isPresent()) {
-            throw new IllegalArgumentException("Danh mục global đã tồn tại với tên: " + requestDTO.getName());
+        if (categoryRepository.findByNameAndTenantIdIsNull(requestDto.name()).isPresent()) {
+            throw new IllegalArgumentException("Danh mục global đã tồn tại với tên: " + requestDto.name());
         }
         Category newCategory = new Category();
-        newCategory.setName(requestDTO.getName());
-        newCategory.setDescription(requestDTO.getDescription());
+        newCategory.setName(requestDto.name());
+        newCategory.setDescription(requestDto.description());
         newCategory.setTenantId(null); // Explicitly set to null for global category
         Category savedCategory = categoryRepository.save(newCategory);
-        return convertToResponseDTO(savedCategory);
+        return categoryMapper.toResponse(savedCategory);
     }
 
     // --- READ all ---
-    public List<CategoryResponseDTO> getAllCategories() {
+    public List<CategoryResponse> getAllCategories() {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             throw new RuntimeException("Không tìm thấy tenant ID trong context khi lấy danh sách danh mục");
         }
         
         return categoryRepository.findAllByTenantId(tenantId).stream()
-            .map(this::convertToResponseDTO)
+            .map(categoryMapper::toResponse)
             .collect(Collectors.toList());
     }
 
     // --- READ all GLOBAL (no tenant context) ---
-    public List<CategoryResponseDTO> getAllCategoriesGlobal() {
+    public List<CategoryResponse> getAllCategoriesGlobal() {
         return categoryRepository.findAllByTenantIdIsNull().stream()
-            .map(this::convertToResponseDTO)
+            .map(categoryMapper::toResponse)
             .collect(Collectors.toList());
     }
 
     // --- READ by ID (DTO cho client) ---
-    public Optional<CategoryResponseDTO> getCategoryDtoById(UUID id) {
+    public Optional<CategoryResponse> getCategoryDtoById(UUID id) {
         Long tenantId = TenantContext.getTenantId();
         return categoryRepository.findById(id)
                 .filter(category -> isVisibleToTenant(category, tenantId))
-                .map(this::convertToResponseDTO);
+                .map(categoryMapper::toResponse);
     }
 
     private boolean isVisibleToTenant(Category category, Long tenantId) {
@@ -112,7 +102,7 @@ class CategoryService {
     
     // --- UPDATE ---
     @Transactional
-    public CategoryResponseDTO updateCategory(UUID id, CategoryRequestDTO requestDTO) {
+    public CategoryResponse updateCategory(UUID id, CategoryRequest requestDto) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             throw new RuntimeException("Không tìm thấy tenant ID trong context khi cập nhật danh mục");
@@ -126,12 +116,12 @@ class CategoryService {
             throw new RuntimeException("Không có quyền cập nhật danh mục này");
         }
         
-        category.setName(requestDTO.getName());
-        category.setDescription(requestDTO.getDescription());
+        category.setName(requestDto.name());
+        category.setDescription(requestDto.description());
         category.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
         
         Category updatedCategory = categoryRepository.save(category);
-        return convertToResponseDTO(updatedCategory);
+        return categoryMapper.toResponse(updatedCategory);
     }
 
     // --- DELETE ---

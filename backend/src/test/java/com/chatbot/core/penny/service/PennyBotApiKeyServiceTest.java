@@ -127,7 +127,7 @@ class PennyBotApiKeyServiceTest {
 
         service.revokeApiKey(keyId, botId, tenantId, owner);
 
-        assertFalse(key.isActive());
+        assertFalse(key. isActive());
     }
 
     @Test

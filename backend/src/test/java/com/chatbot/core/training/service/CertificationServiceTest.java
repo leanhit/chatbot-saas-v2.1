@@ -115,11 +115,8 @@ class CertificationServiceTest {
     void rejectsWhenStatsBelowThreshold() {
         CertificationLevel lvl = level(11L, null);
         lvl.setRequiredStats("{\"totalConversations\": 10}");
-        var statsDto = new com.chatbot.core.message.store.dto.AgentConversationStatsDTO();
-        statsDto.setTotalConversations(3L);
-        statsDto.setResolvedCount(1L);
-        statsDto.setResolutionRate(33.3);
-        statsDto.setCsatScore(4.0);
+        var statsDto = new com.chatbot.core.message.store.dto.AgentConversationStatsResponse(
+                null, null, null, 3L, 1L, null, null, 33.3, null, 4.0, null, null, null);
 
         when(certificationRepository.findByAgentIdAndCertificationLevelIdAndTenantId(1L, 11L, 1L))
             .thenReturn(Optional.empty());
@@ -135,11 +132,8 @@ class CertificationServiceTest {
     void awardsWhenStatsMeetThreshold() {
         CertificationLevel lvl = level(11L, null);
         lvl.setRequiredStats("{\"totalConversations\": 5, \"csatScore\": 4.0}");
-        var statsDto = new com.chatbot.core.message.store.dto.AgentConversationStatsDTO();
-        statsDto.setTotalConversations(20L);
-        statsDto.setResolvedCount(18L);
-        statsDto.setResolutionRate(90.0);
-        statsDto.setCsatScore(4.5);
+        var statsDto = new com.chatbot.core.message.store.dto.AgentConversationStatsResponse(
+                null, null, null, 20L, 18L, null, null, 90.0, null, 4.5, null, null, null);
 
         when(certificationRepository.findByAgentIdAndCertificationLevelIdAndTenantId(1L, 11L, 1L))
             .thenReturn(Optional.empty());

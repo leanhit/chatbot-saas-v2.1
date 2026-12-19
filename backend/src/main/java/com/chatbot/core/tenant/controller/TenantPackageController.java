@@ -32,6 +32,7 @@ public class TenantPackageController {
 
     private final TenantPackageService tenantPackageService;
     private final com.chatbot.core.tenant.service.TenantPermissionValidator permissionValidator;
+    private final com.chatbot.core.payment.plan.mapper.PackageMapper packageMapper;
 
     /**
      * Get current package info with expiration details
@@ -97,7 +98,7 @@ public class TenantPackageController {
                 return ResponseEntity.ok(ApiResponse.success(null, "No package assigned"));
             }
             
-            PackageResponse packageResponse = PackageResponse.from(currentPackage);
+            PackageResponse packageResponse = packageMapper.toResponse(currentPackage);
             return ResponseEntity.ok(ApiResponse.success(packageResponse, "Current package retrieved successfully"));
         } catch (Exception e) {
             log.error("❌ Error getting current package: {}", e.getMessage(), e);
@@ -119,7 +120,7 @@ public class TenantPackageController {
                 return ResponseEntity.ok(ApiResponse.success(null, "No package assigned"));
             }
             
-            PackageResponse packageResponse = PackageResponse.from(currentPackage);
+            PackageResponse packageResponse = packageMapper.toResponse(currentPackage);
             return ResponseEntity.ok(ApiResponse.success(packageResponse, "Current package retrieved successfully"));
         } catch (Exception e) {
             log.error("❌ Error getting current package for tenant {}: {}", tenantKey, e.getMessage(), e);

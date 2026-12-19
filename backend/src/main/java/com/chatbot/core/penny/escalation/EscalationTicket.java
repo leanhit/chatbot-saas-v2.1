@@ -3,13 +3,15 @@ package com.chatbot.core.penny.escalation;
 import com.chatbot.shared.utils.DateUtils;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+import com.chatbot.shared.model.BaseCreatedEntity;
 
 /**
  * Entity representing an escalation ticket for Penny Bot
@@ -19,11 +21,12 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "penny_escalation_tickets")
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class EscalationTicket {
+public class EscalationTicket extends BaseCreatedEntity {
 
     @Id
     @Column(name = "id")
@@ -74,10 +77,7 @@ public class EscalationTicket {
     @Column(name = "resolution_notes", columnDefinition = "TEXT")
     private String resolutionNotes;
 
-    @PrePersist
-    protected void onCreate() {
-        createdAt = DateUtils.nowUtcLocalDateTime();
-    }
+
 
     /**
      * Check if ticket is pending

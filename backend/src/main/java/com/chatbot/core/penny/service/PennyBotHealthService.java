@@ -32,7 +32,7 @@ public class PennyBotHealthService {
         Map<String, Object> health = new HashMap<>();
         
         // Bot status
-        health.put("botStatus", bot.isActive() && bot.isEnabled() ? "healthy" : "unhealthy");
+        health.put("botStatus", bot. isActive() && bot.isEnabled() ? "healthy" : "unhealthy");
         health.put("botType", bot.getBotType().name());
         health.put("pennyBotId", bot.getPennyBotId());
         
@@ -45,7 +45,7 @@ public class PennyBotHealthService {
         health.put("analytics", analyticsHealthy ? "healthy" : "unhealthy");
         
         // Overall status
-        boolean overallHealthy = bot.isActive() && bot.isEnabled() && contextHealthy && analyticsHealthy;
+        boolean overallHealthy = bot. isActive() && bot.isEnabled() && contextHealthy && analyticsHealthy;
         health.put("overall", overallHealthy ? "healthy" : "unhealthy");
         
         return health;

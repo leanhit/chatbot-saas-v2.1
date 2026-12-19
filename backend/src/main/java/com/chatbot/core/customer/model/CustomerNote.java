@@ -7,7 +7,8 @@ import lombok.*;
 /**
  * Agent note attached to a customer profile (Phase 4).
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

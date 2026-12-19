@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * Kafka Dead Letter Topic management: list, inspect, replay *.DLT topics.
@@ -27,30 +28,30 @@ public class KafkaDlqController {
     }
 
     @GetMapping("/topics")
-    public ResponseEntity<?> listDlqTopics() {
+    public ResponseEntity<ApiResponse<?>> listDlqTopics() {
         if (kafkaDlqService.isEmpty()) {
-            return ResponseEntity.status(503).body(com.chatbot.shared.dto.ErrorResponse.fromMessage("Kafka DLQ service unavailable"));
+            return ResponseEntity.status(503).body(ApiResponse.error("Request failed", com.chatbot.shared.dto.ErrorResponse.fromMessage("Kafka DLQ service unavailable")));
         }
-        return ResponseEntity.ok(kafkaDlqService.get().listDlqTopics());
+        return ResponseEntity.ok(ApiResponse.success(kafkaDlqService.get().listDlqTopics()));
     }
 
     @GetMapping("/topics/{topic}/messages")
-    public ResponseEntity<List<Map<String, Object>>> readDlq(
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> readDlq(
             @PathVariable String topic,
             @RequestParam(defaultValue = "50") int max) {
         if (kafkaDlqService.isEmpty()) {
             return ResponseEntity.status(503).build();
         }
-        return ResponseEntity.ok(kafkaDlqService.get().readDlq(topic, Math.min(max, 500)));
+        return ResponseEntity.ok(ApiResponse.success(kafkaDlqService.get().readDlq(topic, Math.min(max, 500))));
     }
 
     @PostMapping("/topics/{topic}/replay")
-    public ResponseEntity<Map<String, Object>> replay(
+    public ResponseEntity<ApiResponse<?>> replay(
             @PathVariable String topic,
             @RequestParam(defaultValue = "50") int max) {
         if (kafkaDlqService.isEmpty()) {
             return ResponseEntity.status(503).build();
         }
-        return ResponseEntity.ok(kafkaDlqService.get().replay(topic, Math.min(max, 500)));
+        return ResponseEntity.ok(ApiResponse.success(kafkaDlqService.get().replay(topic, Math.min(max, 500))));
     }
 }

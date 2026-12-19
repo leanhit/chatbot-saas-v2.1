@@ -1,11 +1,11 @@
 package com.chatbot.core.message.store.controller;
 
-import com.chatbot.core.message.store.dto.ConversationDTO;
-import com.chatbot.core.message.store.dto.ChartDataPointDTO;
-import com.chatbot.core.message.store.dto.ActivityDTO;
+import com.chatbot.core.message.store.dto.ConversationResponse;
+import com.chatbot.core.message.store.dto.ChartDataPointResponse;
+import com.chatbot.core.message.store.dto.ActivityResponse;
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.model.Channel;
-import com.chatbot.core.message.store.mapper.ConversationMapper;
+import com.chatbot.core.message.store.service.ConversationResponseEnricher;
 import com.chatbot.core.message.store.service.ConversationService;
 import com.chatbot.core.message.store.service.ConversationStatisticsService;
 import com.chatbot.core.message.store.service.SLAMonitorService;
@@ -43,22 +43,22 @@ public class ConversationController {
 
     private final ConversationService conversationService;
     private final ConversationStatisticsService conversationStatisticsService;
-    private final ConversationMapper conversationMapper; // Giả định đã có
+    private final ConversationResponseEnricher conversationResponseEnricher;
     private final AuthRepository authRepository;
     private final SLAMonitorService slaMonitorService;
     private final ConversationEventService conversationEventService;
+    private final com.chatbot.core.message.store.mapper.ConversationEventMapper conversationEventMapper;
 
     // --------------------------------------------------------------------------
     // 1. LẤY TẤT CẢ CONVERSATIONS (Default)
     // --------------------------------------------------------------------------
     @GetMapping
-    public Page<ConversationDTO> listAllConversations(
+    public Page<ConversationResponse> listAllConversations(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         log.info("Fetching all conversations, page: " + page + ", size: " + size);
-        return conversationService
-                .getConversations(page, size)
-                .map(conversationMapper::toDTO);
+        return conversationResponseEnricher.toResponsePage(
+                conversationService.getConversations(page, size));
     }
 
     // --------------------------------------------------------------------------
@@ -73,13 +73,12 @@ public class ConversationController {
                 content = @Content(schema = @Schema(implementation = Page.class)))
         }
     )
-    public Page<ConversationDTO> getBotInbox(
+    public Page<ConversationResponse> getBotInbox(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         log.info("Fetching bot inbox conversations, page: " + page + ", size: " + size);
-        return conversationService
-                .getBotInboxConversations(page, size)
-                .map(conversationMapper::toDTO);
+        return conversationResponseEnricher.toResponsePage(
+                conversationService.getBotInboxConversations(page, size));
     }
 
     // --------------------------------------------------------------------------
@@ -94,13 +93,12 @@ public class ConversationController {
                 content = @Content(schema = @Schema(implementation = Page.class)))
         }
     )
-    public Page<ConversationDTO> getAgentInbox(
+    public Page<ConversationResponse> getAgentInbox(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         log.info("Fetching agent inbox conversations, page: " + page + ", size: " + size);
-        return conversationService
-                .getAgentInboxConversations(page, size)
-                .map(conversationMapper::toDTO);
+        return conversationResponseEnricher.toResponsePage(
+                conversationService.getAgentInboxConversations(page, size));
     }
 
     // --------------------------------------------------------------------------
@@ -132,7 +130,7 @@ public class ConversationController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Unauthorized")
         }
     )
-    public Page<ConversationDTO> getConversationsByOwnerAndConnection(
+    public Page<ConversationResponse> getConversationsByOwnerAndConnection(
             @RequestParam UUID connectionId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
@@ -140,9 +138,8 @@ public class ConversationController {
     ) {
         String ownerId = principal.getName();
 
-        return conversationService
-                .getConversationsByOwnerIdAndConnectionId(ownerId, connectionId, page, size)
-                .map(conversationMapper::toDTO);
+        return conversationResponseEnricher.toResponsePage(
+                conversationService.getConversationsByOwnerIdAndConnectionId(ownerId, connectionId, page, size));
     }
 
     // --------------------------------------------------------------------------
@@ -159,15 +156,14 @@ public class ConversationController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Unauthorized")
         }
     )
-    public Page<ConversationDTO> listByOwnerId(
+    public Page<ConversationResponse> listByOwnerId(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,        
             Principal principal) {        
         String ownerId = principal.getName();        
         log.info("Fetching conversations by ownerId: " + ownerId);
-        return conversationService
-                .getConversationsByOwnerId(ownerId, page, size)
-                .map(conversationMapper::toDTO);
+        return conversationResponseEnricher.toResponsePage(
+                conversationService.getConversationsByOwnerId(ownerId, page, size));
     }
 
     // --------------------------------------------------------------------------
@@ -182,14 +178,14 @@ public class ConversationController {
         description = "Close an active conversation",
         responses = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Conversation closed successfully",
-                content = @Content(schema = @Schema(implementation = ConversationDTO.class))),
+                content = @Content(schema = @Schema(implementation = ConversationResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Conversation not found")
         }
     )
-    public ResponseEntity<ConversationDTO> close(@PathVariable Long conversationId) {
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<ConversationResponse>> close(@PathVariable Long conversationId) {
         try {
             Conversation c = conversationService.closeConversation(conversationId);
-            return ResponseEntity.ok(conversationMapper.toDTO(c));
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(conversationResponseEnricher.toResponse(c)));
         } catch (RuntimeException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found or could not be closed", e);
         }
@@ -202,15 +198,15 @@ public class ConversationController {
         description = "Find existing conversation or create new one for user",
         responses = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Conversation found or created successfully",
-                content = @Content(schema = @Schema(implementation = ConversationDTO.class)))
+                content = @Content(schema = @Schema(implementation = ConversationResponse.class)))
         }
     )
-    public ConversationDTO findOrCreate(
+    public ConversationResponse findOrCreate(
             @RequestParam UUID connectionId,
             @RequestParam String externalUserId,
             @RequestParam Channel channel) {
         Conversation c = conversationService.findOrCreate(connectionId, externalUserId, channel);
-        return conversationMapper.toDTO(c);
+        return conversationResponseEnricher.toResponse(c);
     }
 
     // =========================================================================
@@ -224,7 +220,7 @@ public class ConversationController {
      * 
      * @param conversationId ID của Conversation
      * @param agentId        ID của Agent đang thực hiện tiếp quản
-     * @return ConversationDTO đã được cập nhật
+     * @return ConversationResponse đã được cập nhật
      */
     @PostMapping("/{conversationId}/takeover")
     @Operation(
@@ -232,18 +228,18 @@ public class ConversationController {
         description = "Agent takes over control of conversation from bot",
         responses = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Conversation taken over successfully",
-                content = @Content(schema = @Schema(implementation = ConversationDTO.class))),
+                content = @Content(schema = @Schema(implementation = ConversationResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Cannot takeover conversation"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Conversation not found")
         }
     )
-    public ResponseEntity<ConversationDTO> takeover(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<ConversationResponse>> takeover(
             @PathVariable Long conversationId,
             @RequestParam Long agentId // Agent ID được truyền từ Agent UI
     ) {
         try {
             Conversation c = conversationService.takeoverConversation(conversationId, agentId);
-            return ResponseEntity.ok(conversationMapper.toDTO(c));
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(conversationResponseEnricher.toResponse(c)));
         } catch (IllegalStateException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
         } catch (RuntimeException e) {
@@ -257,7 +253,7 @@ public class ConversationController {
      * POST /api/conversations/{conversationId}/release
      * 
      * @param conversationId ID của Conversation
-     * @return ConversationDTO đã được cập nhật
+     * @return ConversationResponse đã được cập nhật
      */
     @PostMapping("/{conversationId}/release")
     @Operation(
@@ -265,15 +261,15 @@ public class ConversationController {
         description = "Agent releases conversation back to bot",
         responses = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Conversation released successfully",
-                content = @Content(schema = @Schema(implementation = ConversationDTO.class))),
+                content = @Content(schema = @Schema(implementation = ConversationResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Cannot release conversation"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Conversation not found")
         }
     )
-    public ResponseEntity<ConversationDTO> release(@PathVariable Long conversationId) {
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<ConversationResponse>> release(@PathVariable Long conversationId) {
         try {
             Conversation c = conversationService.releaseConversation(conversationId);
-            return ResponseEntity.ok(conversationMapper.toDTO(c));
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(conversationResponseEnricher.toResponse(c)));
         } catch (IllegalStateException e) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
         } catch (RuntimeException e) {
@@ -292,7 +288,7 @@ public class ConversationController {
      * @param conversationId ID của conversation cần cập nhật
      * @param isTakenOver Giá trị mới cho trạng thái take over (true/false)
      * @param principal Thông tin người dùng hiện tại
-     * @return ConversationDTO đã được cập nhật
+     * @return ConversationResponse đã được cập nhật
      */
     @PatchMapping("/{conversationId}/taken-over")
     @Operation(
@@ -300,12 +296,12 @@ public class ConversationController {
         description = "Update the taken over status of a conversation",
         responses = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Status updated successfully",
-                content = @Content(schema = @Schema(implementation = ConversationDTO.class))),
+                content = @Content(schema = @Schema(implementation = ConversationResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Permission denied"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Conversation not found")
         }
     )
-    public ResponseEntity<ConversationDTO> updateTakenOverStatus(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<ConversationResponse>> updateTakenOverStatus(
             @PathVariable Long conversationId,
             @RequestParam Boolean isTakenOver,
             Principal principal) {
@@ -318,7 +314,7 @@ public class ConversationController {
                     .orElse(null);
             }
             Conversation updatedConversation = conversationService.updateTakenOverStatus(conversationId, isTakenOver, agentId, ownerId);
-            return ResponseEntity.ok(conversationMapper.toDTO(updatedConversation));
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(conversationResponseEnricher.toResponse(updatedConversation)));
         } catch (RuntimeException e) {
             if (e.getMessage().contains("permission")) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, e.getMessage(), e);
@@ -365,9 +361,9 @@ public class ConversationController {
     // ENDPOINT MỚI: GET CONVERSATION BY ID
     // --------------------------------------------------------------------------
     @GetMapping("/{conversationId}/events")
-    public ResponseEntity<List<com.chatbot.core.message.store.dto.ConversationEventResponse>> getConversationEvents(@PathVariable Long conversationId) {
-        return ResponseEntity.ok(conversationEventService.getEvents(conversationId).stream()
-                .map(com.chatbot.core.message.store.dto.ConversationEventResponse::from).toList());
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<List<com.chatbot.core.message.store.dto.ConversationEventResponse>>> getConversationEvents(@PathVariable Long conversationId) {
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(conversationEventService.getEvents(conversationId).stream()
+                .map(conversationEventMapper::toResponse).toList()));
     }
 
     @GetMapping("/{conversationId}")
@@ -376,14 +372,14 @@ public class ConversationController {
         description = "Retrieve a specific conversation by its ID",
         responses = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Conversation retrieved successfully",
-                content = @Content(schema = @Schema(implementation = ConversationDTO.class))),
+                content = @Content(schema = @Schema(implementation = ConversationResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Conversation not found")
         }
     )
-    public ResponseEntity<ConversationDTO> getConversationById(@PathVariable Long conversationId) {
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<ConversationResponse>> getConversationById(@PathVariable Long conversationId) {
         try {
             Conversation conversation = conversationService.getConversationById(conversationId);
-            return ResponseEntity.ok(conversationMapper.toDTO(conversation));
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(conversationResponseEnricher.toResponse(conversation)));
         } catch (RuntimeException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found", e);
         }
@@ -398,18 +394,18 @@ public class ConversationController {
         description = "Update conversation details",
         responses = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Conversation updated successfully",
-                content = @Content(schema = @Schema(implementation = ConversationDTO.class))),
+                content = @Content(schema = @Schema(implementation = ConversationResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Conversation not found")
         }
     )
-    public ResponseEntity<ConversationDTO> updateConversation(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<ConversationResponse>> updateConversation(
             @PathVariable Long conversationId,
-            @RequestBody ConversationDTO conversationDTO,
+            @RequestBody ConversationResponse conversationDto,
             Principal principal) {
         try {
             String ownerId = principal.getName();
-            Conversation updatedConversation = conversationService.updateConversation(conversationId, conversationDTO, ownerId);
-            return ResponseEntity.ok(conversationMapper.toDTO(updatedConversation));
+            Conversation updatedConversation = conversationService.updateConversation(conversationId, conversationDto, ownerId);
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(conversationResponseEnricher.toResponse(updatedConversation)));
         } catch (RuntimeException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Conversation not found or cannot be updated", e);
         }
@@ -427,7 +423,7 @@ public class ConversationController {
                 content = @Content(schema = @Schema(implementation = Page.class)))
         }
     )
-    public Page<ConversationDTO> searchConversations(
+    public Page<ConversationResponse> searchConversations(
             @RequestParam(required = false) String query,
             @RequestParam(required = false) String channel,
             @RequestParam(required = false) String dateRange,
@@ -435,8 +431,8 @@ public class ConversationController {
             @RequestParam(defaultValue = "20") int size,
             Principal principal) {
         String ownerId = principal.getName();
-        return conversationService.searchConversations(ownerId, query, channel, dateRange, page, size)
-                .map(conversationMapper::toDTO);
+        return conversationResponseEnricher.toResponsePage(
+                conversationService.searchConversations(ownerId, query, channel, dateRange, page, size));
     }
 
     // --------------------------------------------------------------------------
@@ -450,11 +446,11 @@ public class ConversationController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Statistics retrieved successfully")
         }
     )
-    public ResponseEntity<?> getConversationStatistics(Principal principal) {
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<com.chatbot.core.message.store.dto.ConversationStatisticsResponse>> getConversationStatistics(Principal principal) {
         try {
             String ownerId = principal.getName();
             var statistics = conversationStatisticsService.getConversationStatistics(ownerId);
-            return ResponseEntity.ok(statistics);
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(statistics));
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to retrieve statistics", e);
         }
@@ -471,14 +467,14 @@ public class ConversationController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Chart data retrieved successfully")
         }
     )
-    public ResponseEntity<List<ChartDataPointDTO>> getConversationChart(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<List<ChartDataPointResponse>>> getConversationChart(
             @Parameter(description = "Time period for chart data (7d, 1m, 3m, 1y)")
             @RequestParam(defaultValue = "7d") String period,
             Principal principal) {
         try {
             String ownerId = principal.getName();
-            List<ChartDataPointDTO> chartData = conversationStatisticsService.getConversationChartData(ownerId, period);
-            return ResponseEntity.ok(chartData);
+            List<ChartDataPointResponse> chartData = conversationStatisticsService.getConversationChartData(ownerId, period);
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(chartData));
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to retrieve chart data", e);
         }
@@ -495,15 +491,15 @@ public class ConversationController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Activities retrieved successfully")
         }
     )
-    public ResponseEntity<List<ActivityDTO>> getRecentActivity(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<List<ActivityResponse>>> getRecentActivity(
             @RequestParam(defaultValue = "10") int limit,
             Principal principal) {
         try {
             String ownerId = principal.getName();
             Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
             org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(0, limit);
-            List<ActivityDTO> activities = conversationStatisticsService.getRecentActivity(ownerId, tenantId, pageable);
-            return ResponseEntity.ok(activities);
+            List<ActivityResponse> activities = conversationStatisticsService.getRecentActivity(ownerId, tenantId, pageable);
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(activities));
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Failed to retrieve recent activity", e);
         }

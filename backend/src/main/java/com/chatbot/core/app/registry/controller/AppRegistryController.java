@@ -5,7 +5,6 @@ import com.chatbot.core.app.registry.dto.AppResponse;
 import com.chatbot.core.app.registry.dto.RegisterAppRequest;
 import com.chatbot.core.app.registry.model.AppStatus;
 import com.chatbot.core.app.registry.service.AppRegistryService;
-import com.chatbot.shared.dto.ApiResponse;
 import com.chatbot.shared.dto.PageResponse;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -66,12 +65,12 @@ class AppRegistryController {
         description = "Register a new application in the registry",
         responses = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "201", description = "App registered successfully",
-                content = @Content(schema = @Schema(implementation = ApiResponse.class))),
+                content = @Content(schema = @Schema(implementation = com.chatbot.shared.dto.ApiResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid input data"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Access denied")
         }
     )
-    public ResponseEntity<ApiResponse<AppResponse>> registerApp(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AppResponse>> registerApp(
             @Valid @RequestBody RegisterAppRequest request) {
         
         Long currentUserId = getCurrentUserId();
@@ -81,33 +80,33 @@ class AppRegistryController {
         
         AppResponse response = appRegistryService.registerApp(request, currentUserId);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(response, "App registered successfully"));
+                .body(com.chatbot.shared.dto.ApiResponse.success(response, "App registered successfully"));
     }
     
     @GetMapping("/{id}")
     @PreAuthorize("hasRole('USER')")
     @Operation(summary = "Get app by ID", description = "Retrieve application details by ID")
-    public ResponseEntity<ApiResponse<AppResponse>> getAppById(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AppResponse>> getAppById(
             @Parameter(description = "App ID") @PathVariable Long id) {
         
         AppResponse response = appRegistryService.getAppById(id);
-        return ResponseEntity.ok(ApiResponse.success(response));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
     
     @GetMapping("/name/{name}")
     @PreAuthorize("hasRole('USER')")
     @Operation(summary = "Get app by name", description = "Retrieve application details by name")
-    public ResponseEntity<ApiResponse<AppResponse>> getAppByName(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AppResponse>> getAppByName(
             @Parameter(description = "App name") @PathVariable String name) {
         
         AppResponse response = appRegistryService.getAppByName(name);
-        return ResponseEntity.ok(ApiResponse.success(response));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
     
     @GetMapping
     @PreAuthorize("hasRole('USER')")
     @Operation(summary = "Search apps", description = "Search applications with filters")
-    public ResponseEntity<ApiResponse<PageResponse<AppResponse>>> searchApps(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<PageResponse<AppResponse>>> searchApps(
             @Parameter(description = "Search by name") @RequestParam(required = false) String name,
             @Parameter(description = "Filter by app type") @RequestParam(required = false) String appType,
             @Parameter(description = "Filter by status") @RequestParam(required = false) String status,
@@ -128,39 +127,39 @@ class AppRegistryController {
                 .last(appPage.isLast())
                 .build();
         
-        return ResponseEntity.ok(ApiResponse.success(pageResponse));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(pageResponse));
     }
     
     @GetMapping("/type/{appType}")
     @PreAuthorize("hasRole('USER')")
     @Operation(summary = "Get apps by type", description = "Retrieve all applications of a specific type")
-    public ResponseEntity<ApiResponse<List<AppResponse>>> getAppsByType(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<List<AppResponse>>> getAppsByType(
             @Parameter(description = "App type") @PathVariable String appType) {
         
         List<AppResponse> response = appRegistryService.getAppsByType(appType);
-        return ResponseEntity.ok(ApiResponse.success(response));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
     
     @GetMapping("/active")
     @PreAuthorize("hasRole('USER')")
     @Operation(summary = "Get active apps", description = "Retrieve all active applications")
-    public ResponseEntity<ApiResponse<List<AppResponse>>> getActiveApps() {
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<List<AppResponse>>> getActiveApps() {
         List<AppResponse> response = appRegistryService.getActiveApps();
-        return ResponseEntity.ok(ApiResponse.success(response));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
     
     @GetMapping("/public")
     @PreAuthorize("permitAll()")
     @Operation(summary = "Get public apps", description = "Retrieve all public applications")
-    public ResponseEntity<ApiResponse<List<AppResponse>>> getPublicApps() {
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<List<AppResponse>>> getPublicApps() {
         List<AppResponse> response = appRegistryService.getPublicApps();
-        return ResponseEntity.ok(ApiResponse.success(response));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
     
     @PutMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN') or hasRole('APP_MANAGER')")
     @Operation(summary = "Update app", description = "Update application details")
-    public ResponseEntity<ApiResponse<AppResponse>> updateApp(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AppResponse>> updateApp(
             @Parameter(description = "App ID") @PathVariable Long id,
             @Valid @RequestBody RegisterAppRequest request) {
         
@@ -170,13 +169,13 @@ class AppRegistryController {
         }
         
         AppResponse response = appRegistryService.updateApp(id, request, currentUserId);
-        return ResponseEntity.ok(ApiResponse.success(response, "App updated successfully"));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response, "App updated successfully"));
     }
     
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasRole('ADMIN') or hasRole('APP_MANAGER')")
     @Operation(summary = "Update app status", description = "Update application status")
-    public ResponseEntity<ApiResponse<AppResponse>> updateAppStatus(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AppResponse>> updateAppStatus(
             @Parameter(description = "App ID") @PathVariable Long id,
             @Parameter(description = "New status") @RequestParam AppStatus status) {
         
@@ -186,13 +185,13 @@ class AppRegistryController {
         }
         
         AppResponse response = appRegistryService.updateAppStatus(id, status, currentUserId);
-        return ResponseEntity.ok(ApiResponse.success(response, "App status updated successfully"));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response, "App status updated successfully"));
     }
     
     @PatchMapping("/{id}/activate")
     @PreAuthorize("hasRole('ADMIN') or hasRole('APP_MANAGER')")
     @Operation(summary = "Toggle app activation", description = "Activate or deactivate an application")
-    public ResponseEntity<ApiResponse<AppResponse>> toggleAppActivation(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AppResponse>> toggleAppActivation(
             @Parameter(description = "App ID") @PathVariable Long id,
             @Parameter(description = "Active status") @RequestParam Boolean isActive) {
         
@@ -203,16 +202,16 @@ class AppRegistryController {
         
         AppResponse response = appRegistryService.toggleAppActivation(id, isActive, currentUserId);
         String message = isActive ? "App activated successfully" : "App deactivated successfully";
-        return ResponseEntity.ok(ApiResponse.success(response, message));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response, message));
     }
     
     @DeleteMapping("/{id}")
     @PreAuthorize("hasRole('ADMIN')")
     @Operation(summary = "Delete app", description = "Delete an application from the registry")
-    public ResponseEntity<ApiResponse<Void>> deleteApp(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<Void>> deleteApp(
             @Parameter(description = "App ID") @PathVariable Long id) {
         
         appRegistryService.deleteApp(id);
-        return ResponseEntity.ok(ApiResponse.success(null, "App deleted successfully"));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(null, "App deleted successfully"));
     }
 }

@@ -13,7 +13,8 @@ import java.time.LocalDateTime;
 /**
  * Auto-assign configuration entity for tenant-specific auto-assignment settings
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -57,16 +58,7 @@ public class AutoAssignConfig extends BaseTenantEntity {
     @Column(columnDefinition = "TEXT")
     private String description;
 
-    // Timestamp
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false)
-    @JsonFormat(pattern = DateUtils.STANDARD_JSON_FORMAT, timezone = DateUtils.STANDARD_TIMEZONE)
-    private LocalDateTime createdAt;
 
-    @UpdateTimestamp
-    @Column(name = "updated_at", nullable = false)
-    @JsonFormat(pattern = DateUtils.STANDARD_JSON_FORMAT, timezone = DateUtils.STANDARD_TIMEZONE)
-    private LocalDateTime updatedAt;
 
     @Column(name = "tenant_id")
     private Long tenantId;

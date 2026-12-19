@@ -1,24 +1,18 @@
 package com.chatbot.core.routing.dto;
 
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import lombok.Builder;
 import java.util.Map;
 
-@Data
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class EscalationContext {
-    
-    private Long conversationId;
-    private Integer waitTimeMinutes;
-    private LocalDateTime lastResponseTime;
-    private Integer customerSatisfactionScore;
-    private String customerPriority;
-    private String customerTier;
-    private Map<String, Object> customData;
+public record EscalationContext(
+        Long conversationId,
+        Integer waitTimeMinutes,
+        LocalDateTime lastResponseTime,
+        Integer customerSatisfactionScore,
+        String customerPriority,
+        String customerTier,
+        Map<String, Object> customData
+) {
 }

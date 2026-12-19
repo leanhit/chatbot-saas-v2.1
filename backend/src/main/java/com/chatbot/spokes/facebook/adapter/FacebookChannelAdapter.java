@@ -72,22 +72,22 @@ public class FacebookChannelAdapter implements ChannelMessengerService {
             if (fbInfo == null) return null;
 
             Map<String, Object> attributes = new HashMap<>();
-            if (fbInfo.getName() != null) {
-                attributes.put("name", fbInfo.getName());
-                String[] parts = fbInfo.getName().split(" ", 2);
+            if (fbInfo.name() != null) {
+                attributes.put("name", fbInfo.name());
+                String[] parts = fbInfo.name().split(" ", 2);
                 if (parts.length > 0) attributes.put("firstName", parts[0]);
                 if (parts.length > 1) attributes.put("lastName", parts[1]);
             }
-            if (fbInfo.getPsid() != null) attributes.put("psid", fbInfo.getPsid());
-            if (fbInfo.getProfilePic() != null) attributes.put("hasProfilePic", true);
-            if (fbInfo.getOdooPartnerId() != null) {
-                attributes.put("odooPartnerId", fbInfo.getOdooPartnerId());
+            if (fbInfo.psid() != null) attributes.put("psid", fbInfo.psid());
+            if (fbInfo.profilePic() != null) attributes.put("hasProfilePic", true);
+            if (fbInfo.odooPartnerId() != null) {
+                attributes.put("odooPartnerId", fbInfo.odooPartnerId());
                 attributes.put("isOdooCustomer", true);
             }
 
             return ChannelUserInfo.builder()
-                    .name(fbInfo.getName())
-                    .avatarUrl(fbInfo.getProfilePic())
+                    .name(fbInfo.name())
+                    .avatarUrl(fbInfo.profilePic())
                     .attributes(attributes)
                     .build();
         } catch (Exception e) {

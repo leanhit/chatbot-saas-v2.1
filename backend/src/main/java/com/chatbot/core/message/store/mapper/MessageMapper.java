@@ -1,36 +1,37 @@
 package com.chatbot.core.message.store.mapper;
 
-import com.chatbot.core.message.store.dto.MessageDTO;
+import com.chatbot.core.message.store.dto.MessageResponse;
 import com.chatbot.core.message.store.model.Message;
+import org.springframework.stereotype.Component;
 
+/**
+ * Mapper chuyển đổi Message entity ↔ DTO.
+ * Là Spring @Component để có thể inject và mock trong test.
+ */
+@Component
 public class MessageMapper {
 
     /**
-     * Chuyển đổi đối tượng Message (Entity) sang MessageDTO.
-     * * @param m Đối tượng Message (Entity)
-     * @param isMine Logic để xác định tin nhắn hiển thị bên phải (isMine = true) hay bên trái (isMine = false).
-     * @return MessageDTO
+     * Chuyển đổi đối tượng Message (Entity) sang MessageResponse.
+     *
+     * @param m      Message entity
+     * @param isMine true = tin nhắn hiển thị bên phải (của mình)
+     * @return MessageResponse
      */
-    public static MessageDTO toDTO(Message m, boolean isMine) {
-        MessageDTO dto = new MessageDTO();
-        
-        // Trường cũ
-        dto.setId(m.getId());
-        dto.setSender(m.getSender());
-        dto.setContent(m.getContent());
-        dto.setRawPayload(m.getRawPayload());
-
-        // Trường mới
-        dto.setMessageType(m.getMessageType());
-        dto.setExternalMessageId(m.getExternalMessageId());
-        dto.setSentTime(m.getSentTime()); // Thời gian gửi trên nền tảng gốc
-
-        // Timestamp
-        dto.setCreatedAt(m.getCreatedAt());
-        
-        // Logic UI
-        dto.setMine(isMine);
-        
-        return dto;
+    public MessageResponse toDto(Message m, boolean isMine) {
+        return new MessageResponse(
+                m.getId(),
+                m.getConversationId(),
+                m.getSender(),
+                m.getContent(),
+                m.getRawPayload(),
+                m.getMessageType(),
+                m.getExternalMessageId(),
+                m.getIsRead(),
+                m.getSentTime(),
+                m.getCreatedAt(),
+                isMine,
+                null
+        );
     }
 }

@@ -4,19 +4,21 @@ import com.chatbot.core.identity.controller.AuthController;
 import com.chatbot.core.identity.dto.LoginRequest;
 import com.chatbot.core.identity.dto.RegisterRequest;
 import com.chatbot.core.identity.dto.UserResponse;
-import com.chatbot.core.identity.dto.UserDto;
+import com.chatbot.core.identity.dto.AuthUserResponse;
 import com.chatbot.core.identity.service.AuthService;
 import com.chatbot.core.identity.service.JwtService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standaloneSetup;
@@ -31,25 +33,29 @@ public class AuthControllerTestSimple {
     @Mock
     private JwtService jwtService;
 
-    @Mock
-    private ObjectMapper objectMapper;
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    private LocalValidatorFactoryBean validator;
 
     @BeforeEach
     public void setUp() {
         MockitoAnnotations.openMocks(this);
         AuthController authController = new AuthController(authService, jwtService);
-        this.mockMvc = standaloneSetup(authController).build();
-        objectMapper = new ObjectMapper();
+        validator = new LocalValidatorFactoryBean();
+        validator.afterPropertiesSet();
+        this.mockMvc = standaloneSetup(authController).setValidator(validator).build();
+    }
+
+    @AfterEach
+    public void tearDown() {
+        validator.destroy();
     }
 
     @Test
     public void testLogin_Success() throws Exception {
         // Given
-        LoginRequest loginRequest = new LoginRequest();
-        loginRequest.setEmail("test@example.com");
-        loginRequest.setPassword("password");
+        LoginRequest loginRequest = LoginRequest.builder().email("test@example.com").password("password").build();
 
-        UserDto mockUserDto = new UserDto(1L, "test@example.com", "USER");
+        AuthUserResponse mockUserDto = new AuthUserResponse(1L, "test@example.com", "USER");
         UserResponse mockResponse = new UserResponse("mock-jwt-token", "mock-refresh-token", mockUserDto);
 
         // Mock response
@@ -61,18 +67,30 @@ public class AuthControllerTestSimple {
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(loginRequest)))
                 .andExpect(status().isOk())
-                .andExpect(content().contentType(MediaType.APPLICATION_JSON));
+                .andExpect(content().contentType(MediaType.APPLICATION_JSON))
+                .andExpect(jsonPath("$.data.token").value("mock-jwt-token"))
+                .andExpect(jsonPath("$.data.refreshToken").value("mock-refresh-token"))
+                .andExpect(jsonPath("$.data.user.id").value(1))
+                .andExpect(jsonPath("$.data.user.email").value("test@example.com"))
+                .andExpect(jsonPath("$.data.user.systemRole").value("USER"));
+    }
+
+    @Test
+    public void testLogin_RejectsInvalidRequest() throws Exception {
+        mockMvc.perform(post("/api/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"invalid\",\"password\":\"\"}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(authService);
     }
 
     @Test
     public void testRegister_Success() throws Exception {
         // Given
-        RegisterRequest registerRequest = new RegisterRequest();
-        registerRequest.setEmail("test@example.com");
-        registerRequest.setPassword("Password123!");
-        registerRequest.setConfirmPassword("Password123!");
+        RegisterRequest registerRequest = RegisterRequest.builder().email("test@example.com").password("Password123@").confirmPassword("Password123@").build();
 
-        UserDto mockUserDto = new UserDto(1L, "test@example.com", "USER");
+        AuthUserResponse mockUserDto = new AuthUserResponse(1L, "test@example.com", "USER");
         UserResponse mockResponse = new UserResponse("mock-jwt-token", "mock-refresh-token", mockUserDto);
 
         // Mock response

@@ -5,6 +5,7 @@ import com.chatbot.core.membership.dto.*;
 import com.chatbot.core.membership.model.*;
 import com.chatbot.core.membership.repository.TenantJoinRequestRepository;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
+import com.chatbot.core.membership.mapper.MembershipMapper;
 import com.chatbot.core.tenant.service.TenantAuditLogService;
 import com.chatbot.core.tenant.exception.BusinessLogicException;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
@@ -22,23 +23,14 @@ public class TenantSelfService {
     private final TenantMemberRepository memberRepo;
     private final TenantJoinRequestRepository joinRequestRepo;
     private final TenantAuditLogService auditLogService;
+    private final MembershipMapper membershipMapper;
 
     /* ================= MY PENDING ================= */
 
     public List<TenantPendingResponse> getMyPending(User user) {
         return joinRequestRepo.findByUserIdAndStatus(user.getId(), MembershipStatus.PENDING)
                 .stream()
-                .map(request -> TenantPendingResponse.builder()
-                        .id(request.getId())
-                        .tenantKey(request.getTenant().getTenantKey())
-                        .name(request.getTenant().getName())
-                        .status(request.getTenant().getStatus())
-                        .visibility(request.getTenant().getVisibility())
-                        .requestedAt(request.getCreatedAt())
-                        .logoUrl(request.getTenant().getProfile() != null
-                                ? request.getTenant().getProfile().getLogoUrl()
-                                : null)
-                        .build())
+                .map(membershipMapper::toPendingResponse)
                 .toList();
     }
 

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import com.chatbot.core.message.store.dto.SLAConfigurationResponse;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * REST Controller for SLA Configuration management
@@ -29,6 +30,7 @@ public class SLAConfigurationController {
     private final SLAMonitorService slaMonitorService;
     private final SLAConfigurationRepository slaConfigurationRepository;
     private final TenantPermissionValidator permissionValidator;
+    private final com.chatbot.core.message.store.mapper.SLAConfigurationMapper slaConfigurationMapper;
 
     private void requireOwnerOrEditor() {
         Long tenantId = TenantContext.getTenantId();
@@ -43,21 +45,21 @@ public class SLAConfigurationController {
      * Get all SLA configurations for current tenant
      */
     @GetMapping
-    public ResponseEntity<List<SLAConfigurationResponse>> getSLAConfigurations() {
+    public ResponseEntity<ApiResponse<List<SLAConfigurationResponse>>> getSLAConfigurations() {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             return ResponseEntity.badRequest().build();
         }
         
         List<SLAConfiguration> configs = slaConfigurationRepository.findByTenantId(tenantId);
-        return ResponseEntity.ok(configs.stream().map(SLAConfigurationResponse::from).toList());
+        return ResponseEntity.ok(ApiResponse.success(configs.stream().map(slaConfigurationMapper::toResponse).toList()));
     }
 
     /**
      * Get SLA configuration by customer tier
      */
     @GetMapping("/tier/{customerTier}")
-    public ResponseEntity<SLAConfigurationResponse> getSLAConfigurationByTier(@PathVariable String customerTier) {
+    public ResponseEntity<ApiResponse<SLAConfigurationResponse>> getSLAConfigurationByTier(@PathVariable String customerTier) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             return ResponseEntity.badRequest().build();
@@ -67,14 +69,14 @@ public class SLAConfigurationController {
         if (config == null) {
             return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok(SLAConfigurationResponse.from(config));
+        return ResponseEntity.ok(ApiResponse.success(slaConfigurationMapper.toResponse(config)));
     }
 
     /**
      * Create a new SLA configuration
      */
     @PostMapping
-    public ResponseEntity<SLAConfigurationResponse> createSLAConfiguration(@Valid @RequestBody com.chatbot.core.message.store.dto.SLAConfigurationRequest request) {
+    public ResponseEntity<ApiResponse<SLAConfigurationResponse>> createSLAConfiguration(@Valid @RequestBody com.chatbot.core.message.store.dto.SLAConfigurationRequest request) {
         requireOwnerOrEditor();
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -84,14 +86,14 @@ public class SLAConfigurationController {
         SLAConfiguration config = toEntity(request);
         config.setTenantId(tenantId);
         SLAConfiguration createdConfig = slaConfigurationRepository.save(config);
-        return ResponseEntity.ok(SLAConfigurationResponse.from(createdConfig));
+        return ResponseEntity.ok(ApiResponse.success(slaConfigurationMapper.toResponse(createdConfig)));
     }
 
     /**
      * Update an existing SLA configuration
      */
     @PutMapping("/{id}")
-    public ResponseEntity<SLAConfigurationResponse> updateSLAConfiguration(
+    public ResponseEntity<ApiResponse<SLAConfigurationResponse>> updateSLAConfiguration(
             @PathVariable Long id,
             @Valid @RequestBody com.chatbot.core.message.store.dto.SLAConfigurationRequest request) {
         requireOwnerOrEditor();
@@ -102,7 +104,7 @@ public class SLAConfigurationController {
         
         SLAConfiguration config = toEntity(request);
         SLAConfiguration updatedConfig = slaMonitorService.updateSLAConfiguration(id, config);
-        return ResponseEntity.ok(SLAConfigurationResponse.from(updatedConfig));
+        return ResponseEntity.ok(ApiResponse.success(slaConfigurationMapper.toResponse(updatedConfig)));
     }
 
     /**
@@ -132,11 +134,11 @@ public class SLAConfigurationController {
 
     private SLAConfiguration toEntity(com.chatbot.core.message.store.dto.SLAConfigurationRequest r) {
         SLAConfiguration config = new SLAConfiguration();
-        config.setCustomerTier(r.getCustomerTier());
-        config.setExpectedResponseTime(r.getExpectedResponseTime());
-        config.setMaxBreachCount(r.getMaxBreachCount());
-        config.setActive(r.getActive());
-        config.setDescription(r.getDescription());
+        config.setCustomerTier(r.customerTier());
+        config.setExpectedResponseTime(r.expectedResponseTime());
+        config.setMaxBreachCount(r.maxBreachCount());
+        config.setActive(r.active());
+        config.setDescription(r.description());
         return config;
     }
 }

@@ -26,6 +26,7 @@ import static org.mockito.Mockito.*;
 class AuditLogControllerTest {
 
     @Mock private TenantAuditLogRepository auditLogRepository;
+    @org.mockito.Spy private com.chatbot.core.tenant.mapper.TenantAuditLogMapper tenantAuditLogMapper = new com.chatbot.core.tenant.mapper.TenantAuditLogMapper();
 
     @InjectMocks
     private AuditLogController controller;
@@ -38,8 +39,7 @@ class AuditLogControllerTest {
     private TenantAuditLog log(Long id, String action) {
         return TenantAuditLog.builder()
             .id(id).tenantId(1L).userEmail("admin@test.com")
-            .action(action).details("detail")
-            .createdAt(LocalDateTime.now()).build();
+            .action(action).details("detail").build();
     }
 
     @Test
@@ -63,7 +63,8 @@ class AuditLogControllerTest {
         ResponseEntity<?> response = controller.getAuditLogs(0, 20, null);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
+        com.chatbot.shared.dto.ApiResponse<?> api = (com.chatbot.shared.dto.ApiResponse<?>) response.getBody();
+        Map<String, Object> body = (Map<String, Object>) api.getData();
         assertEquals(2L, body.get("totalElements"));
         assertEquals(1, body.get("totalPages"));
         verify(auditLogRepository).findByTenantIdOrderByCreatedAtDesc(eq(1L), any(Pageable.class));
@@ -82,7 +83,8 @@ class AuditLogControllerTest {
         ResponseEntity<?> response = controller.getAuditLogs(0, 20, "GDPR");
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        Map<String, Object> body = (Map<String, Object>) response.getBody();
+        com.chatbot.shared.dto.ApiResponse<?> api = (com.chatbot.shared.dto.ApiResponse<?>) response.getBody();
+        Map<String, Object> body = (Map<String, Object>) api.getData();
         assertEquals(1L, body.get("totalElements"));
     }
 

@@ -2,19 +2,15 @@
 
 package com.chatbot.spokes.facebook.autoconnect.dto;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 import java.util.List;
+import lombok.Builder;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class AutoConnectResponse {
-    private boolean isSuccess;
-    private String message;
-    private List<String> connectedPages; // ✅ Đã sửa tên biến
-    private List<String> reactivatedPages;
-    private List<String> inactivePages;
-    private List<ConnectionError> errors;
-}
+@Builder
+public record AutoConnectResponse(
+        boolean isSuccess,
+        String message,
+        List<String> connectedPages,
+        List<String> reactivatedPages,
+        List<String> inactivePages,
+        List<ConnectionError> errors
+) {}

@@ -1,6 +1,7 @@
 package com.chatbot.core.payment.invoice.controller;
 
 import com.chatbot.core.payment.invoice.dto.InvoiceResponse;
+import com.chatbot.core.payment.invoice.dto.UpdateInvoiceStatusRequest;
 import com.chatbot.core.payment.invoice.model.Invoice;
 import com.chatbot.core.payment.invoice.model.Invoice.InvoiceStatus;
 import com.chatbot.core.payment.invoice.service.InvoiceService;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping({"/api/payment/invoices", "/api/v1/invoices", "/api/invoices"})
@@ -24,6 +26,7 @@ import java.util.Map;
 public class InvoiceController {
 
     private final InvoiceService invoiceService;
+    private final com.chatbot.core.payment.invoice.mapper.InvoiceMapper invoiceMapper;
 
     /**
      * Get invoice by invoice number
@@ -33,12 +36,12 @@ public class InvoiceController {
         summary = "Get invoice by number",
         description = "Get a specific invoice by its invoice number"
     )
-    public ResponseEntity<InvoiceResponse> getInvoice(@PathVariable String invoiceNumber) {
+    public ResponseEntity<ApiResponse<InvoiceResponse>> getInvoice(@PathVariable String invoiceNumber) {
         log.info("📄 Fetching invoice: {}", invoiceNumber);
 
         try {
             Invoice invoice = invoiceService.getInvoiceByNumberAndTenant(invoiceNumber, TenantContext.getTenantId());
-            return ResponseEntity.ok(InvoiceResponse.from(invoice));
+            return ResponseEntity.ok(ApiResponse.success(invoiceMapper.toResponse(invoice)));
         } catch (Exception e) {
             log.error("❌ Failed to fetch invoice: {}", e.getMessage());
             return ResponseEntity.notFound().build();
@@ -53,12 +56,12 @@ public class InvoiceController {
         summary = "Get user invoices",
         description = "Get all invoices for a specific user"
     )
-    public ResponseEntity<List<InvoiceResponse>> getUserInvoices(@PathVariable Long userId) {
+    public ResponseEntity<ApiResponse<List<InvoiceResponse>>> getUserInvoices(@PathVariable Long userId) {
         log.info("📄 Fetching invoices for user: {}", userId);
 
         List<InvoiceResponse> invoices = invoiceService.getUserInvoices(userId, TenantContext.getTenantId())
-                .stream().map(InvoiceResponse::from).toList();
-        return ResponseEntity.ok(invoices);
+                .stream().map(invoiceMapper::toResponse).toList();
+        return ResponseEntity.ok(ApiResponse.success(invoices));
     }
 
     /**
@@ -69,7 +72,7 @@ public class InvoiceController {
         summary = "Get tenant invoices",
         description = "Get all invoices for a specific tenant"
     )
-    public ResponseEntity<List<InvoiceResponse>> getTenantInvoices(@PathVariable Long tenantId) {
+    public ResponseEntity<ApiResponse<List<InvoiceResponse>>> getTenantInvoices(@PathVariable Long tenantId) {
         log.info("📄 Fetching invoices for tenant: {}", tenantId);
 
         Long contextTenantId = TenantContext.getTenantId();
@@ -78,8 +81,8 @@ public class InvoiceController {
         }
 
         List<InvoiceResponse> invoices = invoiceService.getTenantInvoices(tenantId)
-                .stream().map(InvoiceResponse::from).toList();
-        return ResponseEntity.ok(invoices);
+                .stream().map(invoiceMapper::toResponse).toList();
+        return ResponseEntity.ok(ApiResponse.success(invoices));
     }
 
     /**
@@ -91,16 +94,16 @@ public class InvoiceController {
         summary = "Update invoice status (Admin)",
         description = "Update invoice status - Admin only"
     )
-    public ResponseEntity<InvoiceResponse> updateInvoiceStatus(
+    public ResponseEntity<ApiResponse<InvoiceResponse>> updateInvoiceStatus(
             @PathVariable String invoiceNumber,
-            @RequestBody Map<String, String> request) {
+            @RequestBody UpdateInvoiceStatusRequest request) {
 
         log.info("📄 Updating invoice status: {}", invoiceNumber);
 
         try {
-            InvoiceStatus status = InvoiceStatus.valueOf(request.get("status"));
+            InvoiceStatus status = InvoiceStatus.valueOf(request.status());
             Invoice invoice = invoiceService.updateInvoiceStatus(invoiceNumber, status);
-            return ResponseEntity.ok(InvoiceResponse.from(invoice));
+            return ResponseEntity.ok(ApiResponse.success(invoiceMapper.toResponse(invoice)));
         } catch (Exception e) {
             log.error("❌ Failed to update invoice status: {}", e.getMessage());
             return ResponseEntity.badRequest().build();
@@ -116,7 +119,7 @@ public class InvoiceController {
         summary = "Delete invoice (Admin)",
         description = "Delete an invoice - Admin only"
     )
-    public ResponseEntity<Map<String, String>> deleteInvoice(@PathVariable String invoiceNumber) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> deleteInvoice(@PathVariable String invoiceNumber) {
         log.info("🗑️ Deleting invoice: {}", invoiceNumber);
 
         try {
@@ -126,7 +129,7 @@ public class InvoiceController {
             } else {
                 invoiceService.deleteInvoice(invoiceNumber);
             }
-            return ResponseEntity.ok(Map.of("message", "Invoice deleted successfully"));
+            return ResponseEntity.ok(ApiResponse.success(Map.of("message", "Invoice deleted successfully")));
         } catch (Exception e) {
             log.error("❌ Failed to delete invoice: {}", e.getMessage());
             return ResponseEntity.badRequest().build();

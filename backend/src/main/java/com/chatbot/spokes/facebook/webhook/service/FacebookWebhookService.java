@@ -44,7 +44,7 @@ public class FacebookWebhookService {
 
     /** Verify webhook request from Facebook (GET verification) */
     public boolean verifyWebhook(String mode, String challenge, String verifyToken) {
-        log.info("Verifying webhook - mode: {}, challenge: {}, token: {}", mode, challenge, verifyToken);
+        log.info("Verifying webhook - mode: {}", mode);
         return "subscribe".equals(mode) && this.verifyToken.equals(verifyToken);
     }
 

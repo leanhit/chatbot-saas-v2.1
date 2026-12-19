@@ -10,7 +10,6 @@ import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.UserRepository;
 import com.chatbot.core.penny.model.PennyBot;
 import com.chatbot.core.penny.repository.PennyBotRepository;
-import com.chatbot.core.penny.dto.PennyBotDto;
 import com.chatbot.core.penny.dto.PennyBotRequest;
 import com.chatbot.core.penny.dto.PennyBotResponse;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
@@ -90,12 +89,12 @@ public class PennyBotService {
             throw new RuntimeException("Insufficient privileges to create bots. Only OWNER/ADMIN can create bots.");
         }
         
-        log.info("Creating Penny bot: {}", request.getBotName());
+        log.info("Creating Penny bot: {}", request.botName());
 
         // Get tenant ID for validation
-        log.info("🔄 [CONVERT] Converting tenantKey to tenantId: {}", request.getTenantKey());
-        Long tenantId = convertTenantKeyToTenantId(request.getTenantKey());
-        log.info("✅ [CONVERT] Converted tenantKey {} to tenantId: {}", request.getTenantKey(), tenantId);
+        log.info("🔄 [CONVERT] Converting tenantKey to tenantId: {}", request.tenantKey());
+        Long tenantId = convertTenantKeyToTenantId(request.tenantKey());
+        log.info("✅ [CONVERT] Converted tenantKey {} to tenantId: {}", request.tenantKey(), tenantId);
         
         // ✅ VALIDATE CHATBOT LIMIT FROM SIMPLE PAYMENT SYSTEM
         log.info("🔍 [VALIDATION] Starting chatbot limit validation for tenant {} before creating Penny bot", tenantId);
@@ -108,27 +107,27 @@ public class PennyBotService {
         }
 
         // Check if bot name already exists for tenant (simplified check)
-        log.info("🔍 [NAME CHECK] Checking if bot name '{}' already exists for tenant: {}", request.getBotName(), tenantId);
+        log.info("🔍 [NAME CHECK] Checking if bot name '{}' already exists for tenant: {}", request.botName(), tenantId);
         List<PennyBot> existingBots = pennyBotRepository.findByTenantIdAndIsActiveTrue(tenantId);
         boolean nameExists = existingBots.stream()
-                .anyMatch(bot -> bot.getBotName().equals(request.getBotName()));
+                .anyMatch(bot -> bot.getBotName().equals(request.botName()));
         
         if (nameExists) {
-            log.error("❌ [NAME EXISTS] Bot name '{}' already exists for tenant: {}", request.getBotName(), tenantId);
-            throw new IllegalStateException("Bot with name '" + request.getBotName() + "' already exists for tenant");
+            log.error("❌ [NAME EXISTS] Bot name '{}' already exists for tenant: {}", request.botName(), tenantId);
+            throw new IllegalStateException("Bot with name '" + request.botName() + "' already exists for tenant");
         }
-        log.info("✅ [NAME OK] Bot name '{}' is available for tenant: {}", request.getBotName(), tenantId);
+        log.info("✅ [NAME OK] Bot name '{}' is available for tenant: {}", request.botName(), tenantId);
 
-        log.info("🏗️ [CREATE] Starting Penny bot creation process for bot: {}", request.getBotName());
+        log.info("🏗️ [CREATE] Starting Penny bot creation process for bot: {}", request.botName());
 
         PennyBot pennyBot = PennyBot.builder()
                 .id(UUID.randomUUID())
-                .botName(request.getBotName())
-                .botType(request.getBotType())
+                .botName(request.botName())
+                .botType(request.botType())
                 .tenantId(tenantId)
-                .ownerId(request.getOwnerId())
-                .pennyBotId(request.getPennyBotId())
-                .description(request.getDescription())
+                .ownerId(request.ownerId())
+                .pennyBotId(request.pennyBotId())
+                .description(request.description())
                 .isActive(true)
                 .isEnabled(true)
                 .build();
@@ -147,7 +146,7 @@ public class PennyBotService {
                 .ownerId(saved.getOwnerId())
                 .pennyBotId(saved.getPennyBotId())
                 .description(saved.getDescription())
-                .isActive(saved.isActive())
+                .isActive(saved. isActive())
                 .isEnabled(saved.isEnabled())
                 .createdAt(saved.getCreatedAt())
                 .updatedAt(saved.getUpdatedAt())
@@ -173,7 +172,7 @@ public class PennyBotService {
                 .ownerId(bot.getOwnerId())
                 .pennyBotId(bot.getPennyBotId())
                 .description(bot.getDescription())
-                .isActive(bot.isActive())
+                .isActive(bot. isActive())
                 .isEnabled(bot.isEnabled())
                 .createdAt(bot.getCreatedAt())
                 .updatedAt(bot.getUpdatedAt())
@@ -195,7 +194,7 @@ public class PennyBotService {
                         .ownerId(bot.getOwnerId())
                         .pennyBotId(bot.getPennyBotId())
                         .description(bot.getDescription())
-                        .isActive(bot.isActive())
+                        .isActive(bot. isActive())
                         .isEnabled(bot.isEnabled())
                         .createdAt(bot.getCreatedAt())
                         .updatedAt(bot.getUpdatedAt())
@@ -219,7 +218,7 @@ public class PennyBotService {
                         .ownerId(bot.getOwnerId())
                         .pennyBotId(bot.getPennyBotId())
                         .description(bot.getDescription())
-                        .isActive(bot.isActive())
+                        .isActive(bot. isActive())
                         .isEnabled(bot.isEnabled())
                         .createdAt(bot.getCreatedAt())
                         .updatedAt(bot.getUpdatedAt())
@@ -238,11 +237,11 @@ public class PennyBotService {
         PennyBot existingBot = pennyBotRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Penny bot not found: " + id));
 
-        existingBot.setBotName(request.getBotName());
-        existingBot.setBotType(request.getBotType());
-        existingBot.setOwnerId(request.getOwnerId());
-        existingBot.setPennyBotId(request.getPennyBotId());
-        existingBot.setDescription(request.getDescription());
+        existingBot.setBotName(request.botName());
+        existingBot.setBotType(request.botType());
+        existingBot.setOwnerId(request.ownerId());
+        existingBot.setPennyBotId(request.pennyBotId());
+        existingBot.setDescription(request.description());
 
         PennyBot updated = pennyBotRepository.save(existingBot);
         log.info("Updated Penny bot: {}", updated.getBotName());
@@ -255,7 +254,7 @@ public class PennyBotService {
                 .ownerId(updated.getOwnerId())
                 .pennyBotId(updated.getPennyBotId())
                 .description(updated.getDescription())
-                .isActive(updated.isActive())
+                .isActive(updated. isActive())
                 .isEnabled(updated.isEnabled())
                 .createdAt(updated.getCreatedAt())
                 .updatedAt(updated.getUpdatedAt())
@@ -325,7 +324,7 @@ public class PennyBotService {
                 .ownerId(bot.getOwnerId())
                 .pennyBotId(bot.getPennyBotId())
                 .description(bot.getDescription())
-                .isActive(bot.isActive())
+                .isActive(bot. isActive())
                 .isEnabled(bot.isEnabled())
                 .createdAt(bot.getCreatedAt())
                 .updatedAt(bot.getUpdatedAt())
@@ -349,7 +348,7 @@ public class PennyBotService {
                 .ownerId(bot.getOwnerId())
                 .pennyBotId(bot.getPennyBotId())
                 .description(bot.getDescription())
-                .isActive(bot.isActive())
+                .isActive(bot. isActive())
                 .isEnabled(bot.isEnabled())
                 .createdAt(bot.getCreatedAt())
                 .updatedAt(bot.getUpdatedAt())
@@ -400,24 +399,5 @@ public class PennyBotService {
             log.error("Error checking bot management permissions for user: {}", userId, e);
             return false;
         }
-    }
-    
-    /**
-     * Map entity to DTO
-     */
-    private PennyBotDto mapToDto(PennyBot bot) {
-        return PennyBotDto.builder()
-                .id(bot.getId())
-                .botName(bot.getBotName())
-                .botType(bot.getBotType())
-                .tenantKey(convertTenantIdToTenantKey(bot.getTenantId()))
-                .ownerId(bot.getOwnerId())
-                .pennyBotId(bot.getPennyBotId())
-                .description(bot.getDescription())
-                .isActive(bot.isActive())
-                .isEnabled(bot.isEnabled())
-                .createdAt(bot.getCreatedAt())
-                .updatedAt(bot.getUpdatedAt())
-                .build();
     }
 }

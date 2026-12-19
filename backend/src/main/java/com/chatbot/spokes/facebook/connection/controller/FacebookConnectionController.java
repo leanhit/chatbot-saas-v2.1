@@ -59,17 +59,17 @@ public class FacebookConnectionController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Unauthorized")
         }
     )
-    public ResponseEntity<String> createConnection(@Valid @RequestBody CreateFacebookConnectionRequest request, Principal principal) {
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<String>> createConnection(@Valid @RequestBody CreateFacebookConnectionRequest request, Principal principal) {
         requireOwnerOrEditor();
         // ✅ Validate tenant context
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
-            return ResponseEntity.badRequest().body("Tenant context not found. Please provide X-Tenant-Key header");
+            return ResponseEntity.badRequest().body(com.chatbot.shared.dto.ApiResponse.error("Request failed", "Tenant context not found. Please provide X-Tenant-Key header"));
         }
         
         String ownerId = principal.getName();
         String connectionId = facebookConnectionService.createConnection(ownerId, request);
-        return ResponseEntity.ok("Connection created with ID: " + connectionId);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success("Connection created with ID: " + connectionId));
     }
 
     @PostMapping("/auto-connect")
@@ -82,7 +82,7 @@ public class FacebookConnectionController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Unauthorized")
         }
     )
-    public ResponseEntity<String> createConnectionWithLongLivedToken(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<String>> createConnectionWithLongLivedToken(
             @RequestParam String userAccessToken,
             @RequestParam String pageId,
             @RequestParam(required = false, defaultValue = "Auto-generated Bot") String botName,
@@ -91,7 +91,7 @@ public class FacebookConnectionController {
         // ✅ Validate tenant context
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
-            return ResponseEntity.badRequest().body("Tenant context not found. Please provide X-Tenant-Key header");
+            return ResponseEntity.badRequest().body(com.chatbot.shared.dto.ApiResponse.error("Request failed", "Tenant context not found. Please provide X-Tenant-Key header"));
         }
 
         String ownerId = principal.getName();
@@ -101,11 +101,12 @@ public class FacebookConnectionController {
                 ownerId, userAccessToken, pageId, botName);
             
             log.info("✅ Created Facebook connection with long-lived token for page: {}", pageId);
-            return ResponseEntity.ok(connectionId);
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(connectionId));
             
         } catch (Exception e) {
-            log.error("❌ Failed to create Facebook connection with long-lived token: {}", e.getMessage());
-            return ResponseEntity.badRequest().body("Failed to create connection");
+            log.error("❌ Failed to create Facebook connection with long-lived token ({})",
+                    e.getClass().getSimpleName());
+            return ResponseEntity.badRequest().body(com.chatbot.shared.dto.ApiResponse.error("Request failed", "Failed to create connection"));
         }
     }
 
@@ -120,23 +121,23 @@ public class FacebookConnectionController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Connection not found")
         }
     )
-    public ResponseEntity<String> updateConnection(@PathVariable UUID connectionId,
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<String>> updateConnection(@PathVariable UUID connectionId,
                                                    @Valid @RequestBody UpdateFacebookConnectionRequest request,
                                                    Principal principal) {
         requireOwnerOrEditor();
         String ownerId = principal.getName();
         facebookConnectionService.updateConnection(connectionId, ownerId, request);
-        return ResponseEntity.ok("Connection updated successfully.");
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success("Connection updated successfully."));
     }
     
     @GetMapping
-    public ResponseEntity<Page<FacebookConnectionResponse>> getConnections(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<Page<FacebookConnectionResponse>>> getConnections(
             Principal principal,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         String ownerId = principal.getName();
         Page<FacebookConnectionResponse> connections = facebookConnectionService.getConnectionsByOwnerId(ownerId, page, size);
-        return ResponseEntity.ok(connections);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(connections));
     }
 
     @GetMapping("/all")
@@ -149,13 +150,13 @@ public class FacebookConnectionController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Unauthorized")
         }
     )
-    public ResponseEntity<Page<FacebookConnectionResponse>> getConnectionsAll(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<Page<FacebookConnectionResponse>>> getConnectionsAll(
             Principal principal,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         String ownerId = principal.getName();
         Page<FacebookConnectionResponse> connections = facebookConnectionService.getConnectionsByOwnerIdAll(ownerId, page, size);
-        return ResponseEntity.ok(connections);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(connections));
     }
 
     @GetMapping("/bot/{botId}")
@@ -168,14 +169,14 @@ public class FacebookConnectionController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Bot not found")
         }
     )
-    public ResponseEntity<Page<FacebookConnectionResponse>> getConnectionsByBotId(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<Page<FacebookConnectionResponse>>> getConnectionsByBotId(
             @PathVariable String botId,
             Principal principal,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         String ownerId = principal.getName();
         Page<FacebookConnectionResponse> connections = facebookConnectionService.getConnectionsByBotId(botId, ownerId, page, size);
-        return ResponseEntity.ok(connections);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(connections));
     }
 
     @GetMapping("/bot/{botId}/list")
@@ -188,12 +189,12 @@ public class FacebookConnectionController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Bot not found")
         }
     )
-    public ResponseEntity<List<Map<String, Object>>> getConnectionsByBotIdList(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<List<Map<String, Object>>>> getConnectionsByBotIdList(
             @PathVariable String botId,
             Principal principal) {
         String ownerId = principal.getName();
         List<Map<String, Object>> connections = facebookConnectionService.getConnectionsByBotIdList(botId, ownerId);
-        return ResponseEntity.ok(connections);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(connections));
     }    
 
     @DeleteMapping("/{id}")
@@ -206,13 +207,13 @@ public class FacebookConnectionController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Connection not found")
         }
     )
-    public ResponseEntity<Map<String, String>> deleteConnection(@PathVariable String id, Principal principal) {
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<Map<String, String>>> deleteConnection(@PathVariable String id, Principal principal) {
         requireOwnerOrEditor();
         String ownerId = principal.getName();
         facebookConnectionService.deleteConnection(id, ownerId);
-        return ResponseEntity.ok(Map.of(
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(Map.of(
             "message", "Connection deleted successfully",
             "connectionId", id
-        ));
+        )));
     }
 }

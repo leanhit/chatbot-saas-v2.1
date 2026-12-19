@@ -58,8 +58,6 @@ class PennyBotServiceMultiTenantTest {
                 .pennyBotId("penny-cs-001")
                 .isActive(true)
                 .isEnabled(true)
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
                 .build();
 
             Pageable pageable = PageRequest.of(0, 10);
@@ -93,8 +91,6 @@ class PennyBotServiceMultiTenantTest {
                 .pennyBotId("penny-business-001")
                 .isActive(true)
                 .isEnabled(true)
-                .createdAt(LocalDateTime.now())
-                .updatedAt(LocalDateTime.now())
                 .build();
 
             Pageable pageable = PageRequest.of(0, 10);

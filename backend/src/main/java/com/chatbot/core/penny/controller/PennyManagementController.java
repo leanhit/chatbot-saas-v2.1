@@ -102,7 +102,7 @@ public class PennyManagementController {
      */
     @GetMapping("/metrics/export")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<String> exportMetrics(
+    public ResponseEntity<ApiResponse<String>> exportMetrics(
             @RequestParam(defaultValue = "json") String format) {
         
         log.info("Exporting metrics in format: {}", format);
@@ -112,7 +112,7 @@ public class PennyManagementController {
         return ResponseEntity.ok()
                 .header("Content-Disposition", "attachment; filename=penny-metrics." + format)
                 .header("Content-Type", getContentType(format))
-                .body(exportedData);
+                .body(ApiResponse.error("Request failed", exportedData));
     }
 
     /**
@@ -267,7 +267,7 @@ public class PennyManagementController {
      */
     @GetMapping("/configuration/export")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<String> exportConfiguration(
+    public ResponseEntity<ApiResponse<String>> exportConfiguration(
             @RequestParam(defaultValue = "json") String format) {
         
         log.info("Exporting configuration in format: {}", format);
@@ -277,7 +277,7 @@ public class PennyManagementController {
         return ResponseEntity.ok()
                 .header("Content-Disposition", "attachment; filename=penny-config." + format)
                 .header("Content-Type", getContentType(format))
-                .body(exportedData);
+                .body(ApiResponse.error("Request failed", exportedData));
     }
 
     /**

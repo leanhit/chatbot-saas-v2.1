@@ -108,49 +108,49 @@ public class FacebookEventProcessor {
      * Process Facebook event directly
      */
     public void processEvent(FacebookKafkaEvent event) {
-        if (event == null || event.getMessaging() == null) {
+        if (event == null || event.messaging() == null) {
             log.warn("⚠️ Received empty or invalid event.");
             return;
         }
 
         // Set tenant context for thread-safety and partition routing
-        TenantContext.setTenantId(event.getTenantId());
-        log.info("📥 Processing event. Tenant: {}, User: {}", event.getTenantId(), event.getSenderId());
+        TenantContext.setTenantId(event.tenantId());
+        log.info("📥 Processing event. Tenant: {}, User: {}", event.tenantId(), event.senderId());
 
         try {
             // Get connection with tenantId and pageId
             Optional<FacebookConnection> connectionOpt = connectionRepository.findByTenantIdAndPageId(
-                    event.getTenantId(), event.getPageId()
+                    event.tenantId(), event.pageId()
             );
 
             if (connectionOpt.isEmpty() || !connectionOpt.get().isEnabled()) {
-                log.warn("⚠️ Connection disabled or not found for Tenant: {}, Page: {}", event.getTenantId(), event.getPageId());
+                log.warn("⚠️ Connection disabled or not found for Tenant: {}, Page: {}", event.tenantId(), event.pageId());
                 return;
             }
 
             FacebookConnection connection = connectionOpt.get();
-            WebhookRequest.Messaging messaging = event.getMessaging();
+            WebhookRequest.Messaging messaging = event.messaging();
             FacebookMessageType type = classifyMessage(messaging);
 
             switch (type) {
                 case TEXT:
-                    handleTextMessage(connection, event.getSenderId(), messaging.getMessage());
+                    handleTextMessage(connection, event.senderId(), messaging.getMessage());
                     break;
                 case IMAGE:
                 case VIDEO:
                 case AUDIO:
                 case FILE:
                 case ATTACHMENT:
-                    handleAttachmentMessage(connection, event.getSenderId(), messaging);
+                    handleAttachmentMessage(connection, event.senderId(), messaging);
                     break;
                 case QUICK_REPLY:
-                    handleQuickReply(connection, event.getSenderId(), messaging);
+                    handleQuickReply(connection, event.senderId(), messaging);
                     break;
                 case POSTBACK:
-                    handlePostback(connection, event.getSenderId(), messaging);
+                    handlePostback(connection, event.senderId(), messaging);
                     break;
                 case REACTION:
-                    handleReaction(connection, event.getSenderId(), messaging);
+                    handleReaction(connection, event.senderId(), messaging);
                     break;
                 case READ:
                     handleRead(messaging);
@@ -165,7 +165,7 @@ public class FacebookEventProcessor {
             log.error("❌ Message processing exception: {}", e.getMessage(), e);
 
             // Clear dedup key on exception so retry can re-attempt processing
-            String mid = extractMid(event.getMessaging());
+            String mid = extractMid(event.messaging());
             if (mid != null) {
                 removeDedup(mid);
             }

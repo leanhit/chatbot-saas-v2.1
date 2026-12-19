@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.model.BaseEntity;
 
 @Entity
 @Table(name = "tenant_join_requests")
@@ -12,7 +13,7 @@ import com.chatbot.shared.utils.DateUtils;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class TenantJoinRequest {
+public class TenantJoinRequest extends BaseEntity {
     
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -27,24 +28,13 @@ public class TenantJoinRequest {
     private Long userId;
     
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(name = "status", nullable = false, length = 50)
     @Builder.Default
     private MembershipStatus status = MembershipStatus.PENDING;
     
-    @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt;
     
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
     
-    @PrePersist
-    protected void onCreate() {
-        this.createdAt = DateUtils.nowUtcLocalDateTime();
-        this.updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
+
     
-    @PreUpdate
-    protected void onUpdate() {
-        this.updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
+
 }

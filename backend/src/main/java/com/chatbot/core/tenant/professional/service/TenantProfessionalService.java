@@ -41,20 +41,20 @@ public class TenantProfessionalService {
                         .build());
 
         // Update fields from request
-        professional.setJobTitle(request.getJobTitle());
-        professional.setDepartment(request.getDepartment());
-        professional.setCompany(request.getCompany());
-        professional.setLinkedinUrl(request.getLinkedinUrl());
-        professional.setWebsite(request.getWebsite());
-        professional.setLocation(request.getLocation());
-        professional.setSkills(request.getSkills());
-        professional.setExperience(request.getExperience());
-        professional.setEducation(request.getEducation());
-        professional.setCertifications(request.getCertifications());
-        professional.setLanguages(request.getLanguages());
-        professional.setAvailability(request.getAvailability());
-        professional.setHourlyRate(request.getHourlyRate());
-        professional.setPortfolioUrl(request.getPortfolioUrl());
+        professional.setJobTitle(request.jobTitle());
+        professional.setDepartment(request.department());
+        professional.setCompany(request.company());
+        professional.setLinkedinUrl(request.linkedinUrl());
+        professional.setWebsite(request.website());
+        professional.setLocation(request.location());
+        professional.setSkills(request.skills());
+        professional.setExperience(request.experience());
+        professional.setEducation(request.education());
+        professional.setCertifications(request.certifications());
+        professional.setLanguages(request.languages());
+        professional.setAvailability(request.availability());
+        professional.setHourlyRate(request.hourlyRate());
+        professional.setPortfolioUrl(request.portfolioUrl());
 
         professional = tenantProfessionalRepository.save(professional);
         return tenantProfessionalMapper.toResponse(professional);

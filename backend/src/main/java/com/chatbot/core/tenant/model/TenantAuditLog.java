@@ -7,6 +7,7 @@ import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
+import com.chatbot.shared.model.BaseCreatedEntity;
 
 @Entity
 @Table(name = "tenant_audit_logs")
@@ -15,7 +16,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class TenantAuditLog {
+public class TenantAuditLog extends BaseCreatedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -32,8 +33,4 @@ public class TenantAuditLog {
 
     @Column(name = "details", columnDefinition = "TEXT")
     private String details;
-    @CreationTimestamp
-    @JsonFormat(pattern = DateUtils.API_DATETIME_FORMAT, timezone = DateUtils.API_TIMEZONE)
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
 }

@@ -103,8 +103,6 @@ public class AgentProvisioningService {
                 .currentLoad(0)
                 .active(true)
                 .avatarUrl(event.getUserAvatar())
-                .createdAt(DateUtils.nowUtcLocalDateTime())
-                .updatedAt(DateUtils.nowUtcLocalDateTime())
                 .lastActivityAt(DateUtils.nowUtcLocalDateTime())
                 .build();
 

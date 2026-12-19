@@ -9,7 +9,8 @@ import lombok.*;
  * One config per tenant; when absent, CustomerSegmentationService
  * falls back to built-in defaults.
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

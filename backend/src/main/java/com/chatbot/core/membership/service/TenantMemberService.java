@@ -5,6 +5,7 @@ import com.chatbot.core.user.repository.UserRepository;
 import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.core.membership.dto.*;
 import com.chatbot.core.membership.model.*;
+import com.chatbot.core.membership.mapper.MembershipMapper;
 import com.chatbot.core.membership.event.MemberDeactivatedEvent;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.tenant.model.Tenant;
@@ -42,6 +43,7 @@ public class TenantMemberService {
     private final UserRepository userRepository; // Added for application-level join
     private final AuthRepository authRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final MembershipMapper membershipMapper;
 
     /* ================= LIST ================= */
 
@@ -253,27 +255,9 @@ public class TenantMemberService {
     }
 
     private MemberResponse toResponse(TenantMember m) {
-        // Application-level join: fetch user by userId
         User user = userRepository.findById(m.getUserId())
                 .orElse(null);
-        
-        String name = null;
-        String avatar = null;
-        if (user != null && user.getProfile() != null) {
-            name = user.getProfile().getFullName();
-            avatar = user.getProfile().getAvatar();
-        }
-        
-        return MemberResponse.builder()
-                .id(m.getId())
-                .userId(m.getUserId())
-                .email(user != null ? user.getEmail() : null)
-                .name(name)
-                .avatar(avatar)
-                .role(m.getRole())
-                .status(m.getStatus())
-                .joinedAt(m.getJoinedAt() != null ? m.getJoinedAt() : m.getCreatedAt())
-                .build();
+        return membershipMapper.toMemberResponse(m, user);
     }
 
     public Long getTenantIdByKey(String tenantKey) {

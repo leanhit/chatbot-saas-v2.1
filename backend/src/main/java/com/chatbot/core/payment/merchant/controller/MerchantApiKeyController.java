@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import com.chatbot.shared.utils.DateUtils;
 import jakarta.validation.Valid;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/admin/merchant/keys")
@@ -26,6 +27,7 @@ import jakarta.validation.Valid;
 public class MerchantApiKeyController {
 
     private final MerchantApiKeyRepository merchantApiKeyRepository;
+    private final com.chatbot.core.payment.merchant.mapper.MerchantMapper merchantMapper;
 
     /**
      * Get all merchant API keys
@@ -36,7 +38,7 @@ public class MerchantApiKeyController {
         summary = "Get all merchant API keys (Admin)",
         description = "Get all merchant API keys - Admin only"
     )
-    public ResponseEntity<List<MerchantApiKeyResponse>> getAllApiKeys() {
+    public ResponseEntity<ApiResponse<List<MerchantApiKeyResponse>>> getAllApiKeys() {
         log.info("🔑 Fetching all merchant API keys");
         
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
@@ -44,8 +46,8 @@ public class MerchantApiKeyController {
             return ResponseEntity.status(403).build();
         }
         List<MerchantApiKeyResponse> keys = merchantApiKeyRepository.findByTenantId(tenantId)
-                .stream().map(MerchantApiKeyResponse::from).toList();
-        return ResponseEntity.ok(keys);
+                .stream().map(merchantMapper::toResponse).toList();
+        return ResponseEntity.ok(ApiResponse.success(keys));
     }
 
     /**
@@ -57,12 +59,12 @@ public class MerchantApiKeyController {
         summary = "Get tenant API keys (Admin)",
         description = "Get API keys for a specific tenant - Admin only"
     )
-    public ResponseEntity<List<MerchantApiKeyResponse>> getTenantApiKeys(@PathVariable Long tenantId) {
+    public ResponseEntity<ApiResponse<List<MerchantApiKeyResponse>>> getTenantApiKeys(@PathVariable Long tenantId) {
         log.info("🔑 Fetching API keys for tenant: {}", tenantId);
         
         List<MerchantApiKeyResponse> keys = merchantApiKeyRepository.findByTenantId(tenantId)
-                .stream().map(MerchantApiKeyResponse::from).toList();
-        return ResponseEntity.ok(keys);
+                .stream().map(merchantMapper::toResponse).toList();
+        return ResponseEntity.ok(ApiResponse.success(keys));
     }
 
     /**
@@ -74,18 +76,18 @@ public class MerchantApiKeyController {
         summary = "Create API key (Admin)",
         description = "Create a new merchant API key - Admin only"
     )
-    public ResponseEntity<MerchantApiKeyResponse> createApiKey(@Valid @RequestBody MerchantApiKeyRequest request) {
-        log.info("🔑 Creating new API key for tenant: {}", request.getTenantId());
+    public ResponseEntity<ApiResponse<MerchantApiKeyResponse>> createApiKey(@Valid @RequestBody MerchantApiKeyRequest request) {
+        log.info("🔑 Creating new API key for tenant: {}", request.tenantId());
         
         try {
             MerchantApiKey apiKey = new MerchantApiKey();
-            apiKey.setTenantId(request.getTenantId());
-            apiKey.setName(request.getName());
-            apiKey.setDescription(request.getDescription());
-            apiKey.setWebhookUrl(request.getWebhookUrl());
-            apiKey.setIsActive(request.getIsActive());
-            apiKey.setRateLimitPerMinute(request.getRateLimitPerMinute());
-            apiKey.setExpiresAt(request.getExpiresAt());
+            apiKey.setTenantId(request.tenantId());
+            apiKey.setName(request.name());
+            apiKey.setDescription(request.description());
+            apiKey.setWebhookUrl(request.webhookUrl());
+            apiKey.setIsActive(request.isActive());
+            apiKey.setRateLimitPerMinute(request.rateLimitPerMinute());
+            apiKey.setExpiresAt(request.expiresAt());
             // Auto-generate keys if not provided
             if (apiKey.getApiKey() == null) {
                 apiKey.setApiKey("pk_live_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 24));
@@ -100,7 +102,7 @@ public class MerchantApiKeyController {
             MerchantApiKey created = merchantApiKeyRepository.save(apiKey);
             
             // Secrets are returned only on creation (show-once contract)
-            return ResponseEntity.ok(MerchantApiKeyResponse.from(created, true));
+            return ResponseEntity.ok(ApiResponse.success(merchantMapper.toResponse(created, true)));
             
         } catch (Exception e) {
             log.error("❌ Failed to create API key: {}", e.getMessage());
@@ -117,7 +119,7 @@ public class MerchantApiKeyController {
         summary = "Update API key (Admin)",
         description = "Update an existing merchant API key - Admin only"
     )
-    public ResponseEntity<MerchantApiKeyResponse> updateApiKey(
+    public ResponseEntity<ApiResponse<MerchantApiKeyResponse>> updateApiKey(
             @PathVariable Long id,
             @Valid @RequestBody MerchantApiKeyRequest request) {
         log.info("🔑 Updating API key: {}", id);
@@ -127,15 +129,15 @@ public class MerchantApiKeyController {
                     .orElseThrow(() -> new RuntimeException("API key not found"));
             
             // Update fields (don't update keys themselves)
-            existing.setName(request.getName());
-            existing.setDescription(request.getDescription());
-            existing.setWebhookUrl(request.getWebhookUrl());
-            existing.setIsActive(request.getIsActive());
-            existing.setRateLimitPerMinute(request.getRateLimitPerMinute());
-            existing.setExpiresAt(request.getExpiresAt());
+            existing.setName(request.name());
+            existing.setDescription(request.description());
+            existing.setWebhookUrl(request.webhookUrl());
+            existing.setIsActive(request.isActive());
+            existing.setRateLimitPerMinute(request.rateLimitPerMinute());
+            existing.setExpiresAt(request.expiresAt());
             
             MerchantApiKey updated = merchantApiKeyRepository.save(existing);
-            return ResponseEntity.ok(MerchantApiKeyResponse.from(updated));
+            return ResponseEntity.ok(ApiResponse.success(merchantMapper.toResponse(updated)));
             
         } catch (Exception e) {
             log.error("❌ Failed to update API key: {}", e.getMessage());
@@ -152,12 +154,12 @@ public class MerchantApiKeyController {
         summary = "Delete API key (Admin)",
         description = "Delete a merchant API key - Admin only"
     )
-    public ResponseEntity<Map<String, String>> deleteApiKey(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> deleteApiKey(@PathVariable Long id) {
         log.info("🗑️ Deleting API key: {}", id);
         
         try {
             merchantApiKeyRepository.deleteById(id);
-            return ResponseEntity.ok(Map.of("message", "API key deleted successfully"));
+            return ResponseEntity.ok(ApiResponse.success(Map.of("message", "API key deleted successfully")));
         } catch (Exception e) {
             log.error("❌ Failed to delete API key: {}", e.getMessage());
             return ResponseEntity.badRequest().build();
@@ -173,7 +175,7 @@ public class MerchantApiKeyController {
         summary = "Regenerate API secret (Admin)",
         description = "Regenerate the API secret for a merchant - Admin only"
     )
-    public ResponseEntity<Map<String, String>> regenerateSecret(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> regenerateSecret(@PathVariable Long id) {
         log.info("🔄 Regenerating API secret for key: {}", id);
         
         try {
@@ -185,10 +187,10 @@ public class MerchantApiKeyController {
             
             merchantApiKeyRepository.save(existing);
             
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "message", "API secret regenerated successfully",
                 "apiSecret", newSecret
-            ));
+            )));
             
         } catch (Exception e) {
             log.error("❌ Failed to regenerate secret: {}", e.getMessage());
@@ -205,7 +207,7 @@ public class MerchantApiKeyController {
         summary = "Regenerate webhook secret (Admin)",
         description = "Regenerate the webhook secret for a merchant - Admin only"
     )
-    public ResponseEntity<Map<String, String>> regenerateWebhookSecret(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> regenerateWebhookSecret(@PathVariable Long id) {
         log.info("🔄 Regenerating webhook secret for key: {}", id);
         
         try {
@@ -217,10 +219,10 @@ public class MerchantApiKeyController {
             
             merchantApiKeyRepository.save(existing);
             
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "message", "Webhook secret regenerated successfully",
                 "webhookSecret", newSecret
-            ));
+            )));
             
         } catch (Exception e) {
             log.error("❌ Failed to regenerate webhook secret: {}", e.getMessage());
@@ -237,7 +239,7 @@ public class MerchantApiKeyController {
         summary = "Deactivate expired API keys (Admin)",
         description = "Deactivate all expired API keys - Admin only"
     )
-    public ResponseEntity<Map<String, Object>> deactivateExpiredKeys() {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> deactivateExpiredKeys() {
         log.info("🔄 Deactivating expired API keys");
         
         try {
@@ -251,10 +253,10 @@ public class MerchantApiKeyController {
                 merchantApiKeyRepository.save(key);
             }
             
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "message", "Expired API keys deactivated",
                 "count", expiredKeys.size()
-            ));
+            )));
             
         } catch (Exception e) {
             log.error("❌ Failed to deactivate expired keys: {}", e.getMessage());

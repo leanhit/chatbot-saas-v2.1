@@ -1,14 +1,14 @@
 package com.chatbot.core.training.dto;
 
-import lombok.Data;
+import lombok.Builder;
 
-@Data
-public class CreateTrainingMaterialRequest {
-    private String title;
-    private String description;
-    private String content;
-    private String type;
-    private Long categoryId;
-    private Integer estimatedDurationMinutes;
-    private Boolean isMandatory;
-}
+@Builder
+public record CreateTrainingMaterialRequest(
+        String title,
+        String description,
+        String content,
+        String type,
+        Long categoryId,
+        Integer estimatedDurationMinutes,
+        Boolean isMandatory
+) {}

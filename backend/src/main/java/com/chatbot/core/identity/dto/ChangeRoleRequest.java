@@ -1,13 +1,13 @@
 package com.chatbot.core.identity.dto;
 
+import jakarta.validation.constraints.NotNull;
+import lombok.Builder;
 import com.chatbot.core.identity.model.SystemRole;
 
-import lombok.Getter;
-import lombok.Setter;
-
-@Getter
-@Setter
-public class ChangeRoleRequest {
-    private Long userId;
-    private SystemRole newRole;
-}
+@Builder
+public record ChangeRoleRequest(
+        @NotNull
+        Long userId,
+        @NotNull
+        SystemRole newRole
+) {}

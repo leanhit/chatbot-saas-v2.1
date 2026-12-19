@@ -1,7 +1,8 @@
 package com.chatbot.core.customer.service;
 
-import com.chatbot.core.customer.dto.CustomerDto;
-import com.chatbot.core.customer.dto.CustomerStatsDto;
+import com.chatbot.core.customer.dto.CustomerResponse;
+import com.chatbot.core.customer.dto.CustomerStatsResponse;
+import com.chatbot.core.customer.mapper.CustomerLegacyMapper;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.spokes.facebook.user.model.FacebookUser;
 import com.chatbot.spokes.facebook.user.repository.FacebookUserRepository;
@@ -24,9 +25,10 @@ import java.util.stream.Collectors;
 public class CustomerService {
 
     private final FacebookUserRepository facebookUserRepository;
+    private final CustomerLegacyMapper customerLegacyMapper;
 
     @Transactional(readOnly = true)
-    public Page<CustomerDto> getCustomers(Pageable pageable) {
+    public Page<CustomerResponse> getCustomers(Pageable pageable) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             log.warn("No tenant ID found in context when fetching customers");
@@ -34,11 +36,11 @@ public class CustomerService {
         }
 
         Page<FacebookUser> usersPage = facebookUserRepository.findByTenantId(tenantId, pageable);
-        return usersPage.map(this::mapToCustomerDto);
+        return usersPage.map(customerLegacyMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
-    public CustomerDto getCustomerByPsid(String psid) {
+    public CustomerResponse getCustomerByPsid(String psid) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             throw new RuntimeException("No tenant ID found in context");
@@ -47,11 +49,11 @@ public class CustomerService {
         FacebookUser user = facebookUserRepository.findByPsidAndTenantId(psid, tenantId)
                 .orElseThrow(() -> new EntityNotFoundException("Customer not found with PSID: " + psid));
 
-        return mapToCustomerDto(user);
+        return customerLegacyMapper.toResponse(user);
     }
 
     @Transactional(readOnly = true)
-    public Page<CustomerDto> searchCustomers(String keyword, Pageable pageable) {
+    public Page<CustomerResponse> searchCustomers(String keyword, Pageable pageable) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             return Page.empty(pageable);
@@ -62,11 +64,11 @@ public class CustomerService {
         }
 
         Page<FacebookUser> usersPage = facebookUserRepository.searchByTenantIdAndNameContaining(tenantId, keyword.trim(), pageable);
-        return usersPage.map(this::mapToCustomerDto);
+        return usersPage.map(customerLegacyMapper::toResponse);
     }
 
     @Transactional(readOnly = true)
-    public Page<CustomerDto> getCustomersByStatus(String status, Pageable pageable) {
+    public Page<CustomerResponse> getCustomersByStatus(String status, Pageable pageable) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             return Page.empty(pageable);
@@ -74,7 +76,7 @@ public class CustomerService {
 
         if ("PENDING".equalsIgnoreCase(status)) {
             Page<FacebookUser> unmapped = facebookUserRepository.findByPageIdAndTenantIdAndOdooPartnerIdIsNull(null, tenantId, pageable);
-            return unmapped.map(this::mapToCustomerDto);
+            return unmapped.map(customerLegacyMapper::toResponse);
         }
 
         // Default list for other statuses
@@ -82,15 +84,10 @@ public class CustomerService {
     }
 
     @Transactional(readOnly = true)
-    public CustomerStatsDto getCustomerStats() {
+    public CustomerStatsResponse getCustomerStats() {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
-            return CustomerStatsDto.builder()
-                    .totalCustomers(0)
-                    .pendingCustomers(0)
-                    .completedCustomers(0)
-                    .totalCapturedPhones(0)
-                    .build();
+            return customerLegacyMapper.toStatsResponse(0, 0, 0, 0);
         }
 
         long total = facebookUserRepository.countByTenantId(tenantId);
@@ -98,32 +95,11 @@ public class CustomerService {
         long pending = total - completed;
         long capturedPhones = 0;
 
-        return CustomerStatsDto.builder()
-                .totalCustomers(total)
-                .pendingCustomers(pending)
-                .completedCustomers(completed)
-                .totalCapturedPhones(capturedPhones)
-                .build();
+        return customerLegacyMapper.toStatsResponse(total, pending, completed, capturedPhones);
     }
 
     public List<String> getAvailableStatuses() {
         return List.of("PENDING", "COMPLETED", "FAILED");
     }
 
-    private CustomerDto mapToCustomerDto(FacebookUser user) {
-        String status = user.getOdooPartnerId() != null ? "COMPLETED" : "PENDING";
-        LocalDateTime updateTime = user.getUpdatedAt() != null ? user.getUpdatedAt() :
-                (user.getLastInteraction() != null ? user.getLastInteraction() : user.getCreatedAt());
-
-        return CustomerDto.builder()
-                .psid(user.getPsid())
-                .displayName(user.getName() != null ? user.getName() : "Customer " + user.getPsid().substring(0, Math.min(6, user.getPsid().length())))
-                .displayAvatar(user.getProfilePic())
-                .primaryPhone(null)
-                .email(null)
-                .totalPhones(0)
-                .status(status)
-                .updatedAt(updateTime)
-                .build();
-    }
 }

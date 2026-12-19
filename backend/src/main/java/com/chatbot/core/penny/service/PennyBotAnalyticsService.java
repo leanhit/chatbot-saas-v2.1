@@ -80,7 +80,7 @@ public class PennyBotAnalyticsService {
         analytics.put("botName", bot.getBotName());
         analytics.put("botType", bot.getBotType().name());
         analytics.put("timeRange", timeRange);
-        analytics.put("isActive", bot.isActive());
+        analytics.put("isActive", bot. isActive());
         analytics.put("isEnabled", bot.isEnabled());
         analytics.put("createdAt", bot.getCreatedAt().toString());
         analytics.put("lastUsedAt", bot.getLastUsedAt() != null ? bot.getLastUsedAt().toString() : null);

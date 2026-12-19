@@ -1,25 +1,25 @@
 package com.chatbot.core.training.dto;
 
+import lombok.Builder;
 import com.chatbot.core.training.model.TrainingMaterial;
-import lombok.Data;
-
+import jakarta.validation.constraints.NotBlank;
 import java.util.Set;
 
-@Data
-public class TrainingMaterialRequest {
-    private String title;
-    private String description;
-    private String content;
-    private TrainingMaterial.TrainingType type;
-    private Long categoryId;
-    private TrainingMaterial.TrainingStatus status;
-    private Integer estimatedDurationMinutes;
-    private Set<String> requiredSkills;
-    private TrainingMaterial.DifficultyLevel difficultyLevel;
-    private Boolean isMandatory;
-    private Integer sequenceOrder;
-    private Integer passScoreThreshold;
-    private String quizQuestions;
-    private String externalUrl;
-    private String fileUrl;
-}
+@Builder
+public record TrainingMaterialRequest(
+        String title,
+        String description,
+        String content,
+        TrainingMaterial.TrainingType type,
+        Long categoryId,
+        TrainingMaterial.TrainingStatus status,
+        Integer estimatedDurationMinutes,
+        Set<String> requiredSkills,
+        TrainingMaterial.DifficultyLevel difficultyLevel,
+        Boolean isMandatory,
+        Integer sequenceOrder,
+        Integer passScoreThreshold,
+        String quizQuestions,
+        String externalUrl,
+        String fileUrl
+) {}

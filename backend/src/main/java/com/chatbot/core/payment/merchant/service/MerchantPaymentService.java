@@ -27,34 +27,35 @@ public class MerchantPaymentService {
     private final MerchantPaymentSessionRepository sessionRepository;
     private final MerchantApiKeyRepository apiKeyRepository;
     private final ApplicationEventPublisher eventPublisher;
+    private final com.chatbot.core.payment.merchant.mapper.MerchantMapper merchantMapper;
 
     /**
      * Create a new merchant payment session
      */
     @Transactional(transactionManager = "paymentTransactionManager")
     public MerchantPaymentResponse createPaymentSession(MerchantPaymentRequest request, Long merchantId) {
-        log.info("🏪 Creating merchant payment session for merchant: {}, order: {}", merchantId, request.getMerchantOrderId());
+        log.info("🏪 Creating merchant payment session for merchant: {}, order: {}", merchantId, request.merchantOrderId());
 
         // Get merchant API key
         MerchantApiKey merchantKey = apiKeyRepository.findById(merchantId)
                 .orElseThrow(() -> new RuntimeException("Merchant not found: " + merchantId));
 
         // Check if order ID already exists for this merchant
-        if (sessionRepository.existsByMerchantOrderId(request.getMerchantOrderId())) {
-            throw new RuntimeException("Order ID already exists: " + request.getMerchantOrderId());
+        if (sessionRepository.existsByMerchantOrderId(request.merchantOrderId())) {
+            throw new RuntimeException("Order ID already exists: " + request.merchantOrderId());
         }
 
         // Create payment session
         MerchantPaymentSession session = MerchantPaymentSession.builder()
                 .merchantId(merchantId)
                 .tenantId(merchantKey.getTenantId())
-                .merchantOrderId(request.getMerchantOrderId())
-                .amount(request.getAmount())
-                .currency(request.getCurrency())
-                .description(request.getDescription())
-                .returnUrl(request.getReturnUrl())
-                .cancelUrl(request.getCancelUrl())
-                .metadata(request.getMetadata())
+                .merchantOrderId(request.merchantOrderId())
+                .amount(request.amount())
+                .currency(request.currency())
+                .description(request.description())
+                .returnUrl(request.returnUrl())
+                .cancelUrl(request.cancelUrl())
+                .metadata(request.metadata())
                 .status(SessionStatus.PENDING)
                 .expiresAt(DateUtils.nowUtcLocalDateTime().plusHours(24))
                 .build();
@@ -66,7 +67,7 @@ public class MerchantPaymentService {
 
         log.info("✅ Merchant payment session created: {}", savedSession.getSessionId());
 
-        return MerchantPaymentResponse.from(savedSession, checkoutUrl);
+        return merchantMapper.toResponse(savedSession, checkoutUrl);
     }
 
     /**

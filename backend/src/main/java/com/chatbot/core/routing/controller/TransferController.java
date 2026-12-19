@@ -13,7 +13,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/routing/transfers")
@@ -34,60 +34,60 @@ public class TransferController {
     }
 
     @PostMapping
-    public ResponseEntity<ConversationTransferDTO> createTransfer(@Valid @RequestBody CreateTransferRequest request) {
-        ConversationTransferDTO transfer = transferService.createTransfer(request);
-        return ResponseEntity.ok(transfer);
+    public ResponseEntity<ApiResponse<ConversationTransferResponse>> createTransfer(@Valid @RequestBody CreateTransferRequest request) {
+        ConversationTransferResponse transfer = transferService.createTransfer(request);
+        return ResponseEntity.ok(ApiResponse.success(transfer));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ConversationTransferDTO> getTransfer(@PathVariable Long id) {
-        ConversationTransferDTO transfer = transferService.getTransferById(id);
-        return ResponseEntity.ok(transfer);
+    public ResponseEntity<ApiResponse<ConversationTransferResponse>> getTransfer(@PathVariable Long id) {
+        ConversationTransferResponse transfer = transferService.getTransferById(id);
+        return ResponseEntity.ok(ApiResponse.success(transfer));
     }
 
     @GetMapping
-    public ResponseEntity<List<ConversationTransferDTO>> getAllTransfers() {
-        List<ConversationTransferDTO> transfers = transferService.getAllTransfers();
-        return ResponseEntity.ok(transfers);
+    public ResponseEntity<ApiResponse<List<ConversationTransferResponse>>> getAllTransfers() {
+        List<ConversationTransferResponse> transfers = transferService.getAllTransfers();
+        return ResponseEntity.ok(ApiResponse.success(transfers));
     }
 
     @GetMapping("/conversation/{conversationId}")
-    public ResponseEntity<List<ConversationTransferDTO>> getTransfersByConversation(@PathVariable Long conversationId) {
-        List<ConversationTransferDTO> transfers = transferService.getTransfersByConversation(conversationId);
-        return ResponseEntity.ok(transfers);
+    public ResponseEntity<ApiResponse<List<ConversationTransferResponse>>> getTransfersByConversation(@PathVariable Long conversationId) {
+        List<ConversationTransferResponse> transfers = transferService.getTransfersByConversation(conversationId);
+        return ResponseEntity.ok(ApiResponse.success(transfers));
     }
 
     @GetMapping("/agent/{agentId}")
-    public ResponseEntity<List<ConversationTransferDTO>> getTransfersByAgent(@PathVariable Long agentId) {
-        List<ConversationTransferDTO> transfers = transferService.getTransfersByAgent(agentId);
-        return ResponseEntity.ok(transfers);
+    public ResponseEntity<ApiResponse<List<ConversationTransferResponse>>> getTransfersByAgent(@PathVariable Long agentId) {
+        List<ConversationTransferResponse> transfers = transferService.getTransfersByAgent(agentId);
+        return ResponseEntity.ok(ApiResponse.success(transfers));
     }
 
     @GetMapping("/pending")
-    public ResponseEntity<List<ConversationTransferDTO>> getPendingTransfers() {
-        List<ConversationTransferDTO> transfers = transferService.getPendingTransfers();
-        return ResponseEntity.ok(transfers);
+    public ResponseEntity<ApiResponse<List<ConversationTransferResponse>>> getPendingTransfers() {
+        List<ConversationTransferResponse> transfers = transferService.getPendingTransfers();
+        return ResponseEntity.ok(ApiResponse.success(transfers));
     }
 
     @PostMapping("/{id}/accept")
-    public ResponseEntity<ConversationTransferDTO> acceptTransfer(@PathVariable Long id) {
-        ConversationTransferDTO transfer = transferService.acceptTransfer(id);
-        return ResponseEntity.ok(transfer);
+    public ResponseEntity<ApiResponse<ConversationTransferResponse>> acceptTransfer(@PathVariable Long id) {
+        ConversationTransferResponse transfer = transferService.acceptTransfer(id);
+        return ResponseEntity.ok(ApiResponse.success(transfer));
     }
 
     @PostMapping("/{id}/reject")
-    public ResponseEntity<ConversationTransferDTO> rejectTransfer(
+    public ResponseEntity<ApiResponse<ConversationTransferResponse>> rejectTransfer(
             @PathVariable Long id,
-            @RequestBody(required = false) Map<String, String> request) {
-        String reason = request != null ? request.get("reason") : null;
-        ConversationTransferDTO transfer = transferService.rejectTransfer(id, reason);
-        return ResponseEntity.ok(transfer);
+            @RequestBody(required = false) RejectTransferRequest request) {
+        String reason = request != null ? request.reason() : null;
+        ConversationTransferResponse transfer = transferService.rejectTransfer(id, reason);
+        return ResponseEntity.ok(ApiResponse.success(transfer));
     }
 
     @PostMapping("/{id}/complete")
-    public ResponseEntity<ConversationTransferDTO> completeTransfer(@PathVariable Long id) {
-        ConversationTransferDTO transfer = transferService.completeTransfer(id);
-        return ResponseEntity.ok(transfer);
+    public ResponseEntity<ApiResponse<ConversationTransferResponse>> completeTransfer(@PathVariable Long id) {
+        ConversationTransferResponse transfer = transferService.completeTransfer(id);
+        return ResponseEntity.ok(ApiResponse.success(transfer));
     }
 
     @DeleteMapping("/{id}")
@@ -98,14 +98,15 @@ public class TransferController {
     }
 
     @PostMapping("/transfer")
-    public ResponseEntity<TransferResult> transferConversation(@RequestBody Map<String, Object> request) {
+    public ResponseEntity<ApiResponse<TransferResult>> transferConversation(
+            @RequestBody TransferConversationRequest request) {
         requireOwnerOrEditor();
-        Long conversationId = ((Number) request.get("conversationId")).longValue();
-        Long fromAgentId = ((Number) request.get("fromAgentId")).longValue();
-        Long toAgentId = ((Number) request.get("toAgentId")).longValue();
-        String reason = request.containsKey("reason") ? (String) request.get("reason") : null;
+        Long conversationId = request.conversationId();
+        Long fromAgentId = request.fromAgentId();
+        Long toAgentId = request.toAgentId();
+        String reason = request.reason();
 
         TransferResult result = transferService.transferConversation(conversationId, fromAgentId, toAgentId, reason);
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(ApiResponse.success(result));
     }
 }

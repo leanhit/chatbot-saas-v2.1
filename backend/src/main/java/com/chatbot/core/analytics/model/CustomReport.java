@@ -13,7 +13,8 @@ import java.util.Map;
  * Custom report definition. Reports are generated on demand or via schedule
  * from aggregated analytics data (tenant + date range scoped).
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

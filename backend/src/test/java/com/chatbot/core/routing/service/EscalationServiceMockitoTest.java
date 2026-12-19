@@ -68,15 +68,15 @@ class EscalationServiceMockitoTest {
         when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                 .thenReturn(Collections.emptyList());
 
-        EscalationContext context = new EscalationContext();
+        EscalationContext context = EscalationContext.builder().build();
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert
         assertNotNull(result);
-        assertFalse(result.isEscalated());
-        assertEquals("No active escalation rules", result.getReason());
+        assertFalse(result.escalated());
+        assertEquals("No active escalation rules", result.reason());
     }
 
     @Test
@@ -96,16 +96,16 @@ class EscalationServiceMockitoTest {
         when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                 .thenReturn(List.of(rule));
 
-        EscalationContext context = new EscalationContext();
-        context.setWaitTimeMinutes(35); // Over threshold
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).waitTimeMinutes(35).build(); // Over threshold
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert
         assertNotNull(result);
-        assertTrue(result.isEscalated());
-        assertTrue(result.isEscalatedToSupervisor());
+        assertTrue(result.escalated());
+        assertTrue(result.escalatedToSupervisor());
     }
 
     @Test
@@ -125,16 +125,16 @@ class EscalationServiceMockitoTest {
         when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                 .thenReturn(List.of(rule));
 
-        EscalationContext context = new EscalationContext();
-        context.setLastResponseTime(LocalDateTime.now().minusMinutes(20)); // 20 minutes ago
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).lastResponseTime(LocalDateTime.now().minusMinutes(20)).build(); // 20 minutes ago
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert
         assertNotNull(result);
-        assertTrue(result.isEscalated());
-        assertEquals(TEST_AGENT_ID, result.getEscalatedToAgentId());
+        assertTrue(result.escalated());
+        assertEquals(TEST_AGENT_ID, result.escalatedToAgentId());
     }
 
     @Test
@@ -154,15 +154,15 @@ class EscalationServiceMockitoTest {
         when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                 .thenReturn(List.of(rule));
 
-        EscalationContext context = new EscalationContext();
-        context.setCustomerSatisfactionScore(2); // Below threshold
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).customerSatisfactionScore(2).build(); // Below threshold
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert
         assertNotNull(result);
-        assertTrue(result.isEscalated());
+        assertTrue(result.escalated());
     }
 
     @Test
@@ -182,15 +182,15 @@ class EscalationServiceMockitoTest {
         when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                 .thenReturn(List.of(rule));
 
-        EscalationContext context = new EscalationContext();
-        context.setCustomerPriority("high");
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).customerPriority("high").build();
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert
         assertNotNull(result);
-        assertTrue(result.isEscalated());
+        assertTrue(result.escalated());
     }
 
     @Test
@@ -210,15 +210,15 @@ class EscalationServiceMockitoTest {
         when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                 .thenReturn(List.of(rule));
 
-        EscalationContext context = new EscalationContext();
-        context.setCustomerTier("premium");
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).customerTier("premium").build();
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert
         assertNotNull(result);
-        assertTrue(result.isEscalated());
+        assertTrue(result.escalated());
     }
 
     @Test
@@ -238,15 +238,15 @@ class EscalationServiceMockitoTest {
         when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                 .thenReturn(List.of(rule));
 
-        EscalationContext context = new EscalationContext();
-        context.setCustomData(Map.of("customField", "expectedValue"));
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).customData(Map.of("customField", "expectedValue")).build();
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert
         assertNotNull(result);
-        assertTrue(result.isEscalated());
+        assertTrue(result.escalated());
     }
 
     @Test
@@ -265,16 +265,16 @@ class EscalationServiceMockitoTest {
         when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                 .thenReturn(List.of(rule));
 
-        EscalationContext context = new EscalationContext();
-        context.setWaitTimeMinutes(10); // Below threshold
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).waitTimeMinutes(10).build(); // Below threshold
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert
         assertNotNull(result);
-        assertFalse(result.isEscalated());
-        assertEquals("No escalation rules matched", result.getReason());
+        assertFalse(result.escalated());
+        assertEquals("No escalation rules matched", result.reason());
     }
 
     @Test
@@ -301,17 +301,17 @@ class EscalationServiceMockitoTest {
         when(conversationRepository.findByIdAndTenantId(TEST_CONVERSATION_ID, TEST_TENANT_ID)).thenReturn(Optional.of(conversation));
         when(conversationRepository.save(any(Conversation.class))).thenReturn(conversation);
 
-        EscalationContext context = new EscalationContext();
-        context.setWaitTimeMinutes(35);
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).waitTimeMinutes(35).build();
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert
         assertNotNull(result);
-        assertTrue(result.isEscalated());
-        assertEquals(TEST_AGENT_ID, result.getEscalatedToAgentId());
-        assertEquals("ASSIGN_TO_AGENT", result.getEscalationAction());
+        assertTrue(result.escalated());
+        assertEquals(TEST_AGENT_ID, result.escalatedToAgentId());
+        assertEquals("ASSIGN_TO_AGENT", result.escalationAction());
         verify(conversationRepository, atLeastOnce()).save(any(Conversation.class));
     }
 
@@ -333,17 +333,17 @@ class EscalationServiceMockitoTest {
         when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                 .thenReturn(List.of(rule));
 
-        EscalationContext context = new EscalationContext();
-        context.setWaitTimeMinutes(35);
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).waitTimeMinutes(35).build();
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert
         assertNotNull(result);
-        assertTrue(result.isEscalated());
-        assertEquals(testTeamId, result.getEscalatedToTeamId());
-        assertEquals("ASSIGN_TO_TEAM", result.getEscalationAction());
+        assertTrue(result.escalated());
+        assertEquals(testTeamId, result.escalatedToTeamId());
+        assertEquals("ASSIGN_TO_TEAM", result.escalationAction());
     }
 
     @Test
@@ -374,16 +374,16 @@ class EscalationServiceMockitoTest {
         when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                 .thenReturn(List.of(rule1, rule2));
 
-        EscalationContext context = new EscalationContext();
-        context.setWaitTimeMinutes(35);
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).waitTimeMinutes(35).build();
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert - Should match first rule (priority 1)
         assertNotNull(result);
-        assertTrue(result.isEscalated());
-        assertTrue(result.isEscalatedToSupervisor());
+        assertTrue(result.escalated());
+        assertTrue(result.escalatedToSupervisor());
     }
 
     @Test

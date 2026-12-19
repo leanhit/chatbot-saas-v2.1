@@ -1,42 +1,38 @@
 package com.chatbot.spokes.facebook.connection.dto;
 
 import com.chatbot.spokes.facebook.connection.model.ChatbotProvider;
-import lombok.Data;
 import jakarta.validation.constraints.NotBlank;
 import java.util.UUID;
 import java.util.Map;
+import lombok.Builder;
 
-@Data
-public class CreateFacebookConnectionRequest {
-    @NotBlank(message = "Bot ID is required")
-    private String botId;
-    
-    private String botName;
-    
-    @NotBlank(message = "Page ID is required")
-    private String pageId;
-    
-    private String fanpageUrl;
-    
-    // Page access token (optional if userAccessToken is provided)
-    private String pageAccessToken;
-    
-    // User access token for token exchange (like traloitudongV2)
-    private String userAccessToken;
-    
-    private String appSecret;
-    private String verifyToken;
-    private String urlCallback;
-    
-    private boolean isEnabled = true;
-    private ChatbotProvider chatbotProvider = ChatbotProvider.PENNYBOT; // Default to PENNYBOT
-    
-    // Additional fields from frontend modal
-    private String connectionName;
-    private String description;
-    private Integer priority;
-    private String connectionType;
-    
-    // Configuration map for additional settings
-    private Map<String, Object> config;
+@Builder
+public record CreateFacebookConnectionRequest(
+        @NotBlank(message = "Bot ID is required")
+        String botId,
+        String botName,
+        @NotBlank(message = "Page ID is required")
+        String pageId,
+        String fanpageUrl,
+        String pageAccessToken,
+        String userAccessToken,
+        String appSecret,
+        String verifyToken,
+        String urlCallback,
+        Boolean isEnabled,
+        ChatbotProvider chatbotProvider,
+        String connectionName,
+        String description,
+        Integer priority,
+        String connectionType,
+        Map<String, Object> config
+) {
+    public CreateFacebookConnectionRequest {
+        if (isEnabled == null) {
+            isEnabled = true;
+        }
+        if (chatbotProvider == null) {
+            chatbotProvider = ChatbotProvider.PENNYBOT;
+        }
+    }
 }

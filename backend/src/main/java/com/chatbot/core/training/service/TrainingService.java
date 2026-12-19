@@ -5,6 +5,7 @@ import com.chatbot.core.message.store.repository.AgentRepository;
 import com.chatbot.core.message.store.service.AgentAssignmentService;
 import com.chatbot.core.training.dto.AgentTrainingSummary;
 import com.chatbot.core.training.dto.TrainingDashboardStats;
+import com.chatbot.core.training.mapper.TrainingMapper;
 import com.chatbot.core.training.model.AgentCertification;
 import com.chatbot.core.training.model.AgentOnboardingProgress;
 import com.chatbot.core.training.model.AgentSkill;
@@ -48,6 +49,7 @@ public class TrainingService {
     private final AgentAssignmentService agentAssignmentService;
     private final TenantAuditLogService auditLogService;
     private final TenantPermissionValidator permissionValidator;
+    private final TrainingMapper trainingMapper;
 
     private String currentUserEmail() {
         try {
@@ -202,8 +204,7 @@ public class TrainingService {
         // Get all agents for tenant
         List<com.chatbot.core.message.store.model.Agent> agents = agentRepository.findByTenantId(tenantId);
         
-        TrainingDashboardStats stats = new TrainingDashboardStats();
-        stats.setTotalAgents((long) agents.size());
+        long totalAgents = agents.size();
         
         // Count agents with active training
         long activeTraining = 0;
@@ -226,11 +227,9 @@ public class TrainingService {
             }
         }
         
-        stats.setActiveTraining(activeTraining);
-        stats.setCompletedTraining(completedTraining);
-        stats.setCertifiedAgents(certifiedAgents);
-        
-        return stats;
+        return trainingMapper.toDashboardStats(
+                totalAgents, activeTraining, completedTraining, certifiedAgents
+        );
     }
 
     public List<AgentTrainingSummary> getAgentsWithTrainingStats(Long tenantId) {
@@ -240,32 +239,28 @@ public class TrainingService {
         List<AgentTrainingSummary> summaries = new java.util.ArrayList<>();
         
         for (com.chatbot.core.message.store.model.Agent agent : agents) {
-            AgentTrainingSummary summary = new AgentTrainingSummary();
-            summary.setAgentId(agent.getId());
-            summary.setAgentName(agent.getName());
-            summary.setAgentEmail(agent.getEmail());
+            Integer trainingProgressVal = 0;
+            String trainingStatus = "NOT_STARTED";
+            Integer onboardingProgressVal = 0;
+            Integer averageScoreVal = 0;
+            String certificationVal = null;
             
             // Get training progress
             List<AgentTrainingProgress> trainingProgress = trainingProgressRepository.findByAgentIdAndTenantId(agent.getId(), tenantId);
             if (!trainingProgress.isEmpty()) {
                 int totalProgress = trainingProgress.stream().mapToInt(AgentTrainingProgress::getProgress).sum();
                 int avgProgress = totalProgress / trainingProgress.size();
-                summary.setTrainingProgress(avgProgress);
+                trainingProgressVal = avgProgress;
                 
                 // Determine training status
                 boolean hasCompleted = trainingProgress.stream().anyMatch(p -> p.getStatus() == AgentTrainingProgress.ProgressStatus.COMPLETED);
                 boolean hasInProgress = trainingProgress.stream().anyMatch(p -> p.getStatus() == AgentTrainingProgress.ProgressStatus.IN_PROGRESS);
                 
                 if (hasCompleted) {
-                    summary.setTrainingStatus("COMPLETED");
+                    trainingStatus = "COMPLETED";
                 } else if (hasInProgress) {
-                    summary.setTrainingStatus("IN_PROGRESS");
-                } else {
-                    summary.setTrainingStatus("NOT_STARTED");
+                    trainingStatus = "IN_PROGRESS";
                 }
-            } else {
-                summary.setTrainingProgress(0);
-                summary.setTrainingStatus("NOT_STARTED");
             }
             
             // Get onboarding progress
@@ -275,18 +270,14 @@ public class TrainingService {
                     .filter(p -> p.getStatus() == AgentOnboardingProgress.CompletionStatus.COMPLETED)
                     .count();
                 int totalTasks = onboardingProgress.size();
-                summary.setOnboardingProgress(totalTasks > 0 ? (completedTasks * 100) / totalTasks : 0);
-            } else {
-                summary.setOnboardingProgress(0);
+                onboardingProgressVal = totalTasks > 0 ? (completedTasks * 100) / totalTasks : 0;
             }
             
             // Get average skill score
             List<AgentSkill> skills = agentSkillRepository.findByAgentIdAndTenantId(agent.getId(), tenantId);
             if (!skills.isEmpty()) {
                 int totalScore = skills.stream().mapToInt(AgentSkill::getScore).sum();
-                summary.setAverageScore(totalScore / skills.size());
-            } else {
-                summary.setAverageScore(0);
+                averageScoreVal = totalScore / skills.size();
             }
             
             // Get certification
@@ -304,11 +295,18 @@ public class TrainingService {
                 
                 if (highestCert != null) {
                     CertificationLevel level = certificationLevelRepository.findByIdAndTenantId(highestCert.getCertificationLevelId(), tenantId).orElse(null);
-                    summary.setCertification(level != null ? level.getLevelName() : null);
+                    certificationVal = level != null ? level.getLevelName() : null;
                 }
             }
             
-            summaries.add(summary);
+            summaries.add(trainingMapper.toAgentTrainingSummary(
+                    agent,
+                    onboardingProgressVal,
+                    trainingProgressVal,
+                    averageScoreVal,
+                    certificationVal,
+                    trainingStatus
+            ));
         }
         
         return summaries;

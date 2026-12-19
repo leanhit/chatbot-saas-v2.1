@@ -39,6 +39,21 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     // Phương thức mới 2: Truy vấn nhiều tin nhắn bằng ID và tenantId
     @Query("SELECT m FROM Message m WHERE m.id IN :ids AND m.tenantId = :tenantId")
     List<Message> findAllByIdInAndTenantId(@Param("ids") List<Long> ids, @Param("tenantId") Long tenantId);
+
+    @Query("""
+        SELECT new com.chatbot.core.message.store.repository.ConversationUnreadCount(
+            m.conversationId, COUNT(m.id))
+        FROM Message m
+        WHERE m.conversationId IN :conversationIds
+          AND m.tenantId = :tenantId
+          AND m.sender = 'user'
+          AND m.isRead = false
+        GROUP BY m.conversationId
+        """)
+    List<ConversationUnreadCount> findUnreadCountsByConversationIdsAndTenantId(
+        @Param("conversationIds") List<Long> conversationIds,
+        @Param("tenantId") Long tenantId
+    );
     
     // Phương thức xóa tin nhắn theo conversationId và tenantId
     @Modifying

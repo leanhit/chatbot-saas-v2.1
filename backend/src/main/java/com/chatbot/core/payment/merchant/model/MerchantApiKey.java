@@ -3,21 +3,24 @@ package com.chatbot.core.payment.merchant.model;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.model.BaseEntity;
 
 @Entity
 @Table(name = "merchant_api_keys")
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class MerchantApiKey {
+public class MerchantApiKey extends BaseEntity {
     
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -65,13 +68,7 @@ public class MerchantApiKey {
     @Column(name = "created_by")
     private Long createdBy;
     
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
     
-    @UpdateTimestamp
-    @Column(name = "updated_at", nullable = false)
-    private LocalDateTime updatedAt;
     
     @PrePersist
     protected void onCreate() {

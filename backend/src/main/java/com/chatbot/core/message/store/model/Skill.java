@@ -14,7 +14,8 @@ import java.time.LocalDateTime;
  * Skill entity for skills-based routing
  * Implements Phase 3.2: Skills-based Routing
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -64,16 +65,7 @@ public class Skill extends BaseTenantEntity {
     @Enumerated(EnumType.STRING)
     private SkillLevel level;
 
-    // Timestamp
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false)
-    @JsonFormat(pattern = DateUtils.STANDARD_JSON_FORMAT, timezone = DateUtils.STANDARD_TIMEZONE)
-    private LocalDateTime createdAt;
 
-    @UpdateTimestamp
-    @Column(name = "updated_at", nullable = false)
-    @JsonFormat(pattern = DateUtils.STANDARD_JSON_FORMAT, timezone = DateUtils.STANDARD_TIMEZONE)
-    private LocalDateTime updatedAt;
 
     @Column(name = "tenant_id")
     private Long tenantId;

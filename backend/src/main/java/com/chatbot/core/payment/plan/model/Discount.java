@@ -10,14 +10,16 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.model.BaseEntity;
 
 @Entity
 @Table(name = "discounts")
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class Discount {
+public class Discount extends BaseEntity {
     
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -78,13 +80,7 @@ public class Discount {
     @Column(name = "user_id")
     private List<Long> usedByUserIds; // Track which users have used this discount
     
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
     
-    @UpdateTimestamp
-    @Column(name = "updated_at", nullable = false)
-    private LocalDateTime updatedAt;
     
     @PrePersist
     protected void onCreate() {

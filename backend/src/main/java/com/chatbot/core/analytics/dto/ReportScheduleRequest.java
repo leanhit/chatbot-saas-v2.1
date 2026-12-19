@@ -1,12 +1,12 @@
 package com.chatbot.core.analytics.dto;
 
+import lombok.Builder;
 import jakarta.validation.constraints.NotBlank;
-import lombok.Data;
 
-@Data
-public class ReportScheduleRequest {
-    private Long reportId; // required on create, ignored on update
-    @NotBlank(message = "cronExpression is required")
-    private String cronExpression;
-    private Boolean enabled;
-}
+@Builder
+public record ReportScheduleRequest(
+        Long reportId,
+        @NotBlank(message = "cronExpression is required")
+        String cronExpression,
+        Boolean enabled
+) {}

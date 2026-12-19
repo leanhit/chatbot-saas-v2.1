@@ -4,9 +4,9 @@ import com.chatbot.core.message.decision.exception.ConversationNotFoundException
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.model.ConversationStatus;
 import com.chatbot.core.message.store.model.Message;
-import com.chatbot.core.message.store.dto.ConversationStatisticsDTO;
-import com.chatbot.core.message.store.dto.ChartDataPointDTO;
-import com.chatbot.core.message.store.dto.ActivityDTO;
+import com.chatbot.core.message.store.dto.ConversationStatisticsResponse;
+import com.chatbot.core.message.store.dto.ChartDataPointResponse;
+import com.chatbot.core.message.store.dto.ActivityResponse;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.message.store.repository.ConversationRepository;
@@ -501,7 +501,7 @@ public class ConversationService {
     /**
      * Update conversation
      */
-    public Conversation updateConversation(Long conversationId, Object conversationDTO, String ownerId) {
+    public Conversation updateConversation(Long conversationId, Object conversationDto, String ownerId) {
         Conversation conversation = getConversationById(conversationId);
         if (!ownerId.equals(conversation.getOwnerId())) {
             throw new com.chatbot.shared.exceptions.UnauthorizedException("You don't have permission to update this conversation");

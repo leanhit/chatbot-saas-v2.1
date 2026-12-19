@@ -13,6 +13,8 @@ import com.chatbot.shared.exceptions.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import com.chatbot.shared.dto.ApiResponse;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/v1/tenant")
@@ -45,7 +47,7 @@ public class TenantProfessionalController {
     }
 
     @GetMapping("/professional/{tenantKey}")
-    public ResponseEntity<TenantProfessionalResponse> getProfessional(
+    public ResponseEntity<ApiResponse<TenantProfessionalResponse>> getProfessional(
             @PathVariable String tenantKey
     ) {
         Tenant tenant = resolveTenantForRead(tenantKey);
@@ -54,19 +56,19 @@ public class TenantProfessionalController {
         if (response == null) {
             return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     @PutMapping("/professional/{tenantKey}")
-    public ResponseEntity<TenantProfessionalResponse> updateProfessional(
+    public ResponseEntity<ApiResponse<TenantProfessionalResponse>> updateProfessional(
             @PathVariable String tenantKey,
-            @RequestBody TenantProfessionalRequest request
+            @Valid @RequestBody TenantProfessionalRequest request
     ) {
         Tenant tenant = resolveTenantForWrite(tenantKey);
         
-        return ResponseEntity.ok(
+        return ResponseEntity.ok(ApiResponse.success(
                 tenantProfessionalService.upsertProfessional(tenant.getId(), request)
-        );
+        ));
     }
 
     @DeleteMapping("/professional/{tenantKey}")

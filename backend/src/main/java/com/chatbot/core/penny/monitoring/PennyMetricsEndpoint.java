@@ -96,7 +96,7 @@ public class PennyMetricsEndpoint {
         pennyBotRepository.findById(botId).ifPresent(bot -> {
             metrics.put("botName", bot.getBotName());
             metrics.put("botType", bot.getBotType());
-            metrics.put("isActive", bot.isActive());
+            metrics.put("isActive", bot. isActive());
             metrics.put("isEnabled", bot.isEnabled());
             metrics.put("lastUsedAt", bot.getLastUsedAt());
             metrics.put("confidenceThreshold", bot.getConfidenceThreshold());

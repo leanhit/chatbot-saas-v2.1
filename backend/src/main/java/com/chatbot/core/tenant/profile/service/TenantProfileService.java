@@ -5,6 +5,7 @@ import com.chatbot.core.tenant.profile.dto.TenantProfileRequest;
 import com.chatbot.core.tenant.profile.dto.TenantProfileResponse;
 import com.chatbot.core.tenant.profile.model.TenantProfile;
 import com.chatbot.core.tenant.profile.repository.TenantProfileRepository;
+import com.chatbot.core.tenant.profile.mapper.TenantProfileMapper;
 import com.chatbot.shared.storage.StorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -35,6 +36,7 @@ public class TenantProfileService {
     private final TenantProfileRepository profileRepo;
     private final TenantRepository tenantRepo;
     private final StorageService storageService;
+    private final TenantProfileMapper tenantProfileMapper;
 
     private String getCurrentUserEmail() {
         Authentication auth = SecurityContextHolder.getContext().getAuthentication();
@@ -57,7 +59,7 @@ public class TenantProfileService {
 
         // Get profile or throw 404 if not found
         return profileRepo.findById(tenantId)
-            .map(this::map)
+            .map(tenantProfileMapper::toResponse)
             .orElseThrow(() -> new ResponseStatusException(
                 HttpStatus.NOT_FOUND,
                 "Chưa có thông tin hồ sơ cho tenant này. Vui lòng tạo hồ sơ trước."
@@ -74,7 +76,7 @@ public class TenantProfileService {
             TenantProfileRequest req
     ) {
         log.info("[TenantProfileService] ===== START upsertProfile: tenantId={}", tenantId);
-        log.info("[TenantProfileService] Request: description={}, primaryColor={}", req.getDescription(), req.getPrimaryColor());
+        log.info("[TenantProfileService] Request: description={}, primaryColor={}", req.description(), req.primaryColor());
 
         // Check if tenant exists
         if (!tenantRepo.existsById(tenantId)) {
@@ -96,38 +98,38 @@ public class TenantProfileService {
         log.info("[TenantProfileService] Profile: id={}, existing={}", profile.getId(), profile.getId() != null);
 
         // update fields only if not null (preserve existing values)
-        if (req.getDescription() != null) {
-            profile.setDescription(req.getDescription());
+        if (req.description() != null) {
+            profile.setDescription(req.description());
         }
-        if (req.getIndustry() != null) {
-            profile.setIndustry(req.getIndustry());
+        if (req.industry() != null) {
+            profile.setIndustry(req.industry());
         }
-        if (req.getPlan() != null) {
-            profile.setPlan(req.getPlan());
+        if (req.plan() != null) {
+            profile.setPlan(req.plan());
         }
-        if (req.getCompanySize() != null) {
-            profile.setCompanySize(req.getCompanySize());
+        if (req.companySize() != null) {
+            profile.setCompanySize(req.companySize());
         }
-        if (req.getLegalName() != null) {
-            profile.setLegalName(req.getLegalName());
+        if (req.legalName() != null) {
+            profile.setLegalName(req.legalName());
         }
-        if (req.getTaxCode() != null) {
-            profile.setTaxCode(req.getTaxCode());
+        if (req.taxCode() != null) {
+            profile.setTaxCode(req.taxCode());
         }
-        if (req.getContactEmail() != null) {
-            profile.setContactEmail(req.getContactEmail());
+        if (req.contactEmail() != null) {
+            profile.setContactEmail(req.contactEmail());
         }
-        if (req.getContactPhone() != null) {
-            profile.setContactPhone(req.getContactPhone());
+        if (req.contactPhone() != null) {
+            profile.setContactPhone(req.contactPhone());
         }
-        if (req.getLogoUrl() != null) {
-            profile.setLogoUrl(req.getLogoUrl());
+        if (req.logoUrl() != null) {
+            profile.setLogoUrl(req.logoUrl());
         }
-        if (req.getFaviconUrl() != null) {
-            profile.setFaviconUrl(req.getFaviconUrl());
+        if (req.faviconUrl() != null) {
+            profile.setFaviconUrl(req.faviconUrl());
         }
-        if (req.getPrimaryColor() != null) {
-            profile.setPrimaryColor(req.getPrimaryColor());
+        if (req.primaryColor() != null) {
+            profile.setPrimaryColor(req.primaryColor());
         }
 
         log.info("[TenantProfileService] Saving profile...");
@@ -135,7 +137,7 @@ public class TenantProfileService {
         TenantProfile savedProfile = profileRepo.save(profile);
         log.info("[TenantProfileService] Profile saved successfully");
 
-        TenantProfileResponse response = map(savedProfile);
+        TenantProfileResponse response = tenantProfileMapper.toResponse(savedProfile);
         log.info("[TenantProfileService] ===== END upsertProfile successfully");
         return response;
     }
@@ -153,8 +155,9 @@ public class TenantProfileService {
             String logoUrl = storageService.uploadTenantLogo(tenantId, getCurrentUserEmail(), file);
             log.info("✅ [UPLOAD] File uploaded successfully to: {}", logoUrl);
 
-            TenantProfileRequest profileRequest = new TenantProfileRequest();
-            profileRequest.setLogoUrl(logoUrl);
+            TenantProfileRequest profileRequest = TenantProfileRequest.builder()
+                    .logoUrl(logoUrl)
+                    .build();
             
             TenantProfileResponse response = upsertProfile(tenantId, profileRequest);
             log.info("✅ [LOGO SUCCESS] Logo updated successfully for tenantId: {}, logoUrl: {}", tenantId, logoUrl);
@@ -167,46 +170,17 @@ public class TenantProfileService {
         }
     }
 
-    private TenantProfileResponse map(TenantProfile p) {
-        String logoUrl = p.getLogoUrl();
-
-        // Convert existing private URLs to public URLs if needed
-        if (logoUrl != null && !logoUrl.startsWith("/api/images/public/")) {
-            // If it's an old private URL, we need to extract file ID and convert to public URL
-            // This is a fallback - ideally existing logos should be migrated
-            logoUrl = logoUrl; // Keep existing URL for now, migration needed
-        }
-
-        // With @MapsId, the profile ID is the same as tenant ID
-        Long tenantId = p.getId();
-
-        return TenantProfileResponse.builder()
-                .tenantId(tenantId)
-                .description(p.getDescription())
-                .industry(p.getIndustry())
-                .plan(p.getPlan())
-                .companySize(p.getCompanySize())
-                .legalName(p.getLegalName())
-                .taxCode(p.getTaxCode())
-                .contactEmail(p.getContactEmail())
-                .contactPhone(p.getContactPhone())
-                .logoUrl(logoUrl)
-                .faviconUrl(p.getFaviconUrl())
-                .primaryColor(p.getPrimaryColor())
-                .build();
-    }
-
     @Cacheable(value = "tenant-profiles-batch", key = "#tenantIds.hashCode()", unless = "#result == null || #result.isEmpty()")
     public Map<Long, TenantProfileResponse> getProfilesByTenantIds(List<Long> tenantIds) {
         if (tenantIds == null || tenantIds.isEmpty()) return Collections.emptyMap();
         
         return profileRepo.findByTenantIdIn(tenantIds)
                 .stream()
-                .map(this::map) // Sử dụng hàm map đã có trong class này
+                .map(tenantProfileMapper::toResponse)
                 .collect(Collectors.toMap(
-                    TenantProfileResponse::getTenantId, 
+                    TenantProfileResponse::tenantId,
                     profile -> profile,
-                    (existing, replacement) -> existing 
+                    (existing, replacement) -> existing
                 ));
     }
 }

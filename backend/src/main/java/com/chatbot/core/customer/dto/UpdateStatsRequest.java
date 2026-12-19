@@ -1,9 +1,10 @@
 package com.chatbot.core.customer.dto;
 
-import lombok.Data;
+import jakarta.validation.constraints.Min;
 
-@Data
-public class UpdateStatsRequest {
-    private Integer messageCount;
-    private Integer responseTimeSeconds;
-}
+public record UpdateStatsRequest(
+        @Min(0)
+        Integer messageCount,
+        @Min(0)
+        Integer responseTimeSeconds
+) {}

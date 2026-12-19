@@ -6,5 +6,6 @@ public enum Channel {
     ZALO,
     INSTAGRAM,
     WHATSAPP,
+    WEB, // Web chat widget nhúng trên website khách hàng
     INTERNAL; // Kênh nội bộ, nếu có
 }

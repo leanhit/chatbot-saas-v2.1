@@ -108,7 +108,8 @@ public class FacebookTokenManager {
             return newPageToken;
             
         } catch (Exception e) {
-            log.error("❌ Failed to refresh token for page: {}", pageId, e);
+            log.error("❌ Failed to refresh token for page {} ({})",
+                    pageId, e.getClass().getSimpleName());
             
             // Log specific error types
             if (e.getMessage() != null) {
@@ -162,7 +163,8 @@ public class FacebookTokenManager {
             return !newToken.equals(connection.getPageAccessToken());
             
         } catch (Exception e) {
-            log.error("❌ Force refresh failed for page: {}", pageId, e);
+            log.error("❌ Force refresh failed for page {} ({})",
+                    pageId, e.getClass().getSimpleName());
             return false;
         }
     }

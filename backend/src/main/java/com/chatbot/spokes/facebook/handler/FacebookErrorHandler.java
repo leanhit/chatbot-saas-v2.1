@@ -92,8 +92,8 @@ public class FacebookErrorHandler {
                 String errorCode = extractErrorCode(responseBody);
                 String errorSubcode = extractErrorSubcode(responseBody);
                 
-                String message = String.format("Facebook token error for page %s: %s", 
-                                             pageId, extractErrorMessage(responseBody));
+                String message = String.format("Facebook token error for page %s (code=%s, subcode=%s)",
+                                             pageId, errorCode, errorSubcode);
                 
                 return new FacebookTokenException(message, pageId, errorCode, errorSubcode);
             }
@@ -127,7 +127,8 @@ public class FacebookErrorHandler {
         } else if (e.isPermissionDenied()) {
             log.warn("🚫 Facebook permission denied for page: {}", e.getPageId());
         } else {
-            log.warn("❌ Facebook token error for page {}: {}", e.getPageId(), e.getMessage());
+            log.warn("❌ Facebook token error for page {} (code={}, subcode={})",
+                    e.getPageId(), e.getErrorCode(), e.getErrorSubcode());
         }
     }
     

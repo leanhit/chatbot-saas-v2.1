@@ -3,7 +3,8 @@ package com.chatbot.core.payment.plan.model;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
@@ -11,15 +12,17 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 
 import java.time.LocalDateTime;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.model.BaseEntity;
 
 @Entity
 @Table(name = "package_upgrade_audit")
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 @EntityListeners(AuditingEntityListener.class)
-public class PackageUpgradeAudit {
+public class PackageUpgradeAudit extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -71,9 +74,6 @@ public class PackageUpgradeAudit {
     @Builder.Default
     private LocalDateTime createdAt = DateUtils.nowUtcLocalDateTime();
 
-    @LastModifiedDate
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
 
     public enum UpgradeStatus {
         SUCCESS,

@@ -87,7 +87,7 @@ class DataDeletionServiceTest {
     @Test
     void processRequestAnonymizesAndDeletes() {
         DataDeletionRequest pending = request(1L, DataDeletionRequest.Status.PENDING);
-        when(requestRepository.findById(1L)).thenReturn(Optional.of(pending));
+        when(requestRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(pending));
         when(requestRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         CustomerProfile p = new CustomerProfile();
@@ -102,7 +102,7 @@ class DataDeletionServiceTest {
         when(messageRepository.deleteByTenantId(1L)).thenReturn(100);
         when(conversationRepository.deleteByTenantId(1L)).thenReturn(20);
 
-        DataDeletionRequest result = service.processRequest(1L, "admin@test.com");
+        DataDeletionRequest result = service.processRequest(1L, 1L, "admin@test.com");
 
         assertEquals(DataDeletionRequest.Status.COMPLETED, result.getStatus());
         assertEquals("[deleted]", p.getName());
@@ -112,6 +112,17 @@ class DataDeletionServiceTest {
         assertTrue(result.getResultSummary().contains("anonymized_profiles=1"));
         assertTrue(result.getResultSummary().contains("deleted_messages=100"));
         verify(auditLogService).logAction(eq(1L), eq("admin@test.com"), eq("GDPR_DELETION_COMPLETED"), anyString());
+    }
+
+    @Test
+    void processRequestRejectsOtherTenantBeforeDeletingData() {
+        when(requestRepository.findByIdAndTenantId(1L, 2L)).thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class,
+            () -> service.processRequest(1L, 2L, "admin@test.com"));
+
+        verifyNoInteractions(customerProfileRepository, feedbackRepository,
+            conversationRepository, messageRepository);
     }
 
     @Test

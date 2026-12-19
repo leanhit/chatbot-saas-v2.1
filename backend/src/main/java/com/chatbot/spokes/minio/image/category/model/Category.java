@@ -3,7 +3,8 @@ package com.chatbot.spokes.minio.image.category.model;
 import com.chatbot.core.tenant.infra.BaseTenantEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
@@ -15,7 +16,8 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "category")
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -33,13 +35,7 @@ public class Category extends BaseTenantEntity {
 
     private String description;
 
-    @Column(name = "created_at")
-    @JsonFormat(pattern = DateUtils.STANDARD_JSON_FORMAT, timezone = DateUtils.STANDARD_TIMEZONE)
-    private LocalDateTime createdAt;
 
-    @Column(name = "updated_at")
-    @JsonFormat(pattern = DateUtils.STANDARD_JSON_FORMAT, timezone = DateUtils.STANDARD_TIMEZONE)
-    private LocalDateTime updatedAt;
     
     @Column(name = "tenant_id")
     private Long tenantId;
@@ -59,13 +55,7 @@ public class Category extends BaseTenantEntity {
         this.tenantId = tenantId;
     }
 
-    @PrePersist
-    protected void onCreate() {
-        this.createdAt = DateUtils.nowUtcLocalDateTime();
-    }
 
-    @PreUpdate
-    protected void onUpdate() {
-        this.updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
+
+
 }

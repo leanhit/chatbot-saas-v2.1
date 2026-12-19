@@ -26,104 +26,104 @@ public class AddressService {
     private final TenantRepository tenantRepository;
 
     @Transactional("sharedTransactionManager")
-    public AddressResponseDTO createAddress(Long tenantId, AddressRequestDTO dto) {
+    public AddressResponse createAddress(Long tenantId, AddressRequest dto) {
         // Kiểm tra xem owner đã có địa chỉ chưa
-        Optional<Address> existingAddress = addressRepository.findByTenantIdAndOwnerTypeAndOwnerId(tenantId, dto.getOwnerType(), dto.getOwnerId());
+        Optional<Address> existingAddress = addressRepository.findByTenantIdAndOwnerTypeAndOwnerId(tenantId, dto.ownerType(), dto.ownerId());
         if (existingAddress.isPresent()) {
             throw new RuntimeException("Owner already has an address. Use update instead.");
         }
         
         Address address = addressMapper.toEntity(tenantId, dto);
-        return addressMapper.toResponseDTO(addressRepository.save(address));
+        return addressMapper.toResponseDto(addressRepository.save(address));
     }
 
     // Lấy địa chỉ duy nhất của owner, nếu chưa có thì tạo mới
     @Transactional("sharedTransactionManager")
-    public AddressDetailResponseDTO getOrCreateSingleAddress(Long tenantId, OwnerType type, Long ownerId) {
+    public AddressDetailResponse getOrCreateSingleAddress(Long tenantId, OwnerType type, Long ownerId) {
         Optional<Address> existingAddress = addressRepository.findByTenantIdAndOwnerTypeAndOwnerId(tenantId, type, ownerId);
         
         if (existingAddress.isPresent()) {
-            return addressMapper.toDetailDTO(existingAddress.get());
+            return addressMapper.toDetailDto(existingAddress.get());
         } else {
             // Tạo địa chỉ trống mặc định
-            AddressRequestDTO emptyAddress = new AddressRequestDTO();
-            emptyAddress.setOwnerType(type);
-            emptyAddress.setOwnerId(ownerId);
-            emptyAddress.setHouseNumber("");
-            emptyAddress.setStreet("");
-            emptyAddress.setWard("");
-            emptyAddress.setDistrict("");
-            emptyAddress.setProvince("");
-            emptyAddress.setCountry("Vietnam");
-            
+            AddressRequest emptyAddress = AddressRequest.builder()
+                .ownerType(type)
+                .ownerId(ownerId)
+                .houseNumber("")
+                .street("")
+                .ward("")
+                .district("")
+                .province("")
+                .country("Vietnam")
+                    .build();
             Address newAddress = addressMapper.toEntity(tenantId, emptyAddress);
-            return addressMapper.toDetailDTO(addressRepository.save(newAddress));
+            return addressMapper.toDetailDto(addressRepository.save(newAddress));
         }
     }
 
     // Lấy địa chỉ duy nhất của user (không cần tenant)
-    public AddressDetailResponseDTO getUserAddress(OwnerType type, Long ownerId) {
+    public AddressDetailResponse getUserAddress(OwnerType type, Long ownerId) {
         Optional<Address> address = addressRepository.findByOwnerTypeAndOwnerId(type, ownerId);
-        return address.map(addressMapper::toDetailDTO)
+        return address.map(addressMapper::toDetailDto)
                 .orElseThrow(() -> new RuntimeException("Address not found for user"));
     }
 
     // Lấy hoặc tạo địa chỉ duy nhất cho user (không cần tenant)
     @Transactional("sharedTransactionManager")
-    public AddressDetailResponseDTO getOrCreateUserAddress(OwnerType type, Long ownerId) {
+    public AddressDetailResponse getOrCreateUserAddress(OwnerType type, Long ownerId) {
         Optional<Address> existingAddress = addressRepository.findByOwnerTypeAndOwnerId(type, ownerId);
         
         if (existingAddress.isPresent()) {
-            return addressMapper.toDetailDTO(existingAddress.get());
+            return addressMapper.toDetailDto(existingAddress.get());
         } else {
             // Tạo địa chỉ trống mặc định
-            AddressRequestDTO emptyAddress = new AddressRequestDTO();
-            emptyAddress.setOwnerType(type);
-            emptyAddress.setOwnerId(ownerId);
-            emptyAddress.setHouseNumber("");
-            emptyAddress.setStreet("");
-            emptyAddress.setWard("");
-            emptyAddress.setDistrict("");
-            emptyAddress.setProvince("");
-            emptyAddress.setCountry("Vietnam");
-            
+            AddressRequest emptyAddress = AddressRequest.builder()
+                .ownerType(type)
+                .ownerId(ownerId)
+                .houseNumber("")
+                .street("")
+                .ward("")
+                .district("")
+                .province("")
+                .country("Vietnam")
+                    .build();
             Address newAddress = addressMapper.toEntity(null, emptyAddress); // tenantId = null
-            return addressMapper.toDetailDTO(addressRepository.save(newAddress));
+            return addressMapper.toDetailDto(addressRepository.save(newAddress));
         }
     }
 
     // Lấy địa chỉ duy nhất của owner (nếu có)
-    public AddressDetailResponseDTO getSingleAddressByOwner(Long tenantId, OwnerType type, Long ownerId) {
+    public AddressDetailResponse getSingleAddressByOwner(Long tenantId, OwnerType type, Long ownerId) {
         Optional<Address> address = addressRepository.findByTenantIdAndOwnerTypeAndOwnerId(tenantId, type, ownerId);
-        return address.map(addressMapper::toDetailDTO)
+        return address.map(addressMapper::toDetailDto)
                 .orElseThrow(() -> new RuntimeException("Address not found for owner"));
     }
 
-    public AddressDetailResponseDTO getAddressDetail(Long tenantId, Long id) {
+    public AddressDetailResponse getAddressDetail(Long tenantId, Long id) {
         Address address = addressRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new RuntimeException("Address not found"));
-        return addressMapper.toDetailDTO(address);
+        return addressMapper.toDetailDto(address);
     }
 
     // Helper method to update address fields from DTO
     private void updateAddressFields(Address address, AddressUpdateRequest dto) {
-        if (dto.getStreet() != null) {
-            address.setStreet(dto.getStreet());
+        if (dto.street() != null) {
+            address.setStreet(dto.street());
         }
-        if (dto.getHouseNumber() != null) {
-            address.setHouseNumber(dto.getHouseNumber());
+        if (dto.houseNumber() != null) {
+            address.setHouseNumber(dto.houseNumber());
         }
-        if (dto.getWard() != null) {
-            address.setWard(dto.getWard());
+        if (dto.ward() != null) {
+            address.setWard(dto.ward());
         }
-        if (dto.getDistrict() != null) {
-            address.setDistrict(dto.getDistrict());
+        if (dto.district() != null) {
+            address.setDistrict(dto.district());
         }
-        if (dto.getProvince() != null) {
-            address.setProvince(dto.getProvince());
+        if (dto.province() != null) {
+            address.setProvince(dto.province());
         }
-        if (dto.getCountry() != null) {
-            address.setCountry(dto.getCountry());
+        if (dto.country() != null) {
+            address.setCountry(dto.country());
         } else {
             // Nếu country null, giữ nguyên giá trị cũ hoặc set default
             if (address.getCountry() == null) {
@@ -133,16 +133,16 @@ public class AddressService {
     }
 
     @Transactional("sharedTransactionManager")
-    public AddressDetailResponseDTO updateUserAddress(OwnerType type, Long ownerId, AddressUpdateRequest dto) {
+    public AddressDetailResponse updateUserAddress(OwnerType type, Long ownerId, AddressUpdateRequest dto) {
         Address address = addressRepository.findByOwnerTypeAndOwnerId(type, ownerId)
                 .orElseThrow(() -> new RuntimeException("Address not found for user"));
 
         updateAddressFields(address, dto);
-        return addressMapper.toDetailDTO(addressRepository.save(address));
+        return addressMapper.toDetailDto(addressRepository.save(address));
     }
 
     @Transactional("sharedTransactionManager")
-    public AddressDetailResponseDTO updateTenantAddress(String tenantKey, AddressUpdateRequest dto) {
+    public AddressDetailResponse updateTenantAddress(String tenantKey, AddressUpdateRequest dto) {
         // Find tenant by tenantKey to get tenantId
         Tenant tenant = tenantRepository.findByTenantKey(tenantKey)
                 .orElseThrow(() -> new RuntimeException("Tenant not found with key: " + tenantKey));
@@ -152,11 +152,11 @@ public class AddressService {
                 .orElseThrow(() -> new RuntimeException("Tenant address not found"));
 
         updateAddressFields(address, dto);
-        return addressMapper.toDetailDTO(addressRepository.save(address));
+        return addressMapper.toDetailDto(addressRepository.save(address));
     }
 
     @Transactional("sharedTransactionManager")
-    public AddressResponseDTO updateAddressField(Long tenantId, Long id, String field, String value) {
+    public AddressResponse updateAddressField(Long tenantId, Long id, String field, String value) {
         Address address = addressRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new RuntimeException("Address not found"));
 
@@ -183,37 +183,37 @@ public class AddressService {
                 throw new RuntimeException("Invalid field: " + field);
         }
 
-        return addressMapper.toResponseDTO(addressRepository.save(address));
+        return addressMapper.toResponseDto(addressRepository.save(address));
     }
 
     @Transactional("sharedTransactionManager")
-    public AddressDetailResponseDTO updateAddressFields(Long tenantId, Long id, AddressUpdateRequest dto) {
+    public AddressDetailResponse updateAddressFields(Long tenantId, Long id, AddressUpdateRequest dto) {
         Address address = addressRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new RuntimeException("Address not found"));
 
         updateAddressFields(address, dto);
-        return addressMapper.toDetailDTO(addressRepository.save(address));
+        return addressMapper.toDetailDto(addressRepository.save(address));
     }
 
-    // Helper method to update address fields from AddressRequestDTO
-    private void updateAddressFields(Address address, AddressRequestDTO dto) {
-        if (dto.getHouseNumber() != null) {
-            address.setHouseNumber(dto.getHouseNumber());
+    // Helper method to update address fields from AddressRequest
+    private void updateAddressFields(Address address, AddressRequest dto) {
+        if (dto.houseNumber() != null) {
+            address.setHouseNumber(dto.houseNumber());
         }
-        if (dto.getStreet() != null) {
-            address.setStreet(dto.getStreet());
+        if (dto.street() != null) {
+            address.setStreet(dto.street());
         }
-        if (dto.getWard() != null) {
-            address.setWard(dto.getWard());
+        if (dto.ward() != null) {
+            address.setWard(dto.ward());
         }
-        if (dto.getDistrict() != null) {
-            address.setDistrict(dto.getDistrict());
+        if (dto.district() != null) {
+            address.setDistrict(dto.district());
         }
-        if (dto.getProvince() != null) {
-            address.setProvince(dto.getProvince());
+        if (dto.province() != null) {
+            address.setProvince(dto.province());
         }
-        if (dto.getCountry() != null) {
-            address.setCountry(dto.getCountry());
+        if (dto.country() != null) {
+            address.setCountry(dto.country());
         } else {
             // Nếu country null, giữ nguyên giá trị cũ hoặc set default
             if (address.getCountry() == null) {
@@ -223,16 +223,16 @@ public class AddressService {
     }
 
     @Transactional("sharedTransactionManager")
-    public AddressResponseDTO updateAddress(Long tenantId, Long id, AddressRequestDTO dto) {
+    public AddressResponse updateAddress(Long tenantId, Long id, AddressRequest dto) {
         try {
             log.info("🔄 [ADDRESS UPDATE] Starting address update - tenantId: {}, addressId: {}", tenantId, id);
             log.info("📋 [ADDRESS UPDATE] Request data: houseNumber={}, street={}, ward={}, district={}, province={}, country={}", 
-                    dto.getHouseNumber(), dto.getStreet(), dto.getWard(), dto.getDistrict(), dto.getProvince(), dto.getCountry());
-            log.info("👤 [ADDRESS UPDATE] Owner info - type: {}, ownerId: {}", dto.getOwnerType(), dto.getOwnerId());
+                    dto.houseNumber(), dto.street(), dto.ward(), dto.district(), dto.province(), dto.country());
+            log.info("👤 [ADDRESS UPDATE] Owner info - type: {}, ownerId: {}", dto.ownerType(), dto.ownerId());
             
             // Validate suspicious content
-            if (dto.getStreet() != null && dto.getStreet().contains("gradlew")) {
-                log.error("🚨 [SECURITY] Suspicious content detected in street field: {}", dto.getStreet());
+            if (dto.street() != null && dto.street().contains("gradlew")) {
+                log.error("🚨 [SECURITY] Suspicious content detected in street field: {}", dto.street());
                 throw new RuntimeException("Invalid content in street field");
             }
             
@@ -248,7 +248,7 @@ public class AddressService {
             Address saved = addressRepository.save(address);
             log.info("✅ [ADDRESS UPDATE] Address updated successfully: {}", saved.getId());
             
-            return addressMapper.toResponseDTO(saved);
+            return addressMapper.toResponseDto(saved);
             
         } catch (RuntimeException e) {
             log.error("❌ [ADDRESS UPDATE] Runtime error: {}", e.getMessage(), e);
@@ -268,17 +268,16 @@ public class AddressService {
 
     @Transactional("sharedTransactionManager")
     public void createEmptyAddressForUser(Long userId) {
-        AddressRequestDTO emptyAddress = new AddressRequestDTO();
-        emptyAddress.setOwnerType(OwnerType.USER);
-        emptyAddress.setOwnerId(userId);
-        emptyAddress.setHouseNumber("");
-        emptyAddress.setStreet("");
-        emptyAddress.setWard("");
-        emptyAddress.setDistrict("");
-        emptyAddress.setProvince("");
-        emptyAddress.setCountry("Vietnam");
-
-        // Tạo address không cần tenantId cho user
+        AddressRequest emptyAddress = AddressRequest.builder()
+            .ownerType(OwnerType.USER)
+            .ownerId(userId)
+            .houseNumber("")
+            .street("")
+            .ward("")
+            .district("")
+            .province("")
+            .country("Vietnam")
+                .build();
         try {
             Address address = addressMapper.toEntity(null, emptyAddress); // tenantId = null cho user address
             addressRepository.save(address);

@@ -1,13 +1,11 @@
 package com.chatbot.core.training.dto;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Builder;
 
-@Data
-@AllArgsConstructor
-public class OnboardingStatusResponse {
-    private Boolean isComplete;
-    private Double completionPercentage;
-    private Long completedTasks;
-    private Long totalRequiredTasks;
-}
+@Builder
+public record OnboardingStatusResponse(
+        Boolean isComplete,
+        Double completionPercentage,
+        Long completedTasks,
+        Long totalRequiredTasks
+) {}

@@ -1,17 +1,18 @@
 package com.chatbot.core.training.dto;
 
-import lombok.Data;
+import lombok.Builder;
+import jakarta.validation.constraints.NotBlank;
 
-@Data
-public class CertificationLevelRequest {
-    private String levelName;
-    private String description;
-    private String requiredTrainingIds;
-    private String requiredSkillScores;
-    private String requiredStats;
-    private String badgeIcon;
-    private String badgeColor;
-    private Integer displayOrder;
-    private Boolean active;
-    private Integer validityDays;
-}
+@Builder
+public record CertificationLevelRequest(
+        String levelName,
+        String description,
+        String requiredTrainingIds,
+        String requiredSkillScores,
+        String requiredStats,
+        String badgeIcon,
+        String badgeColor,
+        Integer displayOrder,
+        Boolean active,
+        Integer validityDays
+) {}

@@ -1,132 +1,125 @@
 package com.chatbot.spokes.facebook.webhook.dto;
 
-import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
 import java.util.List;
 
-@Data
-@Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class OptinDto {
-    private String ref;
-    private String user_ref;
-    private List<String> user_ref_source;
-    private String type;
-    private String ad_id;
-    private String publisher_id;
-    private String campaign_id;
-    private String adgroup_id;
-    private String leadgen_did;
-    private String leadgen_form_id;
-    private String page_id;
-    private String form_id;
-    private String is_user_ref;
-    private String is_bot_ref;
-    private String is_direct_ref;
-    private String is_coupon_ref;
-    private String is_from_ads;
-    private String is_from_messenger_ads;
-    private String is_from_messenger_ads_2;
-    private String is_from_messenger_ads_3;
-    private String is_from_messenger_ads_4;
-    private String is_from_messenger_ads_5;
-    private String is_from_messenger_ads_6;
-    private String is_from_messenger_ads_7;
-    private String is_from_messenger_ads_8;
-    private String is_from_messenger_ads_9;
-    private String is_from_messenger_ads_10;
-    private String is_from_messenger_ads_11;
-    private String is_from_messenger_ads_12;
-    private String is_from_messenger_ads_13;
-    private String is_from_messenger_ads_14;
-    private String is_from_messenger_ads_15;
-    private String is_from_messenger_ads_16;
-    private String is_from_messenger_ads_17;
-    private String is_from_messenger_ads_18;
-    private String is_from_messenger_ads_19;
-    private String is_from_messenger_ads_20;
-    private String is_from_messenger_ads_21;
-    private String is_from_messenger_ads_22;
-    private String is_from_messenger_ads_23;
-    private String is_from_messenger_ads_24;
-    private String is_from_messenger_ads_25;
-    private String is_from_messenger_ads_26;
-    private String is_from_messenger_ads_27;
-    private String is_from_messenger_ads_28;
-    private String is_from_messenger_ads_29;
-    private String is_from_messenger_ads_30;
-    private String is_from_messenger_ads_31;
-    private String is_from_messenger_ads_32;
-    private String is_from_messenger_ads_33;
-    private String is_from_messenger_ads_34;
-    private String is_from_messenger_ads_35;
-    private String is_from_messenger_ads_36;
-    private String is_from_messenger_ads_37;
-    private String is_from_messenger_ads_38;
-    private String is_from_messenger_ads_39;
-    private String is_from_messenger_ads_40;
-    private String is_from_messenger_ads_41;
-    private String is_from_messenger_ads_42;
-    private String is_from_messenger_ads_43;
-    private String is_from_messenger_ads_44;
-    private String is_from_messenger_ads_45;
-    private String is_from_messenger_ads_46;
-    private String is_from_messenger_ads_47;
-    private String is_from_messenger_ads_48;
-    private String is_from_messenger_ads_49;
-    private String is_from_messenger_ads_50;
-    private String is_from_messenger_ads_51;
-    private String is_from_messenger_ads_52;
-    private String is_from_messenger_ads_53;
-    private String is_from_messenger_ads_54;
-    private String is_from_messenger_ads_55;
-    private String is_from_messenger_ads_56;
-    private String is_from_messenger_ads_57;
-    private String is_from_messenger_ads_58;
-    private String is_from_messenger_ads_59;
-    private String is_from_messenger_ads_60;
-    private String is_from_messenger_ads_61;
-    private String is_from_messenger_ads_62;
-    private String is_from_messenger_ads_63;
-    private String is_from_messenger_ads_64;
-    private String is_from_messenger_ads_65;
-    private String is_from_messenger_ads_66;
-    private String is_from_messenger_ads_67;
-    private String is_from_messenger_ads_68;
-    private String is_from_messenger_ads_69;
-    private String is_from_messenger_ads_70;
-    private String is_from_messenger_ads_71;
-    private String is_from_messenger_ads_72;
-    private String is_from_messenger_ads_73;
-    private String is_from_messenger_ads_74;
-    private String is_from_messenger_ads_75;
-    private String is_from_messenger_ads_76;
-    private String is_from_messenger_ads_77;
-    private String is_from_messenger_ads_78;
-    private String is_from_messenger_ads_79;
-    private String is_from_messenger_ads_80;
-    private String is_from_messenger_ads_81;
-    private String is_from_messenger_ads_82;
-    private String is_from_messenger_ads_83;
-    private String is_from_messenger_ads_84;
-    private String is_from_messenger_ads_85;
-    private String is_from_messenger_ads_86;
-    private String is_from_messenger_ads_87;
-    private String is_from_messenger_ads_88;
-    private String is_from_messenger_ads_89;
-    private String is_from_messenger_ads_90;
-    private String is_from_messenger_ads_91;
-    private String is_from_messenger_ads_92;
-    private String is_from_messenger_ads_93;
-    private String is_from_messenger_ads_94;
-    private String is_from_messenger_ads_95;
-    private String is_from_messenger_ads_96;
-    private String is_from_messenger_ads_97;
-    private String is_from_messenger_ads_98;
-    private String is_from_messenger_ads_99;
-    private String is_from_messenger_ads_100;
-}
+public record OptinDto(
+        String ref,
+        String user_ref,
+        List<String> user_ref_source,
+        String type,
+        String ad_id,
+        String publisher_id,
+        String campaign_id,
+        String adgroup_id,
+        String leadgen_did,
+        String leadgen_form_id,
+        String page_id,
+        String form_id,
+        String is_user_ref,
+        String is_bot_ref,
+        String is_direct_ref,
+        String is_coupon_ref,
+        String is_from_ads,
+        String is_from_messenger_ads,
+        String is_from_messenger_ads_2,
+        String is_from_messenger_ads_3,
+        String is_from_messenger_ads_4,
+        String is_from_messenger_ads_5,
+        String is_from_messenger_ads_6,
+        String is_from_messenger_ads_7,
+        String is_from_messenger_ads_8,
+        String is_from_messenger_ads_9,
+        String is_from_messenger_ads_10,
+        String is_from_messenger_ads_11,
+        String is_from_messenger_ads_12,
+        String is_from_messenger_ads_13,
+        String is_from_messenger_ads_14,
+        String is_from_messenger_ads_15,
+        String is_from_messenger_ads_16,
+        String is_from_messenger_ads_17,
+        String is_from_messenger_ads_18,
+        String is_from_messenger_ads_19,
+        String is_from_messenger_ads_20,
+        String is_from_messenger_ads_21,
+        String is_from_messenger_ads_22,
+        String is_from_messenger_ads_23,
+        String is_from_messenger_ads_24,
+        String is_from_messenger_ads_25,
+        String is_from_messenger_ads_26,
+        String is_from_messenger_ads_27,
+        String is_from_messenger_ads_28,
+        String is_from_messenger_ads_29,
+        String is_from_messenger_ads_30,
+        String is_from_messenger_ads_31,
+        String is_from_messenger_ads_32,
+        String is_from_messenger_ads_33,
+        String is_from_messenger_ads_34,
+        String is_from_messenger_ads_35,
+        String is_from_messenger_ads_36,
+        String is_from_messenger_ads_37,
+        String is_from_messenger_ads_38,
+        String is_from_messenger_ads_39,
+        String is_from_messenger_ads_40,
+        String is_from_messenger_ads_41,
+        String is_from_messenger_ads_42,
+        String is_from_messenger_ads_43,
+        String is_from_messenger_ads_44,
+        String is_from_messenger_ads_45,
+        String is_from_messenger_ads_46,
+        String is_from_messenger_ads_47,
+        String is_from_messenger_ads_48,
+        String is_from_messenger_ads_49,
+        String is_from_messenger_ads_50,
+        String is_from_messenger_ads_51,
+        String is_from_messenger_ads_52,
+        String is_from_messenger_ads_53,
+        String is_from_messenger_ads_54,
+        String is_from_messenger_ads_55,
+        String is_from_messenger_ads_56,
+        String is_from_messenger_ads_57,
+        String is_from_messenger_ads_58,
+        String is_from_messenger_ads_59,
+        String is_from_messenger_ads_60,
+        String is_from_messenger_ads_61,
+        String is_from_messenger_ads_62,
+        String is_from_messenger_ads_63,
+        String is_from_messenger_ads_64,
+        String is_from_messenger_ads_65,
+        String is_from_messenger_ads_66,
+        String is_from_messenger_ads_67,
+        String is_from_messenger_ads_68,
+        String is_from_messenger_ads_69,
+        String is_from_messenger_ads_70,
+        String is_from_messenger_ads_71,
+        String is_from_messenger_ads_72,
+        String is_from_messenger_ads_73,
+        String is_from_messenger_ads_74,
+        String is_from_messenger_ads_75,
+        String is_from_messenger_ads_76,
+        String is_from_messenger_ads_77,
+        String is_from_messenger_ads_78,
+        String is_from_messenger_ads_79,
+        String is_from_messenger_ads_80,
+        String is_from_messenger_ads_81,
+        String is_from_messenger_ads_82,
+        String is_from_messenger_ads_83,
+        String is_from_messenger_ads_84,
+        String is_from_messenger_ads_85,
+        String is_from_messenger_ads_86,
+        String is_from_messenger_ads_87,
+        String is_from_messenger_ads_88,
+        String is_from_messenger_ads_89,
+        String is_from_messenger_ads_90,
+        String is_from_messenger_ads_91,
+        String is_from_messenger_ads_92,
+        String is_from_messenger_ads_93,
+        String is_from_messenger_ads_94,
+        String is_from_messenger_ads_95,
+        String is_from_messenger_ads_96,
+        String is_from_messenger_ads_97,
+        String is_from_messenger_ads_98,
+        String is_from_messenger_ads_99,
+        String is_from_messenger_ads_100
+) {}

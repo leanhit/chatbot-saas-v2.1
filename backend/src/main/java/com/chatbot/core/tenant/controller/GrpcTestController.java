@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.HashMap;
 import java.util.Map;
+import com.chatbot.shared.dto.ApiResponse;
 
 @Profile({"development", "dev", "local", "test"})
 @RestController
@@ -23,7 +24,7 @@ class GrpcTestController {
     private final TenantGrpcClient grpcClient;
 
     @GetMapping("/validate/{tenantKey}")
-    public ResponseEntity<Map<String, Object>> validateTenant(@PathVariable String tenantKey) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> validateTenant(@PathVariable String tenantKey) {
         try {
             ValidateTenantResponse response = grpcClient.validateTenant(tenantKey);
             
@@ -36,18 +37,18 @@ class GrpcTestController {
                 result.put("message", response.getMessage());
             }
             
-            return ResponseEntity.ok(result);
+            return ResponseEntity.ok(ApiResponse.success(result));
         } catch (Exception e) {
             log.error("Lỗi khi validate tenant qua gRPC", e);
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "success", false,
                 "error", e.getMessage()
-            ));
+            )));
         }
     }
 
     @GetMapping("/exists/{tenantKey}")
-    public ResponseEntity<Map<String, Object>> checkTenantExists(@PathVariable String tenantKey) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> checkTenantExists(@PathVariable String tenantKey) {
         try {
             CheckTenantExistsResponse response = grpcClient.checkTenantExists(tenantKey);
             
@@ -58,18 +59,18 @@ class GrpcTestController {
                 result.put("tenantKey", response.getTenantKey());
             }
             
-            return ResponseEntity.ok(result);
+            return ResponseEntity.ok(ApiResponse.success(result));
         } catch (Exception e) {
             log.error("Lỗi khi kiểm tra tenant tồn tại qua gRPC", e);
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "success", false,
                 "error", e.getMessage()
-            ));
+            )));
         }
     }
 
     @GetMapping("/get/{tenantKey}")
-    public ResponseEntity<Map<String, Object>> getTenant(@PathVariable String tenantKey) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getTenant(@PathVariable String tenantKey) {
         try {
             TenantDetailResponse response = grpcClient.getTenant(tenantKey);
             
@@ -87,18 +88,18 @@ class GrpcTestController {
                 result.put("expiresAt", response.getExpiresAt());
             }
             
-            return ResponseEntity.ok(result);
+            return ResponseEntity.ok(ApiResponse.success(result));
         } catch (Exception e) {
             log.error("Lỗi khi lấy tenant qua gRPC", e);
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "success", false,
                 "error", e.getMessage()
-            ));
+            )));
         }
     }
 
     @GetMapping("/list")
-    public ResponseEntity<Map<String, Object>> listTenants(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> listTenants(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         try {
@@ -117,18 +118,18 @@ class GrpcTestController {
                 log.warn("REST: listTenants response là null");
             }
             
-            return ResponseEntity.ok(result);
+            return ResponseEntity.ok(ApiResponse.success(result));
         } catch (Exception e) {
             log.error("Lỗi khi liệt kê tenants qua gRPC", e);
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "success", false,
                 "error", e.getMessage()
-            ));
+            )));
         }
     }
 
     @GetMapping("/search")
-    public ResponseEntity<Map<String, Object>> searchTenants(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> searchTenants(
             @RequestParam String query,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
@@ -154,18 +155,18 @@ class GrpcTestController {
                 log.warn("REST: searchTenants response là null");
             }
             
-            return ResponseEntity.ok(result);
+            return ResponseEntity.ok(ApiResponse.success(result));
         } catch (Exception e) {
             log.error("Lỗi khi search tenants qua gRPC", e);
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "success", false,
                 "error", e.getMessage()
-            ));
+            )));
         }
     }
 
     @PostMapping("/suspend/{tenantKey}")
-    public ResponseEntity<Map<String, Object>> suspendTenant(@PathVariable String tenantKey) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> suspendTenant(@PathVariable String tenantKey) {
         try {
             SuspendTenantRequest request = SuspendTenantRequest.newBuilder()
                     .setTenantKey(tenantKey)
@@ -185,18 +186,18 @@ class GrpcTestController {
                 result.put("message", "Tenant suspended successfully");
             }
             
-            return ResponseEntity.ok(result);
+            return ResponseEntity.ok(ApiResponse.success(result));
         } catch (Exception e) {
             log.error("Lỗi khi suspend tenant qua gRPC", e);
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "success", false,
                 "error", e.getMessage()
-            ));
+            )));
         }
     }
 
     @PostMapping("/activate/{tenantKey}")
-    public ResponseEntity<Map<String, Object>> activateTenant(@PathVariable String tenantKey) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> activateTenant(@PathVariable String tenantKey) {
         try {
             ActivateTenantRequest request = ActivateTenantRequest.newBuilder()
                     .setTenantKey(tenantKey)
@@ -215,18 +216,18 @@ class GrpcTestController {
                 result.put("message", "Tenant activated successfully");
             }
             
-            return ResponseEntity.ok(result);
+            return ResponseEntity.ok(ApiResponse.success(result));
         } catch (Exception e) {
             log.error("Lỗi khi activate tenant qua gRPC", e);
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "success", false,
                 "error", e.getMessage()
-            ));
+            )));
         }
     }
 
     @GetMapping("/status/{tenantKey}")
-    public ResponseEntity<Map<String, Object>> getTenantStatus(@PathVariable String tenantKey) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getTenantStatus(@PathVariable String tenantKey) {
         try {
             GetTenantStatusRequest request = GetTenantStatusRequest.newBuilder()
                     .setTenantKey(tenantKey)
@@ -242,18 +243,18 @@ class GrpcTestController {
                 result.put("message", response.getMessage());
             }
             
-            return ResponseEntity.ok(result);
+            return ResponseEntity.ok(ApiResponse.success(result));
         } catch (Exception e) {
             log.error("Lỗi khi get tenant status qua gRPC", e);
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "success", false,
                 "error", e.getMessage()
-            ));
+            )));
         }
     }
 
     @GetMapping("/test")
-    public ResponseEntity<Map<String, Object>> testGrpcConnection() {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> testGrpcConnection() {
         try {
             // Test connection bằng cách gọi validateTenant với tenant key không tồn tại
             ValidateTenantResponse response = grpcClient.validateTenant("test-nonexistent-key");
@@ -270,13 +271,13 @@ class GrpcTestController {
                 ));
             }
             
-            return ResponseEntity.ok(result);
+            return ResponseEntity.ok(ApiResponse.success(result));
         } catch (Exception e) {
             log.error("Lỗi khi test gRPC connection", e);
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "success", false,
                 "error", e.getMessage()
-            ));
+            )));
         }
     }
 }

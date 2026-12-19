@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * Inspect recorded failed gRPC calls.
@@ -22,21 +23,22 @@ import java.util.Map;
 public class GrpcFailureController {
 
     private final GrpcCallFailureRepository repository;
+    private final com.chatbot.shared.grpc.mapper.GrpcFailureMapper grpcFailureMapper;
 
     @GetMapping("/failures")
-    public ResponseEntity<List<com.chatbot.shared.grpc.dto.GrpcCallFailureResponse>> listFailures(
+    public ResponseEntity<ApiResponse<List<com.chatbot.shared.grpc.dto.GrpcCallFailureResponse>>> listFailures(
             @RequestParam(required = false) String method) {
         if (method != null && !method.isBlank()) {
-            return ResponseEntity.ok(repository.findTop100ByMethodOrderByOccurredAtDesc(method).stream()
-                    .map(com.chatbot.shared.grpc.dto.GrpcCallFailureResponse::from).toList());
+            return ResponseEntity.ok(ApiResponse.success(repository.findTop100ByMethodOrderByOccurredAtDesc(method).stream()
+                    .map(grpcFailureMapper::toResponse).toList()));
         }
-        return ResponseEntity.ok(repository.findTop100ByOrderByOccurredAtDesc().stream()
-                .map(com.chatbot.shared.grpc.dto.GrpcCallFailureResponse::from).toList());
+        return ResponseEntity.ok(ApiResponse.success(repository.findTop100ByOrderByOccurredAtDesc().stream()
+                .map(grpcFailureMapper::toResponse).toList()));
     }
 
     @GetMapping("/failures/stats")
-    public ResponseEntity<Map<String, Object>> stats() {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> stats() {
         long total = repository.count();
-        return ResponseEntity.ok(Map.of("totalFailures", total));
+        return ResponseEntity.ok(ApiResponse.success(Map.of("totalFailures", total)));
     }
 }

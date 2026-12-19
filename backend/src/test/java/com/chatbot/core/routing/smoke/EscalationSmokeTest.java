@@ -54,17 +54,17 @@ class EscalationSmokeTest extends AbstractTestcontainersIntegrationTest {
 
         escalationRuleRepository.save(rule);
 
-        EscalationContext context = new EscalationContext();
-        context.setConversationId(TEST_CONVERSATION_ID);
-        context.setWaitTimeMinutes(35); // Over threshold
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).conversationId(TEST_CONVERSATION_ID).build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).waitTimeMinutes(35).build(); // Over threshold
 
         // Act - Trigger rule active
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert - Escalation created / alert triggered
         assertNotNull(result);
-        assertTrue(result.isEscalated());
-        assertTrue(result.isEscalatedToSupervisor());
+        assertTrue(result.escalated());
+        assertTrue(result.escalatedToSupervisor());
     }
 
     @Test
@@ -82,17 +82,17 @@ class EscalationSmokeTest extends AbstractTestcontainersIntegrationTest {
 
         escalationRuleRepository.save(rule);
 
-        EscalationContext context = new EscalationContext();
-        context.setConversationId(TEST_CONVERSATION_ID);
-        context.setLastResponseTime(LocalDateTime.now().minusMinutes(20)); // 20 minutes ago
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).conversationId(TEST_CONVERSATION_ID).build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).lastResponseTime(LocalDateTime.now().minusMinutes(20)).build(); // 20 minutes ago
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert - Escalation executed
         assertNotNull(result);
-        assertTrue(result.isEscalated());
-        assertEquals(TEST_AGENT_ID, result.getEscalatedToAgentId());
+        assertTrue(result.escalated());
+        assertEquals(TEST_AGENT_ID, result.escalatedToAgentId());
     }
 
     @Test
@@ -110,16 +110,16 @@ class EscalationSmokeTest extends AbstractTestcontainersIntegrationTest {
 
         escalationRuleRepository.save(rule);
 
-        EscalationContext context = new EscalationContext();
-        context.setConversationId(TEST_CONVERSATION_ID);
-        context.setCustomerSatisfactionScore(2); // Below threshold
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).conversationId(TEST_CONVERSATION_ID).build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).customerSatisfactionScore(2).build(); // Below threshold
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert - Escalation executed
         assertNotNull(result);
-        assertTrue(result.isEscalated());
+        assertTrue(result.escalated());
     }
 
     @Test
@@ -137,16 +137,16 @@ class EscalationSmokeTest extends AbstractTestcontainersIntegrationTest {
 
         escalationRuleRepository.save(rule);
 
-        EscalationContext context = new EscalationContext();
-        context.setConversationId(TEST_CONVERSATION_ID);
-        context.setCustomerPriority("high");
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).conversationId(TEST_CONVERSATION_ID).build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).customerPriority("high").build();
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert - Escalation executed
         assertNotNull(result);
-        assertTrue(result.isEscalated());
+        assertTrue(result.escalated());
     }
 
     @Test
@@ -164,18 +164,18 @@ class EscalationSmokeTest extends AbstractTestcontainersIntegrationTest {
 
         escalationRuleRepository.save(rule);
 
-        EscalationContext context = new EscalationContext();
-        context.setConversationId(TEST_CONVERSATION_ID);
-        context.setWaitTimeMinutes(35);
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).conversationId(TEST_CONVERSATION_ID).build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).waitTimeMinutes(35).build();
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert - Assignment target agent set
         assertNotNull(result);
-        assertTrue(result.isEscalated());
-        assertEquals(TEST_AGENT_ID, result.getEscalatedToAgentId());
-        assertEquals("ASSIGN_TO_AGENT", result.getEscalationAction());
+        assertTrue(result.escalated());
+        assertEquals(TEST_AGENT_ID, result.escalatedToAgentId());
+        assertEquals("ASSIGN_TO_AGENT", result.escalationAction());
     }
 
     @Test
@@ -194,18 +194,18 @@ class EscalationSmokeTest extends AbstractTestcontainersIntegrationTest {
 
         escalationRuleRepository.save(rule);
 
-        EscalationContext context = new EscalationContext();
-        context.setConversationId(TEST_CONVERSATION_ID);
-        context.setWaitTimeMinutes(35);
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).conversationId(TEST_CONVERSATION_ID).build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).waitTimeMinutes(35).build();
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert - Team assigned
         assertNotNull(result);
-        assertTrue(result.isEscalated());
-        assertEquals(testTeamId, result.getEscalatedToTeamId());
-        assertEquals("ASSIGN_TO_TEAM", result.getEscalationAction());
+        assertTrue(result.escalated());
+        assertEquals(testTeamId, result.escalatedToTeamId());
+        assertEquals("ASSIGN_TO_TEAM", result.escalationAction());
     }
 
     @Test
@@ -224,18 +224,18 @@ class EscalationSmokeTest extends AbstractTestcontainersIntegrationTest {
 
         escalationRuleRepository.save(rule);
 
-        EscalationContext context = new EscalationContext();
-        context.setConversationId(TEST_CONVERSATION_ID);
-        context.setWaitTimeMinutes(35);
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).conversationId(TEST_CONVERSATION_ID).build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).waitTimeMinutes(35).build();
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert - Supervisor notified or session created
         assertNotNull(result);
-        assertTrue(result.isEscalated());
-        assertTrue(result.isEscalatedToSupervisor());
-        assertEquals("ASSIGN_TO_SUPERVISOR", result.getEscalationAction());
+        assertTrue(result.escalated());
+        assertTrue(result.escalatedToSupervisor());
+        assertEquals("ASSIGN_TO_SUPERVISOR", result.escalationAction());
     }
 
     @Test
@@ -252,17 +252,17 @@ class EscalationSmokeTest extends AbstractTestcontainersIntegrationTest {
 
         escalationRuleRepository.save(rule);
 
-        EscalationContext context = new EscalationContext();
-        context.setConversationId(TEST_CONVERSATION_ID);
-        context.setWaitTimeMinutes(10); // Below threshold
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).conversationId(TEST_CONVERSATION_ID).build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).waitTimeMinutes(10).build(); // Below threshold
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert - No escalation created
         assertNotNull(result);
-        assertFalse(result.isEscalated());
-        assertTrue(result.getReason().contains("No escalation rules matched"));
+        assertFalse(result.escalated());
+        assertTrue(result.reason().contains("No escalation rules matched"));
     }
 
     @Test
@@ -280,18 +280,18 @@ class EscalationSmokeTest extends AbstractTestcontainersIntegrationTest {
 
         escalationRuleRepository.save(rule);
 
-        EscalationContext context = new EscalationContext();
-        context.setConversationId(TEST_CONVERSATION_ID);
-        context.setWaitTimeMinutes(35);
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).conversationId(TEST_CONVERSATION_ID).build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).waitTimeMinutes(35).build();
 
         // Act
         EscalationResult result = escalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
         // Assert - Escalation record persisted (verify via getEscalationHistory)
         assertNotNull(result);
-        assertTrue(result.isEscalated());
-        assertNotNull(result.getEscalatedAt());
-        assertNotNull(result.getEscalationRuleId());
+        assertTrue(result.escalated());
+        assertNotNull(result.escalatedAt());
+        assertNotNull(result.escalationRuleId());
 
         // Verify history can be retrieved
         var history = escalationService.getEscalationHistory(TEST_CONVERSATION_ID);

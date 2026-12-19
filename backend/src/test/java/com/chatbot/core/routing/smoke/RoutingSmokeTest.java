@@ -83,9 +83,9 @@ class RoutingSmokeTest extends AbstractTestcontainersIntegrationTest {
 
         // Assert - Agent A with higher priority score selected
         assertNotNull(result);
-        assertTrue(result.isAssigned());
-        assertEquals(1L, result.getAssignedAgentId());
-        assertEquals("PRIORITY_BASED", result.getRoutingStrategy());
+        assertTrue(result.assigned());
+        assertEquals(1L, result.assignedAgentId());
+        assertEquals("PRIORITY_BASED", result.routingStrategy());
     }
 
     @Test
@@ -121,8 +121,8 @@ class RoutingSmokeTest extends AbstractTestcontainersIntegrationTest {
 
         // Assert - Matched skill agent selected
         assertNotNull(result);
-        assertTrue(result.isAssigned());
-        assertEquals(1L, result.getAssignedAgentId());
+        assertTrue(result.assigned());
+        assertEquals(1L, result.assignedAgentId());
     }
 
     @Test
@@ -166,8 +166,8 @@ class RoutingSmokeTest extends AbstractTestcontainersIntegrationTest {
 
         // Assert - Only team member selected
         assertNotNull(result);
-        assertTrue(result.isAssigned());
-        assertEquals(100L, result.getAssignedTeamId());
+        assertTrue(result.assigned());
+        assertEquals(100L, result.assignedTeamId());
     }
 
     @Test
@@ -222,9 +222,9 @@ class RoutingSmokeTest extends AbstractTestcontainersIntegrationTest {
         assertNotNull(result1);
         assertNotNull(result2);
         assertNotNull(result3);
-        assertTrue(result1.isAssigned());
-        assertTrue(result2.isAssigned());
-        assertTrue(result3.isAssigned());
+        assertTrue(result1.assigned());
+        assertTrue(result2.assigned());
+        assertTrue(result3.assigned());
     }
 
     @Test
@@ -273,8 +273,8 @@ class RoutingSmokeTest extends AbstractTestcontainersIntegrationTest {
 
         // Assert - Lowest busy agent selected (agent2 with 1 conversation)
         assertNotNull(result);
-        assertTrue(result.isAssigned());
-        assertEquals(2L, result.getAssignedAgentId());
+        assertTrue(result.assigned());
+        assertEquals(2L, result.assignedAgentId());
     }
 
     @Test
@@ -309,8 +309,8 @@ class RoutingSmokeTest extends AbstractTestcontainersIntegrationTest {
 
         // Assert - Default route selected
         assertNotNull(result);
-        assertTrue(result.isAssigned());
-        assertEquals(10L, result.getAssignedAgentId());
+        assertTrue(result.assigned());
+        assertEquals(10L, result.assignedAgentId());
     }
 
     @Test
@@ -343,7 +343,7 @@ class RoutingSmokeTest extends AbstractTestcontainersIntegrationTest {
 
         // Assert - Assigned = false
         assertNotNull(result);
-        assertFalse(result.isAssigned());
+        assertFalse(result.assigned());
     }
 
     @Test
@@ -376,9 +376,9 @@ class RoutingSmokeTest extends AbstractTestcontainersIntegrationTest {
 
         // Assert - History saved (verify routing history repository has record)
         assertNotNull(result);
-        assertTrue(result.isAssigned());
-        assertNotNull(result.getRoutingRuleId());
-        assertNotNull(result.getAssignedAt());
-        assertNotNull(result.getRoutingStrategy());
+        assertTrue(result.assigned());
+        assertNotNull(result.routingRuleId());
+        assertNotNull(result.assignedAt());
+        assertNotNull(result.routingStrategy());
     }
 }

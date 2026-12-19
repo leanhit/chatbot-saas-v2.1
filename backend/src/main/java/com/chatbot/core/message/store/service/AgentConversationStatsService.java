@@ -1,9 +1,10 @@
 package com.chatbot.core.message.store.service;
 
-import com.chatbot.core.message.store.dto.AgentConversationStatsDTO;
+import com.chatbot.core.message.store.dto.AgentConversationStatsResponse;
 import com.chatbot.core.message.store.model.Agent;
 import com.chatbot.core.message.store.repository.AgentRepository;
 import com.chatbot.core.message.store.repository.ConversationRepository;
+import com.chatbot.core.message.store.mapper.AgentConversationStatsMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,11 +25,12 @@ public class AgentConversationStatsService {
 
     private final ConversationRepository conversationRepository;
     private final AgentRepository agentRepository;
+    private final AgentConversationStatsMapper agentConversationStatsMapper;
 
     /**
      * Get conversation statistics for a specific agent within a period
      */
-    public AgentConversationStatsDTO getAgentStats(Long agentId, Long tenantId, String period) {
+    public AgentConversationStatsResponse getAgentStats(Long agentId, Long tenantId, String period) {
         log.info("Getting stats for agent {} in tenant {} for period {}", agentId, tenantId, period);
         
         // Calculate period start date
@@ -51,36 +53,23 @@ public class AgentConversationStatsService {
         
         // Get daily stats for chart
         List<Object[]> dailyStatsRaw = conversationRepository.getDailyStatsByAgent(tenantId, agentId, since);
-        List<AgentConversationStatsDTO.DailyStatPoint> dailyStats = dailyStatsRaw.stream()
-                .map(row -> AgentConversationStatsDTO.DailyStatPoint.builder()
-                        .date(((java.sql.Date) row[0]).toString())
-                        .total(((Number) row[1]).longValue())
-                        .resolved(((Number) row[2]).longValue())
-                        .build())
+        List<AgentConversationStatsResponse.DailyStatPoint> dailyStats = dailyStatsRaw.stream()
+                .map(agentConversationStatsMapper::toDailyStatPoint)
                 .collect(Collectors.toList());
         
-        return AgentConversationStatsDTO.builder()
-                .agentId(agentId)
-                .agentName(agent.getName())
-                .period(period)
-                .totalConversations(totalConversations)
-                .resolvedCount(resolvedCount)
-                .unresolvedCount(unresolvedCount)
-                .pendingCount(pendingCount)
-                .resolutionRate(resolutionRate)
-                .avgFirstResponseSeconds(avgFirstResponseSeconds)
-                .csatScore(csatScore)
-                .slaBreachCount(slaBreachCount)
-                .activeConversations(agent.getCurrentLoad())
-                .dailyStats(dailyStats)
-                .build();
+        return agentConversationStatsMapper.toResponse(
+                agentId, agent, period,
+                totalConversations, resolvedCount, unresolvedCount, pendingCount,
+                resolutionRate, avgFirstResponseSeconds, csatScore, slaBreachCount,
+                dailyStats
+        );
     }
 
     /**
      * Get leaderboard for all agents within a period
      * Sorted by resolvedCount DESC
      */
-    public List<AgentConversationStatsDTO> getLeaderboard(Long tenantId, String period) {
+    public List<AgentConversationStatsResponse> getLeaderboard(Long tenantId, String period) {
         log.info("Getting leaderboard for tenant {} for period {}", tenantId, period);
         
         // Calculate period start date
@@ -90,9 +79,9 @@ public class AgentConversationStatsService {
         List<Agent> agents = agentRepository.findByTenantId(tenantId);
         
         // Calculate stats for each agent
-        List<AgentConversationStatsDTO> leaderboard = agents.stream()
+        List<AgentConversationStatsResponse> leaderboard = agents.stream()
                 .map(agent -> getAgentStats(agent.getId(), tenantId, period))
-                .sorted((a, b) -> Long.compare(b.getResolvedCount(), a.getResolvedCount())) // Sort by resolvedCount DESC
+                .sorted((a, b) -> Long.compare(b.resolvedCount(), a.resolvedCount())) // Sort by resolvedCount DESC
                 .collect(Collectors.toList());
         
         return leaderboard;

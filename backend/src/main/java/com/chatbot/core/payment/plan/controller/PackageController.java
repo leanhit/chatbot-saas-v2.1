@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 import jakarta.validation.Valid;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping({"/api/payment/packages", "/api/v1/packages"})
@@ -24,6 +25,7 @@ import jakarta.validation.Valid;
 public class PackageController {
 
     private final PackageService packageService;
+    private final com.chatbot.core.payment.plan.mapper.PackageMapper packageMapper;
 
     /**
      * Get all active packages
@@ -33,15 +35,15 @@ public class PackageController {
         summary = "Get active packages",
         description = "Get all active packages ordered by sort order"
     )
-    public ResponseEntity<List<PackageResponse>> getActivePackages() {
+    public ResponseEntity<ApiResponse<List<PackageResponse>>> getActivePackages() {
         log.info("📦 Fetching active packages");
         
         List<Package> packages = packageService.getActivePackages();
         List<PackageResponse> responses = packages.stream()
-                .map(PackageResponse::from)
+                .map(packageMapper::toResponse)
                 .toList();
         
-        return ResponseEntity.ok(responses);
+        return ResponseEntity.ok(ApiResponse.success(responses));
     }
 
     /**
@@ -52,12 +54,12 @@ public class PackageController {
         summary = "Get package by ID",
         description = "Get a specific package by its package ID"
     )
-    public ResponseEntity<PackageResponse> getPackage(@PathVariable String packageId) {
+    public ResponseEntity<ApiResponse<PackageResponse>> getPackage(@PathVariable String packageId) {
         log.info("📦 Fetching package: {}", packageId);
         
         return packageService.getPackageByPackageId(packageId)
-                .map(PackageResponse::from)
-                .map(ResponseEntity::ok)
+                .map(packageMapper::toResponse)
+                .map(dto -> ResponseEntity.ok(ApiResponse.success(dto)))
                 .orElse(ResponseEntity.notFound().build());
     }
 
@@ -70,15 +72,15 @@ public class PackageController {
         summary = "Get all packages (Admin)",
         description = "Get all packages including inactive ones - Admin only"
     )
-    public ResponseEntity<List<PackageResponse>> getAllPackages() {
+    public ResponseEntity<ApiResponse<List<PackageResponse>>> getAllPackages() {
         log.info("📦 Fetching all packages (Admin)");
         
         List<Package> packages = packageService.getAllPackages();
         List<PackageResponse> responses = packages.stream()
-                .map(PackageResponse::from)
+                .map(packageMapper::toResponse)
                 .toList();
         
-        return ResponseEntity.ok(responses);
+        return ResponseEntity.ok(ApiResponse.success(responses));
     }
 
     /**
@@ -90,12 +92,12 @@ public class PackageController {
         summary = "Create package (Admin)",
         description = "Create a new package - Admin only"
     )
-    public ResponseEntity<PackageResponse> createPackage(@Valid @RequestBody PackageRequest request) {
-        log.info("📦 Creating new package: {}", request.getPackageId());
+    public ResponseEntity<ApiResponse<PackageResponse>> createPackage(@Valid @RequestBody PackageRequest request) {
+        log.info("📦 Creating new package: {}", request.packageId());
         
         try {
-            Package created = packageService.createPackage(toEntity(request));
-            return ResponseEntity.ok(PackageResponse.from(created));
+            Package created = packageService.createPackage(packageMapper.toEntity(request));
+            return ResponseEntity.ok(ApiResponse.success(packageMapper.toResponse(created)));
         } catch (Exception e) {
             log.error("❌ Failed to create package: {}", e.getMessage());
             return ResponseEntity.badRequest().build();
@@ -111,14 +113,14 @@ public class PackageController {
         summary = "Update package (Admin)",
         description = "Update an existing package - Admin only"
     )
-    public ResponseEntity<PackageResponse> updatePackage(
+    public ResponseEntity<ApiResponse<PackageResponse>> updatePackage(
             @PathVariable String packageId,
             @Valid @RequestBody PackageRequest request) {
         log.info("📦 Updating package: {}", packageId);
         
         try {
-            Package updated = packageService.updatePackage(packageId, toEntity(request));
-            return ResponseEntity.ok(PackageResponse.from(updated));
+            Package updated = packageService.updatePackage(packageId, packageMapper.toEntity(request));
+            return ResponseEntity.ok(ApiResponse.success(packageMapper.toResponse(updated)));
         } catch (Exception e) {
             log.error("❌ Failed to update package: {}", e.getMessage());
             return ResponseEntity.badRequest().build();
@@ -134,12 +136,12 @@ public class PackageController {
         summary = "Delete package (Admin)",
         description = "Delete a package - Admin only"
     )
-    public ResponseEntity<Map<String, String>> deletePackage(@PathVariable String packageId) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> deletePackage(@PathVariable String packageId) {
         log.info("🗑️ Deleting package: {}", packageId);
         
         try {
             packageService.deletePackage(packageId);
-            return ResponseEntity.ok(Map.of("message", "Package deleted successfully"));
+            return ResponseEntity.ok(ApiResponse.success(Map.of("message", "Package deleted successfully")));
         } catch (Exception e) {
             log.error("❌ Failed to delete package: {}", e.getMessage());
             return ResponseEntity.badRequest().build();
@@ -155,11 +157,11 @@ public class PackageController {
         summary = "Clear package cache (Admin)",
         description = "Clear package cache - Admin only"
     )
-    public ResponseEntity<Map<String, String>> clearCache() {
+    public ResponseEntity<ApiResponse<Map<String, String>>> clearCache() {
         log.info("🧹 Clearing package cache");
         
         packageService.clearCache();
-        return ResponseEntity.ok(Map.of("message", "Cache cleared successfully"));
+        return ResponseEntity.ok(ApiResponse.success(Map.of("message", "Cache cleared successfully")));
     }
 
     /**
@@ -171,13 +173,13 @@ public class PackageController {
         summary = "Initialize default packages (Admin)",
         description = "Initialize default package plans if table is empty"
     )
-    public ResponseEntity<List<PackageResponse>> initializeDefaultPackages() {
+    public ResponseEntity<ApiResponse<List<PackageResponse>>> initializeDefaultPackages() {
         log.info("📦 Initializing default packages");
         List<Package> packages = packageService.initializeDefaultPackages();
         List<PackageResponse> responses = packages.stream()
-                .map(PackageResponse::from)
+                .map(packageMapper::toResponse)
                 .toList();
-        return ResponseEntity.ok(responses);
+        return ResponseEntity.ok(ApiResponse.success(responses));
     }
 
     /**
@@ -188,9 +190,9 @@ public class PackageController {
         summary = "Check initialized",
         description = "Check if packages exist"
     )
-    public ResponseEntity<Map<String, Boolean>> checkInitialized() {
+    public ResponseEntity<ApiResponse<Map<String, Boolean>>> checkInitialized() {
         boolean initialized = packageService.checkInitialized();
-        return ResponseEntity.ok(Map.of("initialized", initialized));
+        return ResponseEntity.ok(ApiResponse.success(Map.of("initialized", initialized)));
     }
 
     /**
@@ -202,37 +204,15 @@ public class PackageController {
         summary = "Permanently delete package (Admin)",
         description = "Permanently delete a package from database - Admin only"
     )
-    public ResponseEntity<Map<String, String>> permanentlyDeletePackage(@PathVariable String packageId) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> permanentlyDeletePackage(@PathVariable String packageId) {
         log.info("🗑️ Permanently deleting package: {}", packageId);
         try {
             packageService.permanentlyDeletePackage(packageId);
-            return ResponseEntity.ok(Map.of("message", "Package permanently deleted successfully"));
+            return ResponseEntity.ok(ApiResponse.success(Map.of("message", "Package permanently deleted successfully")));
         } catch (Exception e) {
             log.error("❌ Failed to permanently delete package: {}", e.getMessage());
             return ResponseEntity.badRequest().build();
         }
     }
 
-    private Package toEntity(PackageRequest r) {
-        Package p = new Package();
-        p.setPackageId(r.getPackageId());
-        p.setName(r.getName());
-        p.setPrice(r.getPrice());
-        p.setCurrency(r.getCurrency());
-        p.setDuration(r.getDuration());
-        p.setDescription(r.getDescription());
-        p.setMessageLimit(r.getMessageLimit());
-        p.setChatbotLimit(r.getChatbotLimit());
-        p.setHasPrioritySupport(r.getHasPrioritySupport());
-        p.setHasAnalytics(r.getHasAnalytics());
-        p.setHasAdvancedAnalytics(r.getHasAdvancedAnalytics());
-        p.setHasCustomIntegrations(r.getHasCustomIntegrations());
-        p.setHasDedicatedSupport(r.getHasDedicatedSupport());
-        p.setHasCustomFeatures(r.getHasCustomFeatures());
-        p.setHasSlaGuarantee(r.getHasSlaGuarantee());
-        p.setIsActive(r.getIsActive());
-        p.setSortOrder(r.getSortOrder());
-        p.setBadge(r.getBadge());
-        return p;
-    }
 }

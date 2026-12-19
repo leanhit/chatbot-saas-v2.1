@@ -1,6 +1,7 @@
 package com.chatbot.core.user.service;
 
 import com.chatbot.core.user.dto.*;
+import com.chatbot.core.user.mapper.UserMapper;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.profile.UserProfile;
 import com.chatbot.core.user.repository.UserRepository;
@@ -10,7 +11,7 @@ import com.chatbot.core.membership.model.MembershipStatus;
 import com.chatbot.core.membership.repository.TenantJoinRequestRepository;
 import com.chatbot.core.identity.exception.UserNotFoundException;
 import com.chatbot.shared.address.service.AddressService;
-import com.chatbot.shared.address.dto.AddressDetailResponseDTO;
+import com.chatbot.shared.address.dto.AddressDetailResponse;
 import com.chatbot.shared.address.model.OwnerType;
 import com.chatbot.shared.storage.StorageService;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +43,7 @@ public class UserService {
     private final TenantJoinRequestRepository joinRequestRepository;
     private final AddressService addressService;
     private final StorageService storageService;
+    private final UserMapper userMapper;
     
     // Expose repository for direct access
     public UserProfileRepository getUserProfileRepository() {
@@ -63,15 +65,9 @@ public class UserService {
      */
     @Cacheable(value = "apiResponses", key = "'allUsers'", unless = "#result == null || #result.isEmpty()")
     @Transactional(value = "userTransactionManager", readOnly = true, rollbackFor = Exception.class)
-    public List<UserDto> getAllUsers() {
+    public List<UserSummaryResponse> getAllUsers() {
         return userRepository.findAll().stream()
-                .map(user -> UserDto.builder()
-                        .id(user.getId())
-                        .email(user.getEmail())
-                        .systemRole(user.getSystemRole().name())
-                        .isActive(user.getIsActive())
-                        .createdAt(user.getCreatedAt())
-                        .build())
+                .map(userMapper::toSummaryResponse)
                 .toList();
     }
 
@@ -79,15 +75,9 @@ public class UserService {
      * Search users with pagination
      */
     @Transactional(value = "userTransactionManager", readOnly = true, rollbackFor = Exception.class)
-    public org.springframework.data.domain.Page<UserDto> searchUsers(String keyword, com.chatbot.core.identity.model.SystemRole role, org.springframework.data.domain.Pageable pageable) {
+    public org.springframework.data.domain.Page<UserSummaryResponse> searchUsers(String keyword, com.chatbot.core.identity.model.SystemRole role, org.springframework.data.domain.Pageable pageable) {
         return userRepository.searchUsers(keyword, role, pageable)
-                .map(user -> UserDto.builder()
-                        .id(user.getId())
-                        .email(user.getEmail())
-                        .systemRole(user.getSystemRole().name())
-                        .isActive(user.getIsActive())
-                        .createdAt(user.getCreatedAt())
-                        .build());
+                .map(userMapper::toSummaryResponse);
     }
 
     /**
@@ -119,7 +109,7 @@ public class UserService {
                             .build();
                     return userProfileRepository.save(newProfile);
                 });
-        return mapToProfileResponse(profile);
+        return userMapper.toProfileResponse(profile);
     }
 
     /**
@@ -139,32 +129,32 @@ public class UserService {
                 });
         
         // Update basic info
-        profile.setFullName(request.getFullName());
-        profile.setPhoneNumber(request.getPhoneNumber());
-        profile.setGender(request.getGender());
-        profile.setBio(request.getBio());
-        profile.setAvatar(request.getAvatar()); // Added from UserInfo
+        profile.setFullName(request.fullName());
+        profile.setPhoneNumber(request.phoneNumber());
+        profile.setGender(request.gender());
+        profile.setBio(request.bio());
+        profile.setAvatar(request.avatar()); // Added from UserInfo
         
         // Update professional info
-        profile.setJobTitle(request.getJobTitle());
-        profile.setDepartment(request.getDepartment());
-        profile.setCompany(request.getCompany());
-        profile.setLinkedinUrl(request.getLinkedinUrl());
-        profile.setWebsite(request.getWebsite());
-        profile.setLocation(request.getLocation());
-        profile.setSkills(request.getSkills());
-        profile.setExperience(request.getExperience());
-        profile.setEducation(request.getEducation());
-        profile.setCertifications(request.getCertifications());
-        profile.setLanguages(request.getLanguages());
-        profile.setAvailability(request.getAvailability());
-        profile.setHourlyRate(request.getHourlyRate());
-        profile.setPortfolioUrl(request.getPortfolioUrl());
+        profile.setJobTitle(request.jobTitle());
+        profile.setDepartment(request.department());
+        profile.setCompany(request.company());
+        profile.setLinkedinUrl(request.linkedinUrl());
+        profile.setWebsite(request.website());
+        profile.setLocation(request.location());
+        profile.setSkills(request.skills());
+        profile.setExperience(request.experience());
+        profile.setEducation(request.education());
+        profile.setCertifications(request.certifications());
+        profile.setLanguages(request.languages());
+        profile.setAvailability(request.availability());
+        profile.setHourlyRate(request.hourlyRate());
+        profile.setPortfolioUrl(request.portfolioUrl());
         
         UserProfile updatedProfile = userProfileRepository.save(profile);
         log.info("Updated profile for user ID: {}", userId);
         
-        return mapToProfileResponse(updatedProfile);
+        return userMapper.toProfileResponse(updatedProfile);
     }
 
     /**
@@ -219,7 +209,7 @@ public class UserService {
             UserProfile updatedProfile = userProfileRepository.save(profile);
             log.info("✅ [AVATAR UPDATE] Avatar updated successfully for user ID: {}, avatarUrl: {}", userId, avatarUrl);
             
-            return mapToProfileResponse(updatedProfile);
+            return userMapper.toProfileResponse(updatedProfile);
             
         } catch (IllegalArgumentException e) {
             log.error("❌ [AVATAR UPDATE] Validation error for userId {}: {}", userId, e.getMessage());
@@ -279,56 +269,6 @@ public class UserService {
 
     // ===== Mappers =====
     
-    private UserProfileResponse mapToProfileResponse(UserProfile profile) {
-        return UserProfileResponse.builder()
-                .id(profile.getId())
-                .fullName(profile.getFullName())
-                .phoneNumber(profile.getPhoneNumber())
-                .avatar(profile.getAvatar())
-                .gender(profile.getGender())
-                .bio(profile.getBio())
-                .jobTitle(profile.getJobTitle())
-                .department(profile.getDepartment())
-                .company(profile.getCompany())
-                .linkedinUrl(profile.getLinkedinUrl())
-                .website(profile.getWebsite())
-                .location(profile.getLocation())
-                .skills(profile.getSkills())
-                .experience(profile.getExperience())
-                .education(profile.getEducation())
-                .certifications(profile.getCertifications())
-                .languages(profile.getLanguages())
-                .availability(profile.getAvailability())
-                .hourlyRate(profile.getHourlyRate())
-                .portfolioUrl(profile.getPortfolioUrl())
-                .build();
-    }
-
-    private UserFullResponse.UserProfile mapToUserFullProfile(UserProfile profile) {
-        return UserFullResponse.UserProfile.builder()
-                .userId(profile.getId())
-                .fullName(profile.getFullName())
-                .phoneNumber(profile.getPhoneNumber())
-                .avatar(profile.getAvatar())
-                .gender(profile.getGender())
-                .bio(profile.getBio())
-                .jobTitle(profile.getJobTitle())
-                .department(profile.getDepartment())
-                .company(profile.getCompany())
-                .linkedinUrl(profile.getLinkedinUrl())
-                .website(profile.getWebsite())
-                .location(profile.getLocation())
-                .skills(profile.getSkills())
-                .experience(profile.getExperience())
-                .education(profile.getEducation())
-                .certifications(profile.getCertifications())
-                .languages(profile.getLanguages())
-                .availability(profile.getAvailability())
-                .hourlyRate(profile.getHourlyRate())
-                .portfolioUrl(profile.getPortfolioUrl())
-                .build();
-    }
-
     // ===== Methods from UserInfoService (Migrated) =====
     
     /**
@@ -350,21 +290,14 @@ public class UserService {
                 });
         
         // Get user address (single address) - không cần tenant
-        AddressDetailResponseDTO addressDetail = null;
+        AddressDetailResponse addressDetail = null;
         try {
             addressDetail = addressService.getUserAddress(OwnerType.USER, userId);
         } catch (RuntimeException e) {
             log.debug("ℹ️ User address not found or not initialized yet for user ID: {}. Message: {}", userId, e.getMessage());
         }
         
-        return UserFullResponse.builder()
-                .id(user.getId())
-                .email(user.getEmail())
-                .systemRole(user.getSystemRole().toString())
-                .isActive(user.getIsActive())
-                .profile(mapToUserFullProfile(profile))
-                .addresses(addressDetail != null ? List.of(addressDetail) : List.of())
-                .build();
+        return userMapper.toFullResponse(user, profile, addressDetail);
     }
 
     /**
@@ -380,15 +313,15 @@ public class UserService {
             UserProfile profile = ensureProfileExists(userId);
             
             // Then update the profile
-            profile.setFullName(request.getFullName());
-            profile.setPhoneNumber(request.getPhoneNumber());
-            profile.setGender(request.getGender());
-            profile.setBio(request.getBio());
+            profile.setFullName(request.fullName());
+            profile.setPhoneNumber(request.phoneNumber());
+            profile.setGender(request.gender());
+            profile.setBio(request.bio());
             
             profile = userProfileRepository.save(profile);
             log.info("Successfully updated basic info for user ID: {}", userId);
             
-            return mapToProfileResponse(profile);
+            return userMapper.toProfileResponse(profile);
         } catch (Exception e) {
             log.error("Error updating basic info for user {}: {}", userId, e.getMessage(), e);
             throw new RuntimeException("Failed to update basic info: " + e.getMessage(), e);
@@ -424,25 +357,25 @@ public class UserService {
                 });
         
         // Update professional info only
-        profile.setJobTitle(request.getJobTitle());
-        profile.setDepartment(request.getDepartment());
-        profile.setCompany(request.getCompany());
-        profile.setLinkedinUrl(request.getLinkedinUrl());
-        profile.setWebsite(request.getWebsite());
-        profile.setLocation(request.getLocation());
-        profile.setSkills(request.getSkills());
-        profile.setExperience(request.getExperience());
-        profile.setEducation(request.getEducation());
-        profile.setCertifications(request.getCertifications());
-        profile.setLanguages(request.getLanguages());
-        profile.setAvailability(request.getAvailability());
-        profile.setHourlyRate(request.getHourlyRate());
-        profile.setPortfolioUrl(request.getPortfolioUrl());
+        profile.setJobTitle(request.jobTitle());
+        profile.setDepartment(request.department());
+        profile.setCompany(request.company());
+        profile.setLinkedinUrl(request.linkedinUrl());
+        profile.setWebsite(request.website());
+        profile.setLocation(request.location());
+        profile.setSkills(request.skills());
+        profile.setExperience(request.experience());
+        profile.setEducation(request.education());
+        profile.setCertifications(request.certifications());
+        profile.setLanguages(request.languages());
+        profile.setAvailability(request.availability());
+        profile.setHourlyRate(request.hourlyRate());
+        profile.setPortfolioUrl(request.portfolioUrl());
         
         profile = userProfileRepository.save(profile);
         log.info("Updated professional info for user: {}", userId);
         
-        return mapToProfileResponse(profile);
+        return userMapper.toProfileResponse(profile);
     }
 
     /**

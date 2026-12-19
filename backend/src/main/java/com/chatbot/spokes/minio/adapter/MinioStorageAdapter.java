@@ -4,12 +4,12 @@ import com.chatbot.shared.exceptions.BaseException;
 import com.chatbot.shared.exceptions.ErrorCode;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.shared.storage.StorageService;
-import com.chatbot.spokes.minio.image.category.dto.CategoryRequestDTO;
-import com.chatbot.spokes.minio.image.category.dto.CategoryResponseDTO;
+import com.chatbot.spokes.minio.image.category.dto.CategoryRequest;
+import com.chatbot.spokes.minio.image.category.dto.CategoryResponse;
 import com.chatbot.spokes.minio.image.category.model.Category;
 import com.chatbot.spokes.minio.image.category.service.CategoryService;
-import com.chatbot.spokes.minio.image.fileMetadata.dto.FileRequestDTO;
-import com.chatbot.spokes.minio.image.fileMetadata.dto.FileResponseDTO;
+import com.chatbot.spokes.minio.image.fileMetadata.dto.FileRequest;
+import com.chatbot.spokes.minio.image.fileMetadata.dto.FileResponse;
 import com.chatbot.spokes.minio.image.fileMetadata.service.FileMetadataService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,19 +34,20 @@ public class MinioStorageAdapter implements StorageService {
             
             Category avatarCategory = getOrCreateCategory("avatar", "User avatar images");
 
-            FileRequestDTO fileRequest = new FileRequestDTO();
-            fileRequest.setCategoryId(avatarCategory.getId());
-            fileRequest.setTitle("Avatar for user " + userId);
-            fileRequest.setDescription("User avatar uploaded from profile");
-            fileRequest.setTags(List.of("avatar", "user"));
-            fileRequest.setFiles(List.of(file));
+            FileRequest fileRequest = FileRequest.builder()
+            .categoryId(avatarCategory.getId())
+            .title("Avatar for user " + userId)
+            .description("User avatar uploaded from profile")
+            .tags(List.of("avatar", "user"))
+            .files(List.of(file))
+            .build();
 
-            List<FileResponseDTO> uploadedFiles = fileMetadataService.processUploadRequest(fileRequest, userEmail);
+            List<FileResponse> uploadedFiles = fileMetadataService.processUploadRequest(fileRequest, userEmail);
             if (uploadedFiles.isEmpty()) {
                 throw new BaseException(ErrorCode.CANNOT_UPLOAD_AVATAR, "Cannot upload avatar");
             }
 
-            return uploadedFiles.get(0).getFileUrl();
+            return uploadedFiles.get(0).fileUrl();
         } catch (Exception e) {
             log.error("❌ [MinIO Adapter] Failed to upload avatar for userId: {}", userId, e);
             throw new RuntimeException("Failed to upload avatar: " + e.getMessage(), e);
@@ -65,19 +66,20 @@ public class MinioStorageAdapter implements StorageService {
             // Set tenant context for file upload
             TenantContext.setTenantId(tenantId);
 
-            FileRequestDTO fileRequest = new FileRequestDTO();
-            fileRequest.setCategoryId(logoCategory.getId());
-            fileRequest.setTitle("Tenant logo");
-            fileRequest.setDescription("Tenant logo uploaded from profile");
-            fileRequest.setTags(List.of("tenant", "logo"));
-            fileRequest.setFiles(List.of(file));
+            FileRequest fileRequest = FileRequest.builder()
+            .categoryId(logoCategory.getId())
+            .title("Tenant logo")
+            .description("Tenant logo uploaded from profile")
+            .tags(List.of("tenant", "logo"))
+            .files(List.of(file))
+            .build();
 
-            List<FileResponseDTO> uploadedFiles = fileMetadataService.processUploadRequest(fileRequest, userEmail);
+            List<FileResponse> uploadedFiles = fileMetadataService.processUploadRequest(fileRequest, userEmail);
             if (uploadedFiles.isEmpty()) {
                 throw new BaseException(ErrorCode.CANNOT_UPLOAD_LOGO, "Cannot upload tenant logo");
             }
 
-            return uploadedFiles.get(0).getFileUrl();
+            return uploadedFiles.get(0).fileUrl();
         } catch (Exception e) {
             log.error("❌ [MinIO Adapter] Failed to upload logo for tenantId: {}", tenantId, e);
             throw new BaseException(ErrorCode.CANNOT_UPDATE_LOGO, "Cannot update tenant logo: " + e.getMessage(), e);
@@ -85,21 +87,22 @@ public class MinioStorageAdapter implements StorageService {
     }
 
     private Category getOrCreateCategory(String name, String description) {
-        List<CategoryResponseDTO> categories = categoryService.getAllCategoriesGlobal();
+        List<CategoryResponse> categories = categoryService.getAllCategoriesGlobal();
         Optional<Category> existingCategory = categories.stream()
-                .filter(cat -> name.equals(cat.getName()))
+                .filter(cat -> name.equals(cat.name()))
                 .findFirst()
-                .map(catDto -> categoryService.getCategoryById(catDto.getId()).orElse(null));
+                .map(catDto -> categoryService.getCategoryById(catDto.id()).orElse(null));
 
         if (existingCategory.isPresent() && existingCategory.get() != null) {
             return existingCategory.get();
         }
 
-        CategoryRequestDTO categoryRequest = new CategoryRequestDTO();
-        categoryRequest.setName(name);
-        categoryRequest.setDescription(description);
-        CategoryResponseDTO newCategoryDto = categoryService.createCategoryGlobal(categoryRequest);
-        return categoryService.getCategoryById(newCategoryDto.getId())
+        CategoryRequest categoryRequest = CategoryRequest.builder()
+                .name(name)
+                .description(description)
+                .build();
+        CategoryResponse newCategoryDto = categoryService.createCategoryGlobal(categoryRequest);
+        return categoryService.getCategoryById(newCategoryDto.id())
                 .orElseThrow(() -> new BaseException(ErrorCode.CANNOT_CREATE_AVATAR_CATEGORY, "Cannot create category: " + name));
     }
 }

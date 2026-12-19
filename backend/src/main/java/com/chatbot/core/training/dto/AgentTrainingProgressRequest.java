@@ -1,15 +1,17 @@
 package com.chatbot.core.training.dto;
 
+import lombok.Builder;
 import com.chatbot.core.training.model.AgentTrainingProgress;
-import lombok.Data;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 
-@Data
-public class AgentTrainingProgressRequest {
-    private AgentTrainingProgress.ProgressStatus status;
-    private Integer progress;
-    private Integer quizScore;
-    private String startedAt;
-    private String completedAt;
-    private Integer timeSpentSeconds;
-    private String notes;
-}
+@Builder
+public record AgentTrainingProgressRequest(
+        AgentTrainingProgress.ProgressStatus status,
+        Integer progress,
+        Integer quizScore,
+        String startedAt,
+        String completedAt,
+        Integer timeSpentSeconds,
+        String notes
+) {}

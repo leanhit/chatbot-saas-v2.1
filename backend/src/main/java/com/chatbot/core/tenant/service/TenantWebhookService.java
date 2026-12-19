@@ -51,7 +51,9 @@ public class TenantWebhookService {
         Long tenantId = requireTenantId();
         webhook.setId(null);
         webhook.setTenantId(tenantId);
-        webhook.setIsActive(true);
+        if (webhook.getIsActive() == null) {
+            webhook.setIsActive(true);
+        }
         TenantWebhook saved = webhookRepository.save(webhook);
         auditLogService.logActionAsync(tenantId, currentUserEmail(),
                 "TENANT_WEBHOOK_CREATED", "webhookId=" + saved.getId() + ", url=" + saved.getUrl());
@@ -64,9 +66,15 @@ public class TenantWebhookService {
         TenantWebhook existing = webhookRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new RuntimeException("Webhook not found: " + id));
         existing.setUrl(updated.getUrl());
-        existing.setSecret(updated.getSecret());
-        existing.setEvents(updated.getEvents());
-        existing.setIsActive(updated.getIsActive());
+        if (updated.getSecret() != null) {
+            existing.setSecret(updated.getSecret());
+        }
+        if (updated.getEvents() != null) {
+            existing.setEvents(updated.getEvents());
+        }
+        if (updated.getIsActive() != null) {
+            existing.setIsActive(updated.getIsActive());
+        }
         TenantWebhook saved = webhookRepository.save(existing);
         auditLogService.logActionAsync(tenantId, currentUserEmail(),
                 "TENANT_WEBHOOK_UPDATED", "webhookId=" + id);

@@ -1,7 +1,7 @@
 package com.chatbot.core.message.store.service;
 
 import com.chatbot.core.message.store.model.Conversation;
-import com.chatbot.core.message.store.dto.ConversationStatisticsDTO;
+import com.chatbot.core.message.store.dto.ConversationStatisticsResponse;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.shared.messenger.ChannelMessengerService;
@@ -13,6 +13,8 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Spy;
+import com.chatbot.core.message.store.mapper.ConversationStatisticsMapper;
 
 import java.time.LocalDateTime;
 
@@ -32,6 +34,9 @@ public class ConversationStatisticsServiceTest {
     
     @Mock
     private ChannelMessengerService channelMessengerService;
+
+    @Spy
+    private ConversationStatisticsMapper conversationStatisticsMapper = new ConversationStatisticsMapper();
 
     @InjectMocks
     private ConversationStatisticsService statisticsService;
@@ -60,16 +65,16 @@ public class ConversationStatisticsServiceTest {
         when(messageRepo.countBySenderAndTenantId("bot", tenantId)).thenReturn(800L);
         when(channelMessengerService.countActiveConnections(tenantId)).thenReturn(3L);
 
-        ConversationStatisticsDTO stats = statisticsService.getConversationStatistics(ownerId);
+        ConversationStatisticsResponse stats = statisticsService.getConversationStatistics(ownerId);
 
-        assertEquals(100L, stats.getTotalConversations());
-        assertEquals(15L, stats.getActiveUsers());
-        assertEquals(50L, stats.getPendingMessages());
-        assertEquals(5L, stats.getActiveTakeovers());
-        assertEquals(1000L, stats.getTotalMessages());
-        assertEquals(800L, stats.getBotResponses());
-        assertEquals(3L, stats.getActiveConnections());
-        assertEquals(20.0, stats.getGrowthRate(), 0.01);
-        assertEquals(80.0, stats.getResponseRate(), 0.01);
+        assertEquals(100L, stats.totalConversations());
+        assertEquals(15L, stats.activeUsers());
+        assertEquals(50L, stats.pendingMessages());
+        assertEquals(5L, stats.activeTakeovers());
+        assertEquals(1000L, stats.totalMessages());
+        assertEquals(800L, stats.botResponses());
+        assertEquals(3L, stats.activeConnections());
+        assertEquals(20.0, stats.growthRate(), 0.01);
+        assertEquals(80.0, stats.responseRate(), 0.01);
     }
 }

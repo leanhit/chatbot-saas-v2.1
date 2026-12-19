@@ -114,7 +114,7 @@ public class FbAutoConnectService {
                 connectedPages.add(pageName);
                 log.info("➡️ Tạo mới kết nối cho trang: {} ({})", pageName, pageId);
             } else {
-                wasInactive = !conn.isActive();
+                wasInactive = !conn. isActive();
                 if (wasInactive) {
                     reactivatedPages.add(pageName);
                     log.info("♻️ Kích hoạt lại trang: {} ({})", pageName, pageId);
@@ -140,7 +140,7 @@ public class FbAutoConnectService {
                 .collect(Collectors.toList());
 
         for (FacebookConnection conn : currentFbUserConnections) {
-            if (!fbPageIds.contains(conn.getPageId()) && conn.isActive()) {
+            if (!fbPageIds.contains(conn.getPageId()) && conn. isActive()) {
                 conn.setActive(false);
                 conn.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
                 toSave.add(conn);

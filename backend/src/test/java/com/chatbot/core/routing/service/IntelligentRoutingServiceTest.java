@@ -87,10 +87,10 @@ class IntelligentRoutingServiceTest {
 
             // Assert
             assertNotNull(result);
-            assertTrue(result.isAssigned());
-            assertEquals(TEST_AGENT_ID, result.getAssignedAgentId());
-            assertEquals(TEST_TEAM_ID, result.getAssignedTeamId());
-            assertEquals("SKILL_BASED", result.getRoutingStrategy());
+            assertTrue(result.assigned());
+            assertEquals(TEST_AGENT_ID, result.assignedAgentId());
+            assertEquals(TEST_TEAM_ID, result.assignedTeamId());
+            assertEquals("SKILL_BASED", result.routingStrategy());
             verify(conversationRepository, times(1)).save(any(Conversation.class));
             verify(agentWorkloadRepository, times(1)).save(any(AgentWorkload.class));
         }
@@ -190,9 +190,9 @@ class IntelligentRoutingServiceTest {
 
             // Assert
             assertNotNull(result);
-            assertTrue(result.isAssigned());
-            assertEquals(TEST_AGENT_ID, result.getAssignedAgentId());
-            assertNotEquals(tenant2AgentId, result.getAssignedAgentId());
+            assertTrue(result.assigned());
+            assertEquals(TEST_AGENT_ID, result.assignedAgentId());
+            assertNotEquals(tenant2AgentId, result.assignedAgentId());
 
             // Verify tenant2 agent was never queried
             verify(agentWorkloadRepository, never()).findByTenantIdAndAgentId(eq(tenant2Id), anyLong());
@@ -409,9 +409,9 @@ class IntelligentRoutingServiceTest {
 
             // Assert
             assertNotNull(result);
-            assertTrue(result.isAssigned());
-            assertNotNull(result.getAssignedAgentId());
-            assertEquals("ROUND_ROBIN", result.getRoutingStrategy());
+            assertTrue(result.assigned());
+            assertNotNull(result.assignedAgentId());
+            assertEquals("ROUND_ROBIN", result.routingStrategy());
         }
     }
 
@@ -446,9 +446,9 @@ class IntelligentRoutingServiceTest {
 
             // Assert
             assertNotNull(result);
-            assertTrue(result.isAssigned());
-            assertEquals(TEST_AGENT_ID, result.getAssignedAgentId());
-            assertEquals("PRIORITY_BASED", result.getRoutingStrategy());
+            assertTrue(result.assigned());
+            assertEquals(TEST_AGENT_ID, result.assignedAgentId());
+            assertEquals("PRIORITY_BASED", result.routingStrategy());
         }
     }
 
@@ -483,9 +483,9 @@ class IntelligentRoutingServiceTest {
 
             // Assert
             assertNotNull(result);
-            assertTrue(result.isAssigned());
-            assertEquals(11L, result.getAssignedAgentId()); // Should select idle agent
-            assertEquals("LEAST_BUSY", result.getRoutingStrategy());
+            assertTrue(result.assigned());
+            assertEquals(11L, result.assignedAgentId()); // Should select idle agent
+            assertEquals("LEAST_BUSY", result.routingStrategy());
         }
     }
 
@@ -502,8 +502,8 @@ class IntelligentRoutingServiceTest {
 
             // Assert
             assertNotNull(result);
-            assertFalse(result.isAssigned());
-            assertEquals("Invalid input: conversationId is null", result.getReason());
+            assertFalse(result.assigned());
+            assertEquals("Invalid input: conversationId is null", result.reason());
         }
     }
 
@@ -520,8 +520,8 @@ class IntelligentRoutingServiceTest {
 
             // Assert
             assertNotNull(result);
-            assertFalse(result.isAssigned());
-            assertEquals("Tenant context not set - cannot route without tenant", result.getReason());
+            assertFalse(result.assigned());
+            assertEquals("Tenant context not set - cannot route without tenant", result.reason());
         }
     }
 
@@ -566,8 +566,8 @@ class IntelligentRoutingServiceTest {
                     TEST_CONVERSATION_ID, TEST_AGENT_ID, "manual assign");
 
             assertNotNull(result);
-            assertTrue(result.isAssigned());
-            assertEquals(TEST_AGENT_ID, result.getAssignedAgentId());
+            assertTrue(result.assigned());
+            assertEquals(TEST_AGENT_ID, result.assignedAgentId());
             assertEquals(TEST_AGENT_ID, conversation.getAgentAssignedId());
             verify(conversationRepository, times(1)).save(conversation);
         }

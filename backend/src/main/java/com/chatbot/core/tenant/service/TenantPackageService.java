@@ -35,6 +35,7 @@ public class TenantPackageService {
     private final AuthRepository authRepository;
     private final TenantAuditLogService auditLogService;
     private final CacheService cacheService;
+    private final com.chatbot.core.tenant.mapper.TenantPackageInfoMapper tenantPackageInfoMapper;
 
     @Value("${tenant.default.package:free}")
     private String defaultPackageId;
@@ -194,8 +195,8 @@ public class TenantPackageService {
                 .tenantId(tenantId)
                 .tenantKey(tenant.getTenantKey())
                 .currentPackageId(result.packageId)
-                .packageActivatedAt(tenant.getPackageActivatedAt())
-                .expiresAt(result.expiresAt)
+                .packageActivatedAt(DateUtils.toInstant(tenant.getPackageActivatedAt()))
+                .expiresAt(DateUtils.toInstant(result.expiresAt))
                 .packageName(currentPackage.getName())
                 .packagePrice(currentPackage.getPrice())
                 .packageCurrency(currentPackage.getCurrency())
@@ -373,7 +374,7 @@ public class TenantPackageService {
         } else {
             currentPackage = resolvePackage(tenant.getCurrentPackageId());
         }
-        return TenantPackageInfo.from(tenant.getId(), currentPackage, tenant.getPackageActivatedAt(), expiresAt);
+        return tenantPackageInfoMapper.toResponse(tenant.getId(), currentPackage, tenant.getPackageActivatedAt(), expiresAt);
     }
 
     private Package resolvePackage(String packageId) {

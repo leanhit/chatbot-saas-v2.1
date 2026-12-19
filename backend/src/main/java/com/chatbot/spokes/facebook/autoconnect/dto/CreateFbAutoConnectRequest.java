@@ -2,13 +2,11 @@
 
 package com.chatbot.spokes.facebook.autoconnect.dto;
 
-import lombok.Data;
 import jakarta.validation.constraints.NotBlank;
 
-@Data
-public class CreateFbAutoConnectRequest {
-    @NotBlank(message = "botId cannot be blank")
-    private String botId;
-    @NotBlank(message = "userAccessToken cannot be blank")
-    private String userAccessToken;
-}
+public record CreateFbAutoConnectRequest(
+        @NotBlank(message = "botId cannot be blank")
+        String botId,
+        @NotBlank(message = "userAccessToken cannot be blank")
+        String userAccessToken
+) {}

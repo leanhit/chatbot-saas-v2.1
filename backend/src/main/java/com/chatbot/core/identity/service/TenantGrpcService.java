@@ -6,6 +6,7 @@ import com.chatbot.core.tenant.grpc.TenantServiceProto.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import java.util.Objects;
 
 @Service
 @Slf4j
@@ -105,10 +106,10 @@ class TenantGrpcService {
             
             CreateTenantRequest request = CreateTenantRequest.newBuilder()
                     .setName(name)
-                    .setDescription(description)
-                    .setTenantKey(tenantKey)
-                    .setVisibility(visibility)
-                    .setOwnerEmail(ownerEmail)
+                    .setDescription(Objects.requireNonNullElse(description, ""))
+                    .setTenantKey(Objects.requireNonNullElse(tenantKey, ""))
+                    .setVisibility(Objects.requireNonNullElse(visibility, ""))
+                    .setOwnerEmail(Objects.requireNonNullElse(ownerEmail, ""))
                     .build();
             
             TenantResponse response = tenantGrpcClient.createTenant(request);

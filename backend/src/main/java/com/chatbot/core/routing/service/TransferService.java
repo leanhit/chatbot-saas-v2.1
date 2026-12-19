@@ -30,53 +30,53 @@ public class TransferService {
     private final ConversationEventService conversationEventService;
 
     @Transactional
-    public ConversationTransferDTO createTransfer(CreateTransferRequest request) {
+    public ConversationTransferResponse createTransfer(CreateTransferRequest request) {
         log.info("Creating transfer for conversation {} from agent {} to agent {}",
-                request.getConversationId(), request.getFromAgentId(), request.getToAgentId());
+                request.conversationId(), request.fromAgentId(), request.toAgentId());
 
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
 
         // Validate conversation exists (tenant-scoped)
-        Conversation conversation = conversationRepository.findByIdAndTenantId(request.getConversationId(), tenantId)
+        Conversation conversation = conversationRepository.findByIdAndTenantId(request.conversationId(), tenantId)
                 .orElseThrow(() -> new RuntimeException("Conversation not found"));
 
         // Validate agents exist and are available
-        AgentWorkload fromAgent = agentWorkloadRepository.findByTenantIdAndAgentId(tenantId, request.getFromAgentId())
+        AgentWorkload fromAgent = agentWorkloadRepository.findByTenantIdAndAgentId(tenantId, request.fromAgentId())
                 .orElseThrow(() -> new RuntimeException("From agent not found"));
 
-        AgentWorkload toAgent = agentWorkloadRepository.findByTenantIdAndAgentId(tenantId, request.getToAgentId())
+        AgentWorkload toAgent = agentWorkloadRepository.findByTenantIdAndAgentId(tenantId, request.toAgentId())
                 .orElseThrow(() -> new RuntimeException("To agent not found"));
 
-        if (!toAgent.isAvailable()) {
+        if (!toAgent. isAvailable()) {
             throw new IllegalStateException("Target agent is not available for transfer");
         }
 
         // Check if there's already a pending transfer for this conversation
         transferRepository.findByTenantIdAndConversationIdAndStatus(
-                tenantId, request.getConversationId(), ConversationTransfer.TransferStatus.PENDING.name())
+                tenantId, request.conversationId(), ConversationTransfer.TransferStatus.PENDING.name())
                 .ifPresent(existing -> {
                     throw new IllegalStateException("Pending transfer already exists for this conversation");
                 });
 
         ConversationTransfer transfer = ConversationTransfer.builder()
                 .tenantId(tenantId)
-                .conversationId(request.getConversationId())
-                .fromAgentId(request.getFromAgentId())
-                .toAgentId(request.getToAgentId())
-                .transferReason(request.getTransferReason())
-                .transferType(request.getTransferType().name())
+                .conversationId(request.conversationId())
+                .fromAgentId(request.fromAgentId())
+                .toAgentId(request.toAgentId())
+                .transferReason(request.transferReason())
+                .transferType(request.transferType().name())
                 .status(ConversationTransfer.TransferStatus.PENDING.name())
-                .notes(request.getNotes())
-                .transferredBy(request.getTransferredBy())
+                .notes(request.notes())
+                .transferredBy(request.transferredBy())
                 .build();
 
         ConversationTransfer saved = transferRepository.save(transfer);
         log.info("Transfer created successfully with ID: {}", saved.getId());
         conversationEventService.record(saved.getConversationId(), ConversationEventService.TRANSFER_CREATED,
                 ConversationEventService.ACTOR_SYSTEM, null,
-                String.valueOf(request.getFromAgentId()), String.valueOf(request.getToAgentId()), null);
+                String.valueOf(request.fromAgentId()), String.valueOf(request.toAgentId()), null);
 
-        return mapToDTO(saved);
+        return mapToDto(saved);
     }
 
     private ConversationTransfer findTransferForTenant(Long transferId) {
@@ -86,7 +86,7 @@ public class TransferService {
     }
 
     @Transactional
-    public ConversationTransferDTO acceptTransfer(Long transferId) {
+    public ConversationTransferResponse acceptTransfer(Long transferId) {
         log.info("Accepting transfer with ID: {}", transferId);
 
         ConversationTransfer transfer = findTransferForTenant(transferId);
@@ -113,11 +113,11 @@ public class TransferService {
         conversationEventService.record(transfer.getConversationId(), ConversationEventService.TRANSFER_ACCEPTED,
                 ConversationEventService.ACTOR_AGENT, String.valueOf(transfer.getToAgentId()), null, null, null);
 
-        return mapToDTO(updated);
+        return mapToDto(updated);
     }
 
     @Transactional
-    public ConversationTransferDTO rejectTransfer(Long transferId, String reason) {
+    public ConversationTransferResponse rejectTransfer(Long transferId, String reason) {
         log.info("Rejecting transfer with ID: {}", transferId);
 
         ConversationTransfer transfer = findTransferForTenant(transferId);
@@ -137,11 +137,11 @@ public class TransferService {
         conversationEventService.record(transfer.getConversationId(), ConversationEventService.TRANSFER_REJECTED,
                 ConversationEventService.ACTOR_AGENT, String.valueOf(transfer.getToAgentId()), null, null, reason);
 
-        return mapToDTO(updated);
+        return mapToDto(updated);
     }
 
     @Transactional
-    public ConversationTransferDTO completeTransfer(Long transferId) {
+    public ConversationTransferResponse completeTransfer(Long transferId) {
         log.info("Completing transfer with ID: {}", transferId);
 
         ConversationTransfer transfer = findTransferForTenant(transferId);
@@ -158,7 +158,7 @@ public class TransferService {
         conversationEventService.record(transfer.getConversationId(), ConversationEventService.TRANSFER_COMPLETED,
                 ConversationEventService.ACTOR_SYSTEM, null, null, null, null);
 
-        return mapToDTO(updated);
+        return mapToDto(updated);
     }
 
     @Transactional
@@ -179,48 +179,48 @@ public class TransferService {
     }
 
     @Transactional(readOnly = true)
-    public ConversationTransferDTO getTransferById(Long transferId) {
+    public ConversationTransferResponse getTransferById(Long transferId) {
         ConversationTransfer transfer = findTransferForTenant(transferId);
-        return mapToDTO(transfer);
+        return mapToDto(transfer);
     }
 
     @Transactional(readOnly = true)
-    public List<ConversationTransferDTO> getTransfersByConversation(Long conversationId) {
+    public List<ConversationTransferResponse> getTransfersByConversation(Long conversationId) {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         List<ConversationTransfer> transfers = transferRepository
                 .findByTenantIdAndConversationIdOrderByCreatedAtDesc(tenantId, conversationId);
-        return transfers.stream().map(this::mapToDTO).collect(Collectors.toList());
+        return transfers.stream().map(this::mapToDto).collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public List<ConversationTransferDTO> getTransfersByAgent(Long agentId) {
+    public List<ConversationTransferResponse> getTransfersByAgent(Long agentId) {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         List<ConversationTransfer> transfers = transferRepository
                 .findByTenantIdAndFromAgentIdOrderByCreatedAtDesc(tenantId, agentId);
         transfers.addAll(transferRepository.findByTenantIdAndToAgentIdOrderByCreatedAtDesc(tenantId, agentId));
         return transfers.stream()
                 .sorted((t1, t2) -> t2.getCreatedAt().compareTo(t1.getCreatedAt()))
-                .map(this::mapToDTO)
+                .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public List<ConversationTransferDTO> getPendingTransfers() {
+    public List<ConversationTransferResponse> getPendingTransfers() {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         List<ConversationTransfer> transfers = transferRepository
                 .findByTenantIdAndStatusOrderByCreatedAtDesc(tenantId, ConversationTransfer.TransferStatus.PENDING.name());
-        return transfers.stream().map(this::mapToDTO).collect(Collectors.toList());
+        return transfers.stream().map(this::mapToDto).collect(Collectors.toList());
     }
 
     private static final int MAX_LIST_SIZE = 200;
 
     @Transactional(readOnly = true)
-    public List<ConversationTransferDTO> getAllTransfers() {
+    public List<ConversationTransferResponse> getAllTransfers() {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         List<ConversationTransfer> transfers = transferRepository.findByTenantId(tenantId, PageRequest.of(0, MAX_LIST_SIZE));
         return transfers.stream()
                 .sorted((t1, t2) -> t2.getCreatedAt().compareTo(t1.getCreatedAt()))
-                .map(this::mapToDTO)
+                .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
 
@@ -239,7 +239,7 @@ public class TransferService {
             AgentWorkload toAgent = agentWorkloadRepository.findByTenantIdAndAgentId(tenantId, toAgentId)
                     .orElseThrow(() -> new RuntimeException("Target agent not found"));
 
-            if (!toAgent.isAvailable()) {
+            if (!toAgent. isAvailable()) {
                 return TransferResult.builder()
                         .conversationId(conversationId)
                         .transferred(false)
@@ -258,18 +258,18 @@ public class TransferService {
                     .transferType(ConversationTransfer.TransferType.MANUAL)
                     .build();
 
-            ConversationTransferDTO transferDTO = createTransfer(request);
+            ConversationTransferResponse transferDto = createTransfer(request);
 
             // Auto-accept the transfer for immediate transfer
-            acceptTransfer(transferDTO.getId());
+            acceptTransfer(transferDto.id());
 
             return TransferResult.builder()
                     .conversationId(conversationId)
                     .transferred(true)
                     .fromAgentId(fromAgentId)
                     .toAgentId(toAgentId)
-                    .transferId(transferDTO.getId())
-                    .transferType(transferDTO.getTransferType().name())
+                    .transferId(transferDto.id())
+                    .transferType(transferDto.transferType().name())
                     .status("COMPLETED")
                     .reason("Transfer completed successfully")
                     .build();
@@ -301,8 +301,8 @@ public class TransferService {
         }
     }
 
-    private ConversationTransferDTO mapToDTO(ConversationTransfer transfer) {
-        return ConversationTransferDTO.builder()
+    private ConversationTransferResponse mapToDto(ConversationTransfer transfer) {
+        return ConversationTransferResponse.builder()
                 .id(transfer.getId())
                 .tenantId(transfer.getTenantId())
                 .conversationId(transfer.getConversationId())

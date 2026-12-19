@@ -6,6 +6,7 @@ import com.chatbot.core.app.registry.dto.RegisterAppRequest;
 import com.chatbot.core.app.registry.model.AppRegistry;
 import com.chatbot.core.app.registry.model.AppStatus;
 import com.chatbot.core.app.registry.repository.AppRegistryRepository;
+import com.chatbot.core.app.registry.mapper.AppRegistryMapper;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import com.chatbot.shared.exceptions.ValidationException;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,28 +25,29 @@ class AppRegistryService {
     
 
     private final AppRegistryRepository appRegistryRepository;
+    private final AppRegistryMapper appRegistryMapper;
     
     public AppResponse registerApp(RegisterAppRequest request, Long createdBy) {
         // Check if app name already exists
-        if (appRegistryRepository.existsByName(request.getName())) {
-            throw new ValidationException("App with name '" + request.getName() + "' already exists");
+        if (appRegistryRepository.existsByName(request.name())) {
+            throw new ValidationException("App with name '" + request.name() + "' already exists");
         }
         
         AppRegistry app = new AppRegistry();
-        app.setName(request.getName());
-        app.setDisplayName(request.getDisplayName());
-        app.setDescription(request.getDescription());
-        app.setAppType(request.getAppType());
-        app.setVersion(request.getVersion());
-        app.setApiEndpoint(request.getApiEndpoint());
-        app.setWebhookUrl(request.getWebhookUrl());
-        app.setConfigSchema(request.getConfigSchema());
-        app.setDefaultConfig(request.getDefaultConfig());
-        app.setIsPublic(request.getIsPublic());
+        app.setName(request.name());
+        app.setDisplayName(request.displayName());
+        app.setDescription(request.description());
+        app.setAppType(request.appType());
+        app.setVersion(request.version());
+        app.setApiEndpoint(request.apiEndpoint());
+        app.setWebhookUrl(request.webhookUrl());
+        app.setConfigSchema(request.configSchema());
+        app.setDefaultConfig(request.defaultConfig());
+        app.setIsPublic(request.isPublic());
         app.setCreatedBy(String.valueOf(createdBy));
         
         AppRegistry savedApp = appRegistryRepository.save(app);
-        return convertToResponse(savedApp);
+        return appRegistryMapper.toResponse(savedApp);
     }
     
     @Transactional(readOnly = true, transactionManager = "tenantTransactionManager")
@@ -58,14 +60,14 @@ class AppRegistryService {
                 && (app.getTenantId() == null || !app.getTenantId().equals(tenantId))) {
             throw new ResourceNotFoundException("App not found with id: " + id);
         }
-        return convertToResponse(app);
+        return appRegistryMapper.toResponse(app);
     }
     
     @Transactional(readOnly = true, transactionManager = "tenantTransactionManager")
     public AppResponse getAppByName(String name) {
         AppRegistry app = appRegistryRepository.findByName(name)
             .orElseThrow(() -> new ResourceNotFoundException("App not found with name: " + name));
-        return convertToResponse(app);
+        return appRegistryMapper.toResponse(app);
     }
     
     @Transactional(readOnly = true, transactionManager = "tenantTransactionManager")
@@ -74,26 +76,26 @@ class AppRegistryService {
             appType != null ? com.chatbot.core.app.registry.model.AppType.valueOf(appType.toUpperCase()) : null,
             status != null ? AppStatus.valueOf(status.toUpperCase()) : null,
             isActive, pageable)
-            .map(this::convertToResponse);
+            .map(appRegistryMapper::toResponse);
     }
     
     @Transactional(readOnly = true, transactionManager = "tenantTransactionManager")
     public List<AppResponse> getAppsByType(String appType) {
         List<AppRegistry> apps = appRegistryRepository.findByAppType(
             com.chatbot.core.app.registry.model.AppType.valueOf(appType.toUpperCase()));
-        return apps.stream().map(this::convertToResponse).collect(Collectors.toList());
+        return apps.stream().map(appRegistryMapper::toResponse).collect(Collectors.toList());
     }
     
     @Transactional(readOnly = true, transactionManager = "tenantTransactionManager")
     public List<AppResponse> getActiveApps() {
         List<AppRegistry> apps = appRegistryRepository.findByIsActive(true);
-        return apps.stream().map(this::convertToResponse).collect(Collectors.toList());
+        return apps.stream().map(appRegistryMapper::toResponse).collect(Collectors.toList());
     }
     
     @Transactional(readOnly = true, transactionManager = "tenantTransactionManager")
     public List<AppResponse> getPublicApps() {
         List<AppRegistry> apps = appRegistryRepository.findByIsPublic(true);
-        return apps.stream().map(this::convertToResponse).collect(Collectors.toList());
+        return apps.stream().map(appRegistryMapper::toResponse).collect(Collectors.toList());
     }
     
     public AppResponse updateApp(Long id, RegisterAppRequest request, Long updatedBy) {
@@ -101,25 +103,25 @@ class AppRegistryService {
             .orElseThrow(() -> new ResourceNotFoundException("App not found with id: " + id));
         
         // Check if name is being changed and if new name already exists
-        if (!existingApp.getName().equals(request.getName()) && 
-            appRegistryRepository.existsByNameAndIdNot(request.getName(), id)) {
-            throw new ValidationException("App with name '" + request.getName() + "' already exists");
+        if (!existingApp.getName().equals(request.name()) &&
+            appRegistryRepository.existsByNameAndIdNot(request.name(), id)) {
+            throw new ValidationException("App with name '" + request.name() + "' already exists");
         }
         
-        existingApp.setName(request.getName());
-        existingApp.setDisplayName(request.getDisplayName());
-        existingApp.setDescription(request.getDescription());
-        existingApp.setAppType(request.getAppType());
-        existingApp.setVersion(request.getVersion());
-        existingApp.setApiEndpoint(request.getApiEndpoint());
-        existingApp.setWebhookUrl(request.getWebhookUrl());
-        existingApp.setConfigSchema(request.getConfigSchema());
-        existingApp.setDefaultConfig(request.getDefaultConfig());
-        existingApp.setIsPublic(request.getIsPublic());
+        existingApp.setName(request.name());
+        existingApp.setDisplayName(request.displayName());
+        existingApp.setDescription(request.description());
+        existingApp.setAppType(request.appType());
+        existingApp.setVersion(request.version());
+        existingApp.setApiEndpoint(request.apiEndpoint());
+        existingApp.setWebhookUrl(request.webhookUrl());
+        existingApp.setConfigSchema(request.configSchema());
+        existingApp.setDefaultConfig(request.defaultConfig());
+        existingApp.setIsPublic(request.isPublic());
         existingApp.setUpdatedBy(String.valueOf(updatedBy));
         
         AppRegistry updatedApp = appRegistryRepository.save(existingApp);
-        return convertToResponse(updatedApp);
+        return appRegistryMapper.toResponse(updatedApp);
     }
     
     public AppResponse updateAppStatus(Long id, AppStatus status, Long updatedBy) {
@@ -130,7 +132,7 @@ class AppRegistryService {
         app.setUpdatedBy(String.valueOf(updatedBy));
         
         AppRegistry updatedApp = appRegistryRepository.save(app);
-        return convertToResponse(updatedApp);
+        return appRegistryMapper.toResponse(updatedApp);
     }
     
     public void deleteApp(Long id) {
@@ -148,43 +150,6 @@ class AppRegistryService {
         app.setUpdatedBy(String.valueOf(updatedBy));
         
         AppRegistry updatedApp = appRegistryRepository.save(app);
-        return convertToResponse(updatedApp);
-    }
-    
-    private AppResponse convertToResponse(AppRegistry app) {
-        AppResponse response = new AppResponse();
-        response.setId((Long) app.getId());
-        response.setName(app.getName());
-        response.setDisplayName(app.getDisplayName());
-        response.setDescription(app.getDescription());
-        response.setAppType(app.getAppType());
-        response.setStatus(app.getStatus());
-        response.setVersion(app.getVersion());
-        response.setApiEndpoint(app.getApiEndpoint());
-        response.setWebhookUrl(app.getWebhookUrl());
-        response.setIsActive(app.getIsActive());
-        response.setIsPublic(app.getIsPublic());
-        response.setCreatedAt(app.getCreatedAt());
-        response.setUpdatedAt(app.getUpdatedAt());
-        response.setCreatedBy(app.getCreatedBy() != null ? Long.valueOf(app.getCreatedBy()) : null);
-        response.setUpdatedBy(app.getUpdatedBy() != null ? Long.valueOf(app.getUpdatedBy()) : null);
-        
-        // Convert configurations
-        List<AppResponse.AppConfigurationDto> configDtos = app.getConfigurations().stream()
-            .map(config -> {
-                AppResponse.AppConfigurationDto dto = new AppResponse.AppConfigurationDto();
-                dto.setId(config.getId());
-                dto.setConfigKey(config.getConfigKey());
-                dto.setConfigValue(config.getIsEncrypted() ? "***ENCRYPTED***" : config.getConfigValue());
-                dto.setConfigType(config.getConfigType());
-                dto.setIsRequired(config.getIsRequired());
-                dto.setIsEncrypted(config.getIsEncrypted());
-                dto.setDescription(config.getDescription());
-                return dto;
-            })
-            .collect(Collectors.toList());
-        response.setConfigurations(configDtos);
-        
-        return response;
+        return appRegistryMapper.toResponse(updatedApp);
     }
 }

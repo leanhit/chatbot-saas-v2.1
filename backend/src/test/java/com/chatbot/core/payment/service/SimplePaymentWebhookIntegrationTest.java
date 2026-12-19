@@ -85,7 +85,6 @@ class SimplePaymentWebhookIntegrationTest {
                 .amount(new BigDecimal("100000"))
                 .currency("VND")
                 .status(PaymentStatus.PENDING)
-                .createdAt(LocalDateTime.now())
                 .build();
     }
 

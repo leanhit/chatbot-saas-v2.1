@@ -8,7 +8,8 @@ import lombok.*;
  * Sentiment score for a conversation or individual message.
  * Display/alert only — never triggers automatic escalation.
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

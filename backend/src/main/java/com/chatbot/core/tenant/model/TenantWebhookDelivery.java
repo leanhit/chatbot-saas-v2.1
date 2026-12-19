@@ -8,6 +8,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
+import com.chatbot.shared.model.BaseEntity;
 
 /**
  * Failed webhook delivery queued for retry (DLQ-lite).
@@ -20,7 +21,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class TenantWebhookDelivery {
+public class TenantWebhookDelivery extends BaseEntity {
 
     public enum Status { PENDING, DELIVERED, FAILED }
 
@@ -70,13 +71,5 @@ public class TenantWebhookDelivery {
     @Column(name = "delivered_at")
     private LocalDateTime deliveredAt;
 
-    @CreationTimestamp
-    @JsonFormat(pattern = DateUtils.API_DATETIME_FORMAT, timezone = DateUtils.API_TIMEZONE)
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
 
-    @UpdateTimestamp
-    @JsonFormat(pattern = DateUtils.API_DATETIME_FORMAT, timezone = DateUtils.API_TIMEZONE)
-    @Column(name = "updated_at", nullable = false)
-    private LocalDateTime updatedAt;
 }

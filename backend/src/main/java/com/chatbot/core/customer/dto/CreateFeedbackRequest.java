@@ -1,15 +1,20 @@
 package com.chatbot.core.customer.dto;
 
-import lombok.Data;
+import lombok.Builder;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
 
-@Data
-public class CreateFeedbackRequest {
-    private Long customerProfileId;
-    private Long conversationId;
-    private String type;
-    private String source;
-    private Integer rating;
-    private String comment;
-    private String category;
-    private Boolean isAnonymous;
-}
+@Builder
+public record CreateFeedbackRequest(
+        @NotNull(message = "customerProfileId is required")
+        Long customerProfileId,
+        Long conversationId,
+        String type,
+        String source,
+        @Min(1) @Max(5)
+        Integer rating,
+        String comment,
+        String category,
+        Boolean isAnonymous
+) {}

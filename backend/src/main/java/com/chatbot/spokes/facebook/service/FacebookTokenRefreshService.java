@@ -96,8 +96,7 @@ public class FacebookTokenRefreshService {
                     }
                 } catch (Exception e) {
                     failureCount++;
-                    log.error("❌ Failed to refresh token for page {}: {}", 
-                            connection.getPageId(), e.getMessage(), e);
+                    logSafeFailure("Refreshing token", connection.getPageId(), e);
                 }
             }
             
@@ -105,7 +104,7 @@ public class FacebookTokenRefreshService {
                     successCount, failureCount);
             
         } catch (Exception e) {
-            log.error("❌ Error during proactive token refresh", e);
+            logSafeFailure("Proactive token refresh", null, e);
         }
     }
     
@@ -140,8 +139,7 @@ public class FacebookTokenRefreshService {
             }
             
         } catch (Exception e) {
-            log.error("❌ Error during reactive token refresh for page {}: {}", 
-                    pageId, e.getMessage(), e);
+            logSafeFailure("Reactive token refresh", pageId, e);
             return null;
         } finally {
             markRefreshComplete(pageId);
@@ -213,7 +211,7 @@ public class FacebookTokenRefreshService {
                 return false;
                 
             } catch (Exception e) {
-                log.error("❌ Error refreshing token for page {} (attempt {}): {}", pageId, attempt, e.getMessage());
+                logSafeFailure("Refreshing token (attempt " + attempt + ")", pageId, e);
                 
                 // Increment failure count
                 incrementRefreshFailureCount(pageId);
@@ -262,7 +260,7 @@ public class FacebookTokenRefreshService {
             return getFreshPageTokenFromUserToken(connection.getPageId(), userAccessToken);
             
         } catch (Exception e) {
-            log.error("❌ Error getting fresh page token for {}: {}", connection.getPageId(), e.getMessage(), e);
+            logSafeFailure("Getting fresh page token", connection.getPageId(), e);
             return null;
         }
     }
@@ -321,7 +319,7 @@ public class FacebookTokenRefreshService {
             return null;
             
         } catch (Exception e) {
-            log.error("❌ Error getting fresh page token from user token: {}", e.getMessage(), e);
+            logSafeFailure("Getting fresh page token from user token", pageId, e);
             return null;
         }
     }
@@ -355,7 +353,7 @@ public class FacebookTokenRefreshService {
             return null;
             
         } catch (Exception e) {
-            log.error("❌ Error converting user token to long-lived: {}", e.getMessage(), e);
+            logSafeFailure("Converting user token to long-lived", null, e);
             return null;
         }
     }
@@ -380,8 +378,19 @@ public class FacebookTokenRefreshService {
             }
             throw e;
         } catch (Exception e) {
-            log.error("Error validating token", e);
+            logSafeFailure("Validating page token", null, e);
             throw e;
+        }
+    }
+
+    private void logSafeFailure(String operation, String pageId, Exception exception) {
+        String failure = exception instanceof WebClientResponseException responseException
+                ? "HTTP " + responseException.getStatusCode().value()
+                : exception.getClass().getSimpleName();
+        if (pageId == null) {
+            log.error("{} failed ({})", operation, failure);
+        } else {
+            log.error("{} failed for page {} ({})", operation, pageId, failure);
         }
     }
     

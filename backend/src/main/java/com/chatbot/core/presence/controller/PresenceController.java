@@ -9,6 +9,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/presence")
@@ -24,7 +25,7 @@ public class PresenceController {
      * Endpoint: GET /api/presence/tenants/key/{tenantKey}/members/online
      */
     @GetMapping("/tenants/key/{tenantKey}/members/online")
-    public ResponseEntity<?> getOnlineMembers(@PathVariable String tenantKey) {
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getOnlineMembers(@PathVariable String tenantKey) {
         try {
             Long tenantId = tenantService.getTenantIdByKey(tenantKey);
             if (tenantId == null) {
@@ -34,12 +35,10 @@ public class PresenceController {
             List<Map<String, Object>> onlineMembers = presenceService.getOnlineMembers(tenantId);
             log.info("📋 [Presence] Retrieved {} online members for tenant {}", onlineMembers.size(), tenantKey);
             
-            return ResponseEntity.ok(onlineMembers);
+            return ResponseEntity.ok(ApiResponse.success(onlineMembers));
         } catch (Exception e) {
             log.error("[Presence] Error getting online members: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError().body(Map.of(
-                "error", "Failed to get online members"
-            ));
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Failed to get online members"));
         }
     }
 }

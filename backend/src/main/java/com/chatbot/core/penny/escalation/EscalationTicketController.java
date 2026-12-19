@@ -19,7 +19,10 @@ import java.util.UUID;
 import com.chatbot.shared.utils.DateUtils;
 import com.chatbot.core.penny.escalation.dto.EscalationTicketRequest;
 import com.chatbot.core.penny.escalation.dto.EscalationTicketResponse;
+import com.chatbot.core.penny.escalation.dto.AssignEscalationTicketRequest;
+import com.chatbot.core.penny.escalation.dto.ResolveEscalationTicketRequest;
 import jakarta.validation.Valid;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * EscalationTicketController — Admin REST API for managing escalation tickets
@@ -35,13 +38,14 @@ import jakarta.validation.Valid;
 public class EscalationTicketController {
 
     private final EscalationTicketRepository escalationTicketRepository;
+    private final com.chatbot.core.penny.escalation.mapper.EscalationTicketMapper escalationTicketMapper;
 
     /**
      * Get all escalation tickets for a bot (paginated)
      * GET /api/penny/bots/{botId}/escalation/tickets?page=0&size=20
      */
     @GetMapping("/tickets")
-    public ResponseEntity<Page<EscalationTicketResponse>> getTickets(
+    public ResponseEntity<ApiResponse<Page<EscalationTicketResponse>>> getTickets(
             @PathVariable UUID botId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
@@ -62,7 +66,7 @@ public class EscalationTicketController {
         Page<EscalationTicket> tickets = escalationTicketRepository
             .findByBotIdAndTenantId(botId, tenantId, pageable);
         
-        return ResponseEntity.ok(tickets.map(EscalationTicketResponse::from));
+        return ResponseEntity.ok(ApiResponse.success(tickets.map(escalationTicketMapper::toResponse)));
     }
 
     /**
@@ -70,7 +74,7 @@ public class EscalationTicketController {
      * GET /api/penny/bots/{botId}/escalation/tickets/status/{status}
      */
     @GetMapping("/tickets/status/{status}")
-    public ResponseEntity<List<EscalationTicketResponse>> getTicketsByStatus(
+    public ResponseEntity<ApiResponse<List<EscalationTicketResponse>>> getTicketsByStatus(
             @PathVariable UUID botId,
             @PathVariable String status) {
         
@@ -81,7 +85,7 @@ public class EscalationTicketController {
         List<EscalationTicket> tickets = escalationTicketRepository
             .findByBotIdAndTenantIdAndStatus(botId, tenantId, status);
         
-        return ResponseEntity.ok(tickets.stream().map(EscalationTicketResponse::from).toList());
+        return ResponseEntity.ok(ApiResponse.success(tickets.stream().map(escalationTicketMapper::toResponse).toList()));
     }
 
     /**
@@ -89,7 +93,7 @@ public class EscalationTicketController {
      * GET /api/penny/bots/{botId}/escalation/tickets/{id}
      */
     @GetMapping("/tickets/{id}")
-    public ResponseEntity<EscalationTicketResponse> getTicket(
+    public ResponseEntity<ApiResponse<EscalationTicketResponse>> getTicket(
             @PathVariable UUID botId,
             @PathVariable UUID id) {
         
@@ -97,7 +101,7 @@ public class EscalationTicketController {
         
         return escalationTicketRepository.findById(id)
             .filter(ticket -> ticket.getBotId().equals(botId))
-            .map(ticket -> ResponseEntity.ok(EscalationTicketResponse.from(ticket)))
+            .map(ticket -> ResponseEntity.ok(ApiResponse.success(escalationTicketMapper.toResponse(ticket))))
             .orElse(ResponseEntity.notFound().build());
     }
 
@@ -106,7 +110,7 @@ public class EscalationTicketController {
      * POST /api/penny/bots/{botId}/escalation/tickets
      */
     @PostMapping("/tickets")
-    public ResponseEntity<EscalationTicketResponse> createTicket(
+    public ResponseEntity<ApiResponse<EscalationTicketResponse>> createTicket(
             @PathVariable UUID botId,
             @Valid @RequestBody EscalationTicketRequest request) {
         
@@ -115,14 +119,14 @@ public class EscalationTicketController {
         EscalationTicket ticket = new EscalationTicket();
         ticket.setBotId(botId);
         ticket.setId(UUID.randomUUID());
-        ticket.setUserId(request.getUserId());
-        ticket.setConversationId(request.getConversationId());
-        ticket.setReason(request.getReason());
-        ticket.setStatus(request.getStatus());
-        ticket.setPriority(request.getPriority());
-        ticket.setAssignedAgentId(request.getAssignedAgentId());
-        ticket.setConfidenceScore(request.getConfidenceScore());
-        ticket.setMetadata(request.getMetadata());
+        ticket.setUserId(request.userId());
+        ticket.setConversationId(request.conversationId());
+        ticket.setReason(request.reason());
+        ticket.setStatus(request.status());
+        ticket.setPriority(request.priority());
+        ticket.setAssignedAgentId(request.assignedAgentId());
+        ticket.setConfidenceScore(request.confidenceScore());
+        ticket.setMetadata(request.metadata());
         
         // Set default status if not provided
         if (ticket.getStatus() == null || ticket.getStatus().isBlank()) {
@@ -137,7 +141,7 @@ public class EscalationTicketController {
         EscalationTicket saved = escalationTicketRepository.save(ticket);
         log.info("✅ Created escalation ticket: {}", saved.getId());
         
-        return ResponseEntity.status(HttpStatus.CREATED).body(EscalationTicketResponse.from(saved));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(escalationTicketMapper.toResponse(saved)));
     }
 
     /**
@@ -145,7 +149,7 @@ public class EscalationTicketController {
      * PUT /api/penny/bots/{botId}/escalation/tickets/{id}
      */
     @PutMapping("/tickets/{id}")
-    public ResponseEntity<EscalationTicketResponse> updateTicket(
+    public ResponseEntity<ApiResponse<EscalationTicketResponse>> updateTicket(
             @PathVariable UUID botId,
             @PathVariable UUID id,
             @Valid @RequestBody EscalationTicketRequest request) {
@@ -156,21 +160,21 @@ public class EscalationTicketController {
             .filter(ticket -> ticket.getBotId().equals(botId))
             .map(existingTicket -> {
                 // Update fields
-                existingTicket.setReason(request.getReason());
-                existingTicket.setStatus(request.getStatus());
-                existingTicket.setPriority(request.getPriority());
-                existingTicket.setAssignedAgentId(request.getAssignedAgentId());
-                existingTicket.setMetadata(request.getMetadata());
+                existingTicket.setReason(request.reason());
+                existingTicket.setStatus(request.status());
+                existingTicket.setPriority(request.priority());
+                existingTicket.setAssignedAgentId(request.assignedAgentId());
+                existingTicket.setMetadata(request.metadata());
                 
                 // If resolving, set resolvedAt and resolutionNotes
-                if ("RESOLVED".equals(request.getStatus()) && existingTicket.getResolvedAt() == null) {
+                if ("RESOLVED".equals(request.status()) && existingTicket.getResolvedAt() == null) {
                     existingTicket.setResolvedAt(com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime());
-                    existingTicket.setResolutionNotes(request.getResolutionNotes());
+                    existingTicket.setResolutionNotes(request.resolutionNotes());
                 }
                 
                 EscalationTicket saved = escalationTicketRepository.save(existingTicket);
                 log.info("✅ Updated escalation ticket: {}", saved.getId());
-                return ResponseEntity.ok(EscalationTicketResponse.from(saved));
+                return ResponseEntity.ok(ApiResponse.success(escalationTicketMapper.toResponse(saved)));
             })
             .orElse(ResponseEntity.notFound().build());
     }
@@ -201,12 +205,12 @@ public class EscalationTicketController {
      * POST /api/penny/bots/{botId}/escalation/tickets/{id}/assign
      */
     @PostMapping("/tickets/{id}/assign")
-    public ResponseEntity<EscalationTicketResponse> assignTicket(
+    public ResponseEntity<ApiResponse<EscalationTicketResponse>> assignTicket(
             @PathVariable UUID botId,
             @PathVariable UUID id,
-            @RequestBody Map<String, String> request) {
+            @RequestBody AssignEscalationTicketRequest request) {
         
-        String agentId = request.get("agentId");
+        String agentId = request.agentId();
         if (agentId == null || agentId.isBlank()) {
             return ResponseEntity.badRequest().build();
         }
@@ -219,7 +223,7 @@ public class EscalationTicketController {
                 ticket.markAsAssigned(agentId);
                 EscalationTicket saved = escalationTicketRepository.save(ticket);
                 log.info("✅ Assigned ticket {} to agent: {}", id, agentId);
-                return ResponseEntity.ok(EscalationTicketResponse.from(saved));
+                return ResponseEntity.ok(ApiResponse.success(escalationTicketMapper.toResponse(saved)));
             })
             .orElse(ResponseEntity.notFound().build());
     }
@@ -229,12 +233,12 @@ public class EscalationTicketController {
      * POST /api/penny/bots/{botId}/escalation/tickets/{id}/resolve
      */
     @PostMapping("/tickets/{id}/resolve")
-    public ResponseEntity<EscalationTicketResponse> resolveTicket(
+    public ResponseEntity<ApiResponse<EscalationTicketResponse>> resolveTicket(
             @PathVariable UUID botId,
             @PathVariable UUID id,
-            @RequestBody Map<String, String> request) {
+            @RequestBody ResolveEscalationTicketRequest request) {
         
-        String notes = request.get("notes");
+        String notes = request.notes();
         
         log.info("✅ Resolving ticket: {} for bot: {}", id, botId);
         
@@ -244,7 +248,7 @@ public class EscalationTicketController {
                 ticket.markAsResolved(notes);
                 EscalationTicket saved = escalationTicketRepository.save(ticket);
                 log.info("✅ Resolved ticket: {}", id);
-                return ResponseEntity.ok(EscalationTicketResponse.from(saved));
+                return ResponseEntity.ok(ApiResponse.success(escalationTicketMapper.toResponse(saved)));
             })
             .orElse(ResponseEntity.notFound().build());
     }
@@ -254,7 +258,7 @@ public class EscalationTicketController {
      * POST /api/penny/bots/{botId}/escalation/tickets/{id}/cancel
      */
     @PostMapping("/tickets/{id}/cancel")
-    public ResponseEntity<EscalationTicketResponse> cancelTicket(
+    public ResponseEntity<ApiResponse<EscalationTicketResponse>> cancelTicket(
             @PathVariable UUID botId,
             @PathVariable UUID id) {
         
@@ -266,7 +270,7 @@ public class EscalationTicketController {
                 ticket.cancel();
                 EscalationTicket saved = escalationTicketRepository.save(ticket);
                 log.info("✅ Cancelled ticket: {}", id);
-                return ResponseEntity.ok(EscalationTicketResponse.from(saved));
+                return ResponseEntity.ok(ApiResponse.success(escalationTicketMapper.toResponse(saved)));
             })
             .orElse(ResponseEntity.notFound().build());
     }
@@ -276,7 +280,7 @@ public class EscalationTicketController {
      * GET /api/penny/bots/{botId}/escalation/tickets/pending
      */
     @GetMapping("/tickets/pending")
-    public ResponseEntity<List<EscalationTicketResponse>> getPendingTickets(
+    public ResponseEntity<ApiResponse<List<EscalationTicketResponse>>> getPendingTickets(
             @PathVariable UUID botId) {
         
         log.debug("📋 Fetching pending tickets for bot: {}", botId);
@@ -286,7 +290,7 @@ public class EscalationTicketController {
         List<EscalationTicket> tickets = escalationTicketRepository
             .findPendingTickets(botId, tenantId);
         
-        return ResponseEntity.ok(tickets.stream().map(EscalationTicketResponse::from).toList());
+        return ResponseEntity.ok(ApiResponse.success(tickets.stream().map(escalationTicketMapper::toResponse).toList()));
     }
 
     /**
@@ -294,7 +298,7 @@ public class EscalationTicketController {
      * GET /api/penny/bots/{botId}/escalation/stats
      */
     @GetMapping("/stats")
-    public ResponseEntity<Map<String, Object>> getStats(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getStats(
             @PathVariable UUID botId) {
         
         log.debug("📊 Fetching escalation stats for bot: {}", botId);
@@ -314,6 +318,6 @@ public class EscalationTicketController {
         stats.put("resolvedTickets", resolvedTickets);
         stats.put("cancelledTickets", totalTickets - pendingTickets - assignedTickets - resolvedTickets);
         
-        return ResponseEntity.ok(stats);
+        return ResponseEntity.ok(ApiResponse.success(stats));
     }
 }

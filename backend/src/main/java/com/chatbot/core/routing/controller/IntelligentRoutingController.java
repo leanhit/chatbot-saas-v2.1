@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.Map;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/routing/rules")
@@ -23,53 +24,53 @@ public class IntelligentRoutingController {
 
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR')")
-    public ResponseEntity<RoutingRuleDTO> createRoutingRule(@Valid @RequestBody CreateRoutingRuleRequest request) {
-        RoutingRuleDTO created = routingService.createRoutingRule(request);
-        return ResponseEntity.ok(created);
+    public ResponseEntity<ApiResponse<RoutingRuleConfigResponse>> createRoutingRule(@Valid @RequestBody CreateRoutingRuleRequest request) {
+        RoutingRuleConfigResponse created = routingService.createRoutingRule(request);
+        return ResponseEntity.ok(ApiResponse.success(created));
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<RoutingRuleDTO> getRoutingRule(@PathVariable Long id) {
-        RoutingRuleDTO rule = routingService.getRoutingRuleById(id);
-        return ResponseEntity.ok(rule);
+    public ResponseEntity<ApiResponse<RoutingRuleConfigResponse>> getRoutingRule(@PathVariable Long id) {
+        RoutingRuleConfigResponse rule = routingService.getRoutingRuleById(id);
+        return ResponseEntity.ok(ApiResponse.success(rule));
     }
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<List<RoutingRuleDTO>> getAllRoutingRules() {
-        List<RoutingRuleDTO> rules = routingService.getAllRoutingRules();
-        return ResponseEntity.ok(rules);
+    public ResponseEntity<ApiResponse<List<RoutingRuleConfigResponse>>> getAllRoutingRules() {
+        List<RoutingRuleConfigResponse> rules = routingService.getAllRoutingRules();
+        return ResponseEntity.ok(ApiResponse.success(rules));
     }
 
     @GetMapping("/type/{ruleType}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<List<RoutingRuleDTO>> getRoutingRulesByType(@PathVariable RoutingRule.RoutingRuleType ruleType) {
-        List<RoutingRuleDTO> rules = routingService.getRoutingRulesByType(ruleType);
-        return ResponseEntity.ok(rules);
+    public ResponseEntity<ApiResponse<List<RoutingRuleConfigResponse>>> getRoutingRulesByType(@PathVariable RoutingRule.RoutingRuleType ruleType) {
+        List<RoutingRuleConfigResponse> rules = routingService.getRoutingRulesByType(ruleType);
+        return ResponseEntity.ok(ApiResponse.success(rules));
     }
 
     @GetMapping("/target/{targetType}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<List<RoutingRuleDTO>> getRoutingRulesByTargetType(@PathVariable RoutingRule.TargetType targetType) {
-        List<RoutingRuleDTO> rules = routingService.getRoutingRulesByTargetType(targetType);
-        return ResponseEntity.ok(rules);
+    public ResponseEntity<ApiResponse<List<RoutingRuleConfigResponse>>> getRoutingRulesByTargetType(@PathVariable RoutingRule.TargetType targetType) {
+        List<RoutingRuleConfigResponse> rules = routingService.getRoutingRulesByTargetType(targetType);
+        return ResponseEntity.ok(ApiResponse.success(rules));
     }
 
     @GetMapping("/default")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<RoutingRuleDTO> getDefaultRoutingRule() {
-        RoutingRuleDTO rule = routingService.getDefaultRoutingRule();
-        return ResponseEntity.ok(rule);
+    public ResponseEntity<ApiResponse<RoutingRuleConfigResponse>> getDefaultRoutingRule() {
+        RoutingRuleConfigResponse rule = routingService.getDefaultRoutingRule();
+        return ResponseEntity.ok(ApiResponse.success(rule));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR')")
-    public ResponseEntity<RoutingRuleDTO> updateRoutingRule(
+    public ResponseEntity<ApiResponse<RoutingRuleConfigResponse>> updateRoutingRule(
             @PathVariable Long id,
             @Valid @RequestBody UpdateRoutingRuleRequest request) {
-        RoutingRuleDTO updated = routingService.updateRoutingRule(id, request);
-        return ResponseEntity.ok(updated);
+        RoutingRuleConfigResponse updated = routingService.updateRoutingRule(id, request);
+        return ResponseEntity.ok(ApiResponse.success(updated));
     }
 
     @DeleteMapping("/{id}")
@@ -81,17 +82,17 @@ public class IntelligentRoutingController {
 
     @PostMapping("/route/{conversationId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<RoutingAssignmentResult> routeConversation(
+    public ResponseEntity<ApiResponse<RoutingAssignmentResult>> routeConversation(
             @PathVariable Long conversationId,
             @RequestBody Map<String, Object> conversationContext) {
         RoutingAssignmentResult result = routingService.routeConversation(conversationId, conversationContext);
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(ApiResponse.success(result));
     }
 
     @GetMapping("/history/{conversationId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<List<RoutingAssignmentResult>> getRoutingHistory(@PathVariable Long conversationId) {
+    public ResponseEntity<ApiResponse<List<RoutingAssignmentResult>>> getRoutingHistory(@PathVariable Long conversationId) {
         List<RoutingAssignmentResult> history = routingService.getRoutingHistory(conversationId);
-        return ResponseEntity.ok(history);
+        return ResponseEntity.ok(ApiResponse.success(history));
     }
 }

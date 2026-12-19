@@ -1,14 +1,12 @@
 package com.chatbot.core.training.dto;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
+import lombok.Builder;
 
-@Data
-@AllArgsConstructor
-public class SkillGapResponse {
-    private String category;
-    private Integer currentScore;
-    private Integer targetScore;
-    private Integer gap;
-    private String currentLevel;
-}
+@Builder
+public record SkillGapResponse(
+        String category,
+        Integer currentScore,
+        Integer targetScore,
+        Integer gap,
+        String currentLevel
+) {}

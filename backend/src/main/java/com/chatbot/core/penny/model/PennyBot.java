@@ -3,24 +3,27 @@ package com.chatbot.core.penny.model;
 import com.chatbot.shared.utils.DateUtils;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+import com.chatbot.shared.model.BaseEntity;
 
 /**
  * Entity representing a Penny Bot in the middleware layer
  */
 @Entity
 @Table(name = "penny_bots")
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class PennyBot {
+public class PennyBot extends BaseEntity {
 
     @Id
     @Column(name = "id")
@@ -118,15 +121,10 @@ public class PennyBot {
     @Column(name = "fallback_message", columnDefinition = "TEXT")
     private String fallbackMessage;
 
-    @PrePersist
-    protected void onCreate() {
-        createdAt = DateUtils.nowUtcLocalDateTime();
-        updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
+
 
     @PreUpdate
     protected void onUpdate() {
-        updatedAt = DateUtils.nowUtcLocalDateTime();
         lastUsedAt = DateUtils.nowUtcLocalDateTime();
     }
 

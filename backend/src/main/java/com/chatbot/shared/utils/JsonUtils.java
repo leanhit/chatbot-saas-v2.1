@@ -13,7 +13,17 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Iterator;
+import java.util.TimeZone;
 
+/**
+ * Static JSON utility.
+ * <p>
+ * Dùng cho các tác vụ nội bộ (lưu JSON vào DB, xử lý payload từ external platform, v.v.).
+ * ObjectMapper được configure UTC để đảm bảo timestamp nhất quán.
+ * <p>
+ * Lưu ý: class này KHÔNG phải Spring bean. Các component cần serialize
+ * HTTP response nên dùng ObjectMapper bean từ JacksonConfig (inject qua @Autowired).
+ */
 public class JsonUtils {
 
     private static final ObjectMapper objectMapper;
@@ -24,6 +34,8 @@ public class JsonUtils {
         objectMapper.configure(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS, false);
         objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
         objectMapper.configure(DeserializationFeature.ACCEPT_EMPTY_STRING_AS_NULL_OBJECT, true);
+        // Đảm bảo timestamp UTC — nhất quán với JacksonConfig và DateUtils
+        objectMapper.setTimeZone(TimeZone.getTimeZone("UTC"));
     }
 
     public static String toJson(Object obj) {

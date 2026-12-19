@@ -1,12 +1,12 @@
 package com.chatbot.core.training.dto;
 
-import lombok.Data;
+import lombok.Builder;
 
-@Data
-public class ManualSkillAssessmentRequest {
-    private Long agentId;
-    private String category;
-    private Integer score;
-    private String notes;
-    private Long supervisorId;
-}
+@Builder
+public record ManualSkillAssessmentRequest(
+        Long agentId,
+        String category,
+        Integer score,
+        String notes,
+        Long supervisorId
+) {}

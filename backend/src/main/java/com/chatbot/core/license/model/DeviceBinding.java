@@ -3,13 +3,15 @@ package com.chatbot.core.license.model;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.Instant;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.model.BaseInstantEntity;
 
 @Entity
 @Table(name = "device_bindings", indexes = {
@@ -17,11 +19,12 @@ import com.chatbot.shared.utils.DateUtils;
     @Index(name = "idx_device_binding_device", columnList = "device_id"),
     @Index(name = "idx_device_binding_user_device", columnList = "user_id, device_id")
 })
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class DeviceBinding {
+public class DeviceBinding extends BaseInstantEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -47,14 +50,6 @@ public class DeviceBinding {
     @Column(name = "last_seen_at")
     @Builder.Default
     private Instant lastSeenAt = DateUtils.nowUtc();
-
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @UpdateTimestamp
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
 
     public boolean isActive() {
         return "ACTIVE".equalsIgnoreCase(status);

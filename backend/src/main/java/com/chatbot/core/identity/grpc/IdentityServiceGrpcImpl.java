@@ -85,6 +85,11 @@ class IdentityServiceGrpcImpl extends IdentityServiceGrpc.IdentityServiceImplBas
             responseObserver.onNext(responseBuilder.build());
             responseObserver.onCompleted();
             
+        } catch (NumberFormatException e) {
+            log.warn("Invalid user ID format for gRPC getUserProfile");
+            responseObserver.onError(io.grpc.Status.INVALID_ARGUMENT
+                    .withDescription("Invalid user ID format")
+                    .asRuntimeException());
         } catch (Exception e) {
             log.error("Lỗi khi lấy user profile qua gRPC", e);
             responseObserver.onError(io.grpc.Status.INTERNAL
@@ -114,6 +119,11 @@ class IdentityServiceGrpcImpl extends IdentityServiceGrpc.IdentityServiceImplBas
             responseObserver.onNext(response);
             responseObserver.onCompleted();
             
+        } catch (NumberFormatException e) {
+            log.warn("Invalid user ID format for gRPC validateUser");
+            responseObserver.onError(io.grpc.Status.INVALID_ARGUMENT
+                    .withDescription("Invalid user ID format")
+                    .asRuntimeException());
         } catch (Exception e) {
             log.error("Lỗi khi validate user qua gRPC", e);
             responseObserver.onError(io.grpc.Status.INTERNAL
@@ -143,6 +153,11 @@ class IdentityServiceGrpcImpl extends IdentityServiceGrpc.IdentityServiceImplBas
             responseObserver.onNext(responseBuilder.build());
             responseObserver.onCompleted();
             
+        } catch (NumberFormatException e) {
+            log.warn("Invalid user ID format for gRPC getUserRole");
+            responseObserver.onError(io.grpc.Status.INVALID_ARGUMENT
+                    .withDescription("Invalid user ID format")
+                    .asRuntimeException());
         } catch (Exception e) {
             log.error("Lỗi khi lấy user role qua gRPC", e);
             responseObserver.onError(io.grpc.Status.INTERNAL
@@ -172,6 +187,11 @@ class IdentityServiceGrpcImpl extends IdentityServiceGrpc.IdentityServiceImplBas
             responseObserver.onNext(responseBuilder.build());
             responseObserver.onCompleted();
             
+        } catch (NumberFormatException e) {
+            log.warn("Invalid user ID format for gRPC isUserActive");
+            responseObserver.onError(io.grpc.Status.INVALID_ARGUMENT
+                    .withDescription("Invalid user ID format")
+                    .asRuntimeException());
         } catch (Exception e) {
             log.error("Lỗi khi kiểm tra user active qua gRPC", e);
             responseObserver.onError(io.grpc.Status.INTERNAL

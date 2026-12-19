@@ -107,12 +107,12 @@ public class CertificationService {
                 );
                 var stats = agentConversationStatsService.getAgentStats(agentId, tenantId, "90d");
                 Map<String, Double> actualStats = Map.of(
-                    "totalConversations", stats.getTotalConversations() != null ? stats.getTotalConversations().doubleValue() : 0.0,
-                    "resolvedConversations", stats.getResolvedCount() != null ? stats.getResolvedCount().doubleValue() : 0.0,
-                    "resolutionRate", stats.getResolutionRate() != null ? stats.getResolutionRate() : 0.0,
-                    "avgFirstResponseSeconds", stats.getAvgFirstResponseSeconds() != null ? stats.getAvgFirstResponseSeconds() : 0.0,
-                    "csatScore", stats.getCsatScore() != null ? stats.getCsatScore() : 0.0,
-                    "slaBreachCount", stats.getSlaBreachCount() != null ? stats.getSlaBreachCount().doubleValue() : 0.0
+                    "totalConversations", stats.totalConversations() != null ? stats.totalConversations().doubleValue() : 0.0,
+                    "resolvedConversations", stats.resolvedCount() != null ? stats.resolvedCount().doubleValue() : 0.0,
+                    "resolutionRate", stats.resolutionRate() != null ? stats.resolutionRate() : 0.0,
+                    "avgFirstResponseSeconds", stats.avgFirstResponseSeconds() != null ? stats.avgFirstResponseSeconds() : 0.0,
+                    "csatScore", stats.csatScore() != null ? stats.csatScore() : 0.0,
+                    "slaBreachCount", stats.slaBreachCount() != null ? stats.slaBreachCount().doubleValue() : 0.0
                 );
                 for (Map.Entry<String, Double> entry : requiredStats.entrySet()) {
                     String key = entry.getKey();

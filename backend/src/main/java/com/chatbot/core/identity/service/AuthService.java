@@ -3,6 +3,7 @@ package com.chatbot.core.identity.service;
 import com.chatbot.core.identity.constants.IdentityConstants;
 import com.chatbot.core.identity.dto.*;
 import com.chatbot.core.identity.exception.*;
+import com.chatbot.core.identity.mapper.AuthUserMapper;
 import com.chatbot.core.identity.model.SystemRole;
 import com.chatbot.core.identity.model.RefreshToken;
 import com.chatbot.core.user.repository.AuthRepository;
@@ -44,6 +45,7 @@ public class AuthService implements UserDetailsService {
     private final RateLimitService rateLimitService;
     private final RefreshTokenService refreshTokenService;
     private final TwoFactorService twoFactorService;
+    private final AuthUserMapper authUserMapper;
 
     @Override
     @Cacheable(value = "userSessions", key = "#email")
@@ -58,12 +60,12 @@ public class AuthService implements UserDetailsService {
     public UserResponse register(RegisterRequest request) {
         
         // Validate password confirmation
-        if (!request.getPassword().equals(request.getConfirmPassword())) {
+        if (!request.password().equals(request.confirmPassword())) {
             throw new ValidationException(IdentityConstants.PASSWORD_MISMATCH);
         }
 
-        if (authRepository.existsByEmail(request.getEmail())) {
-            auditService.logRegistrationFailure(request.getEmail(), "Email already exists");
+        if (authRepository.existsByEmail(request.email())) {
+            auditService.logRegistrationFailure(request.email(), "Email already exists");
             throw new EmailAlreadyExistsException(IdentityConstants.EMAIL_ALREADY_EXISTS);
         }
 
@@ -71,8 +73,8 @@ public class AuthService implements UserDetailsService {
 
         // tạo User entity
         User userEntity = User.builder()
-                .email(request.getEmail())
-                .password(passwordEncoder.encode(request.getPassword()))
+                .email(request.email())
+                .password(passwordEncoder.encode(request.password()))
                 .systemRole(isFirstUser ? SystemRole.ADMIN : SystemRole.USER)
                 .build();
 
@@ -101,11 +103,7 @@ public class AuthService implements UserDetailsService {
         // Create refresh token
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(savedUser);
 
-        UserDto userDto = new UserDto(
-                savedUser.getId(),
-                savedUser.getEmail(),
-                savedUser.getSystemRole().name()
-        );
+        AuthUserResponse userDto = authUserMapper.toResponse(savedUser);
 
         auditService.logRegistrationSuccess(savedUser.getEmail());
         
@@ -114,44 +112,44 @@ public class AuthService implements UserDetailsService {
 
     public UserResponse login(LoginRequest request) {
         // Check rate limiting
-        if (!rateLimitService.isLoginAllowed(request.getEmail())) {
-            auditService.logLoginFailure(request.getEmail(), "Rate limit exceeded");
+        if (!rateLimitService.isLoginAllowed(request.email())) {
+            auditService.logLoginFailure(request.email(), "Rate limit exceeded");
             throw new AuthenticationException("Too many login attempts. Please try again after " + 
-                rateLimitService.getTimeUntilReset(request.getEmail()) + " minutes");
+                rateLimitService.getTimeUntilReset(request.email()) + " minutes");
         }
 
-        User user = authRepository.findByEmail(request.getEmail())
+        User user = authRepository.findByEmail(request.email())
                 .orElseThrow(() -> {
-                    auditService.logLoginFailure(request.getEmail(), "User not found");
+                    auditService.logLoginFailure(request.email(), "User not found");
                     throw new UserNotFoundException(IdentityConstants.USER_NOT_FOUND);
                 });
 
-        if (!passwordEncoder.matches(request.getPassword(), user.getPassword())) {
-            auditService.logLoginFailure(request.getEmail(), "Invalid password");
+        if (!passwordEncoder.matches(request.password(), user.getPassword())) {
+            auditService.logLoginFailure(request.email(), "Invalid password");
             throw new AuthenticationException(IdentityConstants.INVALID_CREDENTIALS);
         }
 
         // 2FA: if enabled, require a valid TOTP code
         if (twoFactorService.isEnabled(user)) {
-            if (request.getTotpCode() == null || request.getTotpCode().isBlank()) {
-                auditService.logLoginFailure(request.getEmail(), "2FA code required");
+            if (request.totpCode() == null || request.totpCode().isBlank()) {
+                auditService.logLoginFailure(request.email(), "2FA code required");
                 throw new AuthenticationException("2FA_REQUIRED");
             }
-            if (!twoFactorService.verifyCode(user.getTotpSecret(), request.getTotpCode())) {
-                auditService.logLoginFailure(request.getEmail(), "Invalid 2FA code");
+            if (!twoFactorService.verifyCode(user.getTotpSecret(), request.totpCode())) {
+                auditService.logLoginFailure(request.email(), "Invalid 2FA code");
                 throw new AuthenticationException("Invalid 2FA code");
             }
         }
 
         // Reset rate limit on successful login
-        rateLimitService.resetLoginAttempts(request.getEmail());
+        rateLimitService.resetLoginAttempts(request.email());
         
         String token = jwtService.generateToken(user.getEmail());
         
         // Create refresh token
         RefreshToken refreshToken = refreshTokenService.createRefreshToken(user);
         
-        UserDto userDto = new UserDto(user.getId(), user.getEmail(), user.getSystemRole().name());
+        AuthUserResponse userDto = authUserMapper.toResponse(user);
         
         auditService.logLoginSuccess(user.getEmail());
         
@@ -161,20 +159,20 @@ public class AuthService implements UserDetailsService {
     @CacheEvict(value = "userSessions", key = "#email")
     @Transactional(value = "userTransactionManager", rollbackFor = Exception.class)
     public UserResponse changePassword(String email, ChangePasswordRequest request) {
-        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+        if (!request.newPassword().equals(request.confirmPassword())) {
             throw new ValidationException(IdentityConstants.PASSWORD_MISMATCH);
         }
 
         User user = authRepository.findByEmail(email)
                 .orElseThrow(() -> new UserNotFoundException(IdentityConstants.USER_NOT_FOUND));
 
-        if (!passwordEncoder.matches(request.getOldPassword(), user.getPassword())) {
+        if (!passwordEncoder.matches(request.oldPassword(), user.getPassword())) {
             auditService.logLoginFailure(email, "Invalid old password for password change");
             throw new AuthenticationException(IdentityConstants.INVALID_OLD_PASSWORD);
         }
 
         // Cập nhật mật khẩu mới
-        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+        user.setPassword(passwordEncoder.encode(request.newPassword()));
         authRepository.save(user);
 
         // Revoke all existing tokens for this user
@@ -182,7 +180,7 @@ public class AuthService implements UserDetailsService {
 
         // --- TẠO LẠI TOKEN MỚI VÀ TRẢ VỀ GIỐNG LOGIN ---
         String newToken = jwtService.generateToken(user.getEmail());
-        UserDto userDto = new UserDto(user.getId(), user.getEmail(), user.getSystemRole().name());
+        AuthUserResponse userDto = authUserMapper.toResponse(user);
         
         auditService.logPasswordChange(email);
         
@@ -192,7 +190,7 @@ public class AuthService implements UserDetailsService {
     @CacheEvict(value = "userSessions", key = "#result.email")
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional(value = "userTransactionManager", rollbackFor = Exception.class)
-    public UserDto changeRole(Long userId, SystemRole newRole) {
+    public AuthUserResponse changeRole(Long userId, SystemRole newRole) {
         // 1. Tìm người dùng cần đổi role
         User user = authRepository.findById(userId)
                 .orElseThrow(() -> new UserNotFoundException("Không tìm thấy người dùng với ID: " + userId));
@@ -207,7 +205,7 @@ public class AuthService implements UserDetailsService {
         auditService.logRoleChange("admin", user.getEmail(), oldRole.name(), newRole.name());
 
         // 3. Trả về thông tin user sau khi cập nhật
-        return new UserDto(user.getId(), user.getEmail(), user.getSystemRole().name());
+        return authUserMapper.toResponse(user);
     }
     
     /**
@@ -245,6 +243,7 @@ public class AuthService implements UserDetailsService {
         return new TokenRefreshResponse(
                 newAccessToken,
                 newRefreshToken.getToken(),
+                "Bearer",
                 86400 // 24 hours in seconds
         );
     }

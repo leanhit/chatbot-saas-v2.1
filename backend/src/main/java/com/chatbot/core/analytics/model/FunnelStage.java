@@ -12,7 +12,8 @@ import lombok.*;
  *  - FEEDBACK: customer has feedback
  *  - AGENT_ASSIGNED: conversation.agentAssignedId is not null
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

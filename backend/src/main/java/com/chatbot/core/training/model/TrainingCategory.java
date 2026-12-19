@@ -2,13 +2,15 @@ package com.chatbot.core.training.model;
 
 import com.chatbot.core.tenant.infra.BaseTenantEntity;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.EqualsAndHashCode;
 
 /**
  * Training Category entity for organizing training materials
  */
-@Data
+@Getter
+@Setter
 @Entity
 @Table(name = "training_categories")
 @EqualsAndHashCode(callSuper = true)

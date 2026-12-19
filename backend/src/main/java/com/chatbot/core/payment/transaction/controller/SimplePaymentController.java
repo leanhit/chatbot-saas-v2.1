@@ -2,7 +2,9 @@ package com.chatbot.core.payment.transaction.controller;
 
 import com.chatbot.core.payment.transaction.dto.DepositRequest;
 import com.chatbot.core.payment.transaction.dto.DepositResponse;
+import com.chatbot.core.payment.transaction.dto.PaymentSimulationRequest;
 import com.chatbot.core.payment.transaction.dto.PaymentStatusResponse;
+import com.chatbot.core.payment.transaction.dto.PaymentReasonRequest;
 import com.chatbot.core.payment.transaction.service.PaymentCancellationService;
 import com.chatbot.core.payment.transaction.service.PaymentContextService;
 import com.chatbot.core.payment.transaction.service.PaymentRefundService;
@@ -31,6 +33,8 @@ import com.chatbot.core.payment.transaction.service.PaymentSseService;
 import org.springframework.http.MediaType;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.dto.ApiResponse;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping({"/api/payment", "/api/simple-payment"})
@@ -55,14 +59,14 @@ public class SimplePaymentController {
         summary = "Create deposit request",
         description = "Create a new deposit request with QR code for bank transfer (OWNER only)"
     )
-    public ResponseEntity<Object> createDeposit(
-            @RequestBody DepositRequest request,
+    public ResponseEntity<ApiResponse<DepositResponse>> createDeposit(
+            @Valid @RequestBody DepositRequest request,
             @AuthenticationPrincipal UserDetails userDetails,
             HttpServletRequest httpRequest) {
 
         if (userDetails == null) {
             log.warn("❌ Unauthorized deposit request: missing user details");
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(com.chatbot.shared.dto.ErrorResponse.fromMessage("Unauthorized: User authentication required"));
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error("Unauthorized: User authentication required"));
         }
 
         log.info("📱 Creating deposit request for user: {}", userDetails.getUsername());
@@ -83,13 +87,13 @@ public class SimplePaymentController {
             DepositResponse response = simplePaymentService.createDeposit(request, userId, tenantId);
 
             log.info("✅ Deposit request created: {}", response.getReferenceCode());
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(ApiResponse.success(response));
 
         } catch (Exception e) {
             log.error("❌ Failed to create deposit request: {}", e.getMessage(), e);
             Map<String, String> error = new HashMap<>();
             error.put("error", "Failed to create deposit request");
-            return ResponseEntity.badRequest().body(error);
+            return ResponseEntity.badRequest().body(ApiResponse.error(String.valueOf(error.get("error"))));
         }
     }
 
@@ -101,14 +105,14 @@ public class SimplePaymentController {
         summary = "Check payment status",
         description = "Check the status of a payment by reference code"
     )
-    public ResponseEntity<PaymentStatusResponse> checkPaymentStatus(@PathVariable String referenceCode) {
+    public ResponseEntity<ApiResponse<PaymentStatusResponse>> checkPaymentStatus(@PathVariable String referenceCode) {
 
         log.info("🔍 Checking payment status: {}", referenceCode);
 
         try {
             PaymentStatusResponse response = simplePaymentService.checkPaymentStatus(referenceCode);
             response.withFormattedDates();
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(ApiResponse.success(response));
 
         } catch (Exception e) {
             log.error("❌ Failed to check payment status: {}", e.getMessage(), e);
@@ -124,7 +128,7 @@ public class SimplePaymentController {
         summary = "Get payment history",
         description = "Get all payments for the current user"
     )
-    public ResponseEntity<List<PaymentStatusResponse>> getPaymentHistory(
+    public ResponseEntity<ApiResponse<List<PaymentStatusResponse>>> getPaymentHistory(
             @AuthenticationPrincipal UserDetails userDetails,
             HttpServletRequest httpRequest) {
 
@@ -140,7 +144,7 @@ public class SimplePaymentController {
 
             List<PaymentStatusResponse> payments = simplePaymentService.getUserPayments(userId, tenantId);
             payments.forEach(PaymentStatusResponse::withFormattedDates);
-            return ResponseEntity.ok(payments);
+            return ResponseEntity.ok(ApiResponse.success(payments));
 
         } catch (Exception e) {
             log.error("❌ Failed to get payment history: {}", e.getMessage(), e);
@@ -156,7 +160,7 @@ public class SimplePaymentController {
         summary = "Health check",
         description = "Check if payment service is healthy"
     )
-    public ResponseEntity<Map<String, Object>> healthCheck() {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> healthCheck() {
         
         Map<String, Object> health = Map.of(
             "status", "healthy",
@@ -164,7 +168,7 @@ public class SimplePaymentController {
             "timestamp", com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime()
         );
 
-        return ResponseEntity.ok(health);
+        return ResponseEntity.ok(ApiResponse.success(health));
     }
 
     private static final Map<String, String> BANK_INFO_STORE = new java.util.concurrent.ConcurrentHashMap<>(Map.of(
@@ -182,9 +186,9 @@ public class SimplePaymentController {
         summary = "Get bank information",
         description = "Get bank account information for deposit"
     )
-    public ResponseEntity<Map<String, String>> getBankInfo() {
+    public ResponseEntity<ApiResponse<Map<String, String>>> getBankInfo() {
         log.info("🏦 Fetching bank information");
-        return ResponseEntity.ok(BANK_INFO_STORE);
+        return ResponseEntity.ok(ApiResponse.success(BANK_INFO_STORE));
     }
 
     /**
@@ -196,12 +200,12 @@ public class SimplePaymentController {
         summary = "Update bank information (Admin)",
         description = "Update bank account information for deposit - Admin only"
     )
-    public ResponseEntity<Map<String, String>> updateBankInfo(@RequestBody Map<String, String> newBankInfo) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> updateBankInfo(@RequestBody Map<String, String> newBankInfo) {
         log.info("🏦 Updating bank information: {}", newBankInfo);
         if (newBankInfo != null) {
             BANK_INFO_STORE.putAll(newBankInfo);
         }
-        return ResponseEntity.ok(BANK_INFO_STORE);
+        return ResponseEntity.ok(ApiResponse.success(BANK_INFO_STORE));
     }
 
     /**
@@ -246,14 +250,14 @@ public class SimplePaymentController {
         summary = "Cancel payment",
         description = "Cancel a pending payment before it expires (OWNER only)"
     )
-    public ResponseEntity<String> cancelPayment(
+    public ResponseEntity<ApiResponse<String>> cancelPayment(
             @PathVariable String referenceCode,
-            @RequestBody Map<String, String> request,
+            @RequestBody PaymentReasonRequest request,
             @AuthenticationPrincipal UserDetails userDetails,
             HttpServletRequest httpRequest) {
 
         if (userDetails == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Unauthorized");
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error("Request failed", "Unauthorized"));
         }
 
         log.info("🚫 User cancelling payment: {}", referenceCode);
@@ -261,7 +265,9 @@ public class SimplePaymentController {
         try {
             Long userId = paymentContextService.extractUserId(userDetails);
             Long tenantId = paymentContextService.extractTenantId(httpRequest);
-            String reason = request.getOrDefault("reason", "User requested cancellation");
+            String reason = request.reasonPresent()
+                    ? request.reason()
+                    : "User requested cancellation";
 
             // Check if user is OWNER of the tenant
             String userEmail = userDetails.getUsername();
@@ -274,16 +280,16 @@ public class SimplePaymentController {
 
             // Security check: user can only cancel their own payments
             if (!payment.getUserId().equals(userId)) {
-                return ResponseEntity.status(HttpStatus.FORBIDDEN).body("You can only cancel your own payments");
+                return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiResponse.error("Request failed", "You can only cancel your own payments"));
             }
 
             paymentCancellationService.cancelPayment(referenceCode, reason);
 
-            return ResponseEntity.ok("Payment cancelled successfully");
+            return ResponseEntity.ok(ApiResponse.success("Payment cancelled successfully"));
 
         } catch (Exception e) {
             log.error("❌ Failed to cancel payment {}: {}", referenceCode, e.getMessage());
-            return ResponseEntity.badRequest().body("Failed to cancel payment");
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", "Failed to cancel payment"));
         }
     }
 
@@ -296,24 +302,24 @@ public class SimplePaymentController {
         summary = "Refund payment (admin)",
         description = "Refund a completed payment (Admin only)"
     )
-    public ResponseEntity<String> refundPayment(
+    public ResponseEntity<ApiResponse<String>> refundPayment(
             @PathVariable String referenceCode,
-            @RequestBody Map<String, String> request,
+            @RequestBody PaymentReasonRequest request,
             @AuthenticationPrincipal UserDetails userDetails) {
         
         log.info("💰 Admin refunding payment: {}", referenceCode);
         
         try {
             Long adminUserId = paymentContextService.extractUserId(userDetails);
-            String reason = request.getOrDefault("reason", "Admin refund");
+            String reason = request.reasonPresent() ? request.reason() : "Admin refund";
             
             paymentRefundService.refundPayment(referenceCode, reason, adminUserId);
             
-            return ResponseEntity.ok("Payment refunded successfully");
+            return ResponseEntity.ok(ApiResponse.success("Payment refunded successfully"));
             
         } catch (Exception e) {
             log.error("❌ Failed to refund payment {}: {}", referenceCode, e.getMessage());
-            return ResponseEntity.badRequest().body("Failed to refund payment");
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", "Failed to refund payment"));
         }
     }
 
@@ -325,13 +331,13 @@ public class SimplePaymentController {
         summary = "Retry payment",
         description = "Retry a failed or expired payment (OWNER only)"
     )
-    public ResponseEntity<Object> retryPayment(
+    public ResponseEntity<ApiResponse<DepositResponse>> retryPayment(
             @PathVariable String referenceCode,
             @AuthenticationPrincipal UserDetails userDetails,
             HttpServletRequest httpRequest) {
 
         if (userDetails == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(com.chatbot.shared.dto.ErrorResponse.fromMessage("Unauthorized"));
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error("Unauthorized"));
         }
 
         log.info("🔄 Retrying payment: {}", referenceCode);
@@ -348,13 +354,13 @@ public class SimplePaymentController {
 
             DepositResponse response = paymentRetryService.retryPayment(referenceCode, userId, tenantId);
 
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(ApiResponse.success(response));
 
         } catch (Exception e) {
             log.error("❌ Failed to retry payment {}: {}", referenceCode, e.getMessage());
             Map<String, String> error = new HashMap<>();
             error.put("error", "Failed to retry payment");
-            return ResponseEntity.badRequest().body(error);
+            return ResponseEntity.badRequest().body(ApiResponse.error(String.valueOf(error.get("error"))));
         }
     }
 
@@ -366,12 +372,12 @@ public class SimplePaymentController {
         summary = "Check deposit limits",
         description = "Check current deposit limits for free packages"
     )
-    public ResponseEntity<?> checkDepositLimits(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> checkDepositLimits(
             @AuthenticationPrincipal UserDetails userDetails,
             HttpServletRequest httpRequest) {
 
         if (userDetails == null) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(com.chatbot.shared.dto.ErrorResponse.fromMessage("Unauthorized"));
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error("Unauthorized"));
         }
         
         try {
@@ -384,7 +390,7 @@ public class SimplePaymentController {
             
             Map<String, Object> limits = simplePaymentService.getCurrentDepositLimits(userId, tenantId);
             
-            return ResponseEntity.ok(limits);
+            return ResponseEntity.ok(ApiResponse.success(limits));
             
         } catch (Exception e) {
             log.error("❌ [DEPOSIT LIMITS] Error checking limits: {}", e.getMessage(), e);
@@ -393,7 +399,7 @@ public class SimplePaymentController {
             error.put("error", "Failed to check deposit limits");
             error.put("timestamp", com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime());
             
-            return ResponseEntity.badRequest().body(error);
+            return ResponseEntity.badRequest().body(ApiResponse.error(String.valueOf(error.get("error"))));
         }
     }
 
@@ -419,14 +425,15 @@ public class SimplePaymentController {
         summary = "Simulate bank payment",
         description = "Simulate bank transfer payment completion for testing purposes (SYSTEM_ADMIN only)"
     )
-    public ResponseEntity<Object> simulatePayment(@RequestBody Map<String, Object> request) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> simulatePayment(
+            @RequestBody PaymentSimulationRequest request) {
         log.info("🧪 Simulating bank payment for request: {}", request);
         try {
-            String referenceCode = (String) request.get("referenceCode");
+            String referenceCode = request.referenceCode();
             if (referenceCode == null || referenceCode.trim().isEmpty()) {
                 Map<String, String> error = new HashMap<>();
                 error.put("error", "referenceCode is required");
-                return ResponseEntity.badRequest().body(error);
+                return ResponseEntity.badRequest().body(ApiResponse.error(String.valueOf(error.get("error"))));
             }
 
             String bankTxId = "SIM" + System.currentTimeMillis();
@@ -436,19 +443,19 @@ public class SimplePaymentController {
             response.withFormattedDates();
 
             log.info("✅ Bank payment simulated successfully for: {}", referenceCode);
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "status", "success",
                 "message", "Payment simulated successfully",
                 "referenceCode", referenceCode,
                 "bankTransactionId", bankTxId,
                 "payment", response
-            ));
+            )));
 
         } catch (Exception e) {
             log.error("❌ Failed to simulate payment: {}", e.getMessage(), e);
             Map<String, String> error = new HashMap<>();
             error.put("error", "Simulation failed");
-            return ResponseEntity.badRequest().body(error);
+            return ResponseEntity.badRequest().body(ApiResponse.error(String.valueOf(error.get("error"))));
         }
     }
 }

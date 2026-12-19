@@ -1,11 +1,11 @@
 package com.chatbot.core.training.dto;
 
-import lombok.Data;
+import lombok.Builder;
 
-@Data
-public class TrainingDashboardStats {
-    private Long totalAgents;
-    private Long activeTraining;
-    private Long completedTraining;
-    private Long certifiedAgents;
-}
+@Builder
+public record TrainingDashboardStats(
+        Long totalAgents,
+        Long activeTraining,
+        Long completedTraining,
+        Long certifiedAgents
+) {}

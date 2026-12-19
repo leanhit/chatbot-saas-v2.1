@@ -6,8 +6,11 @@ import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
 import com.chatbot.shared.utils.DateUtils;
+import lombok.Getter;
+import lombok.Setter;
 
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
@@ -53,37 +56,26 @@ public class FacebookUser extends BaseTenantEntity {
     @Column(name = "last_interaction")
     private LocalDateTime lastInteraction;
 
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
 
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
 
     @PrePersist
     protected void onCreate() {
         LocalDateTime now = DateUtils.nowUtcLocalDateTime();
-        this.createdAt = now;
-        this.updatedAt = now;
         if (this.lastInteraction == null) {
             this.lastInteraction = now;
         }
     }
 
-    @PreUpdate
-    protected void onUpdate() {
-        this.updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
+
 
     public void updateFromFacebook(String name, String profilePic) {
         this.name = name != null ? name : this.name;
         this.profilePic = profilePic != null ? profilePic : this.profilePic;
-        this.updatedAt = DateUtils.nowUtcLocalDateTime();
         this.lastInteraction = DateUtils.nowUtcLocalDateTime();
     }
 
     public void updateOdooPartnerId(Integer odooPartnerId) {
         this.odooPartnerId = odooPartnerId != null ? odooPartnerId : this.odooPartnerId;
-        this.updatedAt = DateUtils.nowUtcLocalDateTime();
     }
     
     @Column(name = "tenant_id")

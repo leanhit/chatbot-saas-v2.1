@@ -42,6 +42,7 @@ public class SimplePaymentService {
     // private final RedisPaymentService redisPaymentService;
     // private final PackageUpgradeService packageUpgradeService;
     // private final UserBalanceService userBalanceService;
+    private final com.chatbot.core.payment.transaction.mapper.DepositMapper depositMapper;
 
     /**
      * Tạo yêu cầu nạp tiền mới
@@ -50,7 +51,7 @@ public class SimplePaymentService {
     @Transactional("paymentTransactionManager")
     public DepositResponse createDeposit(DepositRequest request, Long userId, Long tenantId) {
         log.info("📱 Creating deposit request for user: {}, amount: {}, targetPackage: {}", 
-                userId, request.getAmount(), request.getTargetPackageId());
+                userId, request.amount(), request.targetPackageId());
 
         // Generate unique reference code
         String referenceCode = generateReferenceCode();
@@ -59,12 +60,12 @@ public class SimplePaymentService {
         SimplePayment payment = SimplePayment.builder()
                 .userId(userId)
                 .tenantId(tenantId)
-                .amount(request.getAmount())
-                .currency(request.getCurrency())
+                .amount(request.amount())
+                .currency(request.currency())
                 .referenceCode(referenceCode)
                 .status(PaymentStatus.PENDING)
-                .description(request.getDescription())
-                .targetPackageId(request.getTargetPackageId())
+                .description(request.description())
+                .targetPackageId(request.targetPackageId())
                 .build();
 
         SimplePayment savedPayment = paymentRepository.save(payment);
@@ -76,8 +77,8 @@ public class SimplePaymentService {
 
         // Publish event for event-driven processing
         eventPublisher.publishEvent(new PaymentCompletedEvent(
-            this, referenceCode, userId, tenantId, request.getAmount(), request.getCurrency(),
-            null, request.getTargetPackageId(), savedPayment.getCreatedAt(), request.getDescription()
+            this, referenceCode, userId, tenantId, request.amount(), request.currency(),
+            null, request.targetPackageId(), savedPayment.getCreatedAt(), request.description()
         ));
 
         // Log audit
@@ -88,17 +89,17 @@ public class SimplePaymentService {
             AuditAction.PAYMENT_CREATED,
             null,
             "PENDING",
-            request.getAmount(),
+            request.amount(),
             "Deposit request created",
             null
         );
 
         // Track metrics
         paymentMetricsService.incrementPaymentCreated();
-        paymentMetricsService.recordPaymentAmount(request.getAmount());
+        paymentMetricsService.recordPaymentAmount(request.amount());
 
         log.info("✅ Deposit request created: {}", referenceCode);
-        return DepositResponse.from(savedPayment, null); // QR content null until gateway migration
+        return depositMapper.toResponse(savedPayment, null); // QR content null until gateway migration
     }
 
     /**

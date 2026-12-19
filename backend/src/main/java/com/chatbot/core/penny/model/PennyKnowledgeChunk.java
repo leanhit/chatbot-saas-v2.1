@@ -3,24 +3,27 @@ package com.chatbot.core.penny.model;
 import com.chatbot.shared.utils.DateUtils;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+import com.chatbot.shared.model.BaseCreatedEntity;
 
 /**
  * Entity representing a chunk of text from a knowledge document with embedding
  */
 @Entity
 @Table(name = "penny_knowledge_chunks")
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class PennyKnowledgeChunk {
+public class PennyKnowledgeChunk extends BaseCreatedEntity {
 
     @Id
     @Column(name = "id")
@@ -68,8 +71,5 @@ public class PennyKnowledgeChunk {
     @Builder.Default
     private LocalDateTime createdAt = DateUtils.nowUtcLocalDateTime();
 
-    @PrePersist
-    protected void onCreate() {
-        createdAt = DateUtils.nowUtcLocalDateTime();
-    }
+
 }

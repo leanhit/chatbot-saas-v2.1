@@ -8,41 +8,42 @@ import com.chatbot.shared.address.model.Address;
 @Component
 public class AddressMapper {
 
-    public Address toEntity(Long tenantId, AddressRequestDTO dto) {
+    public Address toEntity(Long tenantId, AddressRequest dto) {
         return Address.builder()
                 .tenantId(tenantId)
-                .ownerType(dto.getOwnerType())
-                .ownerId(dto.getOwnerId())
-                .houseNumber(dto.getHouseNumber())
-                .street(dto.getStreet())
-                .ward(dto.getWard())
-                .district(dto.getDistrict())
-                .province(dto.getProvince())
-                .country(dto.getCountry() != null ? dto.getCountry() : "Vietnam")
+                .ownerType(dto.ownerType())
+                .ownerId(dto.ownerId())
+                .houseNumber(dto.houseNumber())
+                .street(dto.street())
+                .ward(dto.ward())
+                .district(dto.district())
+                .province(dto.province())
+                .country(dto.country() != null ? dto.country() : "Vietnam")
                 .build();
     }
 
-    public AddressResponseDTO toResponseDTO(Address entity) {
-        AddressResponseDTO dto = new AddressResponseDTO();
-        dto.setId(entity.getId());
-        dto.setFullAddress(buildFullAddress(entity));
-        return dto;
+    public AddressResponse toResponseDto(Address entity) {
+        if (entity == null) return null;
+        return AddressResponse.builder()
+                .id(entity.getId())
+                .fullAddress(buildFullAddress(entity))
+                .build();
     }
 
-    public AddressDetailResponseDTO toDetailDTO(Address entity) {
+    public AddressDetailResponse toDetailDto(Address entity) {
         if (entity == null) return null;
-        AddressDetailResponseDTO dto = new AddressDetailResponseDTO();
-        dto.setId(entity.getId());
-        dto.setOwnerType(entity.getOwnerType());
-        dto.setOwnerId(entity.getOwnerId());
-        dto.setHouseNumber(entity.getHouseNumber());
-        dto.setStreet(entity.getStreet());
-        dto.setWard(entity.getWard());
-        dto.setDistrict(entity.getDistrict());
-        dto.setProvince(entity.getProvince());
-        dto.setCountry(entity.getCountry());
-        dto.setFullAddress(buildFullAddress(entity));
-        return dto;
+        return AddressDetailResponse.builder()
+                .id(entity.getId())
+                .ownerType(entity.getOwnerType())
+                .ownerId(entity.getOwnerId())
+                .houseNumber(entity.getHouseNumber())
+                .street(entity.getStreet())
+                .ward(entity.getWard())
+                .district(entity.getDistrict())
+                .province(entity.getProvince())
+                .country(entity.getCountry())
+                .fullAddress(buildFullAddress(entity))
+                .build();
     }
 
     private String buildFullAddress(Address e) {

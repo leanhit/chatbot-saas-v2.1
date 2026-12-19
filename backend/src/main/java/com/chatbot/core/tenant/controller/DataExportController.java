@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 import java.util.Map;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * GDPR data export endpoints (Phase 6).
@@ -30,10 +31,10 @@ public class DataExportController {
 
     @GetMapping("/data")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<?> exportTenantData() {
+    public ResponseEntity<ApiResponse<String>> exportTenantData() {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
-            return ResponseEntity.badRequest().body(com.chatbot.shared.dto.ErrorResponse.fromMessage("Tenant context missing"));
+            return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
         }
         try {
             String json = dataExportService.exportTenantData(tenantId);
@@ -41,13 +42,13 @@ public class DataExportController {
             return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(json);
+                .body(ApiResponse.success(json));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.notFound().build();
         } catch (Exception e) {
             log.error("[DataExport] Export failed for tenant {}: {}", tenantId, e.getMessage(), e);
             return ResponseEntity.internalServerError()
-                .body(com.chatbot.shared.dto.ErrorResponse.fromMessage("Export failed"));
+                .body(ApiResponse.error("Export failed"));
         }
     }
 }

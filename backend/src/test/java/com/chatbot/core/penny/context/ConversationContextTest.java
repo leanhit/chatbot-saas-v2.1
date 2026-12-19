@@ -185,14 +185,14 @@ class ConversationContextTest {
         void activeNotExpired_isActive() {
             ctx.setStatus("active");
             ctx.setExpiresAt(Instant.now().plusSeconds(3600));
-            assertTrue(ctx.isActive());
+            assertTrue(ctx. isActive());
         }
 
         @Test
         @DisplayName("should return false when status != 'active'")
         void wrongStatus_notActive() {
             ctx.setStatus("closed");
-            assertFalse(ctx.isActive());
+            assertFalse(ctx. isActive());
         }
 
         @Test
@@ -200,7 +200,7 @@ class ConversationContextTest {
         void expired_notActive() {
             ctx.setStatus("active");
             ctx.setExpiresAt(Instant.now().minusSeconds(1));
-            assertFalse(ctx.isActive());
+            assertFalse(ctx. isActive());
         }
     }
 

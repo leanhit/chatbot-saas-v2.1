@@ -2,6 +2,7 @@ package com.chatbot.core.user.controller;
 
 import com.chatbot.core.user.dto.*;
 import com.chatbot.core.user.service.UserService;
+import com.chatbot.core.user.mapper.UserMapper;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.identity.security.CustomUserDetails;
 import com.chatbot.core.tenant.infra.TenantContext;
@@ -42,6 +43,7 @@ import java.util.HashMap;
 public class UserController {
 
     private final UserService userService;
+    private final UserMapper userMapper;
     private final TenantPackageService tenantPackageService;
     private final TenantPermissionValidator permissionValidator;
 
@@ -71,23 +73,25 @@ public class UserController {
      * Search all users with pagination
      */
     @GetMapping
-    public ResponseEntity<org.springframework.data.domain.Page<UserDto>> searchUsers(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<org.springframework.data.domain.Page<UserSummaryResponse>>> searchUsers(
             @RequestParam(required = false) String search,
             @RequestParam(required = false) com.chatbot.core.identity.model.SystemRole role,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         requireAdminOrTenantOwner();
         org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(page, size, org.springframework.data.domain.Sort.by("id").descending());
-        return ResponseEntity.ok(userService.searchUsers(search, role, pageable));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(userService.searchUsers(search, role, pageable)));
     }
 
     /**
      * Update user active status
      */
     @PutMapping("/{id}/status")
-    public ResponseEntity<Void> updateUserStatus(@PathVariable Long id, @RequestBody Map<String, Boolean> request) {
+    public ResponseEntity<Void> updateUserStatus(
+            @PathVariable Long id,
+            @RequestBody UpdateUserStatusRequest request) {
         requireAdminOrTenantOwner();
-        Boolean isActive = request.get("isActive");
+        Boolean isActive = request.isActive();
         if (isActive != null) {
             userService.updateUserStatus(id, isActive);
         }
@@ -107,45 +111,45 @@ public class UserController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "401", description = "Unauthorized")
         }
     )
-    public ResponseEntity<UserFullResponse> getMyProfile(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserFullResponse>> getMyProfile(
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails currentUser) {
         if (currentUser == null || currentUser.getUser() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         User user = currentUser.getUser();
-        return ResponseEntity.ok(userService.getFullProfile(user.getId()));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(userService.getFullProfile(user.getId())));
     }
 
     /**
      * Get user profile by ID
      */
     @GetMapping("/{id}")
-    public ResponseEntity<UserProfileResponse> getUserProfile(@PathVariable Long id) {
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserProfileResponse>> getUserProfile(@PathVariable Long id) {
         requireSelfOrAdmin(id);
-        return ResponseEntity.ok(userService.getProfile(id));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(userService.getProfile(id)));
     }
 
     /**
      * Update current user profile
      */
     @PutMapping("/me")
-    public ResponseEntity<UserProfileResponse> updateMyProfile(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserProfileResponse>> updateMyProfile(
             @AuthenticationPrincipal CustomUserDetails currentUser,
-            @RequestBody UserRequest request) {
+            @Valid @RequestBody UserRequest request) {
         if (currentUser == null || currentUser.getUser() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         User user = currentUser.getUser();
         UserProfileResponse response = userService.updateProfile(user.getId(), request);
         log.info("Updated profile for user: {}", currentUser.getUsername());
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
 
     /**
      * Update user avatar
      */
     @PutMapping("/me/avatar")
-    public ResponseEntity<UserProfileResponse> updateAvatar(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserProfileResponse>> updateAvatar(
             @AuthenticationPrincipal CustomUserDetails currentUser,
             @RequestParam("avatar") MultipartFile file) {
         if (currentUser == null || currentUser.getUser() == null) {
@@ -154,25 +158,20 @@ public class UserController {
         User user = currentUser.getUser();
         UserProfileResponse response = userService.updateAvatar(user.getId(), file);
         log.info("Updated avatar for user: {}", currentUser.getUsername());
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
 
     /**
      * Get user basic info (for internal calls)
      */
     @GetMapping("/{id}/basic")
-    public ResponseEntity<UserDto> getUserBasicInfo(@PathVariable Long id) {
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserSummaryResponse>> getUserBasicInfo(@PathVariable Long id) {
         requireSelfOrAdmin(id);
         com.chatbot.core.user.model.User user = userService.getUser(id);
         
-        UserDto userDto = UserDto.builder()
-                .id(user.getId())
-                .email(user.getEmail())
-                .systemRole(user.getSystemRole().name())
-                .isActive(user.getIsActive())
-                .build();
+        UserSummaryResponse userDto = userMapper.toSummaryResponse(user);
         
-        return ResponseEntity.ok(userDto);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(userDto));
     }
 
     // ===== LEGACY ENDPOINTS (/api/v1/user-info) - BACKWARD COMPATIBILITY =====
@@ -181,23 +180,23 @@ public class UserController {
      * LEGACY: Get current user profile (backward compatibility)
      */
     @GetMapping("/v1/user-info/me")
-    public ResponseEntity<UserFullResponse> getMyProfileLegacy(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserFullResponse>> getMyProfileLegacy(
             @AuthenticationPrincipal CustomUserDetails currentUser) {
         if (currentUser == null || currentUser.getUser() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         log.warn("Using legacy endpoint /api/v1/user-info/me - please migrate to /api/users/me");
         User user = currentUser.getUser();
-        return ResponseEntity.ok(userService.getFullProfile(user.getId()));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(userService.getFullProfile(user.getId())));
     }
 
     /**
      * LEGACY: Update current user profile (backward compatibility)
      */
     @PutMapping("/v1/user-info/me")
-    public ResponseEntity<UserProfileResponse> updateMyProfileLegacy(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserProfileResponse>> updateMyProfileLegacy(
             @AuthenticationPrincipal CustomUserDetails currentUser,
-            @RequestBody UserRequest request) {
+            @Valid @RequestBody UserRequest request) {
         if (currentUser == null || currentUser.getUser() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
@@ -205,14 +204,14 @@ public class UserController {
         User user = currentUser.getUser();
         UserProfileResponse response = userService.updateProfile(user.getId(), request);
         log.info("Updated profile for user: {}", currentUser.getUsername());
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
 
     /**
      * LEGACY: Update user avatar (backward compatibility)
      */
     @PutMapping("/v1/user-info/me/avatar")
-    public ResponseEntity<UserProfileResponse> updateAvatarLegacy(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserProfileResponse>> updateAvatarLegacy(
             @AuthenticationPrincipal CustomUserDetails currentUser,
             @RequestParam("avatar") MultipartFile file) {
         if (currentUser == null || currentUser.getUser() == null) {
@@ -222,7 +221,7 @@ public class UserController {
         User user = currentUser.getUser();
         UserProfileResponse response = userService.updateAvatar(user.getId(), file);
         log.info("Updated avatar for user: {}", currentUser.getUsername());
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
 
     // ===== LEGACY ENDPOINTS FOR BASIC/PROFESSIONAL INFO =====
@@ -231,7 +230,7 @@ public class UserController {
      * LEGACY: Update Basic Info Only (backward compatibility)
      */
     @PutMapping("/v1/user-info/me/basic-info")
-    public ResponseEntity<UserProfileResponse> updateBasicInfoLegacy(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserProfileResponse>> updateBasicInfoLegacy(
             @AuthenticationPrincipal CustomUserDetails currentUser,
             @Valid @RequestBody UserRequest request) {
         if (currentUser == null || currentUser.getUser() == null) {
@@ -241,14 +240,14 @@ public class UserController {
         User user = currentUser.getUser();
         UserProfileResponse response = userService.updateBasicInfo(user.getId(), request);
         log.info("Updated basic info for user: {}", currentUser.getUsername());
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
 
     /**
      * LEGACY: Update Professional Info Only (backward compatibility)
      */
     @PutMapping("/v1/user-info/me/professional-info")
-    public ResponseEntity<UserProfileResponse> updateProfessionalInfoLegacy(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserProfileResponse>> updateProfessionalInfoLegacy(
             @AuthenticationPrincipal CustomUserDetails currentUser,
             @Valid @RequestBody UserRequest request) {
         if (currentUser == null || currentUser.getUser() == null) {
@@ -258,7 +257,7 @@ public class UserController {
         User user = currentUser.getUser();
         UserProfileResponse response = userService.updateProfessionalInfo(user.getId(), request);
         log.info("Updated professional info for user: {}", currentUser.getUsername());
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
 
     // ===== NEW ENDPOINTS FOR BASIC/PROFESSIONAL INFO =====
@@ -267,7 +266,7 @@ public class UserController {
      * Update Basic Info Only - Separate endpoint for basic information
      */
     @PutMapping("/me/basic-info")
-    public ResponseEntity<UserProfileResponse> updateBasicInfo(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserProfileResponse>> updateBasicInfo(
             @AuthenticationPrincipal CustomUserDetails currentUser,
             @Valid @RequestBody UserRequest request) {
         if (currentUser == null || currentUser.getUser() == null) {
@@ -276,7 +275,7 @@ public class UserController {
         User user = currentUser.getUser();
         UserProfileResponse response = userService.updateBasicInfo(user.getId(), request);
         log.info("Updated basic info for user: {}", currentUser.getUsername());
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
 
     /**
@@ -304,7 +303,7 @@ public class UserController {
         summary = "Get current user package",
         description = "Retrieve the current package information for the authenticated user."
     )
-    public ResponseEntity<Map<String, Object>> getCurrentPackage(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<Map<String, Object>>> getCurrentPackage(
             @AuthenticationPrincipal CustomUserDetails currentUser) {
         if (currentUser == null || currentUser.getUser() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
@@ -327,7 +326,7 @@ public class UserController {
                 response.put("currentPackage", null);
                 response.put("packageHistory", List.of());
                 response.put("error", "No tenant association found");
-                return ResponseEntity.ok(response);
+                return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
             }
             
             // Get current package from TenantPackageService
@@ -364,7 +363,7 @@ public class UserController {
             
             log.info("Retrieved package information for user: {}, tenant: {}", user.getId(), tenantId);
             
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
             
         } catch (Exception e) {
             log.error("Error retrieving package information for user {}: {}", user.getId(), e.getMessage(), e);
@@ -380,7 +379,7 @@ public class UserController {
             response.put("packageHistory", List.of());
             response.put("error", "Failed to load package info");
             
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
         }
     }
 }

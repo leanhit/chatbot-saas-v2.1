@@ -3,11 +3,13 @@ package com.chatbot.core.routing.model;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
+import com.chatbot.shared.model.BaseCreatedEntity;
 
 @Entity
 @Table(name = "conversation_transfers", indexes = {
@@ -17,11 +19,12 @@ import java.time.LocalDateTime;
     @Index(name = "idx_transfer_to_agent", columnList = "to_agent_id"),
     @Index(name = "idx_transfer_created_at", columnList = "created_at")
 })
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ConversationTransfer {
+public class ConversationTransfer extends BaseCreatedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -63,9 +66,6 @@ public class ConversationTransfer {
     @Column(name = "completed_at")
     private LocalDateTime completedAt;
 
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
 
     public enum TransferType {
         MANUAL,

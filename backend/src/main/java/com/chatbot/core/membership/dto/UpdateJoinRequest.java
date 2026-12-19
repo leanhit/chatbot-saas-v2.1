@@ -1,13 +1,11 @@
 package com.chatbot.core.membership.dto;
 
+import lombok.Builder;
 import com.chatbot.core.membership.model.MembershipStatus;
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import jakarta.validation.constraints.NotNull;
 
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
-public class UpdateJoinRequest {
-    private MembershipStatus status; // ACTIVE | REJECTED | APPROVED
-}
+@Builder
+public record UpdateJoinRequest(
+        @NotNull
+        MembershipStatus status
+) {}

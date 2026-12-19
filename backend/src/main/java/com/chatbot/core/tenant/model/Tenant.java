@@ -12,13 +12,17 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "tenants")
+@AttributeOverrides({
+    @AttributeOverride(name = "createdAt", column = @Column(name = "createdat", nullable = false)),
+    @AttributeOverride(name = "updatedAt", column = @Column(name = "updatedat", nullable = false))
+})
 @Getter
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
 @EntityListeners(TenantEntityListener.class)
-public class Tenant {
+public class Tenant extends com.chatbot.shared.model.BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -31,12 +35,12 @@ public class Tenant {
     private String name;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 50)
     @Builder.Default
     private TenantStatus status = TenantStatus.ACTIVE;
     
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, length = 50)
     @Builder.Default
     private TenantVisibility visibility = TenantVisibility.PUBLIC;
 
@@ -44,35 +48,60 @@ public class Tenant {
     @JsonFormat(pattern = DateUtils.API_DATETIME_FORMAT, timezone = DateUtils.API_TIMEZONE)
     private LocalDateTime expiresAt;
 
-    @Column(name = "current_package_id")
+    @Column(name = "current_package_id", length = 100)
     private String currentPackageId; // e.g., 'free', 'pro', 'business', 'enterprise'
 
     @Column(name = "package_activated_at")
     @JsonFormat(pattern = DateUtils.API_DATETIME_FORMAT, timezone = DateUtils.API_TIMEZONE)
     private LocalDateTime packageActivatedAt;
 
-    // --- audit ---
-    @Column(name = "createdat")
-    @JsonFormat(pattern = DateUtils.API_DATETIME_FORMAT, timezone = DateUtils.API_TIMEZONE)
-    private LocalDateTime createdAt;
-    
-    @Column(name = "updatedat")
-    @JsonFormat(pattern = DateUtils.API_DATETIME_FORMAT, timezone = DateUtils.API_TIMEZONE)
-    private LocalDateTime updatedAt;
+    @Column(name = "created_by")
+    private String createdBy;
+
+    @Column(name = "updated_by")
+    private String updatedBy;
+
+    @Column(name = "is_deleted", nullable = false)
+    @Builder.Default
+    private Boolean isDeleted = false;
 
     @PrePersist
     void prePersist() {
-        createdAt = DateUtils.nowUtcLocalDateTime();
-        updatedAt = createdAt;
         // Generate tenantKey if not set
         if (tenantKey == null || tenantKey.isBlank()) {
             tenantKey = UUID.randomUUID().toString();
         }
+        if (createdBy == null) {
+            createdBy = currentUser();
+        }
+        updatedBy = currentUser();
     }
 
     @PreUpdate
     void preUpdate() {
-        updatedAt = DateUtils.nowUtcLocalDateTime();
+        updatedBy = currentUser();
+    }
+
+    private static String currentUser() {
+        var auth = org.springframework.security.core.context.SecurityContextHolder
+                .getContext().getAuthentication();
+        if (auth != null && auth.isAuthenticated()
+                && !"anonymousUser".equals(auth.getName())) {
+            return auth.getName();
+        }
+        return "system";
+    }
+
+    public void softDelete() {
+        this.isDeleted = true;
+    }
+
+    public void restore() {
+        this.isDeleted = false;
+    }
+
+    public boolean isDeleted() {
+        return Boolean.TRUE.equals(isDeleted);
     }
     
     @OneToOne(mappedBy = "tenant", cascade = CascadeType.ALL, orphanRemoval = true)

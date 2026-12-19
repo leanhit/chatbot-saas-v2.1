@@ -1,5 +1,8 @@
 package com.chatbot.config;
 
+import com.chatbot.core.tenant.grpc.TenantServiceProto.ListTenantsResponse;
+import com.chatbot.core.tenant.grpc.TenantServiceProto.TenantResponse;
+import com.chatbot.shared.dto.ApiResponse;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -37,5 +40,26 @@ class JacksonUtcContractTest {
 
         Holder h3 = mapper.readValue("{\"at\":\"2026-11-17T09:30:00.123Z\"}", Holder.class);
         assertEquals(LocalDateTime.of(2026, 11, 17, 9, 30, 0, 123_000_000), h3.at);
+    }
+
+    @Test
+    void protobufMessagesSerializeAsProtobufJsonInsideApiResponse() throws Exception {
+        TenantResponse tenant = TenantResponse.newBuilder()
+                .setId("42")
+                .setTenantKey("acme")
+                .setName("Acme")
+                .build();
+        ListTenantsResponse response = ListTenantsResponse.newBuilder()
+                .addTenants(tenant)
+                .setTotalElements(1)
+                .build();
+
+        JsonNode json = mapper.readTree(mapper.writeValueAsString(ApiResponse.success(response)));
+
+        assertTrue(json.path("success").asBoolean());
+        assertEquals(1, json.path("data").path("tenants").size());
+        assertEquals("42", json.path("data").path("tenants").get(0).path("id").asText());
+        assertEquals("acme", json.path("data").path("tenants").get(0).path("tenantKey").asText());
+        assertFalse(json.path("data").path("tenants").get(0).has("unknownFields"));
     }
 }

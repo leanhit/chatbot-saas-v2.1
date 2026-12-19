@@ -14,15 +14,15 @@ import com.chatbot.shared.utils.DateUtils;
 public class SubscriptionValidationService {
     
     public void validateSubscriptionRequest(SubscribeAppRequest request) {
-        if (request.getAppId() == null || request.getAppId() <= 0) {
+        if (request.appId() == null || request.appId() <= 0) {
             throw new ValidationException("Valid app ID is required");
         }
         
-        if (request.getTenantId() == null || request.getTenantId() <= 0) {
+        if (request.tenantId() == null || request.tenantId() <= 0) {
             throw new ValidationException("Valid tenant ID is required");
         }
         
-        if (request.getSubscriptionPlan() == null) {
+        if (request.subscriptionPlan() == null) {
             throw new ValidationException("Subscription plan is required");
         }
     }

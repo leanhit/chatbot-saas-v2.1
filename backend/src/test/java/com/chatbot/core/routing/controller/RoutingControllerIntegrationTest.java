@@ -10,6 +10,7 @@ import org.mockito.MockitoAnnotations;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 import java.util.*;
 
@@ -22,6 +23,7 @@ class RoutingControllerIntegrationTest {
 
     private MockMvc mockMvc;
     private ObjectMapper objectMapper;
+    private LocalValidatorFactoryBean validator;
 
     @Mock
     private IntelligentRoutingService routingService;
@@ -31,24 +33,25 @@ class RoutingControllerIntegrationTest {
         MockitoAnnotations.openMocks(this);
         objectMapper = new ObjectMapper();
         IntelligentRoutingController controller = new IntelligentRoutingController(routingService);
+        validator = new LocalValidatorFactoryBean();
+        validator.afterPropertiesSet();
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .setValidator(validator)
                 .setControllerAdvice(new com.chatbot.shared.exceptions.GlobalExceptionHandler())
                 .build();
+    }
+
+    @AfterEach
+    void tearDown() {
+        validator.close();
     }
 
     @Test
     void testPostCreateRoutingRule() throws Exception {
         // Arrange
-        CreateRoutingRuleRequest request = new CreateRoutingRuleRequest();
-        request.setName("Test Rule");
-        request.setRuleType(RoutingRule.RoutingRuleType.PRIORITY_BASED);
-        request.setPriority(1);
-        request.setTargetType(RoutingRule.TargetType.AGENT);
-        request.setIsActive(true);
+        CreateRoutingRuleRequest request = CreateRoutingRuleRequest.builder().name("Test Rule").ruleType(RoutingRule.RoutingRuleType.PRIORITY_BASED).priority(1).targetType(RoutingRule.TargetType.AGENT).isActive(true).build();
 
-        RoutingRuleDTO response = new RoutingRuleDTO();
-        response.setId(1L);
-        response.setName("Test Rule");
+        RoutingRuleConfigResponse response = RoutingRuleConfigResponse.builder().id(1L).name("Test Rule").build();
 
         when(routingService.createRoutingRule(any(CreateRoutingRuleRequest.class))).thenReturn(response);
 
@@ -57,17 +60,25 @@ class RoutingControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(1L))
-                .andExpect(jsonPath("$.name").value("Test Rule"));
+                .andExpect(jsonPath("$.data.id").value(1L))
+                .andExpect(jsonPath("$.data.name").value("Test Rule"));
+    }
+
+    @Test
+    void testCreateRoutingRuleRejectsMissingRequiredFieldsBeforeService() throws Exception {
+        mockMvc.perform(post("/api/routing/rules")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(routingService);
     }
 
     @Test
     void testGetAllRoutingRules() throws Exception {
         // Arrange
-        List<RoutingRuleDTO> rules = new ArrayList<>();
-        RoutingRuleDTO rule1 = new RoutingRuleDTO();
-        rule1.setId(1L);
-        rule1.setName("Rule 1");
+        List<RoutingRuleConfigResponse> rules = new ArrayList<>();
+        RoutingRuleConfigResponse rule1 = RoutingRuleConfigResponse.builder().id(1L).name("Rule 1").build();
         rules.add(rule1);
 
         when(routingService.getAllRoutingRules()).thenReturn(rules);
@@ -75,35 +86,30 @@ class RoutingControllerIntegrationTest {
         // Act & Assert
         mockMvc.perform(get("/api/routing/rules"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(1L))
-                .andExpect(jsonPath("$[0].name").value("Rule 1"));
+                .andExpect(jsonPath("$.data[0].id").value(1L))
+                .andExpect(jsonPath("$.data[0].name").value("Rule 1"));
     }
 
     @Test
     void testGetRoutingRuleById() throws Exception {
         // Arrange
-        RoutingRuleDTO rule = new RoutingRuleDTO();
-        rule.setId(1L);
-        rule.setName("Test Rule");
+        RoutingRuleConfigResponse rule = RoutingRuleConfigResponse.builder().id(1L).name("Test Rule").build();
 
         when(routingService.getRoutingRuleById(1L)).thenReturn(rule);
 
         // Act & Assert
         mockMvc.perform(get("/api/routing/rules/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(1L))
-                .andExpect(jsonPath("$.name").value("Test Rule"));
+                .andExpect(jsonPath("$.data.id").value(1L))
+                .andExpect(jsonPath("$.data.name").value("Test Rule"));
     }
 
     @Test
     void testUpdateRoutingRule() throws Exception {
         // Arrange
-        UpdateRoutingRuleRequest request = new UpdateRoutingRuleRequest();
-        request.setName("Updated Rule");
+        UpdateRoutingRuleRequest request = UpdateRoutingRuleRequest.builder().name("Updated Rule").build();
 
-        RoutingRuleDTO response = new RoutingRuleDTO();
-        response.setId(1L);
-        response.setName("Updated Rule");
+        RoutingRuleConfigResponse response = RoutingRuleConfigResponse.builder().id(1L).name("Updated Rule").build();
 
         when(routingService.updateRoutingRule(eq(1L), any(UpdateRoutingRuleRequest.class))).thenReturn(response);
 
@@ -112,7 +118,7 @@ class RoutingControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Updated Rule"));
+                .andExpect(jsonPath("$.data.name").value("Updated Rule"));
     }
 
     @Test
@@ -145,8 +151,8 @@ class RoutingControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(context)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.assigned").value(true))
-                .andExpect(jsonPath("$.assignedAgentId").value(10L));
+                .andExpect(jsonPath("$.data.assigned").value(true))
+                .andExpect(jsonPath("$.data.assignedAgentId").value(10L));
     }
 
     @Test
@@ -165,6 +171,6 @@ class RoutingControllerIntegrationTest {
         // Act & Assert
         mockMvc.perform(get("/api/routing/rules/history/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].conversationId").value(1L));
+                .andExpect(jsonPath("$.data[0].conversationId").value(1L));
     }
 }

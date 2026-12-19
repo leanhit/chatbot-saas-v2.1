@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import jakarta.validation.Valid;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * Tenant outbound webhook management (conversation events).
@@ -23,25 +24,26 @@ import jakarta.validation.Valid;
 public class TenantWebhookController {
 
     private final TenantWebhookService webhookService;
+    private final com.chatbot.core.tenant.mapper.TenantWebhookMapper tenantWebhookMapper;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'EDITOR')")
-    public ResponseEntity<List<TenantWebhookResponse>> listWebhooks() {
-        return ResponseEntity.ok(webhookService.listWebhooks().stream()
-                .map(TenantWebhookResponse::from).toList());
+    public ResponseEntity<ApiResponse<List<TenantWebhookResponse>>> listWebhooks() {
+        return ResponseEntity.ok(ApiResponse.success(webhookService.listWebhooks().stream()
+                .map(tenantWebhookMapper::toResponse).toList()));
     }
 
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'EDITOR')")
-    public ResponseEntity<TenantWebhookResponse> createWebhook(@Valid @RequestBody TenantWebhookRequest request) {
-        return ResponseEntity.ok(TenantWebhookResponse.from(webhookService.createWebhook(toEntity(request))));
+    public ResponseEntity<ApiResponse<TenantWebhookResponse>> createWebhook(@Valid @RequestBody TenantWebhookRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(tenantWebhookMapper.toResponse(webhookService.createWebhook(toEntity(request)))));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'EDITOR')")
-    public ResponseEntity<TenantWebhookResponse> updateWebhook(@PathVariable Long id,
+    public ResponseEntity<ApiResponse<TenantWebhookResponse>> updateWebhook(@PathVariable Long id,
                                                        @Valid @RequestBody TenantWebhookRequest request) {
-        return ResponseEntity.ok(TenantWebhookResponse.from(webhookService.updateWebhook(id, toEntity(request))));
+        return ResponseEntity.ok(ApiResponse.success(tenantWebhookMapper.toResponse(webhookService.updateWebhook(id, toEntity(request)))));
     }
 
     @DeleteMapping("/{id}")
@@ -55,25 +57,25 @@ public class TenantWebhookController {
 
     @GetMapping("/deliveries")
     @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'EDITOR')")
-    public ResponseEntity<List<TenantWebhookDeliveryResponse>> listDeliveries(
+    public ResponseEntity<ApiResponse<List<TenantWebhookDeliveryResponse>>> listDeliveries(
             @RequestParam(required = false) TenantWebhookDelivery.Status status,
             @RequestParam(defaultValue = "50") int limit) {
-        return ResponseEntity.ok(webhookService.listDeliveries(status, limit).stream()
-                .map(TenantWebhookDeliveryResponse::from).toList());
+        return ResponseEntity.ok(ApiResponse.success(webhookService.listDeliveries(status, limit).stream()
+                .map(tenantWebhookMapper::toResponse).toList()));
     }
 
     @GetMapping("/deliveries/stats")
     @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'EDITOR')")
-    public ResponseEntity<java.util.Map<String, Long>> deliveryStats() {
-        return ResponseEntity.ok(webhookService.deliveryStats());
+    public ResponseEntity<ApiResponse<java.util.Map<String, Long>>> deliveryStats() {
+        return ResponseEntity.ok(ApiResponse.success(webhookService.deliveryStats()));
     }
 
     private TenantWebhook toEntity(TenantWebhookRequest r) {
         TenantWebhook webhook = new TenantWebhook();
-        webhook.setUrl(r.getUrl());
-        webhook.setSecret(r.getSecret());
-        webhook.setEvents(r.getEvents());
-        webhook.setIsActive(r.getIsActive());
+        webhook.setUrl(r.url());
+        webhook.setSecret(r.secret());
+        webhook.setEvents(r.events());
+        webhook.setIsActive(r.isActive());
         return webhook;
     }
 }

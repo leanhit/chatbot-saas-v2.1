@@ -67,8 +67,8 @@ class RoutingServiceMockitoTest {
 
         // Assert
         assertNotNull(result);
-        assertFalse(result.isAssigned());
-        assertEquals("No active routing rules", result.getReason());
+        assertFalse(result.assigned());
+        assertEquals("No active routing rules", result.reason());
     }
 
     @Test
@@ -105,8 +105,8 @@ class RoutingServiceMockitoTest {
 
         // Assert
         assertNotNull(result);
-        assertTrue(result.isAssigned());
-        assertEquals(10L, result.getAssignedAgentId());
+        assertTrue(result.assigned());
+        assertEquals(10L, result.assignedAgentId());
     }
 
     @Test
@@ -121,8 +121,8 @@ class RoutingServiceMockitoTest {
 
         // Assert
         assertNotNull(result);
-        assertFalse(result.isAssigned());
-        assertEquals("Tenant context not set - cannot route without tenant", result.getReason());
+        assertFalse(result.assigned());
+        assertEquals("Tenant context not set - cannot route without tenant", result.reason());
     }
 
     @Test
@@ -135,8 +135,8 @@ class RoutingServiceMockitoTest {
 
         // Assert
         assertNotNull(result);
-        assertFalse(result.isAssigned());
-        assertEquals("Invalid input: conversationId is null", result.getReason());
+        assertFalse(result.assigned());
+        assertEquals("Invalid input: conversationId is null", result.reason());
     }
 
     @Test
@@ -173,7 +173,7 @@ class RoutingServiceMockitoTest {
 
         // Assert
         assertNotNull(result);
-        assertFalse(result.isAssigned());
+        assertFalse(result.assigned());
     }
 
     @Test
@@ -210,7 +210,7 @@ class RoutingServiceMockitoTest {
 
         // Assert
         assertNotNull(result);
-        assertFalse(result.isAssigned());
+        assertFalse(result.assigned());
     }
 
     @Test
@@ -258,8 +258,8 @@ class RoutingServiceMockitoTest {
 
         // Assert - Should match first rule (priority 1)
         assertNotNull(result);
-        assertTrue(result.isAssigned());
-        assertEquals(10L, result.getAssignedAgentId());
+        assertTrue(result.assigned());
+        assertEquals(10L, result.assignedAgentId());
     }
 
     @Test
@@ -298,7 +298,7 @@ class RoutingServiceMockitoTest {
 
         // Assert
         assertNotNull(result);
-        assertTrue(result.isAssigned());
-        assertEquals(99L, result.getAssignedAgentId());
+        assertTrue(result.assigned());
+        assertEquals(99L, result.assignedAgentId());
     }
 }

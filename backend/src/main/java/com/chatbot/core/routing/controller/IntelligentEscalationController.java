@@ -11,6 +11,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/routing/escalation-rules")
@@ -22,46 +23,46 @@ public class IntelligentEscalationController {
 
     @PostMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR')")
-    public ResponseEntity<EscalationRuleDTO> createEscalationRule(@Valid @RequestBody	CreateEscalationRuleRequest request) {
-        EscalationRuleDTO created = escalationService.createEscalationRule(request);
-        return ResponseEntity.ok(created);
+    public ResponseEntity<ApiResponse<EscalationRuleResponse>> createEscalationRule(@Valid @RequestBody	CreateEscalationRuleRequest request) {
+        EscalationRuleResponse created = escalationService.createEscalationRule(request);
+        return ResponseEntity.ok(ApiResponse.success(created));
     }
 
     @GetMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<EscalationRuleDTO> getEscalationRule(@PathVariable Long id) {
-        EscalationRuleDTO rule = escalationService.getEscalationRuleById(id);
-        return ResponseEntity.ok(rule);
+    public ResponseEntity<ApiResponse<EscalationRuleResponse>> getEscalationRule(@PathVariable Long id) {
+        EscalationRuleResponse rule = escalationService.getEscalationRuleById(id);
+        return ResponseEntity.ok(ApiResponse.success(rule));
     }
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<List<EscalationRuleDTO>> getAllEscalationRules() {
-        List<EscalationRuleDTO> rules = escalationService.getAllEscalationRules();
-        return ResponseEntity.ok(rules);
+    public ResponseEntity<ApiResponse<List<EscalationRuleResponse>>> getAllEscalationRules() {
+        List<EscalationRuleResponse> rules = escalationService.getAllEscalationRules();
+        return ResponseEntity.ok(ApiResponse.success(rules));
     }
 
     @GetMapping("/trigger/{triggerType}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<List<EscalationRuleDTO>> getEscalationRulesByTriggerType(@PathVariable EscalationRule.TriggerType triggerType) {
-        List<EscalationRuleDTO> rules = escalationService.getEscalationRulesByTriggerType(triggerType);
-        return ResponseEntity.ok(rules);
+    public ResponseEntity<ApiResponse<List<EscalationRuleResponse>>> getEscalationRulesByTriggerType(@PathVariable EscalationRule.TriggerType triggerType) {
+        List<EscalationRuleResponse> rules = escalationService.getEscalationRulesByTriggerType(triggerType);
+        return ResponseEntity.ok(ApiResponse.success(rules));
     }
 
     @GetMapping("/action/{action}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<List<EscalationRuleDTO>> getEscalationRulesByAction(@PathVariable EscalationRule.EscalationAction action) {
-        List<EscalationRuleDTO> rules = escalationService.getEscalationRulesByAction(action);
-        return ResponseEntity.ok(rules);
+    public ResponseEntity<ApiResponse<List<EscalationRuleResponse>>> getEscalationRulesByAction(@PathVariable EscalationRule.EscalationAction action) {
+        List<EscalationRuleResponse> rules = escalationService.getEscalationRulesByAction(action);
+        return ResponseEntity.ok(ApiResponse.success(rules));
     }
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR')")
-    public ResponseEntity<EscalationRuleDTO> updateEscalationRule(
+    public ResponseEntity<ApiResponse<EscalationRuleResponse>> updateEscalationRule(
             @PathVariable Long id,
             @Valid @RequestBody UpdateEscalationRuleRequest request) {
-        EscalationRuleDTO updated = escalationService.updateEscalationRule(id, request);
-        return ResponseEntity.ok(updated);
+        EscalationRuleResponse updated = escalationService.updateEscalationRule(id, request);
+        return ResponseEntity.ok(ApiResponse.success(updated));
     }
 
     @DeleteMapping("/{id}")
@@ -73,17 +74,17 @@ public class IntelligentEscalationController {
 
     @PostMapping("/evaluate/{conversationId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<EscalationResult> evaluateEscalation(
+    public ResponseEntity<ApiResponse<EscalationResult>> evaluateEscalation(
             @PathVariable Long conversationId,
             @RequestBody EscalationContext context) {
         EscalationResult result = escalationService.evaluateEscalation(conversationId, context);
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(ApiResponse.success(result));
     }
 
     @GetMapping("/history/{conversationId}")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<List<EscalationResult>> getEscalationHistory(@PathVariable Long conversationId) {
+    public ResponseEntity<ApiResponse<List<EscalationResult>>> getEscalationHistory(@PathVariable Long conversationId) {
         List<EscalationResult> history = escalationService.getEscalationHistory(conversationId);
-        return ResponseEntity.ok(history);
+        return ResponseEntity.ok(ApiResponse.success(history));
     }
 }

@@ -3,24 +3,27 @@ package com.chatbot.core.penny.model;
 import com.chatbot.shared.utils.DateUtils;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+import com.chatbot.shared.model.BaseEntity;
 
 /**
  * Entity representing a knowledge document uploaded for RAG
  */
 @Entity
 @Table(name = "penny_knowledge_documents")
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class PennyKnowledgeDocument {
+public class PennyKnowledgeDocument extends BaseEntity {
 
     @Id
     @Column(name = "id")
@@ -69,27 +72,10 @@ public class PennyKnowledgeDocument {
     private String uploadedBy;
 
     @JsonFormat(pattern = DateUtils.STANDARD_JSON_FORMAT, timezone = DateUtils.STANDARD_TIMEZONE)
-    @Column(name = "created_at", nullable = false, updatable = false)
-    @Builder.Default
-    private LocalDateTime createdAt = DateUtils.nowUtcLocalDateTime();
-
-    @JsonFormat(pattern = DateUtils.STANDARD_JSON_FORMAT, timezone = DateUtils.STANDARD_TIMEZONE)
-    @Column(name = "updated_at", nullable = false)
-    @Builder.Default
-    private LocalDateTime updatedAt = DateUtils.nowUtcLocalDateTime();
-
-    @JsonFormat(pattern = DateUtils.STANDARD_JSON_FORMAT, timezone = DateUtils.STANDARD_TIMEZONE)
     @Column(name = "processed_at")
     private LocalDateTime processedAt;
 
-    @PrePersist
-    protected void onCreate() {
-        createdAt = DateUtils.nowUtcLocalDateTime();
-        updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
 
-    @PreUpdate
-    protected void onUpdate() {
-        updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
+
+
 }

@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.model.BaseEntity;
 
 @Entity
 @Table(
@@ -19,7 +20,7 @@ import com.chatbot.shared.utils.DateUtils;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class TenantProfile {
+public class TenantProfile extends BaseEntity {
 
     /**
      * Dùng chung ID với Tenant (giống UserInfo ↔ Auth)
@@ -70,24 +71,12 @@ public class TenantProfile {
     @Column(name = "favicon_url")
     private String faviconUrl;
 
-    @Column(name = "primary_color")
+    @Column(name = "primary_color", length = 50)
     private String primaryColor; // #RRGGBB
 
-    // ===== audit =====
-    @Column(name = "created_at")
-    private LocalDateTime createdAt;
 
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
 
-    @PrePersist
-    void prePersist() {
-        createdAt = DateUtils.nowUtcLocalDateTime();
-        updatedAt = createdAt;
-    }
 
-    @PreUpdate
-    void preUpdate() {
-        updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
+
+
 }

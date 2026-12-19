@@ -48,7 +48,7 @@ public class FacebookApiGraphService {
             logFacebookApiError("Failed to get user ID from token", e);
             return null;
         } catch (Exception e) {
-            log.error("Unexpected error getting user ID from token: {}", e.getMessage(), e);
+            logUnexpectedApiError("Getting Facebook user ID", e);
             return null;
         }
     }
@@ -80,7 +80,7 @@ public class FacebookApiGraphService {
         } catch (WebClientResponseException e) {
             logFacebookApiError("Failed to get user pages", e);
         } catch (Exception e) {
-            log.error("Unexpected error getting user pages: {}", e.getMessage(), e);
+            logUnexpectedApiError("Getting Facebook user pages", e);
         }
         return List.of();
     }
@@ -109,7 +109,7 @@ public class FacebookApiGraphService {
         } catch (WebClientResponseException e) {
             logFacebookApiError("Failed to convert user token to long-lived", e);
         } catch (Exception e) {
-            log.error("Unexpected error converting user token: {}", e.getMessage(), e);
+            logUnexpectedApiError("Converting Facebook user token", e);
         }
         return null;
     }
@@ -136,14 +136,14 @@ public class FacebookApiGraphService {
                 log.info("✅ Đăng ký webhook thành công cho page: {}", pageId);
                 return true;
             } else {
-                log.warn("⚠️ Đăng ký webhook thất bại cho page {}: {}", pageId, response);
+                log.warn("⚠️ Đăng ký webhook thất bại cho page {}", pageId);
                 return false;
             }
         } catch (WebClientResponseException e) {
             logFacebookApiError("Failed to subscribe page to webhook", e);
             return false;
         } catch (Exception e) {
-            log.error("Lỗi khi đăng ký webhook cho page {}: {}", pageId, e.getMessage(), e);
+            logUnexpectedApiError("Subscribing webhook for page " + pageId, e);
             return false;
         }
     }
@@ -167,7 +167,7 @@ public class FacebookApiGraphService {
             logFacebookApiError("Failed to unsubscribe page from webhook", e);
             return false;
         } catch (Exception e) {
-            log.error("Unexpected error unsubscribing webhook for page {}: {}", pageId, e.getMessage(), e);
+            logUnexpectedApiError("Unsubscribing webhook for page " + pageId, e);
             return false;
         }
     }
@@ -177,9 +177,13 @@ public class FacebookApiGraphService {
      */
     private void logFacebookApiError(String operation, WebClientResponseException e) {
         if (facebookErrorHandler.isTokenError(e)) {
-            log.warn("🔑 Token error during {}: {}", operation, facebookErrorHandler.extractErrorMessage(e.getResponseBodyAsString()));
+            log.warn("🔑 Token error during {} (HTTP {})", operation, e.getStatusCode().value());
         } else {
-            log.error("❌ Facebook API error during {}: {}", operation, e.getResponseBodyAsString(), e);
+            log.error("❌ Facebook API error during {} (HTTP {})", operation, e.getStatusCode().value());
         }
+    }
+
+    private void logUnexpectedApiError(String operation, Exception e) {
+        log.error("{} failed ({})", operation, e.getClass().getSimpleName());
     }
 }

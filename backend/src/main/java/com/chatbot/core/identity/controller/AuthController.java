@@ -22,7 +22,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import jakarta.servlet.http.HttpServletRequest;
-import java.util.Map;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/auth")
@@ -47,8 +47,8 @@ public class AuthController {
         })
     public ResponseEntity<ApiResponse<UserResponse>> register(
             @Parameter(description = "User registration details", required = true)
-            @RequestBody RegisterRequest request) {
-        log.info("Received registration request for email: {}", request.getEmail());
+            @Valid @RequestBody RegisterRequest request) {
+        log.info("Received registration request for email: {}", request.email());
         UserResponse response = authService.register(request);
         return ResponseEntity.ok(ApiResponse.success(response, "Registration successful"));
     }
@@ -66,7 +66,7 @@ public class AuthController {
         })
     public ResponseEntity<ApiResponse<UserResponse>> login(
             @Parameter(description = "Login credentials", required = true)
-            @RequestBody LoginRequest request) {
+            @Valid @RequestBody LoginRequest request) {
         UserResponse response = authService.login(request);
         return ResponseEntity.ok(ApiResponse.success(response, "Login successful"));
     }
@@ -84,12 +84,12 @@ public class AuthController {
     public ResponseEntity<ApiResponse<UserResponse>> changePassword(
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails currentUser,
             @Parameter(description = "Password change details", required = true)
-            @RequestBody ChangePasswordRequest request) {
+            @Valid @RequestBody ChangePasswordRequest request) {
         if (currentUser == null || currentUser.getUser() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ApiResponse.error("User not authenticated"));
         }
-        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+        if (!request.newPassword().equals(request.confirmPassword())) {
             throw new RuntimeException("New password confirmation does not match");
         }
         UserResponse response = authService.changePassword(currentUser.getUser().getEmail(), request);
@@ -103,14 +103,14 @@ public class AuthController {
         description = "Change the role of a user. Only accessible by administrators.",
         responses = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Role changed successfully",
-                content = @Content(schema = @Schema(implementation = UserDto.class))),
+                content = @Content(schema = @Schema(implementation = AuthUserResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Access denied - Admin role required"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "User not found")
         })
-    public ResponseEntity<ApiResponse<UserDto>> changeRole(
+    public ResponseEntity<ApiResponse<AuthUserResponse>> changeRole(
             @Parameter(description = "Role change details", required = true)
-            @RequestBody ChangeRoleRequest request) {
-        UserDto updatedUser = authService.changeRole(request.getUserId(), request.getNewRole());
+            @Valid @RequestBody ChangeRoleRequest request) {
+        AuthUserResponse updatedUser = authService.changeRole(request.userId(), request.newRole());
         return ResponseEntity.ok(ApiResponse.success(updatedUser, "Role changed successfully"));
     }
 
@@ -124,8 +124,8 @@ public class AuthController {
         })
     public ResponseEntity<ApiResponse<TokenRefreshResponse>> refreshToken(
             @Parameter(description = "Refresh token", required = true)
-            @RequestBody RefreshTokenRequest request) {
-        TokenRefreshResponse response = authService.refreshToken(request.getRefreshToken());
+            @Valid @RequestBody RefreshTokenRequest request) {
+        TokenRefreshResponse response = authService.refreshToken(request.refreshToken());
         return ResponseEntity.ok(ApiResponse.success(response, "Token refreshed"));
     }
 
@@ -164,9 +164,8 @@ public class AuthController {
     @Operation(summary = "Logout by access token", description = "Revoke specific access token")
     public ResponseEntity<ApiResponse<String>> logoutByToken(
             @Parameter(description = "Access token to revoke", required = true)
-            @RequestBody Map<String, String> request) {
-        String token = request.get("token");
-        authService.logoutByToken(token);
+            @Valid @RequestBody LogoutByTokenRequest request) {
+        authService.logoutByToken(request.token());
         return ResponseEntity.ok(ApiResponse.success("Token revoked successfully"));
     }
 

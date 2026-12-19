@@ -1,17 +1,19 @@
 package com.chatbot.core.training.dto;
 
+import lombok.Builder;
 import com.chatbot.core.training.model.AgentSkill;
-import lombok.Data;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 
-@Data
-public class AgentSkillRequest {
-    private AgentSkill.SkillCategory skillCategory;
-    private Integer score;
-    private AgentSkill.ProficiencyLevel proficiencyLevel;
-    private String lastAssessedAt;
-    private AgentSkill.AssessmentMethod assessmentMethod;
-    private Long trainingId;
-    private Integer previousScore;
-    private Integer assessmentCount;
-    private String notes;
-}
+@Builder
+public record AgentSkillRequest(
+        AgentSkill.SkillCategory skillCategory,
+        Integer score,
+        AgentSkill.ProficiencyLevel proficiencyLevel,
+        String lastAssessedAt,
+        AgentSkill.AssessmentMethod assessmentMethod,
+        Long trainingId,
+        Integer previousScore,
+        Integer assessmentCount,
+        String notes
+) {}

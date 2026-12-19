@@ -10,7 +10,8 @@ import java.time.LocalDateTime;
  * AI-generated suggestion for agent assistance.
  * Display-only: never auto-applied to conversations.
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

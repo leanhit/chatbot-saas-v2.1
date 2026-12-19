@@ -2,11 +2,12 @@ package com.chatbot.core.message.store.service;
 
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.model.ConversationStatus;
-import com.chatbot.core.message.store.dto.ConversationStatisticsDTO;
-import com.chatbot.core.message.store.dto.ChartDataPointDTO;
-import com.chatbot.core.message.store.dto.ActivityDTO;
+import com.chatbot.core.message.store.dto.ConversationStatisticsResponse;
+import com.chatbot.core.message.store.dto.ChartDataPointResponse;
+import com.chatbot.core.message.store.dto.ActivityResponse;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.repository.MessageRepository;
+import com.chatbot.core.message.store.mapper.ConversationStatisticsMapper;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.shared.messenger.ChannelMessengerService;
 
@@ -29,11 +30,12 @@ public class ConversationStatisticsService {
     private final ConversationRepository conversationRepo;
     private final ChannelMessengerService channelMessengerService;
     private final MessageRepository messageRepo;
+    private final ConversationStatisticsMapper conversationStatisticsMapper;
 
     /**
      * Get conversation statistics
      */
-    public ConversationStatisticsDTO getConversationStatistics(String ownerId) {
+    public ConversationStatisticsResponse getConversationStatistics(String ownerId) {
         Long tenantId = TenantContext.getTenantId();
 
         try {
@@ -72,43 +74,22 @@ public class ConversationStatisticsService {
                 ? ((lastMonthUsers - prev2MonthUsers) * 100.0 / prev2MonthUsers)
                 : 0.0;
 
-            ConversationStatisticsDTO statistics = new ConversationStatisticsDTO();
-            statistics.setTotalConversations(totalConversations);
-            statistics.setActiveTakeovers(activeTakeovers);
-            statistics.setPendingMessages(todayMessages);
-            statistics.setTodayMessages(todayMessages);
-            statistics.setGrowthRate(growthRate);
-            statistics.setActiveUsers(activeUsers);
-            statistics.setUserGrowth(userGrowth);
-            statistics.setBotResponses(botResponses);
-            statistics.setResponseRate(responseRate);
-            statistics.setActiveConnections(activeConnections);
-            statistics.setTotalMessages(totalMessages);
-
-            return statistics;
+            return conversationStatisticsMapper.toStatisticsResponse(
+                    totalConversations, activeTakeovers, todayMessages, todayMessages,
+                    growthRate, activeUsers, userGrowth, botResponses, responseRate,
+                    activeConnections, null, totalMessages, null
+            );
 
         } catch (Exception e) {
             log.error("Error calculating statistics for tenant {}: {}", tenantId, e.getMessage(), e);
-            ConversationStatisticsDTO defaultStats = new ConversationStatisticsDTO();
-            defaultStats.setTotalConversations(0L);
-            defaultStats.setActiveTakeovers(0L);
-            defaultStats.setPendingMessages(0L);
-            defaultStats.setTodayMessages(0L);
-            defaultStats.setGrowthRate(0.0);
-            defaultStats.setActiveUsers(0L);
-            defaultStats.setUserGrowth(0.0);
-            defaultStats.setBotResponses(0L);
-            defaultStats.setResponseRate(0.0);
-            defaultStats.setActiveConnections(0L);
-            defaultStats.setTotalMessages(0L);
-            return defaultStats;
+            return conversationStatisticsMapper.toEmptyStatisticsResponse();
         }
     }
 
     /**
      * Get conversation chart data based on time period
      */
-    public List<ChartDataPointDTO> getConversationChartData(String ownerId, String period) {
+    public List<ChartDataPointResponse> getConversationChartData(String ownerId, String period) {
         Long tenantId = TenantContext.getTenantId();
         
         try {
@@ -149,8 +130,8 @@ public class ConversationStatisticsService {
         }
     }
     
-    private List<ChartDataPointDTO> generateDailyChartData(Long tenantId, LocalDateTime startDate, LocalDateTime endDate, String dateFormat) {
-        List<ChartDataPointDTO> chartData = new ArrayList<>();
+    private List<ChartDataPointResponse> generateDailyChartData(Long tenantId, LocalDateTime startDate, LocalDateTime endDate, String dateFormat) {
+        List<ChartDataPointResponse> chartData = new ArrayList<>();
         
         List<Object[]> results = conversationRepo.getDailyChartStats(tenantId, startDate, endDate);
         
@@ -158,10 +139,7 @@ public class ConversationStatisticsService {
             java.sql.Timestamp date = (java.sql.Timestamp) result[0];
             Long count = ((Number) result[1]).longValue();
             
-            ChartDataPointDTO dataPoint = new ChartDataPointDTO();
-            dataPoint.setLabel(date.toLocalDateTime().format(java.time.format.DateTimeFormatter.ofPattern(dateFormat)));
-            dataPoint.setValue(count);
-            dataPoint.setDate(date.toLocalDateTime().toString());
+            ChartDataPointResponse dataPoint = conversationStatisticsMapper.toDailyChartResponse(result, dateFormat);
             
             chartData.add(dataPoint);
         }
@@ -169,8 +147,8 @@ public class ConversationStatisticsService {
         return chartData;
     }
     
-    private List<ChartDataPointDTO> generateWeeklyChartData(Long tenantId, LocalDateTime startDate, LocalDateTime endDate) {
-        List<ChartDataPointDTO> chartData = new ArrayList<>();
+    private List<ChartDataPointResponse> generateWeeklyChartData(Long tenantId, LocalDateTime startDate, LocalDateTime endDate) {
+        List<ChartDataPointResponse> chartData = new ArrayList<>();
         
         List<Object[]> results = conversationRepo.getWeeklyChartStats(tenantId, startDate, endDate);
         
@@ -179,10 +157,7 @@ public class ConversationStatisticsService {
             java.sql.Timestamp date = (java.sql.Timestamp) result[0];
             Long count = ((Number) result[1]).longValue();
             
-            ChartDataPointDTO dataPoint = new ChartDataPointDTO();
-            dataPoint.setLabel(String.format("Week %d", weekNum++));
-            dataPoint.setValue(count);
-            dataPoint.setDate(date.toLocalDateTime().toString());
+            ChartDataPointResponse dataPoint = conversationStatisticsMapper.toWeeklyChartResponse(result, weekNum++);
             
             chartData.add(dataPoint);
         }
@@ -190,8 +165,8 @@ public class ConversationStatisticsService {
         return chartData;
     }
     
-    private List<ChartDataPointDTO> generateMonthlyChartData(Long tenantId, LocalDateTime startDate, LocalDateTime endDate) {
-        List<ChartDataPointDTO> chartData = new ArrayList<>();
+    private List<ChartDataPointResponse> generateMonthlyChartData(Long tenantId, LocalDateTime startDate, LocalDateTime endDate) {
+        List<ChartDataPointResponse> chartData = new ArrayList<>();
         
         List<Object[]> results = conversationRepo.getMonthlyChartStats(tenantId, startDate, endDate);
         
@@ -199,10 +174,7 @@ public class ConversationStatisticsService {
             java.sql.Timestamp date = (java.sql.Timestamp) result[0];
             Long count = ((Number) result[1]).longValue();
             
-            ChartDataPointDTO dataPoint = new ChartDataPointDTO();
-            dataPoint.setLabel(date.toLocalDateTime().format(java.time.format.DateTimeFormatter.ofPattern("MMM")));
-            dataPoint.setValue(count);
-            dataPoint.setDate(date.toLocalDateTime().toString());
+            ChartDataPointResponse dataPoint = conversationStatisticsMapper.toMonthlyChartResponse(result);
             
             chartData.add(dataPoint);
         }
@@ -210,8 +182,8 @@ public class ConversationStatisticsService {
         return chartData;
     }
     
-    private List<ChartDataPointDTO> generateQuarterlyChartData(Long tenantId, LocalDateTime startDate, LocalDateTime endDate) {
-        List<ChartDataPointDTO> chartData = new ArrayList<>();
+    private List<ChartDataPointResponse> generateQuarterlyChartData(Long tenantId, LocalDateTime startDate, LocalDateTime endDate) {
+        List<ChartDataPointResponse> chartData = new ArrayList<>();
 
         java.time.LocalDate current = startDate.toLocalDate()
                 .withMonth(((startDate.getMonthValue() - 1) / 3) * 3 + 1)
@@ -227,10 +199,7 @@ public class ConversationStatisticsService {
 
             Long count = conversationRepo.countByTenantIdAndCreatedAtBetween(tenantId, quarterStart, quarterEnd);
 
-            ChartDataPointDTO dataPoint = new ChartDataPointDTO();
-            dataPoint.setLabel(String.format("Q%d", quarterNum++));
-            dataPoint.setValue(count);
-            dataPoint.setDate(current.toString());
+            ChartDataPointResponse dataPoint = conversationStatisticsMapper.toQuarterlyChartResponse(current, quarterNum++, count);
 
             chartData.add(dataPoint);
             current = current.plusMonths(3);
@@ -244,40 +213,12 @@ public class ConversationStatisticsService {
      * Lấy danh sách activity gần đây từ conversations thực trong DB.
      * Map trạng thái conversation sang loại activity.
      */
-    public List<ActivityDTO> getRecentActivity(String ownerId, Long tenantId, Pageable pageable) {
+    public List<ActivityResponse> getRecentActivity(String ownerId, Long tenantId, Pageable pageable) {
         Page<Conversation> recentConversations = conversationRepo
                 .findByOwnerIdAndTenantIdOrderByUpdatedAtDesc(ownerId, tenantId, pageable);
 
         return recentConversations.getContent().stream()
-                .map(c -> {
-                    ActivityDTO activity = new ActivityDTO();
-                    activity.setId("conv_" + c.getId());
-                    activity.setTimestamp(c.getUpdatedAt());
-
-                    String userName = (c.getUserName() != null && !c.getUserName().isBlank())
-                            ? c.getUserName() : "User " + c.getExternalUserId();
-
-                    if (Boolean.TRUE.equals(c.getIsTakenOverByAgent())) {
-                        activity.setType("takeover");
-                        activity.setTitle("Agent took over conversation");
-                        activity.setDescription("Agent assumed control of conversation with " + userName);
-                    } else if (Boolean.TRUE.equals(c.getIsClosedByAgent())) {
-                        activity.setType("closed");
-                        activity.setTitle("Conversation closed");
-                        activity.setDescription("Conversation with " + userName + " was closed");
-                    } else if (ConversationStatus.OPEN.equals(c.getStatus())) {
-                        activity.setType("conversation");
-                        activity.setTitle("New conversation started");
-                        activity.setDescription(userName + " started a new chat via " +
-                                (c.getChannel() != null ? c.getChannel().name() : "Unknown"));
-                    } else {
-                        activity.setType("bot_response");
-                        activity.setTitle("Bot responded");
-                        activity.setDescription("Bot replied to " + userName);
-                    }
-
-                    return activity;
-                })
+                .map(conversationStatisticsMapper::toActivityResponse)
                 .collect(Collectors.toList());
     }
 }

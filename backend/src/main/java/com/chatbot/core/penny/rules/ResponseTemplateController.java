@@ -1,5 +1,7 @@
 package com.chatbot.core.penny.rules;
 
+import com.chatbot.core.penny.rules.dto.CreateResponseTemplateRequest;
+import com.chatbot.core.penny.rules.dto.UpdateResponseTemplateRequest;
 import com.chatbot.core.tenant.infra.TenantContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -10,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * Response Template Controller - API quản lý templates phản hồi tùy chỉnh
@@ -42,17 +45,17 @@ public class ResponseTemplateController {
      * Create new response template
      */
     @PostMapping
-    public ResponseEntity<Map<String, Object>> createTemplate(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> createTemplate(
             @PathVariable String botId,
-            @RequestBody Map<String, Object> request,
+            @RequestBody CreateResponseTemplateRequest request,
             Principal principal) {
         requireOwnerOrEditor();
         // Validate tenant context
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Tenant context not found. Please provide X-Tenant-Key header"
-            ));
+            )));
         }
         
         String createdBy = principal.getName();
@@ -61,19 +64,19 @@ public class ResponseTemplateController {
         try {
             ResponseTemplate template = responseTemplateManager.createTemplate(
                 botUuid,
-                (String) request.get("name"),
-                (String) request.get("description"),
-                (String) request.get("intent"),
-                (String) request.get("templateText"),
-                ResponseTemplate.TemplateType.valueOf((String) request.getOrDefault("templateType", "TEXT")),
-                (String) request.getOrDefault("language", "vi"),
-                (Integer) request.get("priority"),
-                (Map<String, Object>) request.get("variables"),
-                (List<Map<String, Object>>) request.get("quickReplies"),
+                request.getName(),
+                request.getDescription(),
+                request.getIntent(),
+                request.getTemplateText(),
+                ResponseTemplate.TemplateType.valueOf(request.getTemplateType()),
+                request.getLanguage(),
+                request.getPriority(),
+                request.getVariables(),
+                request.getQuickReplies(),
                 createdBy
             );
             
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "templateId", template.getId().toString(),
                 "name", template.getName(),
                 "intent", template.getIntent(),
@@ -82,17 +85,17 @@ public class ResponseTemplateController {
                 "priority", template.getPriority(),
                 "isActive", template.getIsActive(),
                 "message", "Response template created successfully"
-            ));
+            )));
             
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Request failed"
-            ));
+            )));
         } catch (Exception e) {
             log.error("❌ Error creating response template: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError().body(Map.of(
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Internal server error"
-            ));
+            )));
         }
     }
 
@@ -100,10 +103,10 @@ public class ResponseTemplateController {
      * Update existing response template
      */
     @PutMapping("/{templateId}")
-    public ResponseEntity<Map<String, Object>> updateTemplate(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateTemplate(
             @PathVariable String botId,
             @PathVariable String templateId,
-            @RequestBody Map<String, Object> request,
+            @RequestBody UpdateResponseTemplateRequest request,
             Principal principal) {
         requireOwnerOrEditor();
         String updatedBy = principal.getName();
@@ -112,21 +115,21 @@ public class ResponseTemplateController {
         try {
             ResponseTemplate template = responseTemplateManager.updateTemplate(
                 templateUuid,
-                (String) request.get("name"),
-                (String) request.get("description"),
-                (String) request.get("intent"),
-                (String) request.get("templateText"),
-                request.get("templateType") != null ? 
-                    ResponseTemplate.TemplateType.valueOf((String) request.get("templateType")) : null,
-                (String) request.get("language"),
-                (Integer) request.get("priority"),
-                (Boolean) request.get("isActive"),
-                (Map<String, Object>) request.get("variables"),
-                (List<Map<String, Object>>) request.get("quickReplies"),
+                request.name(),
+                request.description(),
+                request.intent(),
+                request.templateText(),
+                request.templateType() != null ?
+                    ResponseTemplate.TemplateType.valueOf(request.templateType()) : null,
+                request.language(),
+                request.priority(),
+                request.isActive(),
+                request.variables(),
+                request.quickReplies(),
                 updatedBy
             );
             
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "templateId", template.getId().toString(),
                 "name", template.getName(),
                 "intent", template.getIntent(),
@@ -136,17 +139,17 @@ public class ResponseTemplateController {
                 "isActive", template.getIsActive(),
                 "usageCount", template.getUsageCount(),
                 "message", "Response template updated successfully"
-            ));
+            )));
             
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Request failed"
-            ));
+            )));
         } catch (Exception e) {
             log.error("❌ Error updating response template: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError().body(Map.of(
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Internal server error"
-            ));
+            )));
         }
     }
 
@@ -154,7 +157,7 @@ public class ResponseTemplateController {
      * Get all templates for bot
      */
     @GetMapping
-    public ResponseEntity<List<Map<String, Object>>> getTemplates(@PathVariable String botId) {
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getTemplates(@PathVariable String botId) {
         UUID botUuid = UUID.fromString(botId);
         
         List<ResponseTemplate> templates = responseTemplateManager.getTemplatesForBot(botUuid);
@@ -177,14 +180,14 @@ public class ResponseTemplateController {
             })
             .collect(Collectors.toList());
         
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     /**
      * Get templates by intent
      */
     @GetMapping("/by-intent/{intent}")
-    public ResponseEntity<List<Map<String, Object>>> getTemplatesByIntent(
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getTemplatesByIntent(
             @PathVariable String botId,
             @PathVariable String intent) {
         
@@ -205,14 +208,14 @@ public class ResponseTemplateController {
             })
             .collect(Collectors.toList());
         
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     /**
      * Get best template for intent
      */
     @GetMapping("/best/{intent}")
-    public ResponseEntity<Map<String, Object>> getBestTemplate(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getBestTemplate(
             @PathVariable String botId,
             @PathVariable String intent,
             @RequestParam(defaultValue = "vi") String language) {
@@ -235,14 +238,14 @@ public class ResponseTemplateController {
         response.put("usageCount", template.getUsageCount());
         response.put("templateText", template.getTemplateText());
         
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     /**
      * Process template with variables
      */
     @PostMapping("/{templateId}/process")
-    public ResponseEntity<Map<String, Object>> processTemplate(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> processTemplate(
             @PathVariable String botId,
             @PathVariable String templateId,
             @RequestBody Map<String, Object> variables) {
@@ -261,17 +264,17 @@ public class ResponseTemplateController {
             response.put("quickReplies", result.getQuickReplies());
             response.put("attachments", result.getAttachments());
             
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(ApiResponse.success(response));
             
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Request failed"
-            ));
+            )));
         } catch (Exception e) {
             log.error("❌ Error processing template: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError().body(Map.of(
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Internal server error"
-            ));
+            )));
         }
     }
 
@@ -279,7 +282,7 @@ public class ResponseTemplateController {
      * Delete template
      */
     @DeleteMapping("/{templateId}")
-    public ResponseEntity<Map<String, String>> deleteTemplate(
+    public ResponseEntity<ApiResponse<Map<String, String>>> deleteTemplate(
             @PathVariable String botId,
             @PathVariable String templateId,
             Principal principal) {
@@ -290,15 +293,15 @@ public class ResponseTemplateController {
         boolean success = responseTemplateManager.deleteTemplate(templateUuid, deletedBy);
         
         if (success) {
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "message", "Response template deleted successfully",
                 "templateId", templateId
-            ));
+            )));
         } else {
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Failed to delete response template",
                 "templateId", templateId
-            ));
+            )));
         }
     }
 
@@ -306,7 +309,7 @@ public class ResponseTemplateController {
      * Get template statistics
      */
     @GetMapping("/statistics")
-    public ResponseEntity<Map<String, Object>> getTemplateStatistics(@PathVariable String botId) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getTemplateStatistics(@PathVariable String botId) {
         UUID botUuid = UUID.fromString(botId);
         
         ResponseTemplateManager.TemplateStatistics stats = 
@@ -330,14 +333,14 @@ public class ResponseTemplateController {
             .collect(Collectors.toList());
         response.put("mostUsedTemplates", mostUsed);
         
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     /**
      * Preview template with sample variables
      */
     @PostMapping("/{templateId}/preview")
-    public ResponseEntity<Map<String, Object>> previewTemplate(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> previewTemplate(
             @PathVariable String botId,
             @PathVariable String templateId,
             @RequestBody Map<String, Object> variables) {
@@ -355,22 +358,22 @@ public class ResponseTemplateController {
             // Process template with variables
             String processedText = template.processTemplate(variables);
             
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "templateId", templateId,
                 "templateName", template.getName(),
                 "processedText", processedText,
                 "variables", variables
-            ));
+            )));
             
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Request failed"
-            ));
+            )));
         } catch (Exception e) {
             log.error("❌ Error previewing template: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError().body(Map.of(
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Internal server error"
-            ));
+            )));
         }
     }
 }

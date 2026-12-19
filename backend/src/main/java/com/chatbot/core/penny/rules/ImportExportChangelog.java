@@ -3,13 +3,15 @@ package com.chatbot.core.penny.rules;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.model.BaseInstantEntity;
 
 /**
  * Import/Export Changelog Entity
@@ -17,11 +19,12 @@ import com.chatbot.shared.utils.DateUtils;
  */
 @Entity
 @Table(name = "import_export_changelog")
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ImportExportChangelog {
+public class ImportExportChangelog extends BaseInstantEntity {
     
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
@@ -81,22 +84,9 @@ public class ImportExportChangelog {
     @Column(name = "tenant_id")
     private Long tenantId;
     
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
-    
-    @Column(name = "updated_at")
-    private Instant updatedAt;
-    
     @PrePersist
     protected void onCreate() {
-        createdAt = DateUtils.nowUtc();
-        updatedAt = DateUtils.nowUtc();
         performedAt = DateUtils.nowUtc();
-    }
-    
-    @PreUpdate
-    protected void onUpdate() {
-        updatedAt = DateUtils.nowUtc();
     }
     
     public enum OperationType {

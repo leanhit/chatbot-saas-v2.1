@@ -13,6 +13,7 @@ import com.chatbot.core.tenant.exception.TenantNotFoundException;
 import com.chatbot.core.tenant.service.TenantService;
 import io.grpc.stub.StreamObserver;
 import io.grpc.Status;
+import io.grpc.StatusRuntimeException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -53,6 +54,7 @@ class MessageServiceGrpcImpl extends MessageServiceGrpc.MessageServiceImplBase {
             
             // Validate tenant context
             validateTenant(request.getTenantId());
+            validateConversationId(request.getMessage().getConversationId());
             
             // Convert gRPC message to domain model
             Message message = convertGrpcMessageToDomain(request.getMessage());
@@ -80,9 +82,7 @@ class MessageServiceGrpcImpl extends MessageServiceGrpc.MessageServiceImplBase {
             
         } catch (Exception e) {
             log.error("[gRPC] Error sending message", e);
-            responseObserver.onError(io.grpc.Status.INTERNAL
-                .withDescription("Lỗi khi gửi tin nhắn: " + e.getMessage())
-                .asRuntimeException());
+            respondWithGrpcError(responseObserver, e, "Lỗi khi gửi tin nhắn: ");
         }
     }
 
@@ -125,9 +125,7 @@ class MessageServiceGrpcImpl extends MessageServiceGrpc.MessageServiceImplBase {
             
         } catch (Exception e) {
             log.error("[gRPC] Error receiving messages", e);
-            responseObserver.onError(io.grpc.Status.INTERNAL
-                .withDescription("Lỗi khi nhận tin nhắn: " + e.getMessage())
-                .asRuntimeException());
+            respondWithGrpcError(responseObserver, e, "Lỗi khi nhận tin nhắn: ");
         }
     }
 
@@ -138,6 +136,7 @@ class MessageServiceGrpcImpl extends MessageServiceGrpc.MessageServiceImplBase {
             
             // Validate tenant context
             validateTenant(request.getTenantId());
+            validateMessageId(request.getMessageId());
             
             // Get message by ID
             Optional<Message> messageOpt = messageService.getMessageById(
@@ -162,9 +161,7 @@ class MessageServiceGrpcImpl extends MessageServiceGrpc.MessageServiceImplBase {
             
         } catch (Exception e) {
             log.error("[gRPC] Error getting message", e);
-            responseObserver.onError(io.grpc.Status.INTERNAL
-                .withDescription("Lỗi khi lấy tin nhắn: " + e.getMessage())
-                .asRuntimeException());
+            respondWithGrpcError(responseObserver, e, "Lỗi khi lấy tin nhắn: ");
         }
     }
 
@@ -197,9 +194,7 @@ class MessageServiceGrpcImpl extends MessageServiceGrpc.MessageServiceImplBase {
             
         } catch (Exception e) {
             log.error("[gRPC] Error creating conversation", e);
-            responseObserver.onError(io.grpc.Status.INTERNAL
-                .withDescription("Lỗi khi tạo cuộc trò chuyện: " + e.getMessage())
-                .asRuntimeException());
+            respondWithGrpcError(responseObserver, e, "Lỗi khi tạo cuộc trò chuyện: ");
         }
     }
 
@@ -209,9 +204,11 @@ class MessageServiceGrpcImpl extends MessageServiceGrpc.MessageServiceImplBase {
             log.info("[gRPC] Update message - MessageId: {}", request.getMessageId());
             
             validateTenant(request.getTenantId());
+            validateMessageId(request.getMessageId());
             
             // Convert and update message
             Message message = convertGrpcMessageToDomain(request.getMessage());
+            message.setId(Long.parseLong(request.getMessageId()));
             Message updatedMessage = messageService.updateMessage(message);
             
             UpdateMessageResponse response = UpdateMessageResponse.newBuilder()
@@ -225,9 +222,7 @@ class MessageServiceGrpcImpl extends MessageServiceGrpc.MessageServiceImplBase {
             
         } catch (Exception e) {
             log.error("[gRPC] Error updating message", e);
-            responseObserver.onError(io.grpc.Status.INTERNAL
-                .withDescription("Lỗi khi cập nhật tin nhắn: " + e.getMessage())
-                .asRuntimeException());
+            respondWithGrpcError(responseObserver, e, "Lỗi khi cập nhật tin nhắn: ");
         }
     }
 
@@ -238,6 +233,7 @@ class MessageServiceGrpcImpl extends MessageServiceGrpc.MessageServiceImplBase {
                 request.getMessageId(), request.getPermanent());
             
             validateTenant(request.getTenantId());
+            validateMessageId(request.getMessageId());
             
             // MessageService.deleteMessage chỉ nhận messageId
             messageService.deleteMessage(Long.parseLong(request.getMessageId()));
@@ -252,9 +248,7 @@ class MessageServiceGrpcImpl extends MessageServiceGrpc.MessageServiceImplBase {
             
         } catch (Exception e) {
             log.error("❌ gRPC: Lỗi khi xóa tin nhắn", e);
-            responseObserver.onError(io.grpc.Status.INTERNAL
-                .withDescription("Lỗi khi xóa tin nhắn: " + e.getMessage())
-                .asRuntimeException());
+            respondWithGrpcError(responseObserver, e, "Lỗi khi xóa tin nhắn: ");
         }
     }
 
@@ -264,6 +258,7 @@ class MessageServiceGrpcImpl extends MessageServiceGrpc.MessageServiceImplBase {
             log.info("🔍 gRPC: Lấy cuộc trò chuyện - ConversationId: {}", request.getConversationId());
             
             validateTenant(request.getTenantId());
+            validateConversationId(request.getConversationId());
             
             // Get conversation by ID
             Optional<Conversation> conversationOpt = conversationService.findConversationById(
@@ -288,9 +283,7 @@ class MessageServiceGrpcImpl extends MessageServiceGrpc.MessageServiceImplBase {
             
         } catch (Exception e) {
             log.error("❌ gRPC: Lỗi khi lấy cuộc trò chuyện", e);
-            responseObserver.onError(io.grpc.Status.INTERNAL
-                .withDescription("Lỗi khi lấy cuộc trò chuyện: " + e.getMessage())
-                .asRuntimeException());
+            respondWithGrpcError(responseObserver, e, "Lỗi khi lấy cuộc trò chuyện: ");
         }
     }
 
@@ -336,9 +329,7 @@ class MessageServiceGrpcImpl extends MessageServiceGrpc.MessageServiceImplBase {
             
         } catch (Exception e) {
             log.error("❌ gRPC: Lỗi khi gửi tin nhắn hàng loạt", e);
-            responseObserver.onError(io.grpc.Status.INTERNAL
-                .withDescription("Lỗi khi gửi tin nhãn hàng loạt: " + e.getMessage())
-                .asRuntimeException());
+            respondWithGrpcError(responseObserver, e, "Lỗi khi gửi tin nhãn hàng loạt: ");
         }
     }
 
@@ -373,11 +364,20 @@ class MessageServiceGrpcImpl extends MessageServiceGrpc.MessageServiceImplBase {
             
         } catch (Exception e) {
             log.error("❌ gRPC: Lỗi khi lấy tin nhắn theo cuộc trò chuyện", e);
-            responseObserver.onError(io.grpc.Status.INTERNAL
-                .withDescription("Lỗi khi lấy tin nhắn theo cuộc trò chuyện: " + e.getMessage())
-                .asRuntimeException());
+            respondWithGrpcError(responseObserver, e, "Lỗi khi lấy tin nhắn theo cuộc trò chuyện: ");
         }
     }
+
+    private void respondWithGrpcError(StreamObserver<?> responseObserver, Exception exception, String description) {
+        if (exception instanceof StatusRuntimeException statusException) {
+            responseObserver.onError(statusException);
+            return;
+        }
+        responseObserver.onError(Status.INTERNAL
+            .withDescription(description + exception.getMessage())
+            .asRuntimeException());
+    }
+
     private void validateTenant(String tenantId) {
         if (tenantId == null || tenantId.trim().isEmpty()) {
             throw Status.INVALID_ARGUMENT

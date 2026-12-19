@@ -45,35 +45,24 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
     // =========================================================================
 
     private TenantServiceProto.TenantResponse toGrpcTenantResponse(Tenant tenant) {
-        try {
-            String description = tenantProfileRepository.findById(tenant.getId())
-                    .map(p -> p.getDescription() != null ? p.getDescription() : "")
-                    .orElse("");
+        String description = tenantProfileRepository.findById(tenant.getId())
+                .map(p -> p.getDescription() != null ? p.getDescription() : "")
+                .orElse("");
 
-            return TenantServiceProto.TenantResponse.newBuilder()
-                    .setId(tenant.getId().toString())
-                    .setTenantKey(tenant.getTenantKey())
-                    .setName(tenant.getName())
-                    .setDescription(description)
-                    .setStatus(tenant.getStatus() != null ? tenant.getStatus().name() : "UNKNOWN")
-                    .setVisibility(tenant.getVisibility() != null ? tenant.getVisibility().name() : "UNKNOWN")
-                    .setCreatedAt(tenant.getCreatedAt() != null
-                            ? tenant.getCreatedAt().atZone(DateUtils.UTC_ZONE).toInstant().toString() : "")
-                    .setUpdatedAt(tenant.getUpdatedAt() != null
-                            ? tenant.getUpdatedAt().atZone(DateUtils.UTC_ZONE).toInstant().toString() : "")
-                    .setExpiresAt(tenant.getExpiresAt() != null
-                            ? tenant.getExpiresAt().atZone(DateUtils.UTC_ZONE).toInstant().toString() : "")
-                    .build();
-        } catch (Exception e) {
-            log.error("[gRPC] Error converting tenant {} to response: {}", tenant.getId(), e.getMessage());
-            return TenantServiceProto.TenantResponse.newBuilder()
-                    .setId(tenant.getId() != null ? tenant.getId().toString() : "")
-                    .setTenantKey(tenant.getTenantKey() != null ? tenant.getTenantKey() : "")
-                    .setName(tenant.getName() != null ? tenant.getName() : "")
-                    .setDescription("").setStatus("ERROR").setVisibility("UNKNOWN")
-                    .setCreatedAt("").setUpdatedAt("").setExpiresAt("")
-                    .build();
-        }
+        return TenantServiceProto.TenantResponse.newBuilder()
+                .setId(tenant.getId().toString())
+                .setTenantKey(tenant.getTenantKey())
+                .setName(tenant.getName())
+                .setDescription(description)
+                .setStatus(tenant.getStatus() != null ? tenant.getStatus().name() : "UNKNOWN")
+                .setVisibility(tenant.getVisibility() != null ? tenant.getVisibility().name() : "UNKNOWN")
+                .setCreatedAt(tenant.getCreatedAt() != null
+                        ? tenant.getCreatedAt().atZone(DateUtils.UTC_ZONE).toInstant().toString() : "")
+                .setUpdatedAt(tenant.getUpdatedAt() != null
+                        ? tenant.getUpdatedAt().atZone(DateUtils.UTC_ZONE).toInstant().toString() : "")
+                .setExpiresAt(tenant.getExpiresAt() != null
+                        ? tenant.getExpiresAt().atZone(DateUtils.UTC_ZONE).toInstant().toString() : "")
+                .build();
     }
 
     // =========================================================================
@@ -124,6 +113,9 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
                     .setMessage("Tenant status retrieved successfully")
                     .build());
             responseObserver.onCompleted();
+        } catch (TenantNotFoundException e) {
+            log.error("[gRPC] getTenantStatus error", e);
+            responseObserver.onError(io.grpc.Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
         } catch (Exception e) {
             log.error("[gRPC] getTenantStatus error", e);
             responseObserver.onError(io.grpc.Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
@@ -153,9 +145,12 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
                             ? tenant.getExpiresAt().atZone(DateUtils.UTC_ZONE).toInstant().toString() : "")
                     .build());
             responseObserver.onCompleted();
-        } catch (Exception e) {
+        } catch (TenantNotFoundException e) {
             log.error("[gRPC] getTenant error", e);
             responseObserver.onError(io.grpc.Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+        } catch (Exception e) {
+            log.error("[gRPC] getTenant error", e);
+            responseObserver.onError(io.grpc.Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
         }
     }
 
@@ -224,24 +219,30 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
     public void createTenant(TenantServiceProto.CreateTenantRequest request,
                              StreamObserver<TenantServiceProto.TenantResponse> responseObserver) {
         try {
-            CreateTenantRequest dtoRequest = new CreateTenantRequest();
-            dtoRequest.setName(request.getName());
-            dtoRequest.setVisibility(com.chatbot.core.tenant.model.TenantVisibility.valueOf(request.getVisibility()));
+            if (request.getName().isBlank()) {
+                throw new IllegalArgumentException("Tenant name is required");
+            }
+            CreateTenantRequest dtoRequest = new CreateTenantRequest(
+                    request.getName(),
+                    parseTenantVisibility(request.getVisibility()));
 
             com.chatbot.core.tenant.dto.TenantResponse response = tenantService.createTenant(dtoRequest);
 
             responseObserver.onNext(TenantServiceProto.TenantResponse.newBuilder()
-                    .setId(response.getId().toString())
-                    .setTenantKey(response.getTenantKey())
-                    .setName(response.getName())
+                    .setId(response.id().toString())
+                    .setTenantKey(response.tenantKey())
+                    .setName(response.name())
                     .setDescription("")
-                    .setStatus(response.getStatus().toString())
-                    .setVisibility(response.getVisibility().toString())
-                    .setCreatedAt(response.getCreatedAt().toString())
-                    .setUpdatedAt(response.getCreatedAt().toString())
-                    .setExpiresAt(response.getExpiresAt() != null ? response.getExpiresAt().toString() : "")
+                    .setStatus(response.status().toString())
+                    .setVisibility(response.visibility().toString())
+                    .setCreatedAt(response.createdAt().toString())
+                    .setUpdatedAt(response.createdAt().toString())
+                    .setExpiresAt(response.expiresAt() != null ? response.expiresAt().toString() : "")
                     .build());
             responseObserver.onCompleted();
+        } catch (IllegalArgumentException e) {
+            log.warn("[gRPC] Invalid createTenant request: {}", e.getMessage());
+            responseObserver.onError(io.grpc.Status.INVALID_ARGUMENT.withDescription(e.getMessage()).asRuntimeException());
         } catch (Exception e) {
             log.error("[gRPC] createTenant error", e);
             responseObserver.onError(io.grpc.Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
@@ -271,6 +272,12 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
 
             responseObserver.onNext(toGrpcTenantResponse(tenantRepository.save(tenant)));
             responseObserver.onCompleted();
+        } catch (TenantNotFoundException e) {
+            log.error("[gRPC] updateTenant error", e);
+            responseObserver.onError(io.grpc.Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+        } catch (IllegalArgumentException e) {
+            log.warn("[gRPC] Invalid updateTenant request: {}", e.getMessage());
+            responseObserver.onError(io.grpc.Status.INVALID_ARGUMENT.withDescription(e.getMessage()).asRuntimeException());
         } catch (Exception e) {
             log.error("[gRPC] updateTenant error", e);
             responseObserver.onError(io.grpc.Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
@@ -291,6 +298,9 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
             responseObserver.onNext(DeleteTenantResponse.newBuilder()
                     .setSuccess(true).setMessage("Tenant đã được xóa thành công").build());
             responseObserver.onCompleted();
+        } catch (TenantNotFoundException e) {
+            log.error("[gRPC] deleteTenant error", e);
+            responseObserver.onError(io.grpc.Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
         } catch (Exception e) {
             log.error("[gRPC] deleteTenant error", e);
             responseObserver.onError(io.grpc.Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
@@ -307,6 +317,9 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
             tenant.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
             responseObserver.onNext(toGrpcTenantResponse(tenantRepository.save(tenant)));
             responseObserver.onCompleted();
+        } catch (TenantNotFoundException e) {
+            log.error("[gRPC] activateTenant error", e);
+            responseObserver.onError(io.grpc.Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
         } catch (Exception e) {
             log.error("[gRPC] activateTenant error", e);
             responseObserver.onError(io.grpc.Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
@@ -323,9 +336,19 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
             tenant.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
             responseObserver.onNext(toGrpcTenantResponse(tenantRepository.save(tenant)));
             responseObserver.onCompleted();
+        } catch (TenantNotFoundException e) {
+            log.error("[gRPC] suspendTenant error", e);
+            responseObserver.onError(io.grpc.Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
         } catch (Exception e) {
             log.error("[gRPC] suspendTenant error", e);
             responseObserver.onError(io.grpc.Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
         }
+    }
+
+    private com.chatbot.core.tenant.model.TenantVisibility parseTenantVisibility(String visibility) {
+        if (visibility == null || visibility.isBlank()) {
+            return com.chatbot.core.tenant.model.TenantVisibility.PUBLIC;
+        }
+        return com.chatbot.core.tenant.model.TenantVisibility.valueOf(visibility);
     }
 }

@@ -1,6 +1,7 @@
 package com.chatbot.core.customer.service;
 
 import com.chatbot.core.customer.dto.CreateFeedbackRequest;
+import com.chatbot.core.customer.mapper.FeedbackMapper;
 import com.chatbot.core.customer.repository.CustomerProfileRepository;
 import com.chatbot.core.customer.repository.FeedbackRepository;
 import com.chatbot.core.message.store.repository.ConversationRepository;
@@ -8,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.Optional;
@@ -29,15 +31,14 @@ class FeedbackServiceTest {
     private ConversationRepository conversationRepository;
     @Mock
     private CustomerSegmentationService customerSegmentationService;
+    @Spy
+    private FeedbackMapper feedbackMapper = new FeedbackMapper();
 
     @InjectMocks
     private FeedbackService service;
 
     private CreateFeedbackRequest request(Long customerProfileId, Long conversationId) {
-        CreateFeedbackRequest req = new CreateFeedbackRequest();
-        req.setCustomerProfileId(customerProfileId);
-        req.setConversationId(conversationId);
-        req.setRating(5);
+        CreateFeedbackRequest req = CreateFeedbackRequest.builder().customerProfileId(customerProfileId).conversationId(conversationId).rating(5).build();
         return req;
     }
 

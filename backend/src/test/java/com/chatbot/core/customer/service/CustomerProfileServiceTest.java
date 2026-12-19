@@ -2,6 +2,7 @@ package com.chatbot.core.customer.service;
 
 import com.chatbot.core.customer.dto.CreateCustomerProfileRequest;
 import com.chatbot.core.customer.dto.UpdateCustomerProfileRequest;
+import com.chatbot.core.customer.mapper.CustomerProfileMapper;
 import com.chatbot.core.customer.model.CustomerProfile;
 import com.chatbot.core.customer.repository.CustomerProfileRepository;
 import com.chatbot.core.customer.repository.CustomerNoteRepository;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.util.List;
@@ -33,6 +35,7 @@ class CustomerProfileServiceTest {
     @Mock private TenantPermissionValidator permissionValidator;
     @Mock private ConversationRepository conversationRepository;
     @Mock private MessageRepository messageRepository;
+    @Spy private CustomerProfileMapper customerProfileMapper = new CustomerProfileMapper();
 
     @InjectMocks
     private CustomerProfileService service;
@@ -52,9 +55,7 @@ class CustomerProfileServiceTest {
     }
 
     private CreateCustomerProfileRequest createRequest(String externalId) {
-        CreateCustomerProfileRequest r = new CreateCustomerProfileRequest();
-        r.setExternalId(externalId);
-        r.setName("New Customer");
+        CreateCustomerProfileRequest r = CreateCustomerProfileRequest.builder().externalId(externalId).name("New Customer").build();
         return r;
     }
 
@@ -71,11 +72,11 @@ class CustomerProfileServiceTest {
 
         var dto = service.createCustomerProfile(createRequest("ext-1"), 1L);
 
-        assertEquals("ext-1", dto.getExternalId());
-        assertEquals("ACTIVE", dto.getStatus());
-        assertEquals("FREE", dto.getTier());
-        assertEquals(0, dto.getTotalConversations());
-        assertEquals(Boolean.FALSE, dto.getIsBlocked());
+        assertEquals("ext-1", dto.externalId());
+        assertEquals("ACTIVE", dto.status());
+        assertEquals("FREE", dto.tier());
+        assertEquals(0, dto.totalConversations());
+        assertEquals(Boolean.FALSE, dto.isBlocked());
     }
 
     @Test
@@ -92,7 +93,7 @@ class CustomerProfileServiceTest {
     @Test
     void getByIdReturnsDto() {
         when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(profile(1L, 1L)));
-        assertEquals("ext-1", service.getCustomerProfileById(1L, 1L).getExternalId());
+        assertEquals("ext-1", service.getCustomerProfileById(1L, 1L).externalId());
     }
 
     @Test
@@ -111,7 +112,7 @@ class CustomerProfileServiceTest {
     void getByExternalIdDelegates() {
         when(customerProfileRepository.findByExternalIdAndTenantId("ext-1", 1L))
             .thenReturn(Optional.of(profile(1L, 1L)));
-        assertEquals(1L, service.getCustomerProfileByExternalId("ext-1", 1L).getId());
+        assertEquals(1L, service.getCustomerProfileByExternalId("ext-1", 1L).id());
     }
 
     @Test
@@ -136,14 +137,13 @@ class CustomerProfileServiceTest {
         when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
         when(customerProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        UpdateCustomerProfileRequest req = new UpdateCustomerProfileRequest();
-        req.setName("Updated Name");
+        UpdateCustomerProfileRequest req = UpdateCustomerProfileRequest.builder().name("Updated Name").build();
 
         var dto = service.updateCustomerProfile(1L, req, 1L);
 
-        assertEquals("Updated Name", dto.getName());
-        assertEquals("old@test.com", dto.getEmail()); // untouched fields preserved
-        assertEquals("ACTIVE", dto.getStatus()); // status unchanged
+        assertEquals("Updated Name", dto.name());
+        assertEquals("old@test.com", dto.email()); // untouched fields preserved
+        assertEquals("ACTIVE", dto.status()); // status unchanged
     }
 
     @Test
@@ -152,16 +152,14 @@ class CustomerProfileServiceTest {
         when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
         when(customerProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        UpdateCustomerProfileRequest req = new UpdateCustomerProfileRequest();
-        req.setIsBlocked(true);
-        req.setBlockedReason("spam");
+        UpdateCustomerProfileRequest req = UpdateCustomerProfileRequest.builder().isBlocked(true).blockedReason("spam").build();
 
         var dto = service.updateCustomerProfile(1L, req, 1L);
 
-        assertEquals(Boolean.TRUE, dto.getIsBlocked());
-        assertEquals("spam", dto.getBlockedReason());
-        assertNotNull(dto.getBlockedAt());
-        assertEquals("BLOCKED", dto.getStatus());
+        assertEquals(Boolean.TRUE, dto.isBlocked());
+        assertEquals("spam", dto.blockedReason());
+        assertNotNull(dto.blockedAt());
+        assertEquals("BLOCKED", dto.status());
     }
 
     @Test
@@ -173,22 +171,21 @@ class CustomerProfileServiceTest {
         when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
         when(customerProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        UpdateCustomerProfileRequest req = new UpdateCustomerProfileRequest();
-        req.setIsBlocked(false);
+        UpdateCustomerProfileRequest req = UpdateCustomerProfileRequest.builder().isBlocked(false).build();
 
         var dto = service.updateCustomerProfile(1L, req, 1L);
 
-        assertEquals(Boolean.FALSE, dto.getIsBlocked());
-        assertNull(dto.getBlockedReason());
-        assertNull(dto.getBlockedAt());
-        assertEquals("ACTIVE", dto.getStatus());
+        assertEquals(Boolean.FALSE, dto.isBlocked());
+        assertNull(dto.blockedReason());
+        assertNull(dto.blockedAt());
+        assertEquals("ACTIVE", dto.status());
     }
 
     @Test
     void updateRejectsOtherTenant() {
         when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(profile(1L, 2L)));
         assertThrows(IllegalArgumentException.class,
-            () -> service.updateCustomerProfile(1L, new UpdateCustomerProfileRequest(), 1L));
+            () -> service.updateCustomerProfile(1L, UpdateCustomerProfileRequest.builder().build(), 1L));
     }
 
     // ---------- delete ----------

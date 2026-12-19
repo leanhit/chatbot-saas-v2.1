@@ -1,7 +1,8 @@
 package com.chatbot.core.message.store.service;
 
-import com.chatbot.core.message.store.dto.AgentRequestDTO;
-import com.chatbot.core.message.store.dto.AgentResponseDTO;
+import com.chatbot.core.message.store.dto.AgentRequest;
+import com.chatbot.core.message.store.dto.AgentResponse;
+import com.chatbot.core.message.store.mapper.AgentMapper;
 import com.chatbot.core.message.store.model.Agent;
 import com.chatbot.core.message.store.repository.AgentRepository;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
@@ -29,6 +30,7 @@ import com.chatbot.shared.utils.DateUtils;
 public class AgentService {
 
     private final AgentRepository agentRepository;
+    private final AgentMapper agentMapper;
     private final com.chatbot.core.training.service.OnboardingService onboardingService;
     private final TenantAuditLogService auditLogService;
     private final TenantPermissionValidator permissionValidator;
@@ -165,51 +167,51 @@ public class AgentService {
      * Converts DTO to entity, validates, and returns response DTO.
      */
     @Transactional
-    public AgentResponseDTO updateAgentFromDTO(Long agentId, AgentRequestDTO requestDTO, Long tenantId) {
+    public AgentResponse updateAgentFromDto(Long agentId, AgentRequest requestDto, Long tenantId) {
         // Convert DTO to entity
-        Agent updatedAgent = convertDTOToEntity(requestDTO);
+        Agent updatedAgent = convertDTOToEntity(requestDto);
         
         // Update using existing method with tenant validation
         Agent updated = updateAgent(agentId, updatedAgent, tenantId);
         
         // Convert back to response DTO
-        return AgentResponseDTO.fromEntity(updated);
+        return agentMapper.toResponse(updated);
     }
 
     /**
-     * Convert AgentRequestDTO to Agent entity
+     * Convert AgentRequest to Agent entity
      */
-    private Agent convertDTOToEntity(AgentRequestDTO dto) {
+    private Agent convertDTOToEntity(AgentRequest dto) {
         Agent agent = new Agent();
-        agent.setName(dto.getName());
-        agent.setEmail(dto.getEmail());
+        agent.setName(dto.name());
+        agent.setEmail(dto.email());
         
         // Convert role string to enum
-        if (dto.getRole() != null) {
+        if (dto.role() != null) {
             try {
-                agent.setRole(Agent.AgentRole.valueOf(dto.getRole()));
+                agent.setRole(Agent.AgentRole.valueOf(dto.role()));
             } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("Invalid agent role: " + dto.getRole());
+                throw new IllegalArgumentException("Invalid agent role: " + dto.role());
             }
         }
         
         // Convert status string to enum
-        if (dto.getStatus() != null) {
+        if (dto.status() != null) {
             try {
-                agent.setStatus(Agent.AgentStatus.valueOf(dto.getStatus()));
+                agent.setStatus(Agent.AgentStatus.valueOf(dto.status()));
             } catch (IllegalArgumentException e) {
-                throw new IllegalArgumentException("Invalid agent status: " + dto.getStatus());
+                throw new IllegalArgumentException("Invalid agent status: " + dto.status());
             }
         }
         
-        agent.setCurrentLoad(dto.getCurrentLoad());
-        agent.setMaxConcurrentConversations(dto.getMaxConcurrentConversations());
-        agent.setSkills(dto.getSkills());
-        agent.setAssignmentPreferences(dto.getAssignmentPreferences());
-        agent.setActive(dto.getActive());
-        agent.setBio(dto.getBio());
-        agent.setPhoneNumber(dto.getPhoneNumber());
-        agent.setAvatarUrl(dto.getAvatarUrl());
+        agent.setCurrentLoad(dto.currentLoad());
+        agent.setMaxConcurrentConversations(dto.maxConcurrentConversations());
+        agent.setSkills(dto.skills());
+        agent.setAssignmentPreferences(dto.assignmentPreferences());
+        agent.setActive(dto.active());
+        agent.setBio(dto.bio());
+        agent.setPhoneNumber(dto.phoneNumber());
+        agent.setAvatarUrl(dto.avatarUrl());
         
         return agent;
     }
@@ -217,41 +219,41 @@ public class AgentService {
     /**
      * Get all agents as response DTOs for a tenant
      */
-    public List<AgentResponseDTO> getAgentDTOsByTenant(Long tenantId) {
+    public List<AgentResponse> getAgentDTOsByTenant(Long tenantId) {
         return agentRepository.findByTenantId(tenantId).stream()
-                .map(AgentResponseDTO::fromEntity)
+                .map(agentMapper::toResponse)
                 .collect(Collectors.toList());
     }
 
     /**
      * Get active agents as response DTOs for a tenant
      */
-    public List<AgentResponseDTO> getActiveAgentDTOsByTenant(Long tenantId) {
+    public List<AgentResponse> getActiveAgentDTOsByTenant(Long tenantId) {
         return agentRepository.findByTenantIdAndActiveOrderByCreatedAtDesc(tenantId, true).stream()
-                .map(AgentResponseDTO::fromEntity)
+                .map(agentMapper::toResponse)
                 .collect(Collectors.toList());
     }
 
     /**
      * Get available agents as response DTOs for a tenant
      */
-    public List<AgentResponseDTO> getAvailableAgentDTOs(Long tenantId) {
+    public List<AgentResponse> getAvailableAgentDTOs(Long tenantId) {
         return agentRepository.findAvailableAgentsByTenantId(tenantId).stream()
-                .map(AgentResponseDTO::fromEntity)
+                .map(agentMapper::toResponse)
                 .collect(Collectors.toList());
     }
 
     /**
      * Get agent by ID as response DTO
      */
-    public Optional<AgentResponseDTO> getAgentDTOById(Long agentId) {
+    public Optional<AgentResponse> getAgentDTOById(Long agentId) {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         if (tenantId != null) {
             return agentRepository.findByIdAndTenantId(agentId, tenantId)
-                    .map(AgentResponseDTO::fromEntity);
+                    .map(agentMapper::toResponse);
         }
         return agentRepository.findById(agentId)
-                .map(AgentResponseDTO::fromEntity);
+                .map(agentMapper::toResponse);
     }
 
     /**

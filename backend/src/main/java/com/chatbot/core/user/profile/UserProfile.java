@@ -5,6 +5,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.model.BaseEntity;
 
 /**
  * User Profile Entity - Chứa thông tin chi tiết của system user
@@ -21,7 +22,7 @@ import com.chatbot.shared.utils.DateUtils;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class UserProfile {
+public class UserProfile extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -33,10 +34,10 @@ public class UserProfile {
     private User user;
 
     // ===== Basic Information =====
-    @Column(name = "full_name", length = 100)
+    @Column(name = "fullname", length = 100)
     private String fullName;
 
-    @Column(name = "phone_number")
+    @Column(name = "phone_number", length = 50)
     private String phoneNumber;
 
     @Column(length = 500)
@@ -83,7 +84,7 @@ public class UserProfile {
     @Column(name = "certifications", length = 500)
     private String certifications;
 
-    @Column(name = "languages")
+    @Column(name = "languages", length = 255)
     private String languages;
 
     @Column(name = "availability", length = 100)
@@ -95,21 +96,9 @@ public class UserProfile {
     @Column(name = "portfolio_url", length = 500)
     private String portfolioUrl;
 
-    // ===== audit =====
-    @Column(name = "created_at")
-    private LocalDateTime createdAt;
     
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
 
-    @PrePersist
-    void prePersist() {
-        createdAt = DateUtils.nowUtcLocalDateTime();
-        updatedAt = createdAt;
-    }
 
-    @PreUpdate
-    void preUpdate() {
-        updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
+
+
 }

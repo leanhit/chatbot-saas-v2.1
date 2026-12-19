@@ -203,7 +203,7 @@ public class PennyBotCrudService {
         PennyBot savedBot = pennyBotRepository.save(bot);
         
         log.info("✅ Penny bot status toggled successfully: {} -> active: {}, enabled: {}", 
-                savedBot.getBotName(), savedBot.isActive(), savedBot.isEnabled());
+                savedBot.getBotName(), savedBot. isActive(), savedBot.isEnabled());
         return savedBot;
     }
 
@@ -337,7 +337,7 @@ public class PennyBotCrudService {
                 }
             }
             
-            if (!bot.isActive() || !bot.isEnabled()) {
+            if (!bot. isActive() || !bot.isEnabled()) {
                 return "Bot is currently inactive. Please activate the bot first.";
             }
             

@@ -1,16 +1,18 @@
 package com.chatbot.core.customer.service;
 
-import com.chatbot.core.customer.dto.CustomerDto;
-import com.chatbot.core.customer.dto.CustomerStatsDto;
+import com.chatbot.core.customer.dto.CustomerResponse;
+import com.chatbot.core.customer.dto.CustomerStatsResponse;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.spokes.facebook.user.model.FacebookUser;
 import com.chatbot.spokes.facebook.user.repository.FacebookUserRepository;
+import com.chatbot.core.customer.mapper.CustomerLegacyMapper;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -28,6 +30,8 @@ import static org.mockito.Mockito.*;
 class CustomerServiceTest {
 
     @Mock private FacebookUserRepository facebookUserRepository;
+
+    @Spy private CustomerLegacyMapper customerLegacyMapper = new CustomerLegacyMapper();
 
     @InjectMocks
     private CustomerService service;
@@ -56,7 +60,7 @@ class CustomerServiceTest {
     @Test
     void getCustomersReturnsEmptyWhenNoTenant() {
         TenantContext.clear();
-        Page<CustomerDto> result = service.getCustomers(pageable);
+        Page<CustomerResponse> result = service.getCustomers(pageable);
         assertTrue(result.isEmpty());
         verifyNoInteractions(facebookUserRepository);
     }
@@ -68,16 +72,16 @@ class CustomerServiceTest {
         when(facebookUserRepository.findByTenantId(1L, pageable))
             .thenReturn(new PageImpl<>(List.of(mapped, unmapped), pageable, 2));
 
-        Page<CustomerDto> result = withTenant(() -> service.getCustomers(pageable));
+        Page<CustomerResponse> result = withTenant(() -> service.getCustomers(pageable));
 
         assertEquals(2, result.getTotalElements());
-        CustomerDto first = result.getContent().get(0);
-        assertEquals("psid-1", first.getPsid());
-        assertEquals("Alice", first.getDisplayName());
-        assertEquals("COMPLETED", first.getStatus()); // has odooPartnerId
-        CustomerDto second = result.getContent().get(1);
-        assertEquals("PENDING", second.getStatus()); // no odooPartnerId
-        assertEquals("Customer psid-", second.getDisplayName().substring(0, 14)); // fallback name
+        CustomerResponse first = result.getContent().get(0);
+        assertEquals("psid-1", first.psid());
+        assertEquals("Alice", first.displayName());
+        assertEquals("COMPLETED", first.status()); // has odooPartnerId
+        CustomerResponse second = result.getContent().get(1);
+        assertEquals("PENDING", second.status()); // no odooPartnerId
+        assertEquals("Customer psid-", second.displayName().substring(0, 14)); // fallback name
     }
 
     @Test
@@ -85,10 +89,10 @@ class CustomerServiceTest {
         when(facebookUserRepository.findByPsidAndTenantId("psid-1", 1L))
             .thenReturn(Optional.of(fbUser("psid-1", "Bob", null)));
 
-        CustomerDto dto = withTenant(() -> service.getCustomerByPsid("psid-1"));
+        CustomerResponse dto = withTenant(() -> service.getCustomerByPsid("psid-1"));
 
-        assertEquals("Bob", dto.getDisplayName());
-        assertEquals("PENDING", dto.getStatus());
+        assertEquals("Bob", dto.displayName());
+        assertEquals("PENDING", dto.status());
     }
 
     @Test
@@ -109,7 +113,7 @@ class CustomerServiceTest {
         when(facebookUserRepository.findByTenantId(1L, pageable))
             .thenReturn(new PageImpl<>(List.of(), pageable, 0));
 
-        Page<CustomerDto> result = withTenant(() -> service.searchCustomers("  ", pageable));
+        Page<CustomerResponse> result = withTenant(() -> service.searchCustomers("  ", pageable));
 
         assertTrue(result.isEmpty());
         verify(facebookUserRepository).findByTenantId(1L, pageable);
@@ -121,7 +125,7 @@ class CustomerServiceTest {
         when(facebookUserRepository.searchByTenantIdAndNameContaining(1L, "ali", pageable))
             .thenReturn(new PageImpl<>(List.of(fbUser("p1", "Alice", null)), pageable, 1));
 
-        Page<CustomerDto> result = withTenant(() -> service.searchCustomers("  ali ", pageable));
+        Page<CustomerResponse> result = withTenant(() -> service.searchCustomers("  ali ", pageable));
 
         assertEquals(1, result.getTotalElements());
         verify(facebookUserRepository).searchByTenantIdAndNameContaining(1L, "ali", pageable);
@@ -132,7 +136,7 @@ class CustomerServiceTest {
         when(facebookUserRepository.findByPageIdAndTenantIdAndOdooPartnerIdIsNull(isNull(), eq(1L), eq(pageable)))
             .thenReturn(new PageImpl<>(List.of(fbUser("p1", "A", null)), pageable, 1));
 
-        Page<CustomerDto> result = withTenant(() -> service.getCustomersByStatus("pending", pageable));
+        Page<CustomerResponse> result = withTenant(() -> service.getCustomersByStatus("pending", pageable));
 
         assertEquals(1, result.getTotalElements());
     }
@@ -151,19 +155,19 @@ class CustomerServiceTest {
     void getCustomerStatsComputesCounts() {
         when(facebookUserRepository.countByTenantId(1L)).thenReturn(7L);
 
-        CustomerStatsDto stats = withTenant(() -> service.getCustomerStats());
+        CustomerStatsResponse stats = withTenant(() -> service.getCustomerStats());
 
-        assertEquals(7, stats.getTotalCustomers());
-        assertEquals(7, stats.getPendingCustomers()); // completed hardcoded 0
-        assertEquals(0, stats.getCompletedCustomers());
-        assertEquals(0, stats.getTotalCapturedPhones());
+        assertEquals(7, stats.totalCustomers());
+        assertEquals(7, stats.pendingCustomers()); // completed hardcoded 0
+        assertEquals(0, stats.completedCustomers());
+        assertEquals(0, stats.totalCapturedPhones());
     }
 
     @Test
     void getCustomerStatsZeroWhenNoTenant() {
         TenantContext.clear();
-        CustomerStatsDto stats = service.getCustomerStats();
-        assertEquals(0, stats.getTotalCustomers());
+        CustomerStatsResponse stats = service.getCustomerStats();
+        assertEquals(0, stats.totalCustomers());
         verifyNoInteractions(facebookUserRepository);
     }
 

@@ -3,11 +3,13 @@ package com.chatbot.core.routing.model;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
+import com.chatbot.shared.model.BaseCreatedEntity;
 
 @Entity
 @Table(name = "routing_history", indexes = {
@@ -16,11 +18,12 @@ import java.time.LocalDateTime;
     @Index(name = "idx_routing_history_agent", columnList = "assigned_agent_id"),
     @Index(name = "idx_routing_history_created_at", columnList = "created_at")
 })
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class RoutingHistory {
+public class RoutingHistory extends BaseCreatedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -53,7 +56,4 @@ public class RoutingHistory {
     @Column(name = "reason")
     private String reason;
 
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
 }

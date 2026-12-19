@@ -1,33 +1,32 @@
 package com.chatbot.core.tenant.professional.dto;
 
+import lombok.Builder;
 import jakarta.validation.constraints.Size;
-import lombok.Data;
 
-@Data
-public class TenantProfessionalRequest {
-    private String jobTitle;
-    private String department;
-    private String company;
-    private String linkedinUrl;
-    private String website;
-    private String location;
-    
-    @Size(max = 1000, message = "Skills must not exceed 1000 characters")
-    private String skills;
-    
-    @Size(max = 1000, message = "Experience must not exceed 1000 characters")
-    private String experience;
-    
-    @Size(max = 500, message = "Education must not exceed 500 characters")
-    private String education;
-    
-    @Size(max = 500, message = "Certifications must not exceed 500 characters")
-    private String certifications;
-    
-    @Size(max = 200, message = "Languages must not exceed 200 characters")
-    private String languages;
-    
-    private String availability;
-    private String hourlyRate;
-    private String portfolioUrl;
-}
+@Builder
+public record TenantProfessionalRequest(
+        @Size(max = 255)
+        String jobTitle,
+        @Size(max = 255)
+        String department,
+        @Size(max = 200)
+        String company,
+        @Size(max = 255)
+        String linkedinUrl,
+        @Size(max = 255)
+        String website,
+        @Size(max = 255)
+        String location,
+        String skills,
+        String experience,
+        String education,
+        String certifications,
+        @Size(max = 255)
+        String languages,
+        @Size(max = 255)
+        String availability,
+        @Size(max = 100)
+        String hourlyRate,
+        @Size(max = 255)
+        String portfolioUrl
+) {}

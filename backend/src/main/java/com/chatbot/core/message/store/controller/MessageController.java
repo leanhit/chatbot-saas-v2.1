@@ -1,6 +1,6 @@
 package com.chatbot.core.message.store.controller;
 
-import com.chatbot.core.message.store.dto.MessageDTO;
+import com.chatbot.core.message.store.dto.MessageResponse;
 import com.chatbot.core.message.store.dto.MessageSendRequest;
 import com.chatbot.core.message.store.model.Message;
 import com.chatbot.core.message.store.mapper.MessageMapper;
@@ -9,6 +9,7 @@ import org.springframework.http.ResponseEntity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.web.bind.annotation.*;
+import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -24,6 +25,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 public class MessageController {
 
     private final MessageService messageService;
+    private final MessageMapper messageMapper;
 
     // GET /api/messages?conversationId=...
     @GetMapping
@@ -35,7 +37,7 @@ public class MessageController {
                 content = @Content(schema = @Schema(implementation = Page.class)))
         }
     )
-    public Page<MessageDTO> list(
+    public Page<MessageResponse> list(
             @Parameter(description = "Conversation ID", required = true)
             @RequestParam Long conversationId,
             @Parameter(description = "Page number (0-based)")
@@ -45,21 +47,22 @@ public class MessageController {
     ) {
         // Ánh xạ tin nhắn: isMine=true nếu người gửi là "bot"
         return messageService.getMessages(conversationId, page, size)
-                .map(m -> MessageMapper.toDTO(m, "bot".equals(m.getSender())));
+                .map(m -> messageMapper.toDto(m, "bot".equals(m.getSender())));
     }
 
     // POST /api/messages/send
     @PostMapping("/send")
-    public ResponseEntity<?> send(@RequestBody MessageSendRequest req) {
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<MessageResponse>> send(
+            @Valid @RequestBody MessageSendRequest req) {
         // Cần truyền đủ các trường mới cho service
         Message msg = messageService.saveMessage(
-                req.getConversationId(),
-                req.getSender(),
-                req.getContent(),
-                req.getMessageType(),
+                req.conversationId(),
+                req.sender(),
+                req.content(),
+                req.messageType(),
                 null // rawPayload: Vì request chỉ chứa nội dung đơn giản, ta truyền null.
             );
 
-        return ResponseEntity.ok(MessageMapper.toDTO(msg, "bot".equals(req.getSender())));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(messageMapper.toDto(msg, "bot".equals(req.sender()))));
     }
 }

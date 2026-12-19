@@ -120,7 +120,7 @@ public class PennyBotApiKeyService {
 
         List<PennyBotApiKey> keys = apiKeyRepository.findByBotId(botId);
         for (PennyBotApiKey key : keys) {
-            if (!key.isActive()) {
+            if (!key. isActive()) {
                 continue;
             }
             if (key.getExpiresAt() != null && key.getExpiresAt().isBefore(now)) {
@@ -140,7 +140,7 @@ public class PennyBotApiKeyService {
      */
     public boolean hasActiveKeys(UUID botId) {
         return apiKeyRepository.findByBotId(botId).stream()
-            .anyMatch(k -> k.isActive()
+            .anyMatch(k -> k. isActive()
                 && (k.getExpiresAt() == null || k.getExpiresAt().isAfter(DateUtils.nowUtcLocalDateTime())));
     }
 

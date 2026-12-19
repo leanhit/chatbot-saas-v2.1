@@ -1,5 +1,6 @@
 package com.chatbot.core.notification.controller;
 
+import com.chatbot.core.notification.dto.AcknowledgeAllNotificationsRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -9,6 +10,7 @@ import org.springframework.web.bind.annotation.*;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * REST controller for notification acknowledgment
@@ -38,16 +40,16 @@ public class NotificationAckController {
      * @return 200 OK with acknowledgment confirmation
      */
     @PostMapping("/{notificationId}/ack")
-    public ResponseEntity<Map<String, Object>> acknowledgeNotification(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> acknowledgeNotification(
             @PathVariable String notificationId) {
         String redisKey = ACK_PREFIX + notificationId;
         redisTemplate.opsForValue().set(redisKey, "acked", ACK_TTL);
 
         log.debug("Acknowledged notification: {}", notificationId);
-        return ResponseEntity.ok(Map.of(
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
             "status", "acknowledged",
             "notificationId", notificationId
-        ));
+        )));
     }
 
     /**
@@ -58,13 +60,12 @@ public class NotificationAckController {
      * @return 200 OK with count of acknowledged notifications
      */
     @PostMapping("/ack-all")
-    public ResponseEntity<Map<String, Object>> acknowledgeAll(
-            @RequestBody Map<String, Object> body) {
-        @SuppressWarnings("unchecked")
-        java.util.List<String> notificationIds = (java.util.List<String>) body.get("notificationIds");
+    public ResponseEntity<ApiResponse<Map<String, Object>>> acknowledgeAll(
+            @RequestBody AcknowledgeAllNotificationsRequest body) {
+        java.util.List<String> notificationIds = body.notificationIds();
 
         if (notificationIds == null || notificationIds.isEmpty()) {
-            return ResponseEntity.ok(Map.of("status", "ok", "acknowledged", 0));
+            return ResponseEntity.ok(ApiResponse.success(Map.of("status", "ok", "acknowledged", 0)));
         }
 
         int count = 0;
@@ -75,10 +76,10 @@ public class NotificationAckController {
         }
 
         log.debug("Acknowledged {} notifications in bulk", count);
-        return ResponseEntity.ok(Map.of(
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
             "status", "acknowledged",
             "acknowledged", count
-        ));
+        )));
     }
 
     /**
@@ -89,15 +90,15 @@ public class NotificationAckController {
      * @return 200 OK with acknowledged: true/false
      */
     @GetMapping("/{notificationId}/ack")
-    public ResponseEntity<Map<String, Object>> checkAcknowledgement(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> checkAcknowledgement(
             @PathVariable String notificationId) {
         String redisKey = ACK_PREFIX + notificationId;
         Boolean exists = redisTemplate.hasKey(redisKey);
         boolean acknowledged = Boolean.TRUE.equals(exists);
 
-        return ResponseEntity.ok(Map.of(
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
             "notificationId", notificationId,
             "acknowledged", acknowledged
-        ));
+        )));
     }
 }

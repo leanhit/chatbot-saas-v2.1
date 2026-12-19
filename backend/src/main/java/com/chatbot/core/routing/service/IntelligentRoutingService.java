@@ -38,65 +38,65 @@ public class IntelligentRoutingService {
     private final Map<Long, Long> roundRobinIndex = new ConcurrentHashMap<>();
 
     @Transactional
-    public RoutingRuleDTO createRoutingRule(CreateRoutingRuleRequest request) {
-        log.info("Creating routing rule: {}", request.getName());
+    public RoutingRuleConfigResponse createRoutingRule(CreateRoutingRuleRequest request) {
+        log.info("Creating routing rule: {}", request.name());
 
         RoutingRule routingRule = RoutingRule.builder()
-                .name(request.getName())
-                .description(request.getDescription())
-                .ruleType(request.getRuleType())
-                .priority(request.getPriority())
-                .targetType(request.getTargetType())
-                .targetAgentId(request.getTargetAgentId())
-                .targetTeamId(request.getTargetTeamId())
-                .targetSkillId(request.getTargetSkillId())
-                .conditions(request.getConditions())
-                .maxConcurrentConversations(request.getMaxConcurrentConversations())
-                .isActive(request.getIsActive())
-                .isDefault(request.getIsDefault())
+                .name(request.name())
+                .description(request.description())
+                .ruleType(request.ruleType())
+                .priority(request.priority())
+                .targetType(request.targetType())
+                .targetAgentId(request.targetAgentId())
+                .targetTeamId(request.targetTeamId())
+                .targetSkillId(request.targetSkillId())
+                .conditions(request.conditions())
+                .maxConcurrentConversations(request.maxConcurrentConversations())
+                .isActive(request. isActive())
+                .isDefault(request. isDefault())
                 .build();
 
         routingRule.setTenantId(com.chatbot.core.tenant.infra.TenantContext.getTenantId());
         RoutingRule saved = routingRuleRepository.save(routingRule);
 
         log.info("Routing rule created successfully with ID: {}", saved.getId());
-        return mapToDTO(saved);
+        return mapToDto(saved);
     }
 
     @Transactional
-    public RoutingRuleDTO updateRoutingRule(Long id, UpdateRoutingRuleRequest request) {
+    public RoutingRuleConfigResponse updateRoutingRule(Long id, UpdateRoutingRuleRequest request) {
         log.info("Updating routing rule with ID: {}", id);
 
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         RoutingRule routingRule = routingRuleRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new RuntimeException("Routing rule not found or access denied"));
 
-        routingRule.setName(request.getName());
-        routingRule.setDescription(request.getDescription());
-        if (request.getRuleType() != null) {
-            routingRule.setRuleType(request.getRuleType());
+        routingRule.setName(request.name());
+        routingRule.setDescription(request.description());
+        if (request.ruleType() != null) {
+            routingRule.setRuleType(request.ruleType());
         }
-        if (request.getPriority() != null) {
-            routingRule.setPriority(request.getPriority());
+        if (request.priority() != null) {
+            routingRule.setPriority(request.priority());
         }
-        if (request.getTargetType() != null) {
-            routingRule.setTargetType(request.getTargetType());
+        if (request.targetType() != null) {
+            routingRule.setTargetType(request.targetType());
         }
-        routingRule.setTargetAgentId(request.getTargetAgentId());
-        routingRule.setTargetTeamId(request.getTargetTeamId());
-        routingRule.setTargetSkillId(request.getTargetSkillId());
-        routingRule.setConditions(request.getConditions());
-        routingRule.setMaxConcurrentConversations(request.getMaxConcurrentConversations());
-        if (request.getIsActive() != null) {
-            routingRule.setIsActive(request.getIsActive());
+        routingRule.setTargetAgentId(request.targetAgentId());
+        routingRule.setTargetTeamId(request.targetTeamId());
+        routingRule.setTargetSkillId(request.targetSkillId());
+        routingRule.setConditions(request.conditions());
+        routingRule.setMaxConcurrentConversations(request.maxConcurrentConversations());
+        if (request. isActive() != null) {
+            routingRule.setIsActive(request. isActive());
         }
-        if (request.getIsDefault() != null) {
-            routingRule.setIsDefault(request.getIsDefault());
+        if (request. isDefault() != null) {
+            routingRule.setIsDefault(request. isDefault());
         }
 
         RoutingRule updated = routingRuleRepository.save(routingRule);
         log.info("Routing rule updated successfully");
-        return mapToDTO(updated);
+        return mapToDto(updated);
     }
 
     @Transactional
@@ -110,54 +110,54 @@ public class IntelligentRoutingService {
     }
 
     @Transactional(readOnly = true)
-    public RoutingRuleDTO getRoutingRuleById(Long id) {
+    public RoutingRuleConfigResponse getRoutingRuleById(Long id) {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         RoutingRule routingRule = routingRuleRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new RuntimeException("Routing rule not found or access denied"));
-        return mapToDTO(routingRule);
+        return mapToDto(routingRule);
     }
 
     @Transactional(readOnly = true)
-    public List<RoutingRuleDTO> getAllRoutingRules() {
+    public List<RoutingRuleConfigResponse> getAllRoutingRules() {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         List<RoutingRule> rules = routingRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(tenantId);
         return rules.stream()
-                .map(this::mapToDTO)
+                .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public List<RoutingRuleDTO> getRoutingRulesByType(RoutingRule.RoutingRuleType ruleType) {
+    public List<RoutingRuleConfigResponse> getRoutingRulesByType(RoutingRule.RoutingRuleType ruleType) {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         List<RoutingRule> rules = routingRuleRepository.findByTenantIdAndRuleTypeAndIsActiveTrue(tenantId, ruleType);
         return rules.stream()
-                .map(this::mapToDTO)
+                .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public List<RoutingRuleDTO> getRoutingRulesByTargetType(RoutingRule.TargetType targetType) {
+    public List<RoutingRuleConfigResponse> getRoutingRulesByTargetType(RoutingRule.TargetType targetType) {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         List<RoutingRule> rules = routingRuleRepository.findByTenantIdAndTargetTypeAndIsActiveTrue(tenantId, targetType);
         return rules.stream()
-                .map(this::mapToDTO)
+                .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public RoutingRuleDTO getDefaultRoutingRule() {
+    public RoutingRuleConfigResponse getDefaultRoutingRule() {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         List<RoutingRule> defaultRules = routingRuleRepository.findByTenantIdAndIsActiveTrueAndIsDefaultTrue(tenantId);
         if (!defaultRules.isEmpty()) {
-            return mapToDTO(defaultRules.get(0));
+            return mapToDto(defaultRules.get(0));
         }
         return routingRuleRepository.findFirstByTenantIdAndIsActiveTrueOrderByPriorityAsc(tenantId)
-                .map(this::mapToDTO)
+                .map(this::mapToDto)
                 .orElseThrow(() -> new RuntimeException("No active routing rule found"));
     }
 
-    private RoutingRuleDTO mapToDTO(RoutingRule routingRule) {
-        return RoutingRuleDTO.builder()
+    private RoutingRuleConfigResponse mapToDto(RoutingRule routingRule) {
+        return RoutingRuleConfigResponse.builder()
                 .id((Long) routingRule.getId())
                 .name(routingRule.getName())
                 .description(routingRule.getDescription())
@@ -791,7 +791,7 @@ public class IntelligentRoutingService {
             AgentWorkload targetAgent = agentWorkloadRepository
                     .findByTenantIdAndAgentId(tenantId, rule.getTargetAgentId())
                     .orElse(null);
-            if (targetAgent != null && targetAgent.isAvailable()) {
+            if (targetAgent != null && targetAgent. isAvailable()) {
                 log.info("Fallback: Using target agent {}", rule.getTargetAgentId());
                 return rule.getTargetAgentId();
             }
@@ -878,7 +878,7 @@ public class IntelligentRoutingService {
     }
 
     @Transactional(readOnly = true)
-    public List<AgentWorkloadDTO> getAgentWorkloads(String status, String search) {
+    public List<AgentWorkloadDto> getAgentWorkloads(String status, String search) {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         List<AgentWorkload> workloads;
         
@@ -910,17 +910,17 @@ public class IntelligentRoutingService {
         workloads.sort((a, b) -> Integer.compare(b.getPriorityScore(), a.getPriorityScore()));
         
         return workloads.stream()
-                .map(this::convertToAgentWorkloadDTO)
+                .map(this::convertToAgentWorkloadDto)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public AgentWorkloadDTO getAgentWorkloadById(Long agentId) {
+    public AgentWorkloadDto getAgentWorkloadById(Long agentId) {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         AgentWorkload workload = agentWorkloadRepository.findByTenantIdAndAgentId(tenantId, agentId)
                 .orElseThrow(() -> new RuntimeException("Agent workload not found for agent ID: " + agentId));
         
-        return convertToAgentWorkloadDTO(workload);
+        return convertToAgentWorkloadDto(workload);
     }
 
     @Transactional
@@ -936,7 +936,7 @@ public class IntelligentRoutingService {
                 .orElseThrow(() -> new RuntimeException("Agent workload not found for agent ID: " + agentId));
         
         // Check if agent is available
-        if (!workload.isAvailable()) {
+        if (!workload. isAvailable()) {
             throw new RuntimeException("Agent is not available for assignment");
         }
         
@@ -973,8 +973,8 @@ public class IntelligentRoutingService {
                 .build();
     }
 
-    private AgentWorkloadDTO convertToAgentWorkloadDTO(AgentWorkload workload) {
-        return AgentWorkloadDTO.builder()
+    private AgentWorkloadDto convertToAgentWorkloadDto(AgentWorkload workload) {
+        return AgentWorkloadDto.builder()
                 .id(workload.getId())
                 .tenantId(workload.getTenantId())
                 .agentId(workload.getAgentId())
@@ -987,7 +987,7 @@ public class IntelligentRoutingService {
                 .createdAt(workload.getCreatedAt())
                 .updatedAt(workload.getUpdatedAt())
                 .workloadPercentage(workload.getWorkloadPercentage())
-                .isAvailable(workload.isAvailable())
+                .isAvailable(workload. isAvailable())
                 .availableSlots(workload.getMaxConcurrentConversations() - workload.getActiveConversations())
                 .build();
     }

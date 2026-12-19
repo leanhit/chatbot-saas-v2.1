@@ -113,15 +113,15 @@ public class ConfigCacheService {
             List<ConfigResponse> configs = runtimeConfigService.getAllConfigs(tenantId, userId);
             
             for (ConfigResponse config : configs) {
-                String cacheKey = buildCacheKey(config.getConfigKey(), tenantId, userId);
-                String value = config.getConfigValue() != null ? config.getConfigValue() : config.getDefaultValue();
+                String cacheKey = buildCacheKey(config.configKey(), tenantId, userId);
+                String value = config.configValue() != null ? config.configValue() : config.defaultValue();
                 
                 if (value != null) {
                     localCache.put(cacheKey, value);
                     try {
                         redisTemplate.opsForValue().set(cacheKey, value, CACHE_TTL);
                     } catch (Exception e) {
-                        log.warn("Failed to warmup cache for config: {}", config.getConfigKey(), e);
+                        log.warn("Failed to warmup cache for config: {}", config.configKey(), e);
                     }
                 }
             }

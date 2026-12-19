@@ -28,7 +28,8 @@ public class FacebookEventConsumer {
         try {
             event = objectMapper.readValue(messageJson, FacebookKafkaEvent.class);
         } catch (Exception e) {
-            log.error("❌ [Kafka Consumer] Failed to deserialize JSON: {}", e.getMessage(), e);
+            log.error("❌ [Kafka Consumer] Failed to deserialize Facebook event ({})",
+                    e.getClass().getSimpleName());
             return;
         }
 

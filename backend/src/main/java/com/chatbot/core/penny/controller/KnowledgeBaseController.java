@@ -25,6 +25,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * KnowledgeBaseController — Admin REST API for managing knowledge base articles
@@ -43,6 +44,7 @@ public class KnowledgeBaseController {
     private final PennyBotRepository pennyBotRepository;
     private final EmbeddingService embeddingService;
     private final KnowledgeBaseSearchService knowledgeBaseSearchService;
+    private final com.chatbot.core.penny.kb.mapper.KnowledgeArticleMapper knowledgeArticleMapper;
 
     private Long resolveTenantId(UUID botId) {
         return SecurityUtils.getCurrentTenantId()
@@ -61,7 +63,7 @@ public class KnowledgeBaseController {
      * POST /api/penny/bots/{botId}/kb/articles
      */
     @PostMapping("/articles")
-    public ResponseEntity<KnowledgeArticleResponse> createArticle(
+    public ResponseEntity<ApiResponse<KnowledgeArticleResponse>> createArticle(
             @PathVariable UUID botId,
             @Valid @RequestBody KnowledgeArticleRequest request) {
         
@@ -91,7 +93,7 @@ public class KnowledgeBaseController {
         KnowledgeArticle saved = knowledgeArticleRepository.save(article);
         log.info("✅ Created knowledge article: {}", saved.getId());
         
-        return ResponseEntity.status(HttpStatus.CREATED).body(KnowledgeArticleResponse.from(saved));
+        return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(knowledgeArticleMapper.toResponse(saved)));
     }
 
     /**
@@ -99,7 +101,7 @@ public class KnowledgeBaseController {
      * GET /api/penny/bots/{botId}/kb/articles?page=0&size=20
      */
     @GetMapping("/articles")
-    public ResponseEntity<Page<KnowledgeArticleResponse>> getArticles(
+    public ResponseEntity<ApiResponse<Page<KnowledgeArticleResponse>>> getArticles(
             @PathVariable UUID botId,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
@@ -118,9 +120,9 @@ public class KnowledgeBaseController {
         
         Page<KnowledgeArticleResponse> articles = knowledgeArticleRepository
             .findByBotIdAndTenantIdAndIsActiveTrue(botId, tenantId, pageable)
-            .map(KnowledgeArticleResponse::from);
+            .map(knowledgeArticleMapper::toResponse);
         
-        return ResponseEntity.ok(articles);
+        return ResponseEntity.ok(ApiResponse.success(articles));
     }
 
     /**
@@ -128,7 +130,7 @@ public class KnowledgeBaseController {
      * GET /api/penny/bots/{botId}/kb/articles/{id}
      */
     @GetMapping("/articles/{id}")
-    public ResponseEntity<KnowledgeArticleResponse> getArticle(
+    public ResponseEntity<ApiResponse<KnowledgeArticleResponse>> getArticle(
             @PathVariable UUID botId,
             @PathVariable UUID id) {
         
@@ -136,7 +138,7 @@ public class KnowledgeBaseController {
         
         return knowledgeArticleRepository.findById(id)
             .filter(article -> article.getBotId().equals(botId))
-            .map(article -> ResponseEntity.ok(KnowledgeArticleResponse.from(article)))
+            .map(article -> ResponseEntity.ok(ApiResponse.success(knowledgeArticleMapper.toResponse(article))))
             .orElse(ResponseEntity.notFound().build());
     }
 
@@ -145,7 +147,7 @@ public class KnowledgeBaseController {
      * PUT /api/penny/bots/{botId}/kb/articles/{id}
      */
     @PutMapping("/articles/{id}")
-    public ResponseEntity<KnowledgeArticleResponse> updateArticle(
+    public ResponseEntity<ApiResponse<KnowledgeArticleResponse>> updateArticle(
             @PathVariable UUID botId,
             @PathVariable UUID id,
             @Valid @RequestBody KnowledgeArticleRequest request) {
@@ -156,15 +158,15 @@ public class KnowledgeBaseController {
             .filter(article -> article.getBotId().equals(botId))
             .map(existingArticle -> {
                 // Update fields
-                existingArticle.setTitle(request.getTitle());
-                existingArticle.setContent(request.getContent());
-                existingArticle.setCategory(request.getCategory());
-                existingArticle.setTags(request.getTags());
-                existingArticle.setSourceUrl(request.getSourceUrl());
-                if (request.getIsActive() != null) {
-                    existingArticle.setActive(request.getIsActive());
+                existingArticle.setTitle(request.title());
+                existingArticle.setContent(request.content());
+                existingArticle.setCategory(request.category());
+                existingArticle.setTags(request.tags());
+                existingArticle.setSourceUrl(request.sourceUrl());
+                if (request.isActive() != null) {
+                    existingArticle.setActive(request.isActive());
                 }
-                existingArticle.setPriority(request.getPriority());
+                existingArticle.setPriority(request.priority());
                 
                 // Re-generate embedding if content changed
                 if (embeddingService != null && embeddingService.isEnabled()) {
@@ -183,7 +185,7 @@ public class KnowledgeBaseController {
                 
                 KnowledgeArticle saved = knowledgeArticleRepository.save(existingArticle);
                 log.info("✅ Updated knowledge article: {}", saved.getId());
-                return ResponseEntity.ok(KnowledgeArticleResponse.from(saved));
+                return ResponseEntity.ok(ApiResponse.success(knowledgeArticleMapper.toResponse(saved)));
             })
             .orElse(ResponseEntity.notFound().build());
     }
@@ -214,9 +216,9 @@ public class KnowledgeBaseController {
      * POST /api/penny/bots/{botId}/kb/import
      */
     @PostMapping("/import")
-    public ResponseEntity<Map<String, Object>> importArticles(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> importArticles(
             @PathVariable UUID botId,
-            @RequestBody List<@Valid KnowledgeArticleRequest> articles) {
+            @Valid @RequestBody List<@Valid KnowledgeArticleRequest> articles) {
         
         log.info("📥 Importing {} knowledge articles for bot: {}", articles.size(), botId);
 
@@ -255,7 +257,7 @@ public class KnowledgeBaseController {
         result.put("failed", failureCount);
         
         log.info("✅ Import completed: {} success, {} failed", successCount, failureCount);
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(ApiResponse.success(result));
     }
 
     /**
@@ -263,7 +265,7 @@ public class KnowledgeBaseController {
      * POST /api/penny/bots/{botId}/kb/articles/{id}/reembed
      */
     @PostMapping("/articles/{id}/reembed")
-    public ResponseEntity<KnowledgeArticleResponse> reembedArticle(
+    public ResponseEntity<ApiResponse<KnowledgeArticleResponse>> reembedArticle(
             @PathVariable UUID botId,
             @PathVariable UUID id) {
         
@@ -284,15 +286,15 @@ public class KnowledgeBaseController {
                         article.setEmbeddingModel(embeddingService.getEmbeddingModel());
                         KnowledgeArticle saved = knowledgeArticleRepository.save(article);
                         log.info("✅ Re-generated embedding for article: {}", id);
-                        return ResponseEntity.ok(KnowledgeArticleResponse.from(saved));
+                        return ResponseEntity.ok(ApiResponse.success(knowledgeArticleMapper.toResponse(saved)));
                     }
-                    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).<KnowledgeArticleResponse>build();
+                    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).<ApiResponse<KnowledgeArticleResponse>>build();
                 } catch (Exception e) {
                     log.error("❌ Failed to re-generate embedding: {}", e.getMessage());
-                    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).<KnowledgeArticleResponse>build();
+                    return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).<ApiResponse<KnowledgeArticleResponse>>build();
                 }
             })
-            .orElse(ResponseEntity.notFound().build());
+            .orElse(ResponseEntity.notFound().<ApiResponse<KnowledgeArticleResponse>>build());
     }
 
     /**
@@ -300,7 +302,7 @@ public class KnowledgeBaseController {
      * GET /api/penny/bots/{botId}/kb/search?q=...
      */
     @GetMapping("/search")
-    public ResponseEntity<Map<String, Object>> testSearch(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> testSearch(
             @PathVariable UUID botId,
             @RequestParam String q) {
         
@@ -309,7 +311,7 @@ public class KnowledgeBaseController {
         if (knowledgeBaseSearchService == null || !knowledgeBaseSearchService.isEnabled()) {
             Map<String, Object> result = new HashMap<>();
             result.put("error", "Knowledge base search is not enabled");
-            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(result);
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ApiResponse.error("Request failed", result));
         }
 
         Long tenantId = resolveTenantId(botId);
@@ -318,9 +320,9 @@ public class KnowledgeBaseController {
         Map<String, Object> result = new HashMap<>();
         result.put("query", q);
         result.put("count", articles.size());
-        result.put("articles", articles.stream().map(KnowledgeArticleResponse::from).toList());
+        result.put("articles", articles.stream().map(knowledgeArticleMapper::toResponse).toList());
         
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(ApiResponse.success(result));
     }
 
     /**
@@ -328,7 +330,7 @@ public class KnowledgeBaseController {
      * GET /api/penny/bots/{botId}/kb/stats
      */
     @GetMapping("/stats")
-    public ResponseEntity<Map<String, Object>> getStats(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getStats(
             @PathVariable UUID botId) {
         
         log.debug("📊 Fetching KB stats for bot: {}", botId);
@@ -346,20 +348,20 @@ public class KnowledgeBaseController {
             stats.put("embeddingDimensions", embeddingService.getEmbeddingDimensions());
         }
         
-        return ResponseEntity.ok(stats);
+        return ResponseEntity.ok(ApiResponse.success(stats));
     }
 
     private KnowledgeArticle toEntity(KnowledgeArticleRequest r) {
         KnowledgeArticle article = new KnowledgeArticle();
-        article.setTitle(r.getTitle());
-        article.setContent(r.getContent());
-        article.setCategory(r.getCategory());
-        article.setTags(r.getTags());
-        article.setSourceUrl(r.getSourceUrl());
-        if (r.getIsActive() != null) {
-            article.setActive(r.getIsActive());
+        article.setTitle(r.title());
+        article.setContent(r.content());
+        article.setCategory(r.category());
+        article.setTags(r.tags());
+        article.setSourceUrl(r.sourceUrl());
+        if (r.isActive() != null) {
+            article.setActive(r.isActive());
         }
-        article.setPriority(r.getPriority());
+        article.setPriority(r.priority());
         return article;
     }
 }

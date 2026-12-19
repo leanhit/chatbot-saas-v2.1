@@ -3,7 +3,8 @@ package com.chatbot.core.license.model;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
@@ -11,14 +12,16 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.Instant;
 import java.util.List;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.model.BaseInstantEntity;
 
 @Entity
 @Table(name = "licenses")
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class License {
+public class License extends BaseInstantEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -53,14 +56,6 @@ public class License {
     @MapKeyColumn(name = "limit_key")
     @Column(name = "limit_value")
     private java.util.Map<String, Integer> limits;
-
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private Instant createdAt;
-
-    @UpdateTimestamp
-    @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
 
     public boolean isExpired() {
         return expiresAt != null && expiresAt.isBefore(DateUtils.nowUtc());

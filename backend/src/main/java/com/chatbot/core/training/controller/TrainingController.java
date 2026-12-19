@@ -30,6 +30,8 @@ import com.chatbot.core.training.dto.TrainingCategoryRequest;
 import com.chatbot.core.training.dto.AgentTrainingProgressRequest;
 import com.chatbot.core.training.dto.AgentSkillRequest;
 import com.chatbot.core.training.repository.AgentSkillRepository;
+import jakarta.validation.Valid;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/training")
@@ -44,6 +46,7 @@ public class TrainingController {
     private final AgentTrainingProgressRepository trainingProgressRepository;
     private final AgentRepository agentRepository;
     private final AgentSkillRepository agentSkillRepository;
+    private final com.chatbot.core.training.mapper.TrainingMapper trainingMapper;
 
     private void requireOwnerOrEditor() {
         Long tenantId = TenantContext.getTenantId();
@@ -81,37 +84,37 @@ public class TrainingController {
 
     // Training Materials
     @GetMapping("/materials")
-    public ResponseEntity<List<TrainingMaterialResponse>> getAllMaterials(
+    public ResponseEntity<ApiResponse<List<TrainingMaterialResponse>>> getAllMaterials(
             @RequestParam(required = false) Long tenantId,
             @RequestParam(required = false) Long categoryId) {
         if (categoryId != null) {
-            return ResponseEntity.ok(trainingService.getMaterialsByCategory(categoryId).stream().map(TrainingMaterialResponse::from).toList());
+            return ResponseEntity.ok(ApiResponse.success(trainingService.getMaterialsByCategory(categoryId).stream().map(trainingMapper::toResponse).toList()));
         }
-        return ResponseEntity.ok(trainingService.getAllMaterials().stream().map(TrainingMaterialResponse::from).toList());
+        return ResponseEntity.ok(ApiResponse.success(trainingService.getAllMaterials().stream().map(trainingMapper::toResponse).toList()));
     }
 
     @GetMapping("/materials/{id}")
-    public ResponseEntity<TrainingMaterialResponse> getMaterialById(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<TrainingMaterialResponse>> getMaterialById(@PathVariable Long id) {
         return trainingService.getMaterialById(id)
-                .map(m -> ResponseEntity.ok(TrainingMaterialResponse.from(m)))
+                .map(m -> ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(m))))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping("/materials")
-    public ResponseEntity<TrainingMaterialResponse> createTrainingMaterial(@RequestBody TrainingMaterialRequest request) {
+    public ResponseEntity<ApiResponse<TrainingMaterialResponse>> createTrainingMaterial(@Valid @RequestBody TrainingMaterialRequest request) {
         requireOwnerOrEditor();
         TrainingMaterial created = trainingService.createTrainingMaterial(toEntity(request));
-        return ResponseEntity.ok(TrainingMaterialResponse.from(created));
+        return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(created)));
     }
 
     @PutMapping("/materials/{id}")
-    public ResponseEntity<TrainingMaterialResponse> updateMaterial(@PathVariable Long id, @RequestBody TrainingMaterialRequest request) {
+    public ResponseEntity<ApiResponse<TrainingMaterialResponse>> updateMaterial(@PathVariable Long id, @Valid @RequestBody TrainingMaterialRequest request) {
         requireOwnerOrEditor();
         TrainingMaterial existing = trainingService.getMaterialById(id)
             .orElseThrow(() -> new IllegalArgumentException("Training material not found"));
         applyTo(existing, request);
         TrainingMaterial updated = trainingService.createTrainingMaterial(existing);
-        return ResponseEntity.ok(TrainingMaterialResponse.from(updated));
+        return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(updated)));
     }
 
     private TrainingMaterial toEntity(TrainingMaterialRequest r) {
@@ -121,21 +124,21 @@ public class TrainingController {
     }
 
     private void applyTo(TrainingMaterial m, TrainingMaterialRequest r) {
-        m.setTitle(r.getTitle());
-        m.setDescription(r.getDescription());
-        m.setContent(r.getContent());
-        m.setType(r.getType());
-        m.setCategoryId(r.getCategoryId());
-        m.setStatus(r.getStatus());
-        m.setEstimatedDurationMinutes(r.getEstimatedDurationMinutes());
-        m.setRequiredSkills(r.getRequiredSkills());
-        m.setDifficultyLevel(r.getDifficultyLevel());
-        m.setIsMandatory(r.getIsMandatory());
-        m.setSequenceOrder(r.getSequenceOrder());
-        m.setPassScoreThreshold(r.getPassScoreThreshold());
-        m.setQuizQuestions(r.getQuizQuestions());
-        m.setExternalUrl(r.getExternalUrl());
-        m.setFileUrl(r.getFileUrl());
+        m.setTitle(r.title());
+        m.setDescription(r.description());
+        m.setContent(r.content());
+        m.setType(r.type());
+        m.setCategoryId(r.categoryId());
+        m.setStatus(r.status());
+        m.setEstimatedDurationMinutes(r.estimatedDurationMinutes());
+        m.setRequiredSkills(r.requiredSkills());
+        m.setDifficultyLevel(r.difficultyLevel());
+        m.setIsMandatory(r.isMandatory());
+        m.setSequenceOrder(r.sequenceOrder());
+        m.setPassScoreThreshold(r.passScoreThreshold());
+        m.setQuizQuestions(r.quizQuestions());
+        m.setExternalUrl(r.externalUrl());
+        m.setFileUrl(r.fileUrl());
     }
 
     @DeleteMapping("/materials/{id}")
@@ -147,39 +150,39 @@ public class TrainingController {
 
     // Training Categories
     @GetMapping("/categories")
-    public ResponseEntity<List<TrainingCategoryResponse>> getAllCategories() {
-        return ResponseEntity.ok(trainingService.getAllCategories().stream().map(TrainingCategoryResponse::from).toList());
+    public ResponseEntity<ApiResponse<List<TrainingCategoryResponse>>> getAllCategories() {
+        return ResponseEntity.ok(ApiResponse.success(trainingService.getAllCategories().stream().map(trainingMapper::toResponse).toList()));
     }
 
     @GetMapping("/categories/{id}")
-    public ResponseEntity<TrainingCategoryResponse> getCategoryById(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<TrainingCategoryResponse>> getCategoryById(@PathVariable Long id) {
         return trainingService.getCategoryById(id)
-                .map(c -> ResponseEntity.ok(TrainingCategoryResponse.from(c)))
+                .map(c -> ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(c))))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping("/categories")
-    public ResponseEntity<TrainingCategoryResponse> createCategory(@RequestBody TrainingCategoryRequest request) {
+    public ResponseEntity<ApiResponse<TrainingCategoryResponse>> createCategory(@Valid @RequestBody TrainingCategoryRequest request) {
         requireOwnerOrEditor();
         TrainingCategory created = trainingService.createCategory(toEntity(request));
-        return ResponseEntity.ok(TrainingCategoryResponse.from(created));
+        return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(created)));
     }
 
     @PutMapping("/categories/{id}")
-    public ResponseEntity<TrainingCategoryResponse> updateCategory(@PathVariable Long id, @RequestBody TrainingCategoryRequest request) {
+    public ResponseEntity<ApiResponse<TrainingCategoryResponse>> updateCategory(@PathVariable Long id, @Valid @RequestBody TrainingCategoryRequest request) {
         requireOwnerOrEditor();
         TrainingCategory existing = trainingService.getCategoryById(id)
             .orElseThrow(() -> new IllegalArgumentException("Training category not found"));
-        existing.setName(request.getName());
-        existing.setDescription(request.getDescription());
+        existing.setName(request.name());
+        existing.setDescription(request.description());
         TrainingCategory updated = trainingService.createCategory(existing);
-        return ResponseEntity.ok(TrainingCategoryResponse.from(updated));
+        return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(updated)));
     }
 
     private TrainingCategory toEntity(TrainingCategoryRequest r) {
         TrainingCategory c = new TrainingCategory();
-        c.setName(r.getName());
-        c.setDescription(r.getDescription());
+        c.setName(r.name());
+        c.setDescription(r.description());
         return c;
     }
 
@@ -192,23 +195,23 @@ public class TrainingController {
 
     // Agent Training Progress
     @GetMapping("/progress/agent/{agentId}")
-    public ResponseEntity<List<AgentTrainingProgressResponse>> getAgentProgress(@PathVariable Long agentId) {
-        return ResponseEntity.ok(skillAssessmentService.getAgentTrainingProgress(agentId).stream().map(AgentTrainingProgressResponse::from).toList());
+    public ResponseEntity<ApiResponse<List<AgentTrainingProgressResponse>>> getAgentProgress(@PathVariable Long agentId) {
+        return ResponseEntity.ok(ApiResponse.success(skillAssessmentService.getAgentTrainingProgress(agentId).stream().map(trainingMapper::toResponse).toList()));
     }
 
     @GetMapping("/progress/material/{materialId}")
-    public ResponseEntity<List<AgentTrainingProgressResponse>> getMaterialProgress(@PathVariable Long materialId) {
+    public ResponseEntity<ApiResponse<List<AgentTrainingProgressResponse>>> getMaterialProgress(@PathVariable Long materialId) {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
-        return ResponseEntity.ok(trainingService.getMaterialProgress(materialId, tenantId).stream().map(AgentTrainingProgressResponse::from).toList());
+        return ResponseEntity.ok(ApiResponse.success(trainingService.getMaterialProgress(materialId, tenantId).stream().map(trainingMapper::toResponse).toList()));
     }
 
     @PutMapping("/progress/{progressId}")
-    public ResponseEntity<AgentTrainingProgressResponse> updateProgress(
+    public ResponseEntity<ApiResponse<AgentTrainingProgressResponse>> updateProgress(
             @PathVariable Long progressId,
-            @RequestBody AgentTrainingProgressRequest request) {
+            @Valid @RequestBody AgentTrainingProgressRequest request) {
         AgentTrainingProgress existing = trainingProgressRepository.findById(progressId)
                 .orElseThrow(() -> new IllegalArgumentException("Training progress not found"));
         if (!tenantId().equals(existing.getTenantId())) {
@@ -218,45 +221,45 @@ public class TrainingController {
         requireSelfAgentOrOwnerOrEditor(existing.getAgentId());
         // Field whitelist: only mutable progress fields may be updated;
         // id/agentId/trainingId/tenantId always come from the persisted entity.
-        existing.setStatus(request.getStatus());
-        existing.setProgress(request.getProgress());
-        existing.setQuizScore(request.getQuizScore());
-        existing.setStartedAt(request.getStartedAt());
-        existing.setCompletedAt(request.getCompletedAt());
-        existing.setTimeSpentSeconds(request.getTimeSpentSeconds());
-        existing.setNotes(request.getNotes());
-        return ResponseEntity.ok(AgentTrainingProgressResponse.from(skillAssessmentService.updateTrainingProgress(existing)));
+        existing.setStatus(request.status());
+        existing.setProgress(request.progress());
+        existing.setQuizScore(request.quizScore());
+        existing.setStartedAt(request.startedAt());
+        existing.setCompletedAt(request.completedAt());
+        existing.setTimeSpentSeconds(request.timeSpentSeconds());
+        existing.setNotes(request.notes());
+        return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(skillAssessmentService.updateTrainingProgress(existing))));
     }
 
     // Agent Onboarding
     @GetMapping("/onboarding/tasks")
-    public ResponseEntity<List<AgentOnboardingTaskResponse>> getAllOnboardingTasks() {
-        return ResponseEntity.ok(onboardingService.getAllOnboardingTasks(tenantId()).stream().map(AgentOnboardingTaskResponse::from).toList());
+    public ResponseEntity<ApiResponse<List<AgentOnboardingTaskResponse>>> getAllOnboardingTasks() {
+        return ResponseEntity.ok(ApiResponse.success(onboardingService.getAllOnboardingTasks(tenantId()).stream().map(trainingMapper::toResponse).toList()));
     }
 
     @GetMapping("/onboarding/progress/agent/{agentId}")
-    public ResponseEntity<List<AgentOnboardingProgressResponse>> getAgentOnboardingProgress(
+    public ResponseEntity<ApiResponse<List<AgentOnboardingProgressResponse>>> getAgentOnboardingProgress(
             @PathVariable Long agentId) {
-        return ResponseEntity.ok(onboardingService.getAgentOnboardingProgress(agentId, tenantId()).stream().map(AgentOnboardingProgressResponse::from).toList());
+        return ResponseEntity.ok(ApiResponse.success(onboardingService.getAgentOnboardingProgress(agentId, tenantId()).stream().map(trainingMapper::toResponse).toList()));
     }
 
     @PostMapping("/onboarding/tasks/{taskId}/start")
-    public ResponseEntity<AgentOnboardingProgressResponse> startOnboardingTask(
+    public ResponseEntity<ApiResponse<AgentOnboardingProgressResponse>> startOnboardingTask(
             @PathVariable Long taskId,
-            @RequestBody StartTaskRequest request) {
-        return ResponseEntity.ok(AgentOnboardingProgressResponse.from(onboardingService.startTask(request.agentId, taskId, tenantId())));
+            @Valid @RequestBody StartTaskRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(onboardingService.startTask(request.agentId, taskId, tenantId()))));
     }
 
     // Agent Skills
     @GetMapping("/skills/agent/{agentId}")
-    public ResponseEntity<List<AgentSkillResponse>> getAgentSkills(@PathVariable Long agentId) {
-        return ResponseEntity.ok(skillAssessmentService.getAgentSkills(agentId).stream().map(AgentSkillResponse::from).toList());
+    public ResponseEntity<ApiResponse<List<AgentSkillResponse>>> getAgentSkills(@PathVariable Long agentId) {
+        return ResponseEntity.ok(ApiResponse.success(skillAssessmentService.getAgentSkills(agentId).stream().map(trainingMapper::toResponse).toList()));
     }
 
     @PutMapping("/skills/{skillId}")
-    public ResponseEntity<AgentSkillResponse> updateAgentSkill(
+    public ResponseEntity<ApiResponse<AgentSkillResponse>> updateAgentSkill(
             @PathVariable Long skillId,
-            @RequestBody AgentSkillRequest request) {
+            @Valid @RequestBody AgentSkillRequest request) {
         requireOwnerOrEditor();
         AgentSkill existing = agentSkillRepository.findById(skillId)
                 .orElseThrow(() -> new IllegalArgumentException("Agent skill not found"));
@@ -265,51 +268,51 @@ public class TrainingController {
                     "Agent skill does not belong to current tenant");
         }
         // Field whitelist: agentId/tenantId/id always come from the persisted entity.
-        existing.setSkillCategory(request.getSkillCategory());
-        existing.setScore(request.getScore());
-        existing.setProficiencyLevel(request.getProficiencyLevel());
-        existing.setLastAssessedAt(request.getLastAssessedAt());
-        existing.setAssessmentMethod(request.getAssessmentMethod());
-        existing.setTrainingId(request.getTrainingId());
-        existing.setPreviousScore(request.getPreviousScore());
-        existing.setAssessmentCount(request.getAssessmentCount());
-        existing.setNotes(request.getNotes());
-        return ResponseEntity.ok(AgentSkillResponse.from(skillAssessmentService.updateAgentSkill(existing)));
+        existing.setSkillCategory(request.skillCategory());
+        existing.setScore(request.score());
+        existing.setProficiencyLevel(request.proficiencyLevel());
+        existing.setLastAssessedAt(request.lastAssessedAt());
+        existing.setAssessmentMethod(request.assessmentMethod());
+        existing.setTrainingId(request.trainingId());
+        existing.setPreviousScore(request.previousScore());
+        existing.setAssessmentCount(request.assessmentCount());
+        existing.setNotes(request.notes());
+        return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(skillAssessmentService.updateAgentSkill(existing))));
     }
 
     // Certifications
     @GetMapping("/certifications/levels")
-    public ResponseEntity<List<CertificationLevelResponse>> getAllCertificationLevels() {
-        return ResponseEntity.ok(certificationService.getAllCertificationLevels(tenantId()).stream().map(CertificationLevelResponse::from).toList());
+    public ResponseEntity<ApiResponse<List<CertificationLevelResponse>>> getAllCertificationLevels() {
+        return ResponseEntity.ok(ApiResponse.success(certificationService.getAllCertificationLevels(tenantId()).stream().map(trainingMapper::toResponse).toList()));
     }
 
     @GetMapping("/certifications/agent/{agentId}")
-    public ResponseEntity<List<AgentCertificationResponse>> getAgentCertifications(
+    public ResponseEntity<ApiResponse<List<AgentCertificationResponse>>> getAgentCertifications(
             @PathVariable Long agentId) {
-        return ResponseEntity.ok(certificationService.getAgentCertifications(agentId, tenantId()).stream().map(AgentCertificationResponse::from).toList());
+        return ResponseEntity.ok(ApiResponse.success(certificationService.getAgentCertifications(agentId, tenantId()).stream().map(trainingMapper::toResponse).toList()));
     }
 
     @PostMapping("/certifications/award")
-    public ResponseEntity<AgentCertificationResponse> awardCertification(
-            @RequestBody AwardCertificationRequest request) {
+    public ResponseEntity<ApiResponse<AgentCertificationResponse>> awardCertification(
+            @Valid @RequestBody AwardCertificationRequest request) {
         requireOwnerOrEditor();
-        return ResponseEntity.ok(AgentCertificationResponse.from(certificationService.awardCertification(
+        return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(certificationService.awardCertification(
                 request.agentId,
                 request.certificationLevelId,
                 request.issuedBy,
                 tenantId()
-        )));
+        ))));
     }
 
     // Training Dashboard Statistics
     @GetMapping("/dashboard/stats")
-    public ResponseEntity<TrainingDashboardStats> getTrainingDashboardStats() {
-        return ResponseEntity.ok(trainingService.getTrainingDashboardStats(tenantId()));
+    public ResponseEntity<ApiResponse<TrainingDashboardStats>> getTrainingDashboardStats() {
+        return ResponseEntity.ok(ApiResponse.success(trainingService.getTrainingDashboardStats(tenantId())));
     }
 
     @GetMapping("/dashboard/agents")
-    public ResponseEntity<List<AgentTrainingSummary>> getAgentsWithTrainingStats() {
-        return ResponseEntity.ok(trainingService.getAgentsWithTrainingStats(tenantId()));
+    public ResponseEntity<ApiResponse<List<AgentTrainingSummary>>> getAgentsWithTrainingStats() {
+        return ResponseEntity.ok(ApiResponse.success(trainingService.getAgentsWithTrainingStats(tenantId())));
     }
 
     // DTOs

@@ -6,6 +6,7 @@ import com.chatbot.core.app.subscription.dto.SubscribeAppRequest;
 import com.chatbot.core.app.subscription.model.AppSubscription;
 import com.chatbot.core.app.subscription.model.SubscriptionPlan;
 import com.chatbot.core.app.subscription.model.SubscriptionStatus;
+import com.chatbot.core.app.subscription.mapper.AppSubscriptionMapper;
 import com.chatbot.core.app.subscription.repository.AppSubscriptionRepository;
 import com.chatbot.core.app.registry.service.AppRegistryService;
 import com.chatbot.core.tenant.service.PackageLimitValidationService;
@@ -21,6 +22,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.stream.Collectors;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.core.app.registry.dto.AppResponse;
 
 @Service
 @Transactional(transactionManager = "tenantTransactionManager")
@@ -39,32 +41,34 @@ class AppSubscriptionService {
     
 
     private final PackageLimitValidationService limitValidationService;
+
+    private final AppSubscriptionMapper subscriptionMapper;
     
     public SubscriptionResponse subscribeToApp(SubscribeAppRequest request, Long userId) {
         // Validate app exists and is active
-        appRegistryService.getAppById(request.getAppId());
+        appRegistryService.getAppById(request.appId());
         
         // Check if subscription already exists
-        if (subscriptionRepository.existsByAppIdAndTenantId(request.getAppId(), request.getTenantId())) {
+        if (subscriptionRepository.existsByAppIdAndTenantId(request.appId(), request.tenantId())) {
             throw new ValidationException("Subscription already exists for this app and tenant");
         }
         
         // VALIDATE CHATBOT LIMIT FROM SIMPLE PAYMENT SYSTEM
-        limitValidationService.validateChatbotCreation(request.getTenantId());
+        limitValidationService.validateChatbotCreation(request.tenantId());
         
         // Validate subscription request
         validationService.validateSubscriptionRequest(request);
         
         AppSubscription subscription = new AppSubscription();
-        subscription.setAppId(request.getAppId());
-        subscription.setTenantId(request.getTenantId());
+        subscription.setAppId(request.appId());
+        subscription.setTenantId(request.tenantId());
         subscription.setUserId(userId);
-        subscription.setSubscriptionPlan(request.getSubscriptionPlan());
-        subscription.setAutoRenew(request.getAutoRenew());
+        subscription.setSubscriptionPlan(request.subscriptionPlan());
+        subscription.setAutoRenew(request.autoRenew());
         subscription.setCreatedBy(String.valueOf(userId));
         
         // Set trial period for free plans
-        if (request.getSubscriptionPlan() == SubscriptionPlan.FREE) {
+        if (request.subscriptionPlan() == SubscriptionPlan.FREE) {
             subscription.setTrialEnd(DateUtils.nowUtcLocalDateTime().plusDays(30));
             subscription.setSubscriptionStatus(SubscriptionStatus.TRIAL);
         } else {
@@ -72,7 +76,7 @@ class AppSubscriptionService {
         }
         
         // Process subscription based on plan
-        validationService.processSubscription(subscription, request.getSubscriptionPlan());
+        validationService.processSubscription(subscription, request.subscriptionPlan());
         
         AppSubscription savedSubscription = subscriptionRepository.save(subscription);
         return convertToResponse(savedSubscription);
@@ -129,12 +133,12 @@ class AppSubscriptionService {
         // Validate update request
         validationService.validateSubscriptionUpdate(existingSubscription, request);
         
-        existingSubscription.setSubscriptionPlan(request.getSubscriptionPlan());
-        existingSubscription.setAutoRenew(request.getAutoRenew());
+        existingSubscription.setSubscriptionPlan(request.subscriptionPlan());
+        existingSubscription.setAutoRenew(request.autoRenew());
         existingSubscription.setUpdatedBy(String.valueOf(updatedBy));
         
         // Process plan change
-        validationService.processPlanChange(existingSubscription, request.getSubscriptionPlan());
+        validationService.processPlanChange(existingSubscription, request.subscriptionPlan());
         
         AppSubscription updatedSubscription = subscriptionRepository.save(existingSubscription);
         return convertToResponse(updatedSubscription);
@@ -213,28 +217,12 @@ class AppSubscriptionService {
     }
     
     private SubscriptionResponse convertToResponse(AppSubscription subscription) {
-        SubscriptionResponse response = new SubscriptionResponse();
-        response.setId((Long) subscription.getId());
-        response.setTenantId(subscription.getTenantId());
-        response.setUserId(subscription.getUserId());
-        response.setSubscriptionPlan(subscription.getSubscriptionPlan());
-        response.setSubscriptionStatus(subscription.getSubscriptionStatus());
-        response.setSubscriptionStart(subscription.getSubscriptionStart());
-        response.setSubscriptionEnd(subscription.getSubscriptionEnd());
-        response.setAutoRenew(subscription.getAutoRenew());
-        response.setTrialEnd(subscription.getTrialEnd());
-        response.setCreatedAt(subscription.getCreatedAt());
-        response.setUpdatedAt(subscription.getUpdatedAt());
-        response.setCreatedBy(subscription.getCreatedBy() != null ? Long.valueOf(subscription.getCreatedBy()) : null);
-        response.setUpdatedBy(subscription.getUpdatedBy() != null ? Long.valueOf(subscription.getUpdatedBy()) : null);
-        
-        // Convert app details
+        AppResponse app = null;
         try {
-            response.setApp(appRegistryService.getAppById(subscription.getAppId()));
+            app = appRegistryService.getAppById(subscription.getAppId());
         } catch (Exception e) {
             log.warn("⚠️ App not found or deleted for app ID: {} in subscription ID: {}", subscription.getAppId(), subscription.getId(), e);
         }
-        
-        return response;
+        return subscriptionMapper.toResponse(subscription, app);
     }
 }

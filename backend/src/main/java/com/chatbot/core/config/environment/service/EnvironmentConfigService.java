@@ -2,6 +2,8 @@ package com.chatbot.core.config.environment.service;
 
 import com.chatbot.core.config.environment.model.EnvironmentConfig;
 import com.chatbot.core.config.environment.repository.EnvironmentConfigRepository;
+import com.chatbot.core.config.environment.dto.EnvironmentConfigResponse;
+import com.chatbot.core.config.environment.mapper.EnvironmentConfigMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -19,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 public class EnvironmentConfigService {
 
     private final EnvironmentConfigRepository environmentConfigRepository;
+    private final EnvironmentConfigMapper environmentConfigMapper;
     
     @Value("${spring.profiles.active:development}")
     private String currentEnvironment;
@@ -66,12 +69,14 @@ public class EnvironmentConfigService {
     }
 
     @Transactional(readOnly = true)
-    public List<EnvironmentConfig> getAllConfigs() {
-        return environmentConfigRepository.findActiveConfigsByEnvironment(currentEnvironment);
+    public List<EnvironmentConfigResponse> getAllConfigs() {
+        return environmentConfigRepository.findActiveConfigsByEnvironment(currentEnvironment).stream()
+                .map(environmentConfigMapper::toResponse)
+                .toList();
     }
 
     @Transactional
-    public EnvironmentConfig createConfig(String environment, String configKey, String configValue, String description) {
+    public EnvironmentConfigResponse createConfig(String environment, String configKey, String configValue, String description) {
         log.info("Creating environment config: {} for environment: {}", configKey, environment);
 
         // Check if config already exists
@@ -97,11 +102,11 @@ public class EnvironmentConfigService {
         }
         
         log.info("Created environment config with ID: {}", savedConfig.getId());
-        return savedConfig;
+        return environmentConfigMapper.toResponse(savedConfig);
     }
 
     @Transactional
-    public EnvironmentConfig updateConfig(Long configId, String configValue, String description) {
+    public EnvironmentConfigResponse updateConfig(Long configId, String configValue, String description) {
         EnvironmentConfig config = environmentConfigRepository.findById(configId)
                 .orElseThrow(() -> new RuntimeException("Environment config not found"));
 
@@ -116,7 +121,7 @@ public class EnvironmentConfigService {
         }
         
         log.info("Updated environment config: {}", updatedConfig.getConfigKey());
-        return updatedConfig;
+        return environmentConfigMapper.toResponse(updatedConfig);
     }
 
     @Transactional

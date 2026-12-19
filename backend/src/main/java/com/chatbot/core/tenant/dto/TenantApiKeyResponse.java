@@ -1,50 +1,23 @@
 package com.chatbot.core.tenant.dto;
 
-import com.chatbot.core.tenant.model.TenantApiKey;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import com.chatbot.core.tenant.model.TenantApiKey;
+import com.chatbot.shared.utils.DateUtils;
+import com.fasterxml.jackson.annotation.JsonFormat;
+import java.time.Instant;
 
-import java.time.LocalDateTime;
-
-/**
- * Tenant API key API response. The key hash is NEVER exposed.
- */
-@Data
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class TenantApiKeyResponse {
-
-    private Long id;
-    private Long tenantId;
-    private String name;
-    private String keyPrefix;
-    private String role;
-    private Boolean isActive;
-    private LocalDateTime lastUsedAt;
-    private Long usageCount;
-    private LocalDateTime expiresAt;
-    private String createdBy;
-    private LocalDateTime createdAt;
-    private LocalDateTime updatedAt;
-
-    public static TenantApiKeyResponse from(TenantApiKey k) {
-        if (k == null) return null;
-        return TenantApiKeyResponse.builder()
-                .id(k.getId())
-                .tenantId(k.getTenantId())
-                .name(k.getName())
-                .keyPrefix(k.getKeyPrefix())
-                .role(k.getRole() != null ? k.getRole().name() : null)
-                .isActive(k.getIsActive())
-                .lastUsedAt(k.getLastUsedAt())
-                .usageCount(k.getUsageCount())
-                .expiresAt(k.getExpiresAt())
-                .createdBy(k.getCreatedBy())
-                .createdAt(k.getCreatedAt())
-                .updatedAt(k.getUpdatedAt())
-                .build();
-    }
-}
+public record TenantApiKeyResponse(
+        Long id,
+        Long tenantId,
+        String name,
+        String keyPrefix,
+        String role,
+        Boolean isActive,
+        Instant lastUsedAt,
+        Long usageCount,
+        Instant expiresAt,
+        String createdBy,
+        Instant createdAt,
+        Instant updatedAt
+) {}

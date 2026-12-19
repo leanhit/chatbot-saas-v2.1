@@ -5,10 +5,11 @@ import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.spokes.minio.image.category.model.Category;
 import com.chatbot.spokes.minio.image.category.service.CategoryService;
-import com.chatbot.spokes.minio.image.fileMetadata.dto.FileRequestDTO;
-import com.chatbot.spokes.minio.image.fileMetadata.dto.FileResponseDTO;
+import com.chatbot.spokes.minio.image.fileMetadata.dto.FileRequest;
+import com.chatbot.spokes.minio.image.fileMetadata.dto.FileResponse;
 import com.chatbot.spokes.minio.image.fileMetadata.model.FileMetadata;
 import com.chatbot.spokes.minio.image.fileMetadata.repository.FileMetadataRepository;
+import com.chatbot.spokes.minio.image.fileMetadata.mapper.FileMetadataMapper;
 import io.minio.*;
 import io.minio.errors.MinioException;
 import lombok.RequiredArgsConstructor;
@@ -42,6 +43,7 @@ public class FileMetadataService {
     private final FileMetadataRepository fileMetadataRepository;
     private final CategoryService categoryService;
     private final AuthRepository authRepository;
+    private final FileMetadataMapper fileMetadataMapper;
 
     @Value("${app.integrations.minio.endpoint}")
     private String minioUrl;
@@ -55,9 +57,9 @@ public class FileMetadataService {
     private static final Logger log = LoggerFactory.getLogger(FileMetadataService.class);
 
     @Transactional
-    public List<FileResponseDTO> processUploadRequest(FileRequestDTO request, String email) throws Exception {
-        if ((request.getFiles() == null || request.getFiles().isEmpty())
-                && (request.getUrls() == null || request.getUrls().isEmpty())) {
+    public List<FileResponse> processUploadRequest(FileRequest request, String email) throws Exception {
+        if ((request.files() == null || request.files().isEmpty())
+                && (request.urls() == null || request.urls().isEmpty())) {
             throw new IllegalArgumentException("Phải gửi ít nhất một file hoặc một URL");
         }
 
@@ -66,19 +68,19 @@ public class FileMetadataService {
                 .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy user với email: " + email));
 
         // lấy category
-        Category category = categoryService.getCategoryById(request.getCategoryId())
-                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy Category với ID: " + request.getCategoryId()));
+        Category category = categoryService.getCategoryById(request.categoryId())
+                .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy Category với ID: " + request.categoryId()));
 
-        List<FileResponseDTO> responses = new ArrayList<>();
+        List<FileResponse> responses = new ArrayList<>();
 
-        if (request.getFiles() != null && !request.getFiles().isEmpty()) {
-            for (MultipartFile file : request.getFiles()) {
+        if (request.files() != null && !request.files().isEmpty()) {
+            for (MultipartFile file : request.files()) {
                 responses.add(uploadFile(file, request, category, user));
             }
         }
 
-        if (request.getUrls() != null && !request.getUrls().isEmpty()) {
-            for (String url : request.getUrls()) {
+        if (request.urls() != null && !request.urls().isEmpty()) {
+            for (String url : request.urls()) {
                 responses.add(uploadFromUrl(url, request, category, user));
             }
         }
@@ -86,33 +88,16 @@ public class FileMetadataService {
     }
 
     @Transactional(readOnly = true)
-    public Page<FileResponseDTO> getAllFiles(Pageable pageable) {
+    public Page<FileResponse> getAllFiles(Pageable pageable) {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
         Page<FileMetadata> fileMetadataPage = fileMetadataRepository.findAllByTenantId(tenantId, pageable);
-        return fileMetadataPage.map(this::convertToDto);
+        return fileMetadataPage.map(fileMetadataMapper::toResponse);
     }
 
-    private FileResponseDTO convertToDto(FileMetadata file) {
-        return new FileResponseDTO(
-            file.getId(),
-            file.getFileName(),
-            file.getFileUrl(),
-            file.getFileSize(),
-            file.getContentType(),
-            file.getUpdatedAt(),
-            file.getTitle(),
-            file.getDescription(),
-            file.getCategory() != null ? file.getCategory().getId().toString() : null,
-            file.getTags(),
-            file.getCode()
-        );
-    }
-
-
-    private FileResponseDTO uploadFile(MultipartFile file, FileRequestDTO request,
+    private FileResponse uploadFile(MultipartFile file, FileRequest request,
                                        Category category, User user)
             throws IOException, MinioException, InvalidKeyException, NoSuchAlgorithmException {
 
@@ -159,19 +144,19 @@ public class FileMetadataService {
         metadata.setFileSize(file.getSize());
         metadata.setContentType(file.getContentType());
         metadata.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
-        metadata.setTitle(request.getTitle());
-        metadata.setDescription(request.getDescription());
+        metadata.setTitle(request.title());
+        metadata.setDescription(request.description());
         metadata.setCategory(category);
-        metadata.setTags(request.getTags());
+        metadata.setTags(request.tags());
         metadata.setUserId(user.getId()); // Application-level join: store userId instead of User object
-        metadata.setCode(request.getCode());
+        metadata.setCode(request.code());
 
         fileMetadataRepository.save(metadata);
 
-        return convertToDto(metadata);
+        return fileMetadataMapper.toResponse(metadata);
     }
 
-    private FileResponseDTO uploadFromUrl(String url, FileRequestDTO request,
+    private FileResponse uploadFromUrl(String url, FileRequest request,
                                           Category category, User user)
             throws IOException, MinioException, InvalidKeyException, NoSuchAlgorithmException {
 
@@ -215,16 +200,16 @@ public class FileMetadataService {
             metadata.setFileSize(fileSize);
             metadata.setContentType(contentType);
             metadata.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
-            metadata.setTitle(request.getTitle());
-            metadata.setDescription(request.getDescription());
+            metadata.setTitle(request.title());
+            metadata.setDescription(request.description());
             metadata.setCategory(category);
-            metadata.setTags(request.getTags());
+            metadata.setTags(request.tags());
             metadata.setUserId(user.getId()); // Application-level join: store userId instead of User object
-            metadata.setCode(request.getCode());
+            metadata.setCode(request.code());
 
             fileMetadataRepository.save(metadata);
 
-            return convertToDto(metadata);
+            return fileMetadataMapper.toResponse(metadata);
         }
     }
 
@@ -255,7 +240,7 @@ public class FileMetadataService {
     }
 
     @Transactional
-    public FileResponseDTO updateFile(String id, FileRequestDTO requestDTO) {
+    public FileResponse updateFile(String id, FileRequest requestDto) {
         UUID uuid = UUID.fromString(id);  // convert String -> UUID
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -263,21 +248,21 @@ public class FileMetadataService {
         }
         
         return fileMetadataRepository.findByIdAndTenantId(uuid, tenantId).map(file -> {
-            file.setTitle(requestDTO.getTitle());
-            file.setDescription(requestDTO.getDescription());
-            if (requestDTO.getCategoryId() != null) {
-                Category category = categoryService.getCategoryById(requestDTO.getCategoryId())
-                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy Category với ID: " + requestDTO.getCategoryId()));
+            file.setTitle(requestDto.title());
+            file.setDescription(requestDto.description());
+            if (requestDto.categoryId() != null) {
+                Category category = categoryService.getCategoryById(requestDto.categoryId())
+                    .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy Category với ID: " + requestDto.categoryId()));
                 file.setCategory(category);
             }
-            file.setTags(requestDTO.getTags());
+            file.setTags(requestDto.tags());
             fileMetadataRepository.save(file);
-            return convertToDto(file);
+            return fileMetadataMapper.toResponse(file);
         }).orElse(null);
     }
 
     @Transactional
-    public FileResponseDTO updateFileContent(String id, FileRequestDTO requestDTO) throws Exception {
+    public FileResponse updateFileContent(String id, FileRequest requestDto) throws Exception {
         UUID uuid = UUID.fromString(id);
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -287,8 +272,8 @@ public class FileMetadataService {
         return fileMetadataRepository.findByIdAndTenantId(uuid, tenantId).map(file -> {
             try {
                 // Nếu gửi file mới
-                if (requestDTO.getFiles() != null && !requestDTO.getFiles().isEmpty()) {
-                    MultipartFile newFile = requestDTO.getFiles().get(0); // chỉ lấy file đầu tiên
+                if (requestDto.files() != null && !requestDto.files().isEmpty()) {
+                    MultipartFile newFile = requestDto.files().get(0); // chỉ lấy file đầu tiên
                     // Xóa file cũ trên MinIO
                     minioClient.removeObject(
                         RemoveObjectArgs.builder()
@@ -321,17 +306,17 @@ public class FileMetadataService {
                 }
 
                 // Cập nhật metadata
-                file.setTitle(requestDTO.getTitle());
-                file.setDescription(requestDTO.getDescription());
-                if (requestDTO.getCategoryId() != null) {
-                    Category category = categoryService.getCategoryById(requestDTO.getCategoryId())
-                        .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy Category với ID: " + requestDTO.getCategoryId()));
+                file.setTitle(requestDto.title());
+                file.setDescription(requestDto.description());
+                if (requestDto.categoryId() != null) {
+                    Category category = categoryService.getCategoryById(requestDto.categoryId())
+                        .orElseThrow(() -> new IllegalArgumentException("Không tìm thấy Category với ID: " + requestDto.categoryId()));
                     file.setCategory(category);
                 }
-                file.setTags(requestDTO.getTags());
+                file.setTags(requestDto.tags());
                 fileMetadataRepository.save(file);
 
-                return convertToDto(file);
+                return fileMetadataMapper.toResponse(file);
             } catch (Exception e) {
                 throw new RuntimeException("Không thể cập nhật file: " + e.getMessage(), e);
             }

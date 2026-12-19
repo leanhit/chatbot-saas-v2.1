@@ -8,6 +8,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
+import com.chatbot.shared.model.BaseEntity;
 
 /**
  * Tenant-configured outbound webhook endpoint for conversation events.
@@ -20,7 +21,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class TenantWebhook {
+public class TenantWebhook extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -48,15 +49,7 @@ public class TenantWebhook {
     @Column(name = "updated_by")
     private String updatedBy;
 
-    @CreationTimestamp
-    @JsonFormat(pattern = DateUtils.API_DATETIME_FORMAT, timezone = DateUtils.API_TIMEZONE)
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
 
-    @UpdateTimestamp
-    @JsonFormat(pattern = DateUtils.API_DATETIME_FORMAT, timezone = DateUtils.API_TIMEZONE)
-    @Column(name = "updated_at", nullable = false)
-    private LocalDateTime updatedAt;
 
     public boolean subscribesTo(String eventType) {
         if (events == null || events.isBlank() || "*".equals(events.trim())) {

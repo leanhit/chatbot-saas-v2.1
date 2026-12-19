@@ -2,7 +2,8 @@ package com.chatbot.core.customer.model;
 
 import com.chatbot.core.tenant.infra.BaseTenantEntity;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.EqualsAndHashCode;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
@@ -13,7 +14,8 @@ import java.time.LocalDateTime;
 /**
  * Feedback entity for collecting customer feedback on conversations and services
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

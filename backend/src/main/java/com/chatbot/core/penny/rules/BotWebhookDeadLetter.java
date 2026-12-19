@@ -3,12 +3,14 @@ package com.chatbot.core.penny.rules;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
 import java.util.UUID;
+import com.chatbot.shared.model.BaseCreatedEntity;
 
 /**
  * Dead letter queue for failed outbound webhook calls from bot rules.
@@ -20,11 +22,12 @@ import java.util.UUID;
            @Index(name = "idx_bot_webhook_dlq_status", columnList = "status"),
            @Index(name = "idx_bot_webhook_dlq_bot", columnList = "bot_id")
        })
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class BotWebhookDeadLetter {
+public class BotWebhookDeadLetter extends BaseCreatedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -55,7 +58,4 @@ public class BotWebhookDeadLetter {
     @Builder.Default
     private String status = "PENDING"; // PENDING, PROCESSED, DISCARDED
 
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
 }

@@ -1,17 +1,10 @@
 package com.chatbot.shared.address.dto;
 
-import lombok.Data;
-
-@Data
-public class AddressUpdateRequest {
-    private String street;
-    
-    private String houseNumber;
-    
-    private String ward;
-    
-    private String district;
-    private String province;
-    private String country;
-    
-}
+public record AddressUpdateRequest(
+        String street,
+        String houseNumber,
+        String ward,
+        String district,
+        String province,
+        String country
+) {}

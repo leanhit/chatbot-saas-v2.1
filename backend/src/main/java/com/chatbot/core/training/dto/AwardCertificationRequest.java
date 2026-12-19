@@ -1,10 +1,10 @@
 package com.chatbot.core.training.dto;
 
-import lombok.Data;
+import lombok.Builder;
 
-@Data
-public class AwardCertificationRequest {
-    private Long agentId;
-    private Long certificationLevelId;
-    private String issuedBy;
-}
+@Builder
+public record AwardCertificationRequest(
+        Long agentId,
+        Long certificationLevelId,
+        String issuedBy
+) {}

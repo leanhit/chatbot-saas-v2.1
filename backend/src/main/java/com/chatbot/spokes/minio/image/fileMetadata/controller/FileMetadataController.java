@@ -1,8 +1,8 @@
 package com.chatbot.spokes.minio.image.fileMetadata.controller;
 
-import com.chatbot.spokes.minio.image.fileMetadata.dto.FileResponseDTO;
+import com.chatbot.spokes.minio.image.fileMetadata.dto.FileResponse;
 import com.chatbot.spokes.minio.image.fileMetadata.service.FileMetadataService;
-import com.chatbot.spokes.minio.image.fileMetadata.dto.FileRequestDTO;
+import com.chatbot.spokes.minio.image.fileMetadata.dto.FileRequest;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
@@ -11,11 +11,13 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.core.Authentication;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;  
 
 import java.util.List;
 
 import lombok.extern.slf4j.Slf4j;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/images")
@@ -44,11 +46,11 @@ public class FileMetadataController {
      * Upload một hoặc nhiều file hoặc URL.
      * - Lấy thông tin user từ token (email)
      * - Validate: phải có ít nhất 1 file hoặc 1 URL
-     * - Trả về danh sách các FileResponseDTO đã lưu
+     * - Trả về danh sách các FileResponse đã lưu
      */
     @PostMapping
-    public ResponseEntity<List<FileResponseDTO>> handleUpload(
-            @Validated @ModelAttribute FileRequestDTO requestDTO,
+    public ResponseEntity<ApiResponse<List<FileResponse>>> handleUpload(
+            @Validated @ModelAttribute FileRequest requestDto,
             Authentication authentication) throws Exception {
         requireOwnerOrEditor();
         String email = authentication != null ? authentication.getName() : null;
@@ -56,25 +58,25 @@ public class FileMetadataController {
             throw new IllegalArgumentException("Không tìm thấy thông tin người dùng từ token");
         }
 
-        if ((requestDTO.getFiles() == null || requestDTO.getFiles().isEmpty())
-                && (requestDTO.getUrls() == null || requestDTO.getUrls().isEmpty())) {
+        if ((requestDto.files() == null || requestDto.files().isEmpty())
+                && (requestDto.urls() == null || requestDto.urls().isEmpty())) {
             throw new IllegalArgumentException("Phải có ít nhất một file hoặc một URL.");
         }
 
-        return ResponseEntity.ok(fileMetadataService.processUploadRequest(requestDTO, email));
+        return ResponseEntity.ok(ApiResponse.success(fileMetadataService.processUploadRequest(requestDto, email)));
     }
 
     /**
      * Lấy danh sách file (có phân trang)
      * @param page: số trang (bắt đầu từ 0)
      * @param size: số phần tử/trang
-     * @return Page<FileResponseDTO>
+     * @return Page<FileResponse>
      */
     @GetMapping
-    public ResponseEntity<?> getAllFiles(
+    public ResponseEntity<ApiResponse<Page<FileResponse>>> getAllFiles(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
-        return ResponseEntity.ok(fileMetadataService.getAllFiles(PageRequest.of(page, size)));
+        return ResponseEntity.ok(ApiResponse.success(fileMetadataService.getAllFiles(PageRequest.of(page, size))));
     }
 
     /**
@@ -83,7 +85,7 @@ public class FileMetadataController {
      * @return 200 nếu xóa thành công, 404 nếu không tìm thấy
      */
     @DeleteMapping("/{id}")
-    public ResponseEntity<?> deleteFile(@PathVariable String id) {
+    public ResponseEntity<ApiResponse<Void>> deleteFile(@PathVariable String id) {
         requireOwnerOrEditor();
         boolean deleted = fileMetadataService.deleteFileById(id);
         if (deleted) {
@@ -96,17 +98,17 @@ public class FileMetadataController {
     /**
      * Cập nhật metadata file (name, description, tags, category…)
      * @param id: ID file
-     * @param requestDTO: dữ liệu metadata mới
-     * @return FileResponseDTO mới nếu cập nhật thành công, 404 nếu không tìm thấy
+     * @param requestDto: dữ liệu metadata mới
+     * @return FileResponse mới nếu cập nhật thành công, 404 nếu không tìm thấy
      */
     @PutMapping("/{id}")
-    public ResponseEntity<FileResponseDTO> updateFile(
+    public ResponseEntity<ApiResponse<FileResponse>> updateFile(
             @PathVariable String id,
-            @Validated @RequestBody FileRequestDTO requestDTO) {
+            @Validated @RequestBody FileRequest requestDto) {
         requireOwnerOrEditor();
-        FileResponseDTO updatedFile = fileMetadataService.updateFile(id, requestDTO);
+        FileResponse updatedFile = fileMetadataService.updateFile(id, requestDto);
         if (updatedFile != null) {
-            return ResponseEntity.ok(updatedFile);
+            return ResponseEntity.ok(ApiResponse.success(updatedFile));
         } else {
             return ResponseEntity.notFound().build();
         }
@@ -190,16 +192,16 @@ public class FileMetadataController {
     /**
      * Cập nhật file thực tế (upload lại) kèm metadata nếu có
      * @param id: ID file
-     * @param requestDTO: dữ liệu file mới (multipart/form-data)
-     * @return FileResponseDTO sau khi cập nhật
+     * @param requestDto: dữ liệu file mới (multipart/form-data)
+     * @return FileResponse sau khi cập nhật
      */
     @PutMapping("/{id}/file")
-    public ResponseEntity<FileResponseDTO> updateFileContent(
+    public ResponseEntity<ApiResponse<FileResponse>> updateFileContent(
             @PathVariable String id,
-            @ModelAttribute FileRequestDTO requestDTO) throws Exception {
+            @ModelAttribute FileRequest requestDto) throws Exception {
         requireOwnerOrEditor();
-        FileResponseDTO updatedFile = fileMetadataService.updateFileContent(id, requestDTO);
-        return ResponseEntity.ok(updatedFile);
+        FileResponse updatedFile = fileMetadataService.updateFileContent(id, requestDto);
+        return ResponseEntity.ok(ApiResponse.success(updatedFile));
     }
 
 }

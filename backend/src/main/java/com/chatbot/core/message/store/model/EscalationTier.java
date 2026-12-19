@@ -14,7 +14,8 @@ import java.time.LocalDateTime;
  * EscalationTier entity for multi-tier escalation system
  * Defines escalation tiers with timeout thresholds
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

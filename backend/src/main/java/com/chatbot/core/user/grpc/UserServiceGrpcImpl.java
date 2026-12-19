@@ -1,6 +1,6 @@
 package com.chatbot.core.user.grpc;
 
-import com.chatbot.core.user.dto.UserDto;
+import com.chatbot.core.user.dto.UserSummaryResponse;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.profile.UserProfile;
 import com.chatbot.core.user.repository.UserRepository;
@@ -97,6 +97,11 @@ public class UserServiceGrpcImpl extends UserServiceGrpc.UserServiceImplBase {
             responseObserver.onNext(responseBuilder.build());
             responseObserver.onCompleted();
             
+        } catch (NumberFormatException e) {
+            log.warn("Invalid user ID format for gRPC getUserProfile");
+            responseObserver.onError(io.grpc.Status.INVALID_ARGUMENT
+                    .withDescription("Invalid user ID format")
+                    .asRuntimeException());
         } catch (Exception e) {
             log.error("Lỗi khi lấy user profile qua gRPC", e);
             responseObserver.onError(io.grpc.Status.INTERNAL
@@ -129,6 +134,11 @@ public class UserServiceGrpcImpl extends UserServiceGrpc.UserServiceImplBase {
             responseObserver.onNext(responseBuilder.build());
             responseObserver.onCompleted();
             
+        } catch (NumberFormatException e) {
+            log.warn("Invalid user ID format for gRPC getUserBasicInfo");
+            responseObserver.onError(io.grpc.Status.INVALID_ARGUMENT
+                    .withDescription("Invalid user ID format")
+                    .asRuntimeException());
         } catch (Exception e) {
             log.error("Lỗi khi lấy user basic info qua gRPC", e);
             responseObserver.onError(io.grpc.Status.INTERNAL
@@ -158,6 +168,11 @@ public class UserServiceGrpcImpl extends UserServiceGrpc.UserServiceImplBase {
             responseObserver.onNext(responseBuilder.build());
             responseObserver.onCompleted();
             
+        } catch (NumberFormatException e) {
+            log.warn("Invalid user ID format for gRPC isUserActive");
+            responseObserver.onError(io.grpc.Status.INVALID_ARGUMENT
+                    .withDescription("Invalid user ID format")
+                    .asRuntimeException());
         } catch (Exception e) {
             log.error("Lỗi khi kiểm tra user active qua gRPC", e);
             responseObserver.onError(io.grpc.Status.INTERNAL

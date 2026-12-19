@@ -6,6 +6,7 @@ import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.membership.dto.*;
 import com.chatbot.core.membership.model.*;
+import com.chatbot.core.membership.mapper.MembershipMapper;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.membership.repository.TenantJoinRequestRepository;
 import com.chatbot.core.membership.event.MemberActivatedEvent;
@@ -38,6 +39,7 @@ public class TenantJoinRequestService {
     private final UserRepository userRepo; // Added for application-level join
     private final TenantPermissionValidator permissionValidator;
     private final ApplicationEventPublisher eventPublisher;
+    private final MembershipMapper membershipMapper;
 
     /* ================= REQUEST ================= */
 
@@ -65,7 +67,6 @@ public class TenantJoinRequestService {
                     .tenant(tenant)
                     .userId(user.getId()) // Application-level join: store userId instead of User object
                     .status(MembershipStatus.PENDING)
-                    .createdAt(DateUtils.nowUtcLocalDateTime())
                     .build();
         }
 
@@ -198,25 +199,8 @@ public class TenantJoinRequestService {
     }
 
     private MemberResponse toResponse(TenantJoinRequest request) {
-        // Application-level join: fetch user by userId
         User user = userRepo.findById(request.getUserId()).orElse(null);
-        
-        String name = null;
-        String avatar = null;
-        if (user != null && user.getProfile() != null) {
-            name = user.getProfile().getFullName();
-            avatar = user.getProfile().getAvatar();
-        }
-        
-        return MemberResponse.builder()
-                .id(request.getId()) // ID của yêu cầu để duyệt/hủy
-                .userId(request.getUserId()) // ID của User gửi yêu cầu
-                .email(user != null ? user.getEmail() : null)
-                .name(name)
-                .avatar(avatar)
-                .status(request.getStatus())
-                .requestedAt(request.getCreatedAt())
-                .build();
+        return membershipMapper.toJoinRequestResponse(request, user);
     }
 
 }

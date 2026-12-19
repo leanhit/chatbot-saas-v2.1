@@ -1,6 +1,7 @@
 package com.chatbot.core.identity.controller;
 
 import com.chatbot.core.identity.security.CustomUserDetails;
+import com.chatbot.core.identity.dto.TwoFactorCodeRequest;
 import com.chatbot.core.identity.service.TwoFactorService;
 import com.chatbot.shared.dto.ApiResponse;
 import lombok.RequiredArgsConstructor;
@@ -40,9 +41,9 @@ public class TwoFactorController {
     @PostMapping("/enable")
     public ResponseEntity<ApiResponse<Map<String, Object>>> enable(
             @AuthenticationPrincipal CustomUserDetails currentUser,
-            @RequestBody Map<String, String> body) {
+            @RequestBody TwoFactorCodeRequest body) {
         String email = currentUser.getUsername();
-        String code = body.get("code");
+        String code = body.code();
         if (code == null || code.isBlank()) {
             return ResponseEntity.badRequest().body(ApiResponse.error("code is required"));
         }
@@ -57,9 +58,9 @@ public class TwoFactorController {
     @PostMapping("/disable")
     public ResponseEntity<ApiResponse<Map<String, Object>>> disable(
             @AuthenticationPrincipal CustomUserDetails currentUser,
-            @RequestBody Map<String, String> body) {
+            @RequestBody TwoFactorCodeRequest body) {
         String email = currentUser.getUsername();
-        String code = body.get("code");
+        String code = body.code();
         if (code == null || code.isBlank()) {
             return ResponseEntity.badRequest().body(ApiResponse.error("code is required"));
         }

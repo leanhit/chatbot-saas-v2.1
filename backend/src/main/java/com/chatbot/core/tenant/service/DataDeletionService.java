@@ -85,6 +85,16 @@ public class DataDeletionService {
     public DataDeletionRequest processRequest(Long requestId, String processedBy) {
         DataDeletionRequest request = requestRepository.findById(requestId)
             .orElseThrow(() -> new IllegalArgumentException("Deletion request not found: " + requestId));
+        return processRequest(request, processedBy);
+    }
+
+    public DataDeletionRequest processRequest(Long requestId, Long tenantId, String processedBy) {
+        DataDeletionRequest request = requestRepository.findByIdAndTenantId(requestId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Deletion request not found: " + requestId));
+        return processRequest(request, processedBy);
+    }
+
+    private DataDeletionRequest processRequest(DataDeletionRequest request, String processedBy) {
         if (request.getStatus() == DataDeletionRequest.Status.COMPLETED
             || request.getStatus() == DataDeletionRequest.Status.CANCELLED) {
             throw new IllegalStateException("Request already " + request.getStatus());
@@ -123,7 +133,7 @@ public class DataDeletionService {
         request.setProcessedBy(processedBy);
         DataDeletionRequest saved = requestRepository.save(request);
         auditLogService.logAction(tenantId, processedBy, "GDPR_DELETION_" + saved.getStatus().name(),
-            "Deletion request id=" + requestId + " " + saved.getResultSummary());
+            "Deletion request id=" + request.getId() + " " + saved.getResultSummary());
         return saved;
     }
 

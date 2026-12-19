@@ -44,14 +44,14 @@ public class UserInfoController {
             @ApiResponse(responseCode = "404", description = "User not found")
         }
     )
-    public ResponseEntity<UserFullResponse> getCurrentUser(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserFullResponse>> getCurrentUser(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         if (userDetails == null || userDetails.getUser() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         log.info("Getting current user info for user: {}", userDetails.getUsername());
         UserFullResponse userResponse = userService.getFullProfile(userDetails.getUser().getId());
-        return ResponseEntity.ok(userResponse);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(userResponse));
     }
 
     @GetMapping("/profile")
@@ -65,14 +65,14 @@ public class UserInfoController {
             @ApiResponse(responseCode = "404", description = "User not found")
         }
     )
-    public ResponseEntity<UserFullResponse> getUserProfile(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserFullResponse>> getUserProfile(
             @AuthenticationPrincipal CustomUserDetails userDetails) {
         if (userDetails == null || userDetails.getUser() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
         log.info("Getting user profile for user: {}", userDetails.getUsername());
         UserFullResponse userResponse = userService.getFullProfile(userDetails.getUser().getId());
-        return ResponseEntity.ok(userResponse);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(userResponse));
     }
 
     @PutMapping("/me")
@@ -86,7 +86,7 @@ public class UserInfoController {
             @ApiResponse(responseCode = "404", description = "User not found")
         }
     )
-    public ResponseEntity<UserProfileResponse> updateCurrentUser(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserProfileResponse>> updateCurrentUser(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @Valid @RequestBody UserRequest request) {
         if (userDetails == null || userDetails.getUser() == null) {
@@ -94,7 +94,7 @@ public class UserInfoController {
         }
         log.info("Updating current user profile for user: {}", userDetails.getUsername());
         UserProfileResponse response = userService.updateProfile(userDetails.getUser().getId(), request);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
 
     @PutMapping("/me/avatar")
@@ -109,7 +109,7 @@ public class UserInfoController {
             @ApiResponse(responseCode = "413", description = "File size too large")
         }
     )
-    public ResponseEntity<UserProfileResponse> updateAvatar(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserProfileResponse>> updateAvatar(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @RequestParam("avatar") MultipartFile file) {
         if (userDetails == null || userDetails.getUser() == null) {
@@ -117,7 +117,7 @@ public class UserInfoController {
         }
         log.info("Updating avatar for user: {}", userDetails.getUsername());
         UserProfileResponse response = userService.updateAvatar(userDetails.getUser().getId(), file);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
 
     @PutMapping("/me/basic-info")
@@ -131,7 +131,7 @@ public class UserInfoController {
             @ApiResponse(responseCode = "404", description = "User not found")
         }
     )
-    public ResponseEntity<UserProfileResponse> updateBasicInfo(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserProfileResponse>> updateBasicInfo(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @Valid @RequestBody UserRequest request) {
         if (userDetails == null || userDetails.getUser() == null) {
@@ -139,7 +139,7 @@ public class UserInfoController {
         }
         log.info("Updating basic info for user: {}", userDetails.getUsername());
         UserProfileResponse response = userService.updateBasicInfo(userDetails.getUser().getId(), request);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
 
     @PutMapping("/me/professional-info")
@@ -153,7 +153,7 @@ public class UserInfoController {
             @ApiResponse(responseCode = "404", description = "User not found")
         }
     )
-    public ResponseEntity<UserProfileResponse> updateProfessionalInfo(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserProfileResponse>> updateProfessionalInfo(
             @AuthenticationPrincipal CustomUserDetails userDetails,
             @Valid @RequestBody UserRequest request) {
         if (userDetails == null || userDetails.getUser() == null) {
@@ -161,6 +161,6 @@ public class UserInfoController {
         }
         log.info("Updating professional info for user: {}", userDetails.getUsername());
         UserProfileResponse response = userService.updateProfessionalInfo(userDetails.getUser().getId(), request);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
 }

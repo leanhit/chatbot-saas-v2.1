@@ -11,6 +11,7 @@ import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.shared.exceptions.ErrorCode;
+import jakarta.validation.Valid;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -66,13 +67,13 @@ public class TenantProfileController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Tenant not found")
         }
     )
-    public ResponseEntity<TenantProfileResponse> getProfile(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<TenantProfileResponse>> getProfile(
             @PathVariable String tenantKey
     ) {
         Tenant tenant = resolveTenantForRead(tenantKey);
-        return ResponseEntity.ok(
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(
                 tenantProfileService.getProfile(tenant.getId())
-        );
+        ));
     }
 
     @PutMapping("/{tenantKey}/profile")
@@ -86,9 +87,9 @@ public class TenantProfileController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Tenant not found")
         }
     )
-    public ResponseEntity<TenantProfileResponse> updateProfile(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<TenantProfileResponse>> updateProfile(
             @PathVariable String tenantKey,
-            @RequestBody TenantProfileRequest request
+            @Valid @RequestBody TenantProfileRequest request
     ) {
         log.info("[TenantProfileController] ===== START updateProfile: tenantKey={}", tenantKey);
         try {
@@ -97,7 +98,7 @@ public class TenantProfileController {
             
             TenantProfileResponse response = tenantProfileService.upsertProfile(tenant.getId(), request);
             log.info("[TenantProfileController] ===== END updateProfile successfully");
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
         } catch (Exception e) {
             log.error("[TenantProfileController] ERROR in updateProfile: {}", e.getMessage(), e);
             throw e;
@@ -115,7 +116,7 @@ public class TenantProfileController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Tenant not found")
         }
     )
-    public ResponseEntity<TenantProfileResponse> updateLogo(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<TenantProfileResponse>> updateLogo(
             @PathVariable String tenantKey,
             @RequestParam("logo") MultipartFile file
     ) {
@@ -157,7 +158,7 @@ public class TenantProfileController {
             TenantProfileResponse response = tenantProfileService.updateLogo(tenant.getId(), file);
             
             log.info("✅ [TENANT PROFILE CONTROLLER] Logo updated successfully for tenant: {}", tenantKey);
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
             
         } catch (IllegalArgumentException e) {
             log.error("❌ [TENANT PROFILE CONTROLLER] Validation error: {}", e.getMessage());
@@ -179,15 +180,15 @@ public class TenantProfileController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Tenant not found")
         }
     )
-    public ResponseEntity<TenantProfileResponse> updateTenantProfile(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<TenantProfileResponse>> updateTenantProfile(
             @PathVariable String tenantKey,
-            @RequestBody TenantProfileRequest request
+            @Valid @RequestBody TenantProfileRequest request
     ) {
         Tenant tenant = resolveTenantForWrite(tenantKey);
         
-        return ResponseEntity.ok(
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(
             tenantProfileService.upsertProfile(tenant.getId(), request)
-        );
+        ));
     }
 
     @PutMapping(value = "/{tenantKey}", consumes = "multipart/form-data")
@@ -201,9 +202,9 @@ public class TenantProfileController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Tenant not found")
         }
     )
-    public ResponseEntity<TenantProfileResponse> updateTenantWithLogo(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<TenantProfileResponse>> updateTenantWithLogo(
             @PathVariable String tenantKey,
-            @RequestPart(value = "request", required = false) TenantProfileRequest request,
+            @Valid @RequestPart(value = "request", required = false) TenantProfileRequest request,
             @RequestParam(value = "logo", required = false) MultipartFile file
     ) {
         Tenant tenant = resolveTenantForWrite(tenantKey);
@@ -214,18 +215,22 @@ public class TenantProfileController {
             
             // If no profile data to update, return logo update result
             if (request == null) {
-                return ResponseEntity.ok(logoResponse);
+                return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(logoResponse));
             }
             
             // If both logo and profile data, merge the logo URL into request
-            request.setLogoUrl(logoResponse.getLogoUrl());
+            request = new TenantProfileRequest(
+                    request.description(), request.industry(), request.plan(),
+                    request.companySize(), request.legalName(), request.taxCode(),
+                    request.contactEmail(), request.contactPhone(),
+                    logoResponse.logoUrl(), request.faviconUrl(), request.primaryColor());
         }
         
         // Handle profile data update
         if (request != null) {
-            return ResponseEntity.ok(
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(
                 tenantProfileService.upsertProfile(tenant.getId(), request)
-            );
+            ));
         }
         
         // Neither file nor request provided

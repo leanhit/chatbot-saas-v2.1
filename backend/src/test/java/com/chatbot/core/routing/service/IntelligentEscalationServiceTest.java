@@ -66,8 +66,8 @@ class IntelligentEscalationServiceTest {
             EscalationRule waitTimeRule = createEscalationRule(EscalationRule.TriggerType.WAIT_TIME_EXCEEDED);
             waitTimeRule.setTimeThresholdMinutes(30);
 
-            EscalationContext context = new EscalationContext();
-            context.setWaitTimeMinutes(35); // Exceeds threshold
+            EscalationContext context = EscalationContext.builder().build();
+            context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).waitTimeMinutes(35).build(); // Exceeds threshold
 
             when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                     .thenReturn(List.of(waitTimeRule));
@@ -79,8 +79,8 @@ class IntelligentEscalationServiceTest {
 
             // Assert
             assertNotNull(result);
-            assertTrue(result.isEscalated());
-            assertEquals("Escalation rule matched: " + waitTimeRule.getName(), result.getReason());
+            assertTrue(result.escalated());
+            assertEquals("Escalation rule matched: " + waitTimeRule.getName(), result.reason());
             verify(escalationHistoryRepository, times(1)).save(any(EscalationHistory.class));
         }
     }
@@ -94,8 +94,8 @@ class IntelligentEscalationServiceTest {
             EscalationRule noResponseRule = createEscalationRule(EscalationRule.TriggerType.NO_RESPONSE);
             noResponseRule.setTimeThresholdMinutes(60);
 
-            EscalationContext context = new EscalationContext();
-            context.setLastResponseTime(LocalDateTime.now().minusMinutes(65)); // 65 minutes ago
+            EscalationContext context = EscalationContext.builder().build();
+            context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).lastResponseTime(LocalDateTime.now().minusMinutes(65)).build(); // 65 minutes ago
 
             when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                     .thenReturn(List.of(noResponseRule));
@@ -107,7 +107,7 @@ class IntelligentEscalationServiceTest {
 
             // Assert
             assertNotNull(result);
-            assertTrue(result.isEscalated());
+            assertTrue(result.escalated());
         }
     }
 
@@ -120,8 +120,8 @@ class IntelligentEscalationServiceTest {
             EscalationRule satisfactionRule = createEscalationRule(EscalationRule.TriggerType.LOW_CUSTOMER_SATISFACTION);
             satisfactionRule.setThresholdValue(3); // Score below 3 triggers escalation
 
-            EscalationContext context = new EscalationContext();
-            context.setCustomerSatisfactionScore(2); // Below threshold
+            EscalationContext context = EscalationContext.builder().build();
+            context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).customerSatisfactionScore(2).build(); // Below threshold
 
             when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                     .thenReturn(List.of(satisfactionRule));
@@ -133,7 +133,7 @@ class IntelligentEscalationServiceTest {
 
             // Assert
             assertNotNull(result);
-            assertTrue(result.isEscalated());
+            assertTrue(result.escalated());
         }
     }
 
@@ -146,8 +146,8 @@ class IntelligentEscalationServiceTest {
             EscalationRule priorityRule = createEscalationRule(EscalationRule.TriggerType.HIGH_PRIORITY_CUSTOMER);
             priorityRule.setTriggerValue("VIP");
 
-            EscalationContext context = new EscalationContext();
-            context.setCustomerPriority("VIP");
+            EscalationContext context = EscalationContext.builder().build();
+            context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).customerPriority("VIP").build();
 
             when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                     .thenReturn(List.of(priorityRule));
@@ -159,7 +159,7 @@ class IntelligentEscalationServiceTest {
 
             // Assert
             assertNotNull(result);
-            assertTrue(result.isEscalated());
+            assertTrue(result.escalated());
         }
     }
 
@@ -172,8 +172,8 @@ class IntelligentEscalationServiceTest {
             EscalationRule tierRule = createEscalationRule(EscalationRule.TriggerType.CUSTOMER_TIER);
             tierRule.setTriggerValue("ENTERPRISE");
 
-            EscalationContext context = new EscalationContext();
-            context.setCustomerTier("ENTERPRISE");
+            EscalationContext context = EscalationContext.builder().build();
+            context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).customerTier("ENTERPRISE").build();
 
             when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                     .thenReturn(List.of(tierRule));
@@ -185,7 +185,7 @@ class IntelligentEscalationServiceTest {
 
             // Assert
             assertNotNull(result);
-            assertTrue(result.isEscalated());
+            assertTrue(result.escalated());
         }
     }
 
@@ -201,11 +201,11 @@ class IntelligentEscalationServiceTest {
             conditions.put("language", "en");
             customRule.setConditions(conditions);
 
-            EscalationContext context = new EscalationContext();
+            EscalationContext context = EscalationContext.builder().build();
             Map<String, Object> customData = new HashMap<>();
             customData.put("region", "US");
             customData.put("language", "en");
-            context.setCustomData(customData);
+            context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).customData(customData).build();
 
             when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                     .thenReturn(List.of(customRule));
@@ -217,7 +217,7 @@ class IntelligentEscalationServiceTest {
 
             // Assert
             assertNotNull(result);
-            assertTrue(result.isEscalated());
+            assertTrue(result.escalated());
         }
     }
 
@@ -230,8 +230,8 @@ class IntelligentEscalationServiceTest {
             EscalationRule waitTimeRule = createEscalationRule(EscalationRule.TriggerType.WAIT_TIME_EXCEEDED);
             waitTimeRule.setTimeThresholdMinutes(30);
 
-            EscalationContext context = new EscalationContext();
-            context.setWaitTimeMinutes(10); // Below threshold
+            EscalationContext context = EscalationContext.builder().build();
+            context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).waitTimeMinutes(10).build(); // Below threshold
 
             when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                     .thenReturn(List.of(waitTimeRule));
@@ -241,8 +241,8 @@ class IntelligentEscalationServiceTest {
 
             // Assert
             assertNotNull(result);
-            assertFalse(result.isEscalated());
-            assertEquals("No escalation rules matched", result.getReason());
+            assertFalse(result.escalated());
+            assertEquals("No escalation rules matched", result.reason());
         }
     }
 
@@ -255,15 +255,15 @@ class IntelligentEscalationServiceTest {
             when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(TEST_TENANT_ID))
                     .thenReturn(Collections.emptyList());
 
-            EscalationContext context = new EscalationContext();
+            EscalationContext context = EscalationContext.builder().build();
 
             // Act
             EscalationResult result = intelligentEscalationService.evaluateEscalation(TEST_CONVERSATION_ID, context);
 
             // Assert
             assertNotNull(result);
-            assertFalse(result.isEscalated());
-            assertEquals("No active escalation rules", result.getReason());
+            assertFalse(result.escalated());
+            assertEquals("No active escalation rules", result.reason());
         }
     }
 
@@ -280,8 +280,8 @@ class IntelligentEscalationServiceTest {
             tenant1Rule.setTenantId(tenant1Id);
             tenant1Rule.setTimeThresholdMinutes(30);
 
-            EscalationContext context = new EscalationContext();
-            context.setWaitTimeMinutes(35);
+            EscalationContext context = EscalationContext.builder().build();
+            context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).waitTimeMinutes(35).build();
 
             when(escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(tenant1Id))
                     .thenReturn(List.of(tenant1Rule));
@@ -293,7 +293,7 @@ class IntelligentEscalationServiceTest {
 
             // Assert
             assertNotNull(result);
-            assertTrue(result.isEscalated());
+            assertTrue(result.escalated());
 
             // Verify tenant2 rules were never queried
             verify(escalationRuleRepository, never()).findByTenantIdAndIsActiveTrueOrderByPriorityAsc(tenant2Id);

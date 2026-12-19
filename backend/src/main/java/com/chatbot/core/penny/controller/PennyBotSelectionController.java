@@ -12,6 +12,7 @@ import java.security.Principal;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * Penny Bot Selection Controller - API for selecting bots in connections
@@ -40,7 +41,7 @@ public class PennyBotSelectionController {
      * Get available bots for current tenant (for connection selection)
      */
     @GetMapping("/available")
-    public ResponseEntity<List<Map<String, Object>>> getAvailableBots(Principal principal) {
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getAvailableBots(Principal principal) {
         Long tenantId = getValidatedTenantId();
         String ownerId = principal.getName();
         log.info("📋 Getting available Penny bots for owner: {} in tenant: {}", ownerId, tenantId);
@@ -55,7 +56,7 @@ public class PennyBotSelectionController {
                 botMap.put("botType", bot.getBotType().name());
                 botMap.put("botTypeDisplay", bot.getBotType().getDisplayName());
                 botMap.put("pennyBotId", bot.getPennyBotId());
-                botMap.put("isActive", bot.isActive());
+                botMap.put("isActive", bot. isActive());
                 botMap.put("isEnabled", bot.isEnabled());
                 botMap.put("createdAt", bot.getCreatedAt().toString());
                 botMap.put("description", bot.getDescription() != null ? bot.getDescription() : "");
@@ -63,14 +64,14 @@ public class PennyBotSelectionController {
             })
             .collect(Collectors.toList());
         
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
     
     /**
      * Get bot types available for creation
      */
     @GetMapping("/bot-types")
-    public ResponseEntity<List<Map<String, Object>>> getBotTypes() {
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getBotTypes() {
         List<Map<String, Object>> botTypes = java.util.Arrays.stream(PennyBotType.values())
             .map(type -> {
                 Map<String, Object> typeMap = new java.util.HashMap<>();
@@ -81,14 +82,14 @@ public class PennyBotSelectionController {
             })
             .collect(Collectors.toList());
         
-        return ResponseEntity.ok(botTypes);
+        return ResponseEntity.ok(ApiResponse.success(botTypes));
     }
     
     /**
      * Check if tenant can create bot of specific type
      */
     @GetMapping("/can-create/{botType}")
-    public ResponseEntity<Map<String, Object>> canCreateBotType(@PathVariable String botType) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> canCreateBotType(@PathVariable String botType) {
         Long tenantId = getValidatedTenantId();
         PennyBotType type = PennyBotType.fromString(botType);
         
@@ -96,13 +97,13 @@ public class PennyBotSelectionController {
         boolean hasType = existingBots.stream()
             .anyMatch(bot -> bot.getBotType() == type);
         
-        return ResponseEntity.ok(Map.of(
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
             "canCreate", !hasType,
             "botType", type.name(),
             "displayName", type.getDisplayName(),
             "message", hasType ? 
                 "Tenant already has " + type.getDisplayName() + " bot" : 
                 "Can create " + type.getDisplayName() + " bot"
-        ));
+        )));
     }
 }

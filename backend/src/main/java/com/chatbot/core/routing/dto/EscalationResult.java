@@ -1,25 +1,19 @@
 package com.chatbot.core.routing.dto;
 
-import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
-@Data
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class EscalationResult {
-    
-    private Long conversationId;
-    private boolean escalated;
-    private Long escalatedToAgentId;
-    private Long escalatedToTeamId;
-    private boolean escalatedToSupervisor;
-    private Long escalationRuleId;
-    private String escalationAction;
-    private LocalDateTime escalatedAt;
-    private String reason;
-}
+public record EscalationResult(
+        Long conversationId,
+        boolean escalated,
+        Long escalatedToAgentId,
+        Long escalatedToTeamId,
+        boolean escalatedToSupervisor,
+        Long escalationRuleId,
+        String escalationAction,
+        LocalDateTime escalatedAt,
+        String reason
+) {}

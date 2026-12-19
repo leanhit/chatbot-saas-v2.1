@@ -36,6 +36,7 @@ public class LicenseService {
     private final LicenseRepository licenseRepository;
     private final DeviceBindingRepository deviceBindingRepository;
     private final UserService userService;
+    private final com.chatbot.core.license.mapper.LicenseMapper licenseMapper;
 
     @Cacheable(value = "licenses", key = "#userId")
     public LicenseResponse getLicenseForUser(Long userId) {
@@ -60,7 +61,7 @@ public class LicenseService {
             }
         }
         
-        return LicenseResponse.from(license, user.getEmail());
+        return licenseMapper.toResponse(license, user.getEmail());
     }
 
     @Transactional
@@ -71,29 +72,29 @@ public class LicenseService {
         @CacheEvict(value = "license-limits", allEntries = true)
     })
     public LicenseResponse createLicense(CreateLicenseRequest request) {
-        log.info("Creating license for user: {} with plan: {}", request.getUserId(), request.getPlanName());
+        log.info("Creating license for user: {} with plan: {}", request.userId(), request.planName());
         
-        User user = userService.getUser(request.getUserId());
+        User user = userService.getUser(request.userId());
         
         // Check if user already has an active license
-        if (licenseRepository.hasActiveLicense(request.getUserId())) {
+        if (licenseRepository.hasActiveLicense(request.userId())) {
             throw new LicenseException(com.chatbot.shared.exceptions.ErrorCode.CONFLICT, "User already has an active license");
         }
         
         License license = License.builder()
                 .userId(user.getId())
-                .planName(request.getPlanName())
-                .isActive(request.getIsActive())
-                .expiresAt(request.getExpiresAt())
-                .features(request.getFeatures())
-                .modules(request.getModules())
-                .limits(request.getLimits())
+                .planName(request.planName())
+                .isActive(request.isActive())
+                .expiresAt(request.expiresAt())
+                .features(request.features())
+                .modules(request.modules())
+                .limits(request.limits())
                 .build();
         
         License savedLicense = licenseRepository.save(license);
         log.info("License created successfully with ID: {}", savedLicense.getId());
         
-        return LicenseResponse.from(savedLicense, user.getEmail());
+        return licenseMapper.toResponse(savedLicense, user.getEmail());
     }
 
     @Transactional
@@ -109,35 +110,35 @@ public class LicenseService {
         License license = licenseRepository.findById(licenseId)
                 .orElseThrow(() -> new LicenseNotFoundException("License not found"));
         
-        if (request.getPlanName() != null) {
-            license.setPlanName(request.getPlanName());
+        if (request.planName() != null) {
+            license.setPlanName(request.planName());
         }
         
-        if (request.getIsActive() != null) {
-            license.setIsActive(request.getIsActive());
+        if (request.isActive() != null) {
+            license.setIsActive(request.isActive());
         }
         
-        if (request.getExpiresAt() != null) {
-            license.setExpiresAt(request.getExpiresAt());
+        if (request.expiresAt() != null) {
+            license.setExpiresAt(request.expiresAt());
         }
         
-        if (request.getFeatures() != null) {
-            license.setFeatures(request.getFeatures());
+        if (request.features() != null) {
+            license.setFeatures(request.features());
         }
         
-        if (request.getModules() != null) {
-            license.setModules(request.getModules());
+        if (request.modules() != null) {
+            license.setModules(request.modules());
         }
         
-        if (request.getLimits() != null) {
-            license.setLimits(request.getLimits());
+        if (request.limits() != null) {
+            license.setLimits(request.limits());
         }
         
         License updatedLicense = licenseRepository.save(license);
         log.info("License updated successfully: {}", licenseId);
         
         User user = userService.getUser(license.getUserId());
-        return LicenseResponse.from(updatedLicense, user.getEmail());
+        return licenseMapper.toResponse(updatedLicense, user.getEmail());
     }
 
     @Transactional
@@ -228,7 +229,7 @@ public class LicenseService {
             }
             DeviceBinding saved = deviceBindingRepository.save(binding);
             log.info("Updated existing device binding ID: {} for device {}", saved.getId(), deviceId);
-            return DeviceBindingResponse.from(saved);
+            return licenseMapper.toResponse(saved);
         }
         
         long activeDeviceCount = deviceBindingRepository.countByUserIdAndStatus(userId, "ACTIVE");
@@ -250,7 +251,7 @@ public class LicenseService {
         
         DeviceBinding saved = deviceBindingRepository.save(newBinding);
         log.info("Bound new device ID: {} for user {}", saved.getId(), userId);
-        return DeviceBindingResponse.from(saved);
+        return licenseMapper.toResponse(saved);
     }
 
     @Transactional(readOnly = true)
@@ -259,7 +260,7 @@ public class LicenseService {
         log.debug("Fetching device bindings for user: {}", userId);
         return deviceBindingRepository.findByUserIdAndStatus(userId, "ACTIVE")
                 .stream()
-                .map(DeviceBindingResponse::from)
+                .map(licenseMapper::toResponse)
                 .collect(Collectors.toList());
     }
 

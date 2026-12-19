@@ -1,8 +1,9 @@
 package com.chatbot.spokes.facebook.service;
 
-import com.chatbot.spokes.facebook.dto.FacebookConnectionDTO;
+import com.chatbot.spokes.facebook.dto.FacebookConnectionPayload;
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
+import com.chatbot.spokes.facebook.mapper.FacebookConnectionMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -22,45 +23,46 @@ import java.util.stream.Collectors;
 public class FacebookConnectionQueryService {
     
     private final FacebookConnectionRepository facebookConnectionRepository;
+    private final FacebookConnectionMapper facebookConnectionMapper;
     
     /**
      * Get Facebook connection by ID as DTO
      */
-    public FacebookConnectionDTO getConnectionById(UUID connectionId) {
+    public FacebookConnectionPayload getConnectionById(UUID connectionId) {
         FacebookConnection connection = facebookConnectionRepository.findById(connectionId)
                 .orElse(null);
-        return FacebookConnectionDTO.fromEntity(connection);
+        return facebookConnectionMapper.toPayload(connection);
     }
     
     /**
      * Get all active connections for a bot as DTOs
      */
-    public List<FacebookConnectionDTO> getActiveConnectionsByBotId(String botId) {
+    public List<FacebookConnectionPayload> getActiveConnectionsByBotId(String botId) {
         List<FacebookConnection> connections = facebookConnectionRepository
                 .findAllByBotIdAndIsActiveTrue(botId);
         return connections.stream()
-                .map(FacebookConnectionDTO::fromEntity)
+                .map(facebookConnectionMapper::toPayload)
                 .collect(Collectors.toList());
     }
     
     /**
      * Get connection by page ID as DTO
      */
-    public FacebookConnectionDTO getConnectionByPageId(String pageId) {
+    public FacebookConnectionPayload getConnectionByPageId(String pageId) {
         FacebookConnection connection = facebookConnectionRepository
                 .findByPageIdAndIsActiveTrue(pageId)
                 .orElse(null);
-        return FacebookConnectionDTO.fromEntity(connection);
+        return facebookConnectionMapper.toPayload(connection);
     }
     
     /**
      * Get all connections for a tenant as DTOs
      */
-    public List<FacebookConnectionDTO> getConnectionsByTenantId(Long tenantId) {
+    public List<FacebookConnectionPayload> getConnectionsByTenantId(Long tenantId) {
         List<FacebookConnection> connections = facebookConnectionRepository
                 .findByTenantIdAndIsActiveTrue(tenantId);
         return connections.stream()
-                .map(FacebookConnectionDTO::fromEntity)
+                .map(facebookConnectionMapper::toPayload)
                 .collect(Collectors.toList());
     }
 }

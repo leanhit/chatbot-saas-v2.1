@@ -4,27 +4,34 @@ import com.chatbot.core.tenant.dto.CreateTenantRequest;
 import com.chatbot.core.tenant.dto.TenantResponse;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.model.TenantStatus;
+import com.chatbot.core.tenant.model.TenantVisibility;
 import com.chatbot.core.tenant.profile.model.TenantProfile;
+import com.chatbot.shared.utils.DateUtils;
+import org.springframework.stereotype.Component;
 
-import java.time.LocalDateTime;
 import java.time.Instant;
+import java.time.LocalDateTime;
 
+/**
+ * Mapper chuyển đổi Tenant entity ↔ DTO.
+ * Là Spring @Component để có thể inject và mock trong test.
+ */
+@Component
 public class TenantMapper {
 
-    private TenantMapper() {}
-
     // Request → Entity
-    public static Tenant toEntity(CreateTenantRequest request, int trialDays) {
+    public Tenant toEntity(CreateTenantRequest request, int trialDays) {
         return Tenant.builder()
-                .name(request.getName())
+                .name(request.name())
                 .status(TenantStatus.ACTIVE)
-                .visibility(request.getVisibility())
+                .visibility(request.visibility() != null ? request.visibility() : TenantVisibility.PUBLIC)
                 // expiresAt is managed by TenantPackageService, not here
                 .build();
     }
 
     // Entity → Response
-    public static TenantResponse toResponse(Tenant tenant) {
+    public TenantResponse toResponse(Tenant tenant) {
+        if (tenant == null) return null;
         return TenantResponse.builder()
                 .id(tenant.getId())
                 .tenantKey(tenant.getTenantKey())
@@ -42,7 +49,8 @@ public class TenantMapper {
     }
 
     // Entity → Response kèm Profile
-    public static TenantResponse toResponseWithProfile(Tenant tenant, TenantProfile profile) {
+    public TenantResponse toResponseWithProfile(Tenant tenant, TenantProfile profile) {
+        if (tenant == null) return null;
         TenantResponse.TenantResponseBuilder builder = TenantResponse.builder()
                 .id(tenant.getId())
                 .tenantKey(tenant.getTenantKey())
@@ -66,7 +74,7 @@ public class TenantMapper {
     }
 
     // Helper: LocalDateTime → Instant (UTC timezone)
-    private static Instant toInstant(LocalDateTime localDateTime) {
-        return com.chatbot.shared.utils.DateUtils.toInstant(localDateTime);
+    private Instant toInstant(LocalDateTime localDateTime) {
+        return DateUtils.toInstant(localDateTime);
     }
 }

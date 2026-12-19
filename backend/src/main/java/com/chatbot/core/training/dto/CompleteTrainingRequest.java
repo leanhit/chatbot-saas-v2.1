@@ -1,9 +1,9 @@
 package com.chatbot.core.training.dto;
 
-import lombok.Data;
+import lombok.Builder;
 
-@Data
-public class CompleteTrainingRequest {
-    private Integer quizScore;
-    private String quizAnswers;
-}
+@Builder
+public record CompleteTrainingRequest(
+        Integer quizScore,
+        String quizAnswers
+) {}

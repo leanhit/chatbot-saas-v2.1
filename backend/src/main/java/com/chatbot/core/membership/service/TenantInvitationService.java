@@ -17,6 +17,7 @@ import com.chatbot.core.membership.model.TenantInvitation;
 import com.chatbot.core.membership.model.TenantMember;
 import com.chatbot.core.membership.model.InvitationStatus;
 import com.chatbot.core.membership.model.MembershipStatus;
+import com.chatbot.core.membership.mapper.MembershipMapper;
 import com.chatbot.core.membership.repository.TenantInvitationRepository;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.tenant.service.TenantAuditLogService;
@@ -47,6 +48,7 @@ public class TenantInvitationService {
     private final TenantAuditLogService auditLogService;
     private final TenantPermissionValidator permissionValidator;
     private final ApplicationEventPublisher eventPublisher;
+    private final MembershipMapper membershipMapper;
 
     /**
      * Admin thực hiện mời user vào tenant.
@@ -57,15 +59,15 @@ public class TenantInvitationService {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.INVITATION_PERMISSION_DENIED, "Only Admin or Tenant Owner can invite members");
         }
 
-        if (!permissionValidator.canAssignRole(tenantId, admin.getEmail(), request.getRole())) {
-            throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_ASSIGN_ROLE, "You do not have permission to invite others with role " + request.getRole());
+        if (!permissionValidator.canAssignRole(tenantId, admin.getEmail(), request.role())) {
+            throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_ASSIGN_ROLE, "You do not have permission to invite others with role " + request.role());
         }
 
         Tenant tenant = tenantRepo.findById(tenantId)
             .orElseThrow(() -> new TenantNotFoundException("Tenant not found"));
 
         // Use generic message to avoid user enumeration vulnerability
-        User userToBeInvited = userRepo.findByEmail(request.getEmail().toLowerCase())
+        User userToBeInvited = userRepo.findByEmail(request.email().toLowerCase())
             .orElseThrow(() -> new BusinessLogicException(
                 com.chatbot.shared.exceptions.ErrorCode.USER_NOT_FOUND_FOR_INVITATION, "User not found. Please register before being invited."));
 
@@ -75,7 +77,7 @@ public class TenantInvitationService {
 
         // Check for pending invitations that are not expired
         List<TenantInvitation> pendingInvitations = invitationRepo.findByTenantIdAndEmailAndStatus(
-            tenantId, request.getEmail().toLowerCase(), InvitationStatus.PENDING);
+            tenantId, request.email().toLowerCase(), InvitationStatus.PENDING);
         boolean hasValidPendingInvitation = pendingInvitations.stream()
             .anyMatch(inv -> inv.getExpiresAt() == null || inv.getExpiresAt().isAfter(DateUtils.nowUtcLocalDateTime()));
         
@@ -83,14 +85,13 @@ public class TenantInvitationService {
             throw new BusinessLogicException(com.chatbot.shared.exceptions.ErrorCode.INVITATION_ALREADY_PENDING, "There is already a pending invitation for this email");
         }
 
-        int expiryDays = request.getExpiryDays() > 0 ? request.getExpiryDays() : 7;
+        int expiryDays = request.expiryDays() > 0 ? request.expiryDays() : 7;
         TenantInvitation invitation = TenantInvitation.builder()
             .tenant(tenant)
-            .email(request.getEmail().toLowerCase())
-            .role(request.getRole())
+            .email(request.email().toLowerCase())
+            .role(request.role())
             .token(UUID.randomUUID().toString())
             .status(InvitationStatus.PENDING)
-            .createdAt(DateUtils.nowUtcLocalDateTime())
             .expiresAt(DateUtils.nowUtcLocalDateTime().plusDays(expiryDays))
             .invitedByUserId(admin.getId()) // Application-level join: store userId instead of User object
             .build();
@@ -100,14 +101,14 @@ public class TenantInvitationService {
         notificationService.sendInvitationNotification(
             tenantId,
             tenant.getName(),
-            request.getEmail(),
-            request.getRole().toString(),
+            request.email(),
+            request.role().toString(),
             invitation.getToken(),
             admin.getEmail()
         );
 
         auditLogService.logAction(tenantId, admin.getEmail(), "INVITE_MEMBER",
-            "Invited " + request.getEmail() + " as " + request.getRole());
+            "Invited " + request.email() + " as " + request.role());
     }
 
     /**
@@ -254,16 +255,17 @@ public class TenantInvitationService {
         List<com.chatbot.core.tenant.dto.InvitationResponse> results = new java.util.ArrayList<>();
         for (BulkInvitationRequest.Invitation invite : invitations) {
             try {
-                InviteMemberRequest request = new InviteMemberRequest();
-                request.setEmail(invite.getEmail());
-                request.setRole(com.chatbot.core.membership.model.TenantRole.valueOf(invite.getRole().toUpperCase()));
+                InviteMemberRequest request = InviteMemberRequest.builder()
+                        .email(invite.email())
+                        .role(com.chatbot.core.membership.model.TenantRole.valueOf(invite.role().toUpperCase()))
+                        .build();
                 inviteMember(tenant.getId(), request, adminUser);
-                results.add(new com.chatbot.core.tenant.dto.InvitationResponse(invite.getEmail(), "SENT"));
+                results.add(new com.chatbot.core.tenant.dto.InvitationResponse(invite.email(), "SENT"));
                 auditLogService.logAction(tenant.getId(), currentUserEmail, "BULK_INVITE",
-                        "Invited " + invite.getEmail());
+                        "Invited " + invite.email());
             } catch (Exception e) {
-                log.error("[TenantInvitationService] Bulk invite failed for {}: {}", invite.getEmail(), e.getMessage());
-                results.add(new com.chatbot.core.tenant.dto.InvitationResponse(invite.getEmail(), "FAILED: " + e.getMessage()));
+                log.error("[TenantInvitationService] Bulk invite failed for {}: {}", invite.email(), e.getMessage());
+                results.add(new com.chatbot.core.tenant.dto.InvitationResponse(invite.email(), "FAILED: " + e.getMessage()));
             }
         }
         return results;
@@ -272,33 +274,11 @@ public class TenantInvitationService {
     /* ================= HELPERS ================= */
 
     private InvitationResponse convertToResponse(TenantInvitation invitation) {
-        // Application-level join: fetch invitedBy user when needed
-        String invitedByName = null;
+        User invitedByUser = null;
         if (invitation.getInvitedByUserId() != null) {
-            User invitedByUser = userRepo.findById(invitation.getInvitedByUserId()).orElse(null);
-            if (invitedByUser != null) {
-                invitedByName = invitedByUser.getProfile() != null 
-                    ? invitedByUser.getProfile().getFullName()
-                    : invitedByUser.getEmail();
-            }
+            invitedByUser = userRepo.findById(invitation.getInvitedByUserId()).orElse(null);
         }
-        
-        String tenantName = invitation.getTenant() != null ? invitation.getTenant().getName() : null;
-        String tenantKey = invitation.getTenant() != null ? invitation.getTenant().getTenantKey() : null;
-        
-        return InvitationResponse.builder()
-                .id(invitation.getId())
-                .name(tenantName)
-                .tenantName(tenantName)
-                .tenantKey(tenantKey)
-                .email(invitation.getEmail())
-                .role(invitation.getRole())
-                .status(invitation.getStatus())
-                .createdAt(invitation.getCreatedAt())
-                .expiresAt(invitation.getExpiresAt())
-                .invitedByName(invitedByName)
-                .token(invitation.getToken())
-                .build();
+        return membershipMapper.toInvitationResponse(invitation, invitedByUser);
     }
 
     private String getCurrentUserEmailSafe() {

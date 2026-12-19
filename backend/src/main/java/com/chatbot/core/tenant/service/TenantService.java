@@ -25,7 +25,7 @@ import com.chatbot.core.tenant.profile.service.TenantProfileService;
 import com.chatbot.core.membership.event.MemberActivatedEvent;
 import com.chatbot.core.message.store.service.AgentProvisioningService;
 
-import com.chatbot.shared.address.dto.AddressDetailResponseDTO;
+import com.chatbot.shared.address.dto.AddressDetailResponse;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -66,9 +66,11 @@ public class TenantService {
     private final TenantCleanupService tenantCleanupService;
     private final TenantValidationService tenantValidationService;
     private final AgentProvisioningService agentProvisioningService;
+    private final TenantMapper tenantMapper;
 
     @Qualifier("tenantTransactionManager")
     private final PlatformTransactionManager tenantTransactionManager;
+    private final com.chatbot.core.tenant.mapper.TenantDetailMapper tenantDetailMapper;
 
     @Value("${tenant.trial.days:30}")
     private int trialDays;
@@ -140,7 +142,7 @@ public class TenantService {
         }
 
         log.info("[TenantService] Tenant creation complete: key={}", savedTenant.getTenantKey());
-        return TenantMapper.toResponse(savedTenant);
+        return tenantMapper.toResponse(savedTenant);
     }
 
     @Transactional(readOnly = true, transactionManager = "userTransactionManager", propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW)
@@ -150,7 +152,7 @@ public class TenantService {
     }
 
     private Tenant createAndSaveTenant(CreateTenantRequest request) {
-        Tenant tenant = TenantMapper.toEntity(request, trialDays);
+        Tenant tenant = tenantMapper.toEntity(request, trialDays);
         Tenant savedTenant = tenantRepository.save(tenant);
         log.info("[TenantService] Tenant saved: id={}, key={}", savedTenant.getId(), savedTenant.getTenantKey());
         return savedTenant;
@@ -261,7 +263,7 @@ public class TenantService {
         TenantMember member = tenantMemberRepository
                 .findByTenantIdAndUserIdAndStatus(tenantId, userId, MembershipStatus.ACTIVE)
                 .orElseThrow(() -> new InsufficientPermissionException("Bạn không có quyền truy cập tenant này"));
-        return TenantMapper.toResponse(member.getTenant());
+        return tenantMapper.toResponse(member.getTenant());
     }
 
     @Transactional(readOnly = true, transactionManager = "tenantTransactionManager")
@@ -269,14 +271,14 @@ public class TenantService {
         TenantResponse tenantResponse = getTenantForCurrentUser(tenantId);
         TenantProfileResponse profile = tenantProfileService.getProfile(tenantId);
 
-        AddressDetailResponseDTO addressDetail = null;
+        AddressDetailResponse addressDetail = null;
         try {
             addressDetail = addressService.getSingleAddressByOwner(tenantId, OwnerType.TENANT, tenantId);
         } catch (RuntimeException e) {
             log.debug("ℹ️ Address not found for tenant ID: {}", tenantId);
         }
 
-        return TenantDetailResponse.from(tenantResponse, profile, addressDetail);
+        return tenantDetailMapper.toResponse(tenantResponse, profile, addressDetail);
     }
 
     /**
@@ -295,7 +297,7 @@ public class TenantService {
         // Kiểm tra quyền truy cập cho PRIVATE tenant
         tenantValidationService.validatePrivateTenantAccess(tenant);
 
-        TenantResponse tenantResponse = TenantMapper.toResponse(tenant);
+        TenantResponse tenantResponse = tenantMapper.toResponse(tenant);
         
         TenantProfileResponse profile = null;
         try {
@@ -308,7 +310,7 @@ public class TenantService {
             throw e;
         }
 
-        AddressDetailResponseDTO addressDetail = null;
+        AddressDetailResponse addressDetail = null;
         try {
             addressDetail = addressService.getSingleAddressByOwner(tenant.getId(), OwnerType.TENANT, tenant.getId());
         } catch (RuntimeException e) {
@@ -316,7 +318,7 @@ public class TenantService {
             log.info("[TenantService] Address not found for tenant {}, treating as null", tenant.getId());
         }
 
-        return TenantDetailResponse.from(tenantResponse, profile, addressDetail);
+        return tenantDetailMapper.toResponse(tenantResponse, profile, addressDetail);
     }
 
     @Transactional(readOnly = true, transactionManager = "tenantTransactionManager")
@@ -337,8 +339,8 @@ public class TenantService {
         List<Long> tenantIds = tenants.stream().map(Tenant::getId).collect(Collectors.toList());
         Map<Long, TenantProfileResponse> profiles = tenantProfileService.getProfilesByTenantIds(tenantIds);
 
-        return tenants.stream().map(tenant -> TenantDetailResponse.from(
-                TenantMapper.toResponse(tenant),
+        return tenants.stream().map(tenant -> tenantDetailMapper.toResponse(
+                tenantMapper.toResponse(tenant),
                 profiles.get(tenant.getId()),
                 Collections.emptyList()
         )).collect(Collectors.toList());
@@ -350,7 +352,7 @@ public class TenantService {
         Page<Tenant> tenantsPage = tenantRepository.findByVisibilityAndStatusAndNameContainingIgnoreCaseWithProfile(
                 TenantVisibility.PUBLIC,
                 TenantStatus.ACTIVE,
-                request.getKeyword() != null ? request.getKeyword() : "",
+                request.keyword() != null ? request.keyword() : "",
                 request.toPageable()
         );
 
@@ -405,9 +407,9 @@ public class TenantService {
             // Fetch province from address if available
             String province = "";
             try {
-                AddressDetailResponseDTO address = addressService.getSingleAddressByOwner(tenant.getId(), OwnerType.TENANT, tenant.getId());
-                if (address != null && address.getProvince() != null) {
-                    province = address.getProvince();
+                AddressDetailResponse address = addressService.getSingleAddressByOwner(tenant.getId(), OwnerType.TENANT, tenant.getId());
+                if (address != null && address.province() != null) {
+                    province = address.province();
                 }
             } catch (Exception e) {
                 log.debug("ℹ️ Address not available for tenant ID: {}", tenant.getId());
@@ -419,10 +421,10 @@ public class TenantService {
                     .name(tenant.getName())
                     .status(tenant.getStatus())
                     .visibility(tenant.getVisibility())
-                    .createdAt(tenant.getCreatedAt())
+                    .createdAt(DateUtils.toInstant(tenant.getCreatedAt()))
                     .membershipStatus(status)
-                    .logoUrl(profile != null ? profile.getLogoUrl() : null)
-                    .contactEmail(profile != null ? profile.getContactEmail() : null)
+                    .logoUrl(profile != null ? profile.logoUrl() : null)
+                    .contactEmail(profile != null ? profile.contactEmail() : null)
                     .province(province)
                     .build();
         });
@@ -518,7 +520,7 @@ public class TenantService {
         }
 
         tenant.setStatus(TenantStatus.DELETED);
-        tenant.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
+        tenant.softDelete();
         tenantRepository.save(tenant);
 
         auditLogService.logAction(tenantId, currentUserEmail, "DELETE_TENANT", "Tenant soft-deleted");
@@ -590,7 +592,7 @@ public class TenantService {
         tenantRepository.save(tenant);
         auditLogService.logAction(tenant.getId(), currentUserEmail, "UPDATE_BASIC_INFO",
                 "Updated basic info for tenant " + tenantKey);
-        return TenantMapper.toResponse(tenant);
+        return tenantMapper.toResponse(tenant);
     }
 
     /**
@@ -622,20 +624,20 @@ public class TenantService {
                     return tenantProfileRepository.save(p);
                 });
 
-        if (req.getEmail() != null && !req.getEmail().trim().isEmpty()) {
-            profile.setContactEmail(req.getEmail().trim());
+        if (req.email() != null && !req.email().trim().isEmpty()) {
+            profile.setContactEmail(req.email().trim());
         }
-        if (req.getPhone() != null && !req.getPhone().trim().isEmpty()) {
-            profile.setContactPhone(req.getPhone().trim());
+        if (req.phone() != null && !req.phone().trim().isEmpty()) {
+            profile.setContactPhone(req.phone().trim());
         }
-        if (req.getWebsite() != null && !req.getWebsite().trim().isEmpty()) {
-            profile.setWebsite(req.getWebsite().trim());
+        if (req.website() != null && !req.website().trim().isEmpty()) {
+            profile.setWebsite(req.website().trim());
         }
 
         tenantProfileRepository.save(profile);
         auditLogService.logAction(tenant.getId(), currentUserEmail, "UPDATE_CONTACT_INFO",
                 "Updated contact info for tenant " + tenantKey);
-        return TenantMapper.toResponseWithProfile(tenant, profile);
+        return tenantMapper.toResponseWithProfile(tenant, profile);
     }
 
 

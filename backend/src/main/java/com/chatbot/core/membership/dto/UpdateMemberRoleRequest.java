@@ -1,12 +1,11 @@
 package com.chatbot.core.membership.dto;
 
+import lombok.Builder;
 import com.chatbot.core.membership.model.TenantRole;
-import lombok.Data;
-
 import jakarta.validation.constraints.NotNull;
 
-@Data
-public class UpdateMemberRoleRequest {
-    @NotNull(message = "Vai trò không được để trống")
-    private TenantRole role;
-}
+@Builder
+public record UpdateMemberRoleRequest(
+        @NotNull
+        TenantRole role
+) {}

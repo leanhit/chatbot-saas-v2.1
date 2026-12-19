@@ -3,13 +3,15 @@ package com.chatbot.spokes.facebook.connection.model;
 import com.chatbot.core.tenant.infra.BaseTenantEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.EqualsAndHashCode;
 import com.chatbot.shared.utils.DateUtils;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
-@Data
+@Getter
+@Setter
 @Entity
 @Table(name = "facebook_connection",
     uniqueConstraints = @UniqueConstraint(
@@ -67,13 +69,7 @@ public class FacebookConnection extends BaseTenantEntity {
     @Column(name = "chatbot_provider")
     private ChatbotProvider chatbotProvider = ChatbotProvider.PENNYBOT; // Mặc định là PENNYBOT
 
-    @Column(name = "created_at")
-    @JsonFormat(pattern = DateUtils.STANDARD_JSON_FORMAT, timezone = DateUtils.STANDARD_TIMEZONE)
-    private LocalDateTime createdAt;
 
-    @Column(name = "updated_at")
-    @JsonFormat(pattern = DateUtils.STANDARD_JSON_FORMAT, timezone = DateUtils.STANDARD_TIMEZONE)
-    private LocalDateTime updatedAt; // Trường mới
     
     @Column(name = "tenant_id")
     private Long tenantId;

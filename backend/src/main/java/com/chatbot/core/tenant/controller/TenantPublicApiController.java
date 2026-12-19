@@ -17,6 +17,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * Public tenant API surface authenticated by X-API-Key (TenantApiKeyAuthFilter).
@@ -31,7 +32,7 @@ public class TenantPublicApiController {
     private final MessageRepository messageRepository;
 
     @GetMapping("/conversations")
-    public ResponseEntity<?> listConversations(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> listConversations(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String status) {
@@ -43,7 +44,7 @@ public class TenantPublicApiController {
             try {
                 statusEnum = ConversationStatus.valueOf(status.trim().toUpperCase());
             } catch (IllegalArgumentException e) {
-                return ResponseEntity.badRequest().body(com.chatbot.shared.dto.ErrorResponse.fromMessage("Invalid status: " + status));
+                return ResponseEntity.badRequest().body(ApiResponse.error("Invalid status: " + status));
             }
         }
         Page<Conversation> result = (statusEnum != null)
@@ -56,19 +57,19 @@ public class TenantPublicApiController {
         body.put("totalElements", result.getTotalElements());
         body.put("page", result.getNumber());
         body.put("size", result.getSize());
-        return ResponseEntity.ok(body);
+        return ResponseEntity.ok(ApiResponse.success(body));
     }
 
     @GetMapping("/conversations/{id}")
-    public ResponseEntity<?> getConversation(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getConversation(@PathVariable Long id) {
         Long tenantId = requireTenant();
         return conversationRepository.findByIdAndTenantId(id, tenantId)
-                .map(c -> ResponseEntity.ok(toConversationDto(c)))
+                .map(c -> ResponseEntity.ok(ApiResponse.success(toConversationDto(c))))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @GetMapping("/conversations/{id}/messages")
-    public ResponseEntity<?> getMessages(@PathVariable Long id,
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getMessages(@PathVariable Long id,
                                          @RequestParam(defaultValue = "0") int page,
                                          @RequestParam(defaultValue = "50") int size) {
         Long tenantId = requireTenant();
@@ -91,7 +92,7 @@ public class TenantPublicApiController {
         body.put("totalElements", result.getTotalElements());
         body.put("page", result.getNumber());
         body.put("size", result.getSize());
-        return ResponseEntity.ok(body);
+        return ResponseEntity.ok(ApiResponse.success(body));
     }
 
     private Long requireTenant() {

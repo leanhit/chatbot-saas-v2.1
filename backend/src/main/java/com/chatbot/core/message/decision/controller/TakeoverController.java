@@ -1,6 +1,7 @@
 package com.chatbot.core.message.decision.controller;
 
 import com.chatbot.core.message.decision.model.TakeoverMessage;
+import com.chatbot.core.message.decision.mapper.TakeoverResponseMapper;
 import com.chatbot.core.message.decision.service.TakeoverService;
 import com.chatbot.core.message.decision.websocket.TakeoverWebSocketHandler;
 import com.chatbot.core.message.decision.exception.ConversationException;
@@ -9,6 +10,9 @@ import com.chatbot.core.message.store.service.ConversationService;
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.model.ConversationStatus;
 import com.chatbot.core.message.store.repository.ConversationRepository;
+import com.chatbot.core.message.decision.dto.ActiveTakeoverResponse;
+import com.chatbot.core.message.decision.dto.AssignConversationRequest;
+import com.chatbot.core.message.decision.dto.TakeoverStatusResponse;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.shared.exceptions.ErrorCode;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
@@ -25,6 +29,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/takeover")
@@ -39,11 +44,12 @@ public class TakeoverController {
     private final MessageService messageService;
     private final ConversationService conversationService;
     private final ConversationRepository conversationRepo;
+    private final TakeoverResponseMapper takeoverResponseMapper;
     private final com.chatbot.core.tenant.service.TenantPermissionValidator permissionValidator;
 
     // UI gửi tin nhắn → centralized xử lý qua TakeoverService
     @PostMapping("/send")
-    public ResponseEntity<?> sendMessage(@Valid @RequestBody TakeoverMessage message) {
+    public ResponseEntity<ApiResponse<String>> sendMessage(@Valid @RequestBody TakeoverMessage message) {
         try {
             log.debug("=== RECEIVED AGENT MESSAGE FOR TAKEOVER ===");
             log.debug("Message ID: {}", message.getId());
@@ -91,7 +97,7 @@ public class TakeoverController {
             // Check for duplicate message (idempotency)
             if (message.getId() != null && messageService.messageExists(message.getId())) {
                 log.info("Message already processed: {}", message.getId());
-                return ResponseEntity.ok().body("{\"message\": \"Message already processed\"}");
+                return ResponseEntity.ok(ApiResponse.success("Message already processed"));
             }
             
             // Generate unique ID for the message if not provided
@@ -110,7 +116,7 @@ public class TakeoverController {
             log.info("✅ [Takeover] Agent message processed centrally. ID: {}, Conversation: {}", 
                 message.getId(), conversationIdLong);
             
-            return ResponseEntity.ok().body("{\"message\": \"Message sent successfully\"}");
+            return ResponseEntity.ok(ApiResponse.success("Message sent successfully"));
             
         } catch (BaseException e) {
             throw e;
@@ -152,11 +158,11 @@ public class TakeoverController {
     // ENDPOINT MỚI: ASSIGN AGENT TO CONVERSATION
     // --------------------------------------------------------------------------
     @PostMapping("/{conversationId}/assign")
-    public ResponseEntity<?> assignConversation(
+    public ResponseEntity<ApiResponse<com.chatbot.core.message.decision.dto.ConversationAssignmentResponse>> assignConversation(
             @PathVariable Long conversationId,
-            @RequestBody Map<String, Long> requestBody) {
+            @Valid @RequestBody AssignConversationRequest requestBody) {
         try {
-            Long agentId = requestBody.get("agentId");
+            Long agentId = requestBody.agentId();
             String currentUserEmail = permissionValidator.getCurrentUserEmail();
             
             Conversation conversation = conversationRepo.findById(conversationId)
@@ -210,12 +216,12 @@ public class TakeoverController {
             );
             websocketHandler.sendToConversation(String.valueOf(conversationId), notification);
             
-            return ResponseEntity.ok().body(Map.of(
-                "message", agentId == null ? "Conversation released successfully" : "Conversation assigned successfully",
-                "conversationId", conversationId,
-                "agentAssignedId", agentId != null ? agentId : "",
-                "isTakenOver", agentId != null
-            ));
+            return ResponseEntity.ok(ApiResponse.success(new com.chatbot.core.message.decision.dto.ConversationAssignmentResponse(
+                agentId == null ? "Conversation released successfully" : "Conversation assigned successfully",
+                conversationId,
+                agentId != null ? agentId : "",
+                agentId != null
+            )));
         } catch (ConversationException e) {
             throw e;
         } catch (Exception e) {
@@ -228,7 +234,7 @@ public class TakeoverController {
     // ENDPOINT MỚI: TAKEOVER CONVERSATION
     // --------------------------------------------------------------------------
     @PostMapping("/take/{conversationId}")
-    public ResponseEntity<?> takeOverConversation(@PathVariable Long conversationId) {
+    public ResponseEntity<ApiResponse<com.chatbot.core.message.decision.dto.TakeoverResultResponse>> takeOverConversation(@PathVariable Long conversationId) {
         try {
             // Get conversation for permission check
             Conversation conversation = conversationRepo.findById(conversationId)
@@ -275,12 +281,12 @@ public class TakeoverController {
             }
             
             log.info("🔒 Conversation {} taken over successfully", conversationId);
-            return ResponseEntity.ok().body(Map.of(
-                "message", "Conversation taken over successfully",
-                "conversationId", conversationId,
-                "isTakenOver", true,
-                "takenAt", System.currentTimeMillis()
-            ));
+            return ResponseEntity.ok(ApiResponse.success(new com.chatbot.core.message.decision.dto.TakeoverResultResponse(
+                "Conversation taken over successfully",
+                conversationId,
+                true,
+                System.currentTimeMillis()
+            )));
         } catch (Exception e) {
             log.error("❌ Cannot takeover conversation: {}", e.getMessage());
             throw new ConversationException(ErrorCode.CANNOT_TAKEOVER_CONVERSATION, "Cannot takeover conversation", e);
@@ -291,7 +297,7 @@ public class TakeoverController {
     // ENDPOINT MỚI: RELEASE CONVERSATION
     // --------------------------------------------------------------------------
     @PostMapping("/release/{conversationId}")
-    public ResponseEntity<?> releaseConversation(@PathVariable Long conversationId) {
+    public ResponseEntity<ApiResponse<com.chatbot.core.message.decision.dto.ReleaseResultResponse>> releaseConversation(@PathVariable Long conversationId) {
         try {
             // 1. Get conversation to check ownership
             Conversation conversation = conversationRepo.findById(conversationId)
@@ -346,12 +352,12 @@ public class TakeoverController {
             }
             
             log.info("Conversation {} released successfully", conversationId);
-            return ResponseEntity.ok().body(Map.of(
-                "message", "Conversation released successfully",
-                "conversationId", conversationId,
-                "isTakenOver", false,
-                "releasedAt", System.currentTimeMillis()
-            ));
+            return ResponseEntity.ok(ApiResponse.success(new com.chatbot.core.message.decision.dto.ReleaseResultResponse(
+                "Conversation released successfully",
+                conversationId,
+                false,
+                System.currentTimeMillis()
+            )));
         } catch (Exception e) {
             log.error("Cannot release conversation: {}", e.getMessage());
             throw new ConversationException(ErrorCode.CANNOT_RELEASE_CONVERSATION, "Cannot release conversation", e);
@@ -362,7 +368,7 @@ public class TakeoverController {
     // ENDPOINT: GET TAKEOVER STATUS — trả trạng thái thực từ DB
     // --------------------------------------------------------------------------
     @GetMapping("/status/{conversationId}")
-    public ResponseEntity<?> getTakeoverStatus(@PathVariable Long conversationId) {
+    public ResponseEntity<ApiResponse<TakeoverStatusResponse>> getTakeoverStatus(@PathVariable Long conversationId) {
         try {
             Conversation c = conversationRepo.findById(conversationId)
                 .orElseThrow(() -> new ConversationException(ErrorCode.CONVERSATION_NOT_FOUND, "Conversation not found"));
@@ -373,12 +379,7 @@ public class TakeoverController {
                     "Bạn không thuộc Tenant của cuộc hội thoại này");
             }
             
-            return ResponseEntity.ok().body((Object) Map.of(
-                "conversationId", conversationId,
-                "isTakenOver", c.getIsTakenOverByAgent() != null && c.getIsTakenOverByAgent(),
-                "agentId", c.getAgentAssignedId() != null ? c.getAgentAssignedId().toString() : "",
-                "status", c.getStatus() != null ? c.getStatus() : "open"
-            ));
+            return ResponseEntity.ok(ApiResponse.success(takeoverResponseMapper.toStatusResponse(conversationId, c)));
         } catch (ConversationException e) {
             throw e;
         } catch (Exception e) {
@@ -391,30 +392,21 @@ public class TakeoverController {
     // --------------------------------------------------------------------------
     @GetMapping("/active")
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<?> getActiveTakeovers() {
+    public ResponseEntity<ApiResponse<List<ActiveTakeoverResponse>>> getActiveTakeovers() {
         try {
             Long tenantId = TenantContext.getTenantId();
             if (tenantId == null) {
-                return ResponseEntity.ok().body(List.of());
+                return ResponseEntity.ok(ApiResponse.success(java.util.Collections.emptyList()));
             }
             List<Conversation> activeTakeovers = conversationRepo
                 .findByIsTakenOverByAgentAndTenantId(true, tenantId);
 
-            List<Map<String, Object>> result = activeTakeovers.stream()
-                .map(c -> {
-                    Map<String, Object> m = new java.util.HashMap<>();
-                    m.put("conversationId", c.getId());
-                    m.put("externalUserId", c.getExternalUserId());
-                    m.put("userName", c.getUserName() != null ? c.getUserName() : "");
-                    m.put("agentAssignedId", c.getAgentAssignedId() != null ? c.getAgentAssignedId() : "");
-                    m.put("status", c.getStatus());
-                    m.put("takenAt", c.getUpdatedAt() != null ? c.getUpdatedAt().toString() : "");
-                    return m;
-                })
+            List<ActiveTakeoverResponse> result = activeTakeovers.stream()
+                .map(takeoverResponseMapper::toActiveTakeoverResponse)
                 .collect(Collectors.toList());
 
             log.info("📋 Found {} active takeovers for tenant {}", result.size(), tenantId);
-            return ResponseEntity.ok(result);
+            return ResponseEntity.ok(ApiResponse.success(result));
         } catch (Exception e) {
             log.error("Cannot get active takeovers: {}", e.getMessage());
             throw new ConversationException(ErrorCode.INTERNAL_ERROR, "Cannot get active takeovers", e);

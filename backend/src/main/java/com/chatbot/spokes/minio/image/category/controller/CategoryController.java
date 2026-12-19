@@ -1,8 +1,8 @@
 package com.chatbot.spokes.minio.image.category.controller;
 
 import lombok.RequiredArgsConstructor;
-import com.chatbot.spokes.minio.image.category.dto.CategoryRequestDTO;
-import com.chatbot.spokes.minio.image.category.dto.CategoryResponseDTO;
+import com.chatbot.spokes.minio.image.category.dto.CategoryRequest;
+import com.chatbot.spokes.minio.image.category.dto.CategoryResponse;
 import com.chatbot.spokes.minio.image.category.service.CategoryService;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import java.util.List;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/categories")
@@ -36,37 +37,37 @@ class CategoryController {
 
     // READ (Đọc tất cả danh mục)
     @GetMapping
-    public List<CategoryResponseDTO> getAllCategories() {
+    public List<CategoryResponse> getAllCategories() {
         return categoryService.getAllCategories();
     }
 
     // READ (Đọc một danh mục theo ID)
     @GetMapping("/{id}")
-    public ResponseEntity<CategoryResponseDTO> getCategoryById(@PathVariable UUID id) {
+    public ResponseEntity<ApiResponse<CategoryResponse>> getCategoryById(@PathVariable UUID id) {
         return categoryService.getCategoryDtoById(id) // Thay đổi ở đây
-                .map(ResponseEntity::ok)
+                .map(dto -> ResponseEntity.ok(ApiResponse.success(dto)))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     // CREATE (Tạo một danh mục mới)
     @PostMapping
-    public ResponseEntity<CategoryResponseDTO> createCategory(@Valid @RequestBody CategoryRequestDTO requestDTO) {
+    public ResponseEntity<ApiResponse<CategoryResponse>> createCategory(@Valid @RequestBody CategoryRequest requestDto) {
         requireOwnerOrEditor();
         try {
-            CategoryResponseDTO createdCategory = categoryService.createCategory(requestDTO);
-            return ResponseEntity.status(HttpStatus.CREATED).body(createdCategory);
+            CategoryResponse createdCategory = categoryService.createCategory(requestDto);
+            return ResponseEntity.status(HttpStatus.CREATED).body(ApiResponse.success(createdCategory));
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.CONFLICT).body(null);
+            return ResponseEntity.status(HttpStatus.CONFLICT).body(ApiResponse.error("Request failed", null));
         }
     }
 
     // UPDATE (Cập nhật một danh mục)
     @PutMapping("/{id}")
-    public ResponseEntity<CategoryResponseDTO> updateCategory(@PathVariable UUID id, @Valid @RequestBody CategoryRequestDTO requestDTO) {
+    public ResponseEntity<ApiResponse<CategoryResponse>> updateCategory(@PathVariable UUID id, @Valid @RequestBody CategoryRequest requestDto) {
         requireOwnerOrEditor();
         try {
-            CategoryResponseDTO updatedCategory = categoryService.updateCategory(id, requestDTO);
-            return ResponseEntity.ok(updatedCategory);
+            CategoryResponse updatedCategory = categoryService.updateCategory(id, requestDto);
+            return ResponseEntity.ok(ApiResponse.success(updatedCategory));
         } catch (RuntimeException e) {
             return ResponseEntity.notFound().build();
         }

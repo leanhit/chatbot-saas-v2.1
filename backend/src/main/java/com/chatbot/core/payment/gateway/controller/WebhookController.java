@@ -2,6 +2,7 @@ package com.chatbot.core.payment.gateway.controller;
 
 import com.chatbot.core.payment.gateway.dto.WebhookRequest;
 import com.chatbot.core.payment.gateway.dto.WebhookResponse;
+import com.chatbot.core.payment.gateway.dto.TestWebhookRequest;
 import com.chatbot.core.payment.gateway.model.Webhook;
 import com.chatbot.core.payment.gateway.service.WebhookService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 import jakarta.validation.Valid;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping({"/api/payment/webhooks", "/api/v1/webhooks", "/api/webhooks"})
@@ -24,6 +26,7 @@ import jakarta.validation.Valid;
 public class WebhookController {
 
     private final WebhookService webhookService;
+    private final com.chatbot.core.payment.gateway.mapper.WebhookMapper webhookMapper;
 
     /**
      * Get all active webhooks
@@ -34,12 +37,12 @@ public class WebhookController {
         summary = "Get all webhooks (Admin)",
         description = "Get all active webhooks - Admin only"
     )
-    public ResponseEntity<List<WebhookResponse>> getWebhooks() {
+    public ResponseEntity<ApiResponse<List<WebhookResponse>>> getWebhooks() {
         log.info("🔔 Fetching all webhooks");
         
         List<WebhookResponse> webhooks = webhookService.getActiveWebhooks()
-                .stream().map(WebhookResponse::from).toList();
-        return ResponseEntity.ok(webhooks);
+                .stream().map(webhookMapper::toResponse).toList();
+        return ResponseEntity.ok(ApiResponse.success(webhooks));
     }
 
     /**
@@ -51,12 +54,12 @@ public class WebhookController {
         summary = "Create webhook (Admin)",
         description = "Create a new webhook - Admin only"
     )
-    public ResponseEntity<WebhookResponse> createWebhook(@Valid @RequestBody WebhookRequest request) {
-        log.info("🔔 Creating new webhook: {}", request.getName());
+    public ResponseEntity<ApiResponse<WebhookResponse>> createWebhook(@Valid @RequestBody WebhookRequest request) {
+        log.info("🔔 Creating new webhook: {}", request.name());
         
         try {
             Webhook created = webhookService.createWebhook(toEntity(request));
-            return ResponseEntity.ok(WebhookResponse.from(created));
+            return ResponseEntity.ok(ApiResponse.success(webhookMapper.toResponse(created)));
         } catch (Exception e) {
             log.error("❌ Failed to create webhook: {}", e.getMessage());
             return ResponseEntity.badRequest().build();
@@ -72,12 +75,12 @@ public class WebhookController {
         summary = "Update webhook (Admin)",
         description = "Update an existing webhook - Admin only"
     )
-    public ResponseEntity<WebhookResponse> updateWebhook(@PathVariable Long id, @Valid @RequestBody WebhookRequest request) {
+    public ResponseEntity<ApiResponse<WebhookResponse>> updateWebhook(@PathVariable Long id, @Valid @RequestBody WebhookRequest request) {
         log.info("🔔 Updating webhook: {}", id);
         
         try {
             Webhook updated = webhookService.updateWebhook(id, toEntity(request));
-            return ResponseEntity.ok(WebhookResponse.from(updated));
+            return ResponseEntity.ok(ApiResponse.success(webhookMapper.toResponse(updated)));
         } catch (Exception e) {
             log.error("❌ Failed to update webhook: {}", e.getMessage());
             return ResponseEntity.badRequest().build();
@@ -93,12 +96,12 @@ public class WebhookController {
         summary = "Delete webhook by ID (Admin)",
         description = "Delete a webhook by ID - Admin only"
     )
-    public ResponseEntity<Map<String, String>> deleteWebhookById(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> deleteWebhookById(@PathVariable Long id) {
         log.info("🗑️ Deleting webhook by ID: {}", id);
         
         try {
             webhookService.deleteWebhookById(id);
-            return ResponseEntity.ok(Map.of("message", "Webhook deleted successfully"));
+            return ResponseEntity.ok(ApiResponse.success(Map.of("message", "Webhook deleted successfully")));
         } catch (Exception e) {
             log.error("❌ Failed to delete webhook: {}", e.getMessage());
             return ResponseEntity.badRequest().build();
@@ -114,14 +117,14 @@ public class WebhookController {
         summary = "Delete webhook by URL (Admin)",
         description = "Delete a webhook by URL - Admin only"
     )
-    public ResponseEntity<Map<String, String>> deleteWebhook(@RequestParam(required = false) String url) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> deleteWebhook(@RequestParam(required = false) String url) {
         log.info("🗑️ Deleting webhook by URL: {}", url);
         
         try {
             if (url != null) {
                 webhookService.deleteWebhook(url);
             }
-            return ResponseEntity.ok(Map.of("message", "Webhook deleted successfully"));
+            return ResponseEntity.ok(ApiResponse.success(Map.of("message", "Webhook deleted successfully")));
         } catch (Exception e) {
             log.error("❌ Failed to delete webhook: {}", e.getMessage());
             return ResponseEntity.badRequest().build();
@@ -137,30 +140,30 @@ public class WebhookController {
         summary = "Test webhook (Admin)",
         description = "Test a webhook with sample payload - Admin only"
     )
-    public ResponseEntity<Map<String, String>> testWebhook(
+    public ResponseEntity<ApiResponse<Map<String, String>>> testWebhook(
             @PathVariable(required = false) Long id,
-            @RequestBody(required = false) Map<String, Object> request) {
+            @RequestBody(required = false) TestWebhookRequest request) {
         log.info("🧪 Testing webhook: id={}", id);
         
-        String url = request != null ? (String) request.get("url") : null;
+        String url = request != null ? request.url() : null;
         
-        return ResponseEntity.ok(Map.of(
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
             "message", "Webhook test triggered successfully",
             "id", id != null ? id.toString() : "",
             "url", url != null ? url : ""
-        ));
+        )));
     }
 
     private Webhook toEntity(WebhookRequest r) {
         Webhook webhook = new Webhook();
-        webhook.setName(r.getName());
-        webhook.setUrl(r.getUrl());
-        webhook.setSecret(r.getSecret());
-        webhook.setIsActive(r.getIsActive());
-        webhook.setEventTypes(r.getEventTypes());
-        webhook.setRetryCount(r.getRetryCount());
-        webhook.setTimeoutSeconds(r.getTimeoutSeconds());
-        webhook.setDescription(r.getDescription());
+        webhook.setName(r.name());
+        webhook.setUrl(r.url());
+        webhook.setSecret(r.secret());
+        webhook.setIsActive(r.isActive());
+        webhook.setEventTypes(r.eventTypes());
+        webhook.setRetryCount(r.retryCount());
+        webhook.setTimeoutSeconds(r.timeoutSeconds());
+        webhook.setDescription(r.description());
         return webhook;
     }
 }

@@ -13,7 +13,8 @@ import java.util.Map;
  * Daily aggregated analytics summary per tenant.
  * Populated by scheduled aggregation job from conversations/messages/escalations.
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

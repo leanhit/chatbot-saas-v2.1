@@ -1,53 +1,63 @@
 package com.chatbot.core.user.dto;
 
-import com.chatbot.shared.address.dto.AddressDetailResponseDTO;
-import lombok.AllArgsConstructor;
+import com.chatbot.shared.address.dto.AddressDetailResponse;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
 import java.util.List;
 
 /**
  * Full User Response DTO - Include profile and addresses
  */
-@Data
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class UserFullResponse {
-    private Long id;
-    private String email;
-    private String systemRole;
-    private Boolean isActive;
-    
-    private UserProfile profile;
-    private List<AddressDetailResponseDTO> addresses;
-    
-    @Data
+public record UserFullResponse(
+        Long id,
+        String email,
+        String systemRole,
+        Boolean isActive,
+        UserProfile profile,
+        List<AddressDetailResponse> addresses,
+        Long userId,
+        String fullName,
+        String phoneNumber,
+        String avatar,
+        String gender,
+        String bio,
+        String jobTitle,
+        String department,
+        String company,
+        String linkedinUrl,
+        String website,
+        String location,
+        String skills,
+        String experience,
+        String education,
+        String certifications,
+        String languages,
+        String availability,
+        String hourlyRate,
+        String portfolioUrl
+) {
     @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
-    public static class UserProfile {
-        private Long userId;
-        private String fullName;
-        private String phoneNumber;
-        private String avatar;
-        private String gender;
-        private String bio;
-        private String jobTitle;
-        private String department;
-        private String company;
-        private String linkedinUrl;
-        private String website;
-        private String location;
-        private String skills;
-        private String experience;
-        private String education;
-        private String certifications;
-        private String languages;
-        private String availability;
-        private String hourlyRate;
-        private String portfolioUrl;
-    }
+    public record UserProfile(
+        Long userId,
+        String fullName,
+        String phoneNumber,
+        String avatar,
+        String gender,
+        String bio,
+        String jobTitle,
+        String department,
+        String company,
+        String linkedinUrl,
+        String website,
+        String location,
+        String skills,
+        String experience,
+        String education,
+        String certifications,
+        String languages,
+        String availability,
+        String hourlyRate,
+        String portfolioUrl
+    ) {}
 }

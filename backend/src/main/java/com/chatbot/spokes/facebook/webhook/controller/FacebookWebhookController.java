@@ -29,7 +29,7 @@ public class FacebookWebhookController {
                                               @RequestParam("hub.verify_token") String verifyToken) {
 
         log.info("Received webhook verification request.");
-        log.info("Mode: {}, Challenge: {}, Verify Token: {}", mode, challenge, verifyToken);
+        log.info("Webhook verification mode: {}", mode);
 
         // Logic xác thực token trong service
         if (webhookService.verifyWebhook(mode, challenge, verifyToken)) {
@@ -58,7 +58,8 @@ public class FacebookWebhookController {
             webhookService.handleWebhookEvent(request);
             return ResponseEntity.ok("EVENT_RECEIVED");
         } catch (Exception e) {
-            log.error("❌ Failed to parse or process webhook payload: {}", e.getMessage(), e);
+            log.error("❌ Failed to parse or process Facebook webhook payload ({})",
+                    e.getClass().getSimpleName());
             return ResponseEntity.badRequest().body("Payload processing error");
         }
     }

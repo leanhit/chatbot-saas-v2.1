@@ -10,6 +10,7 @@ import org.mockito.MockitoAnnotations;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 import java.util.*;
 
@@ -22,6 +23,7 @@ class EscalationControllerIntegrationTest {
 
     private MockMvc mockMvc;
     private ObjectMapper objectMapper;
+    private LocalValidatorFactoryBean validator;
 
     @Mock
     private IntelligentEscalationService escalationService;
@@ -31,24 +33,25 @@ class EscalationControllerIntegrationTest {
         MockitoAnnotations.openMocks(this);
         objectMapper = new ObjectMapper();
         IntelligentEscalationController controller = new IntelligentEscalationController(escalationService);
+        validator = new LocalValidatorFactoryBean();
+        validator.afterPropertiesSet();
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .setValidator(validator)
                 .setControllerAdvice(new com.chatbot.shared.exceptions.GlobalExceptionHandler())
                 .build();
+    }
+
+    @AfterEach
+    void tearDown() {
+        validator.close();
     }
 
     @Test
     void testPostCreateEscalationRule() throws Exception {
         // Arrange
-        CreateEscalationRuleRequest request = new CreateEscalationRuleRequest();
-        request.setName("Test Escalation Rule");
-        request.setTriggerType(EscalationRule.TriggerType.WAIT_TIME_EXCEEDED);
-        request.setEscalationAction(EscalationRule.EscalationAction.ASSIGN_TO_SUPERVISOR);
-        request.setPriority(1);
-        request.setIsActive(true);
+        CreateEscalationRuleRequest request = CreateEscalationRuleRequest.builder().name("Test Escalation Rule").triggerType(EscalationRule.TriggerType.WAIT_TIME_EXCEEDED).escalationAction(EscalationRule.EscalationAction.ASSIGN_TO_SUPERVISOR).priority(1).isActive(true).build();
 
-        EscalationRuleDTO response = new EscalationRuleDTO();
-        response.setId(1L);
-        response.setName("Test Escalation Rule");
+        EscalationRuleResponse response = EscalationRuleResponse.builder().id(1L).name("Test Escalation Rule").build();
 
         when(escalationService.createEscalationRule(any(CreateEscalationRuleRequest.class))).thenReturn(response);
 
@@ -57,17 +60,25 @@ class EscalationControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(1L))
-                .andExpect(jsonPath("$.name").value("Test Escalation Rule"));
+                .andExpect(jsonPath("$.data.id").value(1L))
+                .andExpect(jsonPath("$.data.name").value("Test Escalation Rule"));
+    }
+
+    @Test
+    void testCreateEscalationRuleRejectsMissingRequiredFieldsBeforeService() throws Exception {
+        mockMvc.perform(post("/api/routing/escalation-rules")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(escalationService);
     }
 
     @Test
     void testGetAllEscalationRules() throws Exception {
         // Arrange
-        List<EscalationRuleDTO> rules = new ArrayList<>();
-        EscalationRuleDTO rule1 = new EscalationRuleDTO();
-        rule1.setId(1L);
-        rule1.setName("Rule 1");
+        List<EscalationRuleResponse> rules = new ArrayList<>();
+        EscalationRuleResponse rule1 = EscalationRuleResponse.builder().id(1L).name("Rule 1").build();
         rules.add(rule1);
 
         when(escalationService.getAllEscalationRules()).thenReturn(rules);
@@ -75,35 +86,30 @@ class EscalationControllerIntegrationTest {
         // Act & Assert
         mockMvc.perform(get("/api/routing/escalation-rules"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].id").value(1L))
-                .andExpect(jsonPath("$[0].name").value("Rule 1"));
+                .andExpect(jsonPath("$.data[0].id").value(1L))
+                .andExpect(jsonPath("$.data[0].name").value("Rule 1"));
     }
 
     @Test
     void testGetEscalationRuleById() throws Exception {
         // Arrange
-        EscalationRuleDTO rule = new EscalationRuleDTO();
-        rule.setId(1L);
-        rule.setName("Test Rule");
+        EscalationRuleResponse rule = EscalationRuleResponse.builder().id(1L).name("Test Rule").build();
 
         when(escalationService.getEscalationRuleById(1L)).thenReturn(rule);
 
         // Act & Assert
         mockMvc.perform(get("/api/routing/escalation-rules/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(1L))
-                .andExpect(jsonPath("$.name").value("Test Rule"));
+                .andExpect(jsonPath("$.data.id").value(1L))
+                .andExpect(jsonPath("$.data.name").value("Test Rule"));
     }
 
     @Test
     void testUpdateEscalationRule() throws Exception {
         // Arrange
-        UpdateEscalationRuleRequest request = new UpdateEscalationRuleRequest();
-        request.setName("Updated Rule");
+        UpdateEscalationRuleRequest request = UpdateEscalationRuleRequest.builder().name("Updated Rule").build();
 
-        EscalationRuleDTO response = new EscalationRuleDTO();
-        response.setId(1L);
-        response.setName("Updated Rule");
+        EscalationRuleResponse response = EscalationRuleResponse.builder().id(1L).name("Updated Rule").build();
 
         when(escalationService.updateEscalationRule(eq(1L), any(UpdateEscalationRuleRequest.class))).thenReturn(response);
 
@@ -112,7 +118,7 @@ class EscalationControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name").value("Updated Rule"));
+                .andExpect(jsonPath("$.data.name").value("Updated Rule"));
     }
 
     @Test
@@ -128,8 +134,8 @@ class EscalationControllerIntegrationTest {
     @Test
     void testEvaluateEscalation() throws Exception {
         // Arrange
-        EscalationContext context = new EscalationContext();
-        context.setConversationId(1L);
+        EscalationContext context = EscalationContext.builder().build();
+        context = EscalationContext.builder().conversationId(context.conversationId()).waitTimeMinutes(context.waitTimeMinutes()).lastResponseTime(context.lastResponseTime()).customerSatisfactionScore(context.customerSatisfactionScore()).customerPriority(context.customerPriority()).customerTier(context.customerTier()).customData(context.customData()).conversationId(1L).build();
 
         EscalationResult result = EscalationResult.builder()
                 .conversationId(1L)
@@ -145,8 +151,8 @@ class EscalationControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(context)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.escalated").value(true))
-                .andExpect(jsonPath("$.escalatedToSupervisor").value(true));
+                .andExpect(jsonPath("$.data.escalated").value(true))
+                .andExpect(jsonPath("$.data.escalatedToSupervisor").value(true));
     }
 
     @Test
@@ -164,6 +170,6 @@ class EscalationControllerIntegrationTest {
         // Act & Assert
         mockMvc.perform(get("/api/routing/escalation-rules/history/1"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].conversationId").value(1L));
+                .andExpect(jsonPath("$.data[0].conversationId").value(1L));
     }
 }

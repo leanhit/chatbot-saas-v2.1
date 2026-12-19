@@ -1,15 +1,15 @@
 package com.chatbot.core.training.dto;
 
-import lombok.Data;
+import lombok.Builder;
 
-@Data
-public class AgentTrainingSummary {
-    private Long agentId;
-    private String agentName;
-    private String agentEmail;
-    private Integer onboardingProgress;
-    private Integer trainingProgress;
-    private Integer averageScore;
-    private String certification;
-    private String trainingStatus;
-}
+@Builder
+public record AgentTrainingSummary(
+        Long agentId,
+        String agentName,
+        String agentEmail,
+        Integer onboardingProgress,
+        Integer trainingProgress,
+        Integer averageScore,
+        String certification,
+        String trainingStatus
+) {}

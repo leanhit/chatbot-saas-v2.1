@@ -6,6 +6,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.model.BaseEntity;
 
 /**
  * System User Entity - Mở rộng từ Auth để quản lý user system
@@ -19,7 +20,7 @@ import com.chatbot.shared.utils.DateUtils;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class User {
+public class User extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -32,7 +33,7 @@ public class User {
     private String password;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "system_role", nullable = false)
+    @Column(name = "system_role", nullable = false, length = 50)
     private com.chatbot.core.identity.model.SystemRole systemRole;
 
     @Builder.Default
@@ -40,19 +41,14 @@ public class User {
     private Boolean isActive = true;
 
     // --- 2FA (TOTP) ---
-    @Column(name = "totp_secret")
+    @Column(name = "totp_secret", length = 64)
     private String totpSecret;
 
     @Builder.Default
     @Column(name = "totp_enabled", nullable = false, columnDefinition = "boolean default false")
     private Boolean totpEnabled = false;
 
-    // --- audit ---
-    @Column(name = "created_at")
-    private LocalDateTime createdAt;
     
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
 
     // --- relationships ---
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
@@ -66,17 +62,10 @@ public class User {
 
     // --- Simple Payment Balance ---
     @Builder.Default
-    @Column(name = "balance", precision = 15, scale = 2)
+    @Column(name = "balance", nullable = false, precision = 15, scale = 2)
     private java.math.BigDecimal balance = java.math.BigDecimal.ZERO;
 
-    @PrePersist
-    void prePersist() {
-        createdAt = DateUtils.nowUtcLocalDateTime();
-        updatedAt = createdAt;
-    }
 
-    @PreUpdate
-    void preUpdate() {
-        updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
+
+
 }

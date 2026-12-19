@@ -171,6 +171,8 @@ public class SecurityConfig {
                 .requestMatchers("/webhooks/facebook/botpress/**").permitAll()
                 .requestMatchers("/webhooks/facebook/pennybot/**").permitAll()
                 .requestMatchers("/api/v1/facebook/webhook/**").permitAll()
+                .requestMatchers("/api/webchat/public/**").permitAll()
+                .requestMatchers("/widget.js").permitAll()
                 .requestMatchers("/images/public/**", "/api/images/public/**").permitAll()
                 .requestMatchers("/ws/**", "/ws/takeover/**", "/ws/presence/**", "/ws/notifications/**").permitAll()
                 .requestMatchers("/api/takeover/**").authenticated()

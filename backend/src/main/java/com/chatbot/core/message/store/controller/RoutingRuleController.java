@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import com.chatbot.core.message.store.dto.RoutingRuleResponse;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * REST Controller for Routing Rule management
@@ -27,6 +28,7 @@ public class RoutingRuleController {
 
     private final RoutingRuleService routingRuleService;
     private final TenantPermissionValidator permissionValidator;
+    private final com.chatbot.core.message.store.mapper.RoutingRuleMapper routingRuleMapper;
 
     private void requireOwnerOrEditor() {
         Long tenantId = TenantContext.getTenantId();
@@ -41,35 +43,35 @@ public class RoutingRuleController {
      * Get all routing rules for current tenant
      */
     @GetMapping
-    public ResponseEntity<List<RoutingRuleResponse>> getRoutingRules() {
+    public ResponseEntity<ApiResponse<List<RoutingRuleResponse>>> getRoutingRules() {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             return ResponseEntity.badRequest().build();
         }
         
         List<RoutingRule> rules = routingRuleService.getRoutingRules(tenantId);
-        return ResponseEntity.ok(rules.stream().map(RoutingRuleResponse::from).toList());
+        return ResponseEntity.ok(ApiResponse.success(rules.stream().map(routingRuleMapper::toResponse).toList()));
     }
 
     /**
      * Get active routing rules for current tenant
      */
     @GetMapping("/active")
-    public ResponseEntity<List<RoutingRuleResponse>> getActiveRoutingRules() {
+    public ResponseEntity<ApiResponse<List<RoutingRuleResponse>>> getActiveRoutingRules() {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             return ResponseEntity.badRequest().build();
         }
         
         List<RoutingRule> rules = routingRuleService.getActiveRoutingRules(tenantId);
-        return ResponseEntity.ok(rules.stream().map(RoutingRuleResponse::from).toList());
+        return ResponseEntity.ok(ApiResponse.success(rules.stream().map(routingRuleMapper::toResponse).toList()));
     }
 
     /**
      * Create a new routing rule
      */
     @PostMapping
-    public ResponseEntity<RoutingRuleResponse> createRoutingRule(@Valid @RequestBody com.chatbot.core.message.store.dto.RoutingRuleRequest request) {
+    public ResponseEntity<ApiResponse<RoutingRuleResponse>> createRoutingRule(@Valid @RequestBody com.chatbot.core.message.store.dto.RoutingRuleRequest request) {
         requireOwnerOrEditor();
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -79,14 +81,14 @@ public class RoutingRuleController {
         RoutingRule rule = toEntity(request);
         rule.setTenantId(tenantId);
         RoutingRule createdRule = routingRuleService.createRoutingRule(rule);
-        return ResponseEntity.ok(RoutingRuleResponse.from(createdRule));
+        return ResponseEntity.ok(ApiResponse.success(routingRuleMapper.toResponse(createdRule)));
     }
 
     /**
      * Update an existing routing rule
      */
     @PutMapping("/{id}")
-    public ResponseEntity<RoutingRuleResponse> updateRoutingRule(
+    public ResponseEntity<ApiResponse<RoutingRuleResponse>> updateRoutingRule(
             @PathVariable Long id,
             @Valid @RequestBody com.chatbot.core.message.store.dto.RoutingRuleRequest request) {
         requireOwnerOrEditor();
@@ -98,7 +100,7 @@ public class RoutingRuleController {
         RoutingRule rule = toEntity(request);
         rule.setTenantId(tenantId);
         RoutingRule updatedRule = routingRuleService.updateRoutingRule(id, rule);
-        return ResponseEntity.ok(RoutingRuleResponse.from(updatedRule));
+        return ResponseEntity.ok(ApiResponse.success(routingRuleMapper.toResponse(updatedRule)));
     }
 
     /**
@@ -128,13 +130,13 @@ public class RoutingRuleController {
 
     private RoutingRule toEntity(com.chatbot.core.message.store.dto.RoutingRuleRequest r) {
         RoutingRule rule = new RoutingRule();
-        rule.setName(r.getName());
-        rule.setDescription(r.getDescription());
-        rule.setPriority(r.getPriority());
-        rule.setConditions(r.getConditions());
-        rule.setAction(r.getAction());
-        rule.setActive(r.getActive());
-        rule.setRuleType(r.getRuleType());
+        rule.setName(r.name());
+        rule.setDescription(r.description());
+        rule.setPriority(r.priority());
+        rule.setConditions(r.conditions());
+        rule.setAction(r.action());
+        rule.setActive(r.active());
+        rule.setRuleType(r.ruleType());
         return rule;
     }
 }

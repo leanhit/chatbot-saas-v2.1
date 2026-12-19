@@ -1,26 +1,26 @@
 package com.chatbot.core.tenant.dto;
 
-import java.util.List;
+import lombok.Builder;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
-import lombok.Data;
+import java.util.List;
 
 /**
- * Request payload for bulk tenant invitations.
+ * Request payload for bulk tenant invitations (record).
  */
-@Data
-public class BulkInvitationRequest {
-    @NotEmpty(message = "Invitation list must not be empty")
-    private List<Invitation> invitations;
+@Builder
+public record BulkInvitationRequest(
+        @NotEmpty(message = "Invitation list must not be empty")
+        List<Invitation> invitations
+) {
+    @Builder
+    public record Invitation(
+            @Email(message = "Invalid email address")
+            @NotBlank(message = "Email is required")
+            String email,
 
-    @Data
-    public static class Invitation {
-        @Email(message = "Invalid email address")
-        @NotBlank(message = "Email is required")
-        private String email;
-
-        @NotBlank(message = "Role is required")
-        private String role; // Expected values: OWNER, ADMIN, MEMBER etc.
-    }
+            @NotBlank(message = "Role is required")
+            String role
+    ) {}
 }

@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * Bot Rule Controller - API quản lý rules tùy chỉnh cho bot
@@ -60,7 +61,7 @@ public class BotRuleController {
      * Create new rule
      */
     @PostMapping
-    public ResponseEntity<Map<String, Object>> createRule(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> createRule(
             @PathVariable String botId,
             @Valid @RequestBody CreateBotRuleRequest request,
             Principal principal) {
@@ -74,18 +75,18 @@ public class BotRuleController {
         try {
             BotRule rule = botRuleManager.createRule(
                 botUuid,
-                request.getRuleName(),
-                request.getDescription(),
-                request.getCondition(),
-                request.getAction(),
-                request.getRuleType(),
-                request.getTriggerType(),
-                request.getTriggerValue(),
-                request.getPriority(),
+                request.ruleName(),
+                request.description(),
+                request.condition(),
+                request.action(),
+                request.ruleType(),
+                request.triggerType(),
+                request.triggerValue(),
+                request.priority(),
                 createdBy
             );
             
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "ruleId", rule.getId().toString(),
                 "name", rule.getName(),
                 "ruleType", rule.getRuleType().name(),
@@ -94,17 +95,17 @@ public class BotRuleController {
                 "priority", rule.getPriority(),
                 "isActive", rule.getIsActive(),
                 "message", "Rule created successfully"
-            ));
+            )));
             
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Request failed"
-            ));
+            )));
         } catch (Exception e) {
             log.error("❌ Error creating rule: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError().body(Map.of(
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Internal server error"
-            ));
+            )));
         }
     }
 
@@ -112,7 +113,7 @@ public class BotRuleController {
      * Update existing rule
      */
     @PutMapping("/{ruleId}")
-    public ResponseEntity<Map<String, Object>> updateRule(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> updateRule(
             @PathVariable String botId,
             @PathVariable String ruleId,
             @Valid @RequestBody UpdateBotRuleRequest request,
@@ -127,16 +128,16 @@ public class BotRuleController {
         try {
             BotRule rule = botRuleManager.updateRule(
                 ruleUuid,
-                request.getRuleName(),
-                request.getDescription(),
-                request.getCondition(),
-                request.getAction(),
-                request.getPriority(),
-                request.getIsActive(),
+                request.ruleName(),
+                request.description(),
+                request.condition(),
+                request.action(),
+                request.priority(),
+                request.isActive(),
                 updatedBy
             );
             
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "ruleId", rule.getId().toString(),
                 "name", rule.getName(),
                 "ruleType", rule.getRuleType().name(),
@@ -145,17 +146,17 @@ public class BotRuleController {
                 "priority", rule.getPriority(),
                 "isActive", rule.getIsActive(),
                 "message", "Rule updated successfully"
-            ));
+            )));
             
         } catch (IllegalArgumentException e) {
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Request failed"
-            ));
+            )));
         } catch (Exception e) {
             log.error("❌ Error updating rule: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError().body(Map.of(
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Internal server error"
-            ));
+            )));
         }
     }
 
@@ -163,7 +164,7 @@ public class BotRuleController {
      * Get all rules for bot (including inactive)
      */
     @GetMapping
-    public ResponseEntity<List<Map<String, Object>>> getRules(@PathVariable String botId) {
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getRules(@PathVariable String botId) {
         Long tenantId = getValidatedTenantId();
         UUID botUuid = UUID.fromString(botId);
         validateBotBelongsToTenant(botUuid, tenantId);
@@ -190,14 +191,14 @@ public class BotRuleController {
             })
             .collect(Collectors.toList());
         
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     /**
      * Get rules by trigger type
      */
     @GetMapping("/by-type/{triggerType}")
-    public ResponseEntity<List<Map<String, Object>>> getRulesByType(
+    public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getRulesByType(
             @PathVariable String botId,
             @PathVariable String triggerType) {
         
@@ -222,14 +223,14 @@ public class BotRuleController {
             })
             .collect(Collectors.toList());
         
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     /**
      * Delete rule
      */
     @DeleteMapping("/{ruleId}")
-    public ResponseEntity<Map<String, String>> deleteRule(
+    public ResponseEntity<ApiResponse<Map<String, String>>> deleteRule(
             @PathVariable String botId,
             @PathVariable String ruleId,
             Principal principal) {
@@ -243,15 +244,15 @@ public class BotRuleController {
         boolean success = botRuleManager.deleteRule(ruleUuid, deletedBy);
         
         if (success) {
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "message", "Rule deleted successfully",
                 "ruleId", ruleId
-            ));
+            )));
         } else {
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Failed to delete rule",
                 "ruleId", ruleId
-            ));
+            )));
         }
     }
 
@@ -259,7 +260,7 @@ public class BotRuleController {
      * Test rule with sample data
      */
     @PostMapping("/{ruleId}/test")
-    public ResponseEntity<Map<String, Object>> testRule(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> testRule(
             @PathVariable String botId,
             @PathVariable String ruleId,
             @RequestBody Map<String, Object> testData) {
@@ -301,13 +302,13 @@ public class BotRuleController {
                 "testData", testData
             );
             
-            return ResponseEntity.ok(result);
+            return ResponseEntity.ok(ApiResponse.success(result));
             
         } catch (Exception e) {
             log.error("❌ Error testing rule: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError().body(Map.of(
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Error testing rule"
-            ));
+            )));
         }
     }
 
@@ -315,7 +316,7 @@ public class BotRuleController {
      * Get rule statistics
      */
     @GetMapping("/statistics")
-    public ResponseEntity<Map<String, Object>> getRuleStatistics(@PathVariable String botId) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getRuleStatistics(@PathVariable String botId) {
         Long tenantId = getValidatedTenantId();
         UUID botUuid = UUID.fromString(botId);
         validateBotBelongsToTenant(botUuid, tenantId);
@@ -338,13 +339,13 @@ public class BotRuleController {
                 Collectors.counting()
             ));
         
-        return ResponseEntity.ok(Map.of(
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
             "totalRules", totalRules,
             "activeRules", activeRules,
             "totalExecutions", totalExecutions,
             "rulesByType", rulesByType,
             "rulesByTriggerType", rulesByTriggerType
-        ));
+        )));
     }
 
     /**
@@ -352,7 +353,7 @@ public class BotRuleController {
      * CSV format: name,description,ruleType,triggerType,triggerValue,condition,action,priority,isActive
      */
     @PostMapping("/import/csv")
-    public ResponseEntity<Map<String, Object>> importRulesFromCSV(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> importRulesFromCSV(
             @PathVariable String botId,
             @RequestParam("file") org.springframework.web.multipart.MultipartFile file,
             Principal principal) {
@@ -365,9 +366,9 @@ public class BotRuleController {
         
         try {
             if (file.isEmpty()) {
-                return ResponseEntity.badRequest().body(Map.of(
+                return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                     "error", "File is empty"
-                ));
+                )));
             }
             
             String csvContent = new String(file.getBytes(), java.nio.charset.StandardCharsets.UTF_8);
@@ -427,19 +428,19 @@ public class BotRuleController {
                 }
             }
             
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "message", "CSV import completed",
                 "importedCount", importedCount,
                 "failedCount", failedCount,
                 "totalLines", lines.length - 1,
                 "errors", errors
-            ));
+            )));
             
         } catch (Exception e) {
             log.error("❌ Error importing rules from CSV: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError().body(Map.of(
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Error importing CSV"
-            ));
+            )));
         }
     }
 

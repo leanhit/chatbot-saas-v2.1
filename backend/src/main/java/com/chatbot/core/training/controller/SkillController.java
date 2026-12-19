@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import com.chatbot.core.training.dto.AgentSkillResponse;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/skills")
@@ -20,6 +21,7 @@ public class SkillController {
 
     private final SkillAssessmentService skillAssessmentService;
     private final TenantPermissionValidator permissionValidator;
+    private final com.chatbot.core.training.mapper.TrainingMapper trainingMapper;
 
     private void requireOwnerOrEditor() {
         Long tenantId = TenantContext.getTenantId();
@@ -31,20 +33,20 @@ public class SkillController {
     }
 
     @GetMapping("/agent/{agentId}")
-    public ResponseEntity<List<AgentSkillResponse>> getAgentSkills(@PathVariable Long agentId) {
+    public ResponseEntity<ApiResponse<List<AgentSkillResponse>>> getAgentSkills(@PathVariable Long agentId) {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         List<AgentSkill> skills = skillAssessmentService.getAgentSkills(agentId, tenantId);
-        return ResponseEntity.ok(skills.stream().map(AgentSkillResponse::from).toList());
+        return ResponseEntity.ok(ApiResponse.success(skills.stream().map(trainingMapper::toResponse).toList()));
     }
 
     @PostMapping("/update")
-    public ResponseEntity<AgentSkillResponse> updateSkill(
+    public ResponseEntity<ApiResponse<AgentSkillResponse>> updateSkill(
             @RequestParam Long agentId,
             @RequestParam Integer score,
             @RequestParam(required = false) String category) {
         requireOwnerOrEditor();
         Long tenantId = TenantContext.getTenantId();
         AgentSkill skill = skillAssessmentService.updateSkill(agentId, category, score, tenantId);
-        return ResponseEntity.ok(AgentSkillResponse.from(skill));
+        return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(skill)));
     }
 }

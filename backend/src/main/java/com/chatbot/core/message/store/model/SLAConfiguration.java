@@ -12,7 +12,8 @@ import lombok.*;
  * SLA Configuration entity for storing tenant-specific SLA thresholds
  * Implements Phase 2.1: SLA Monitoring - Database Configuration
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

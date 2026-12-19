@@ -1,6 +1,9 @@
 package com.chatbot.core.penny.rules;
 
-import com.chatbot.core.penny.rules.dto.BotpressImportDto;
+import com.chatbot.core.penny.rules.dto.BotpressImportRequest;
+import com.chatbot.core.penny.rules.dto.DiffCustomLogicRequest;
+import com.chatbot.core.penny.rules.dto.ImportCustomLogicRequest;
+import com.chatbot.core.penny.rules.dto.ToggleCustomLogicRequest;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
@@ -17,6 +20,7 @@ import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.exceptions.ErrorCode;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * Custom Logic Controller - API quản lý custom logic cho bot
@@ -104,7 +108,7 @@ public class CustomLogicController {
      * Get custom logic overview
      */
     @GetMapping
-    public ResponseEntity<Map<String, Object>> getCustomLogicOverview(@PathVariable String botId) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getCustomLogicOverview(@PathVariable String botId) {
         UUID botUuid = UUID.fromString(botId);
         
         CustomLogicEngine.CustomLogicStatistics stats = customLogicEngine.getCustomLogicStatistics(botUuid);
@@ -118,14 +122,14 @@ public class CustomLogicController {
         response.put("totalRuleExecutions", stats.getTotalRuleExecutions());
         response.put("totalTemplateUsage", stats.getTotalTemplateUsage());
         
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     /**
      * Get detailed statistics
      */
     @GetMapping("/statistics")
-    public ResponseEntity<Map<String, Object>> getDetailedStatistics(@PathVariable String botId) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getDetailedStatistics(@PathVariable String botId) {
         UUID botUuid = UUID.fromString(botId);
         
         // Get rule statistics
@@ -164,46 +168,46 @@ public class CustomLogicController {
             "usageByIntent", templateStats.getUsageByIntent()
         ));
         
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(ApiResponse.success(response));
     }
 
     /**
      * Enable/disable custom logic
      */
     @PutMapping("/toggle")
-    public ResponseEntity<Map<String, Object>> toggleCustomLogic(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> toggleCustomLogic(
             @PathVariable String botId,
-            @RequestBody Map<String, Boolean> request,
+            @RequestBody ToggleCustomLogicRequest request,
             Principal principal) {
         requireOwnerOrEditor();
         // Validate tenant context
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Tenant context not found. Please provide X-Tenant-Key header"
-            ));
+            )));
         }
         
-        Boolean enabled = request.get("enabled");
+        Boolean enabled = request.enabled();
         if (enabled == null) {
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "error", "enabled field is required"
-            ));
+            )));
         }
         
         UUID botUuid = UUID.fromString(botId);
         boolean success = customLogicEngine.toggleCustomLogic(botUuid, enabled);
         
         if (success) {
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "message", "Custom logic " + (enabled ? "enabled" : "disabled") + " successfully",
                 "botId", botId,
                 "enabled", enabled
-            ));
+            )));
         } else {
-            return ResponseEntity.internalServerError().body(Map.of(
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Failed to toggle custom logic"
-            ));
+            )));
         }
     }
 
@@ -211,7 +215,7 @@ public class CustomLogicController {
      * Test custom logic with sample data
      */
     @PostMapping("/test")
-    public ResponseEntity<Map<String, Object>> testCustomLogic(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> testCustomLogic(
             @PathVariable String botId,
             @RequestBody Map<String, Object> testData) {
         
@@ -265,13 +269,13 @@ public class CustomLogicController {
                 result.put("message", "No custom logic matched");
             }
             
-            return ResponseEntity.ok(result);
+            return ResponseEntity.ok(ApiResponse.success(result));
             
         } catch (Exception e) {
             log.error("❌ Error testing custom logic: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError().body(Map.of(
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Error testing custom logic"
-            ));
+            )));
         }
     }
 
@@ -279,7 +283,7 @@ public class CustomLogicController {
      * Export custom logic configuration with versioning
      */
     @GetMapping("/export")
-    public ResponseEntity<Map<String, Object>> exportCustomLogic(@PathVariable String botId, Principal principal) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> exportCustomLogic(@PathVariable String botId, Principal principal) {
         UUID botUuid = UUID.fromString(botId);
         Long tenantId = TenantContext.getTenantId();
         
@@ -351,7 +355,7 @@ public class CustomLogicController {
                 tenantId
             );
             
-            return ResponseEntity.ok(export);
+            return ResponseEntity.ok(ApiResponse.success(export));
             
         } catch (Exception e) {
             log.error("❌ Error exporting custom logic: {}", e.getMessage(), e);
@@ -371,9 +375,9 @@ public class CustomLogicController {
                 tenantId
             );
             
-            return ResponseEntity.internalServerError().body(Map.of(
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Error exporting custom logic"
-            ));
+            )));
         }
     }
 
@@ -381,9 +385,9 @@ public class CustomLogicController {
      * Validate import data before actual import
      */
     @PostMapping("/import/validate")
-    public ResponseEntity<Map<String, Object>> validateImport(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> validateImport(
             @PathVariable String botId,
-            @RequestBody Map<String, Object> importData) {
+            @RequestBody ImportCustomLogicRequest importData) {
         
         UUID botUuid = UUID.fromString(botId);
         
@@ -394,10 +398,8 @@ public class CustomLogicController {
             int validTemplates = 0;
             
             // Validate rules
-            if (importData.containsKey("rules")) {
-                @SuppressWarnings("unchecked")
-                java.util.List<Map<String, Object>> rules = 
-                    (java.util.List<Map<String, Object>>) importData.get("rules");
+            if (importData.isRulesPresent()) {
+                java.util.List<Map<String, Object>> rules = importData.getRules();
                 
                 for (int i = 0; i < rules.size(); i++) {
                     Map<String, Object> ruleData = rules.get(i);
@@ -438,10 +440,8 @@ public class CustomLogicController {
             }
             
             // Validate templates
-            if (importData.containsKey("templates")) {
-                @SuppressWarnings("unchecked")
-                java.util.List<Map<String, Object>> templates = 
-                    (java.util.List<Map<String, Object>>) importData.get("templates");
+            if (importData.isTemplatesPresent()) {
+                java.util.List<Map<String, Object>> templates = importData.getTemplates();
                 
                 for (int i = 0; i < templates.size(); i++) {
                     Map<String, Object> templateData = templates.get(i);
@@ -479,10 +479,8 @@ public class CustomLogicController {
             }
             
             // Check for potential conflicts
-            if (importData.containsKey("rules")) {
-                @SuppressWarnings("unchecked")
-                java.util.List<Map<String, Object>> rules = 
-                    (java.util.List<Map<String, Object>>) importData.get("rules");
+            if (importData.isRulesPresent()) {
+                java.util.List<Map<String, Object>> rules = importData.getRules();
                 
                 var existingRules = botRuleManager.getRulesForBot(botUuid);
                 java.util.Set<String> existingNames = existingRules.stream()
@@ -510,13 +508,13 @@ public class CustomLogicController {
                 response.put("message", "Import data has validation errors");
             }
             
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(ApiResponse.success(response));
             
         } catch (Exception e) {
             log.error("❌ Error validating import data: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError().body(Map.of(
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Error validating import data"
-            ));
+            )));
         }
     }
 
@@ -524,22 +522,21 @@ public class CustomLogicController {
      * Diff two export versions to see changes
      */
     @PostMapping("/diff")
-    public ResponseEntity<Map<String, Object>> diffExports(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> diffExports(
             @PathVariable String botId,
-            @RequestBody Map<String, Object> diffRequest) {
+            @RequestBody DiffCustomLogicRequest diffRequest) {
         
         UUID botUuid = UUID.fromString(botId);
         
         try {
             @SuppressWarnings("unchecked")
-            Map<String, Object> version1 = (Map<String, Object>) diffRequest.get("version1");
-            @SuppressWarnings("unchecked")
-            Map<String, Object> version2 = (Map<String, Object>) diffRequest.get("version2");
+            Map<String, Object> version1 = diffRequest.version1();
+            Map<String, Object> version2 = diffRequest.version2();
             
             if (version1 == null || version2 == null) {
-                return ResponseEntity.badRequest().body(Map.of(
+                return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                     "error", "Both version1 and version2 are required"
-                ));
+                )));
             }
             
             java.util.List<String> addedRules = new java.util.ArrayList<>();
@@ -713,13 +710,13 @@ public class CustomLogicController {
                 "changes", templateChanges
             ));
             
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(ApiResponse.success(response));
             
         } catch (Exception e) {
             log.error("❌ Error diffing exports: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError().body(Map.of(
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Error diffing exports"
-            ));
+            )));
         }
     }
 
@@ -728,30 +725,30 @@ public class CustomLogicController {
      */
     @PostMapping("/import")
     @Transactional(rollbackFor = Exception.class)
-    public ResponseEntity<Map<String, Object>> importCustomLogic(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> importCustomLogic(
             @PathVariable String botId,
-            @RequestBody Map<String, Object> importData,
+            @RequestBody ImportCustomLogicRequest importData,
             Principal principal) {
         requireOwnerOrEditor();
         // Validate tenant context
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Tenant context not found. Please provide X-Tenant-Key header"
-            ));
+            )));
         }
         
         UUID botUuid = UUID.fromString(botId);
         String createdBy = principal.getName();
         
         // Check for dry-run mode
-        boolean dryRun = Boolean.TRUE.equals(importData.get("dryRun"));
+        boolean dryRun = Boolean.TRUE.equals(importData.getDryRun());
         
         // Get import strategy (default: MERGE)
         ImportStrategy strategy = ImportStrategy.MERGE;
-        if (importData.containsKey("strategy")) {
+        if (importData.isStrategyPresent()) {
             try {
-                strategy = ImportStrategy.valueOf(((String) importData.get("strategy")).toUpperCase());
+                strategy = ImportStrategy.valueOf(importData.getStrategy().toUpperCase());
             } catch (Exception e) {
                 log.warn("⚠️ Invalid import strategy, defaulting to MERGE");
             }
@@ -778,10 +775,8 @@ public class CustomLogicController {
                 .collect(java.util.stream.Collectors.toMap(ResponseTemplate::getName, t -> t, (t1, t2) -> t1));
             
             // Import rules
-            if (importData.containsKey("rules")) {
-                @SuppressWarnings("unchecked")
-                java.util.List<Map<String, Object>> rules = 
-                    (java.util.List<Map<String, Object>>) importData.get("rules");
+            if (importData.isRulesPresent()) {
+                java.util.List<Map<String, Object>> rules = importData.getRules();
                 
                 for (Map<String, Object> ruleData : rules) {
                     String ruleName = (String) ruleData.get("name");
@@ -880,10 +875,8 @@ public class CustomLogicController {
             }
             
             // Import templates
-            if (importData.containsKey("templates")) {
-                @SuppressWarnings("unchecked")
-                java.util.List<Map<String, Object>> templates = 
-                    (java.util.List<Map<String, Object>>) importData.get("templates");
+            if (importData.isTemplatesPresent()) {
+                java.util.List<Map<String, Object>> templates = importData.getTemplates();
                 
                 for (Map<String, Object> templateData : templates) {
                     String templateName = (String) templateData.get("name");
@@ -1057,7 +1050,7 @@ public class CustomLogicController {
                 response.put("errorCount", errors.size());
             }
             
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(ApiResponse.success(response));
             
         } catch (Exception e) {
             log.error("❌ Error importing custom logic: {}", e.getMessage(), e);
@@ -1087,17 +1080,17 @@ public class CustomLogicController {
      */
     @PostMapping("/import/botpress")
     @Transactional(rollbackFor = Exception.class)
-    public ResponseEntity<Map<String, Object>> importFromBotpress(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> importFromBotpress(
             @PathVariable String botId,
-            @RequestBody BotpressImportDto botpressData,
+            @RequestBody BotpressImportRequest botpressData,
             Principal principal) {
         requireOwnerOrEditor();
         // Validate tenant context
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
-            return ResponseEntity.badRequest().body(Map.of(
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Tenant context not found. Please provide X-Tenant-Key header"
-            ));
+            )));
         }
         
         UUID botUuid = UUID.fromString(botId);
@@ -1111,7 +1104,7 @@ public class CustomLogicController {
             
             // Convert Botpress QnA to Penny rules
             if (botpressData.getQna() != null && botpressData.getQna().getItems() != null) {
-                for (BotpressImportDto.QnAItem qnaItem : botpressData.getQna().getItems()) {
+                for (BotpressImportRequest.QnAItem qnaItem : botpressData.getQna().getItems()) {
                     try {
                         if (qnaItem.getQuestions() != null && !qnaItem.getQuestions().isEmpty()) {
                             String triggerValue = qnaItem.getQuestions().get(0);
@@ -1119,7 +1112,7 @@ public class CustomLogicController {
                             // Build action from answers
                             StringBuilder actionBuilder = new StringBuilder();
                             if (qnaItem.getAnswers() != null && !qnaItem.getAnswers().isEmpty()) {
-                                for (BotpressImportDto.QnAAnswer answer : qnaItem.getAnswers()) {
+                                for (BotpressImportRequest.QnAAnswer answer : qnaItem.getAnswers()) {
                                     if (answer.getText() != null) {
                                         actionBuilder.append(answer.getText()).append("\n");
                                     }
@@ -1151,7 +1144,7 @@ public class CustomLogicController {
             
             // Convert Botpress Intents to Penny rules (as keyword triggers)
             if (botpressData.getIntents() != null && botpressData.getIntents().getItems() != null) {
-                for (BotpressImportDto.IntentItem intentItem : botpressData.getIntents().getItems()) {
+                for (BotpressImportRequest.IntentItem intentItem : botpressData.getIntents().getItems()) {
                     try {
                         if (intentItem.getUtterances() != null && !intentItem.getUtterances().isEmpty()) {
                             // Use intent name as trigger
@@ -1161,7 +1154,7 @@ public class CustomLogicController {
                             StringBuilder actionBuilder = new StringBuilder();
                             actionBuilder.append("Intent: ").append(intentItem.getName()).append("\n");
                             actionBuilder.append("Sample utterances:\n");
-                            for (BotpressImportDto.Utterance utterance : intentItem.getUtterances()) {
+                            for (BotpressImportRequest.Utterance utterance : intentItem.getUtterances()) {
                                 if (utterance.getText() != null) {
                                     actionBuilder.append("- ").append(utterance.getText()).append("\n");
                                 }
@@ -1192,7 +1185,7 @@ public class CustomLogicController {
             
             // Convert Botpress Flows to Penny rules (basic conversion)
             if (botpressData.getFlows() != null && botpressData.getFlows().getItems() != null) {
-                for (BotpressImportDto.FlowItem flowItem : botpressData.getFlows().getItems()) {
+                for (BotpressImportRequest.FlowItem flowItem : botpressData.getFlows().getItems()) {
                     try {
                         if (flowItem.getNodes() != null && !flowItem.getNodes().isEmpty()) {
                             // For each flow, create a rule that represents the flow entry point
@@ -1202,7 +1195,7 @@ public class CustomLogicController {
                             StringBuilder actionBuilder = new StringBuilder();
                             actionBuilder.append("Flow: ").append(flowName).append("\n");
                             actionBuilder.append("Nodes:\n");
-                            for (BotpressImportDto.FlowNode node : flowItem.getNodes()) {
+                            for (BotpressImportRequest.FlowNode node : flowItem.getNodes()) {
                                 if (node.getName() != null) {
                                     actionBuilder.append("- ").append(node.getName()).append(" (").append(node.getType()).append(")\n");
                                 }
@@ -1263,7 +1256,7 @@ public class CustomLogicController {
                 tenantId
             );
             
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(ApiResponse.success(response));
             
         } catch (Exception e) {
             log.error("❌ Error importing from Botpress: {}", e.getMessage(), e);
@@ -1348,7 +1341,7 @@ public class CustomLogicController {
      * Get changelog history for a bot
      */
     @GetMapping("/changelog")
-    public ResponseEntity<Map<String, Object>> getChangelog(@PathVariable String botId) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getChangelog(@PathVariable String botId) {
         UUID botUuid = UUID.fromString(botId);
         Long tenantId = TenantContext.getTenantId();
         
@@ -1385,13 +1378,13 @@ public class CustomLogicController {
             response.put("count", filteredChangelogs.size());
             response.put("changelogs", filteredChangelogs);
             
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(ApiResponse.success(response));
             
         } catch (Exception e) {
             log.error("❌ Error retrieving changelog: {}", e.getMessage(), e);
-            return ResponseEntity.internalServerError().body(Map.of(
+            return ResponseEntity.internalServerError().body(ApiResponse.error("Request failed", Map.of(
                 "error", "Error retrieving changelog"
-            ));
+            )));
         }
     }
 }

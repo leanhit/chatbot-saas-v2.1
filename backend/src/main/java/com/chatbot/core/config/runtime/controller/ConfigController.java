@@ -42,10 +42,10 @@ public class ConfigController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Access denied - Admin role required")
         }
     )
-    public ResponseEntity<ConfigResponse> createConfig(@RequestBody ConfigRequest request) {
-        log.info("Creating config: {} with scope: {}", request.getConfigKey(), request.getConfigScope());
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<ConfigResponse>> createConfig(@Valid @RequestBody ConfigRequest request) {
+        log.info("Creating config: {} with scope: {}", request.configKey(), request.configScope());
         ConfigResponse response = runtimeConfigService.createConfig(request);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
 
     @GetMapping("/{configKey}")
@@ -60,13 +60,13 @@ public class ConfigController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Configuration not found")
         }
     )
-    public ResponseEntity<ConfigResponse> getConfig(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<ConfigResponse>> getConfig(
             @PathVariable String configKey,
             @RequestParam(required = false) Long tenantId,
             @RequestParam(required = false) Long userId) {
         
         ConfigResponse response = runtimeConfigService.getConfig(configKey, tenantId, userId);
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
 
     @GetMapping
@@ -80,12 +80,12 @@ public class ConfigController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403", description = "Access denied")
         }
     )
-    public ResponseEntity<List<ConfigResponse>> getAllConfigs(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<List<ConfigResponse>>> getAllConfigs(
             @RequestParam(required = false) Long tenantId,
             @RequestParam(required = false) Long userId) {
         
         List<ConfigResponse> configs = runtimeConfigService.getAllConfigs(tenantId, userId);
-        return ResponseEntity.ok(configs);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(configs));
     }
 
     @GetMapping("/{configKey}/value")
@@ -100,13 +100,13 @@ public class ConfigController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Configuration not found")
         }
     )
-    public ResponseEntity<String> getConfigValue(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<String>> getConfigValue(
             @PathVariable String configKey,
             @RequestParam(required = false) Long tenantId,
             @RequestParam(required = false) Long userId) {
         
         String value = configCacheService.getConfigValue(configKey, tenantId, userId);
-        return ResponseEntity.ok(value);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(value));
     }
 
     @PutMapping("/{configId}")
@@ -122,16 +122,16 @@ public class ConfigController {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Configuration not found")
         }
     )
-    public ResponseEntity<ConfigResponse> updateConfig(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<ConfigResponse>> updateConfig(
             @PathVariable Long configId,
             @Valid @RequestBody ConfigRequest request) {
         
         ConfigResponse response = runtimeConfigService.updateConfig(configId, request);
         
         // Invalidate cache for this config
-        configCacheService.invalidateConfig(request.getConfigKey(), request.getTenantId(), request.getUserId());
+        configCacheService.invalidateConfig(request.configKey(), request.tenantId(), request.userId());
         
-        return ResponseEntity.ok(response);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
 
     @DeleteMapping("/{configId}")
@@ -152,7 +152,7 @@ public class ConfigController {
         runtimeConfigService.deleteConfig(configId);
         
         // Invalidate cache
-        configCacheService.invalidateConfig(config.getConfigKey(), config.getTenantId(), config.getUserId());
+        configCacheService.invalidateConfig(config.configKey(), config.tenantId(), config.userId());
         
         return ResponseEntity.ok().build();
     }

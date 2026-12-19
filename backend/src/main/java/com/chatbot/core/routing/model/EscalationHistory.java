@@ -3,13 +3,15 @@ package com.chatbot.core.routing.model;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
 import java.time.LocalDateTime;
+import com.chatbot.shared.model.BaseCreatedEntity;
 
 @Entity
 @Table(name = "escalation_history", indexes = {
@@ -20,11 +22,12 @@ import java.time.LocalDateTime;
     @Index(name = "idx_escalation_history_rule", columnList = "escalation_rule_id"),
     @Index(name = "idx_escalation_history_created_at", columnList = "created_at")
 })
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class EscalationHistory {
+public class EscalationHistory extends BaseCreatedEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -67,7 +70,4 @@ public class EscalationHistory {
     @Column(name = "metadata", columnDefinition = "jsonb")
     private String metadata;
 
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
 }

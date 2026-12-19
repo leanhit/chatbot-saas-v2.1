@@ -5,12 +5,12 @@ import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.model.BaseEntity;
 
 @Entity
 @Table(
     name = "tenant_members",
     uniqueConstraints = {
-        @UniqueConstraint(columnNames = {"tenant_id", "user_id", "status"}),
         @UniqueConstraint(columnNames = {"tenant_id", "user_id"})
     }
 )
@@ -18,7 +18,7 @@ import com.chatbot.shared.utils.DateUtils;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class TenantMember {
+public class TenantMember extends BaseEntity {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -35,35 +35,23 @@ public class TenantMember {
 
     // Vai trò trong Tenant (OWNER, ADMIN, MEMBER)
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(name = "role", nullable = false, length = 50)
     private TenantRole role;
 
     // Trạng thái thành viên (Thay thế hoàn toàn cho biến active cũ)
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(name = "status", nullable = false, length = 50)
     @Builder.Default
     private MembershipStatus status = MembershipStatus.PENDING;
 
-    // --- Audit fields ---
-    @Column(name = "created_at", updatable = false)
-    private LocalDateTime createdAt;
 
-    @Column(name = "updated_at")
-    private LocalDateTime updatedAt;
     
     @Column(name = "joined_at")
     private LocalDateTime joinedAt;
 
-    @PrePersist
-    protected void onCreate() {
-        this.createdAt = DateUtils.nowUtcLocalDateTime();
-        this.updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
 
-    @PreUpdate
-    protected void onUpdate() {
-        this.updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
+
+
 
     // Helper method để kiểm tra nhanh quyền truy cập
     public boolean isActiveMember() {

@@ -5,23 +5,26 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.UUID;
+import com.chatbot.shared.model.BaseEntity;
 
 /**
  * Response Template Entity - Template phản hồi tùy chỉnh
  */
 @Entity
 @Table(name = "penny_response_templates")
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class ResponseTemplate {
+public class ResponseTemplate extends BaseEntity {
 
     @Id
     @Column(name = "id")
@@ -92,16 +95,9 @@ public class ResponseTemplate {
     @Column(name = "last_used_at")
     private LocalDateTime lastUsedAt;
 
-    @PrePersist
-    protected void onCreate() {
-        createdAt = DateUtils.nowUtcLocalDateTime();
-        updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
 
-    @PreUpdate
-    protected void onUpdate() {
-        updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
+
+
 
     /**
      * Increment usage count

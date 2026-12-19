@@ -3,9 +3,6 @@ package com.chatbot.spokes.facebook.autoconnect.dto;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
-import lombok.Data;
-import lombok.NoArgsConstructor;
-import lombok.AllArgsConstructor;
 import lombok.Builder;
 
 import java.util.List;
@@ -13,43 +10,42 @@ import java.util.List;
 /**
  * DTO for auto-connect client request (manual connection list)
  */
-@Data
-@NoArgsConstructor
-@AllArgsConstructor
 @Builder
-public class AutoConnectClientRequest {
-    
-    @NotNull(message = "Connections list is required")
-    @NotEmpty(message = "Connections list cannot be empty")
-    @Valid
-    private List<ConnectionData> connections;
-    
-    @Data
-    @NoArgsConstructor
-    @AllArgsConstructor
+public record AutoConnectClientRequest(
+
+        @NotNull(message = "Connections list is required")
+        @NotEmpty(message = "Connections list cannot be empty")
+        @Valid
+        List<ConnectionData> connections
+) {
+
     @Builder
-    public static class ConnectionData {
-        
-        @NotNull(message = "Bot ID is required")
-        private String botId;
-        
-        @NotNull(message = "Bot name is required")
-        private String botName;
-        
-        @NotNull(message = "Page ID is required")
-        private String pageId;
-        
-        @NotNull(message = "Fanpage URL is required")
-        private String fanpageUrl;
-        
-        // Page access token (optional if userAccessToken is provided)
-        private String pageAccessToken;
-        
-        // User access token for token exchange (like traloitudongV2)
-        @NotNull(message = "User access token is required")
-        private String userAccessToken;
-        
-        @Builder.Default
-        private Boolean isEnabled = true;
+    public record ConnectionData(
+
+            @NotNull(message = "Bot ID is required")
+            String botId,
+
+            @NotNull(message = "Bot name is required")
+            String botName,
+
+            @NotNull(message = "Page ID is required")
+            String pageId,
+
+            @NotNull(message = "Fanpage URL is required")
+            String fanpageUrl,
+
+            // Page access token (optional if userAccessToken is provided)
+            String pageAccessToken,
+
+            // User access token for token exchange (like traloitudongV2)
+            @NotNull(message = "User access token is required")
+            String userAccessToken,
+
+            @Builder.Default
+            Boolean isEnabled
+    ) {
+        public Boolean isEnabled() {
+            return isEnabled != null ? isEnabled : true;
+        }
     }
 }

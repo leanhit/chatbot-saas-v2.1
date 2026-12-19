@@ -2,6 +2,7 @@ package com.chatbot.core.payment.plan.controller;
 
 import com.chatbot.core.payment.plan.dto.DiscountRequest;
 import com.chatbot.core.payment.plan.dto.DiscountResponse;
+import com.chatbot.core.payment.plan.dto.DiscountValidationRequest;
 import com.chatbot.core.payment.plan.model.Discount;
 import com.chatbot.core.payment.plan.service.DiscountService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -15,6 +16,8 @@ import org.springframework.web.bind.annotation.*;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import com.chatbot.shared.dto.ApiResponse;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping({"/api/payment/discounts", "/api/v1/discounts", "/api/discounts"})
@@ -24,6 +27,7 @@ import java.util.Map;
 public class DiscountController {
 
     private final DiscountService discountService;
+    private final com.chatbot.core.payment.plan.mapper.DiscountMapper discountMapper;
 
     /**
      * Get all active discounts
@@ -33,15 +37,15 @@ public class DiscountController {
         summary = "Get active discounts",
         description = "Get all active discounts"
     )
-    public ResponseEntity<List<DiscountResponse>> getActiveDiscounts() {
+    public ResponseEntity<ApiResponse<List<DiscountResponse>>> getActiveDiscounts() {
         log.info("🎟️ Fetching active discounts");
         
         List<Discount> discounts = discountService.getActiveDiscounts();
         List<DiscountResponse> responses = discounts.stream()
-                .map(DiscountResponse::from)
+                .map(discountMapper::toResponse)
                 .toList();
         
-        return ResponseEntity.ok(responses);
+        return ResponseEntity.ok(ApiResponse.success(responses));
     }
 
     /**
@@ -52,7 +56,7 @@ public class DiscountController {
         summary = "Validate discount (GET)",
         description = "Validate a discount code with query params"
     )
-    public ResponseEntity<Object> validateDiscountGet(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> validateDiscountGet(
             @RequestParam String code,
             @RequestParam(required = false) Long userId,
             @RequestParam BigDecimal amount,
@@ -64,17 +68,17 @@ public class DiscountController {
         var result = discountService.validateDiscount(code, effectiveUserId, amount, packageId);
 
         if (result.isValid()) {
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "valid", true,
                 "discountAmount", result.getDiscountAmount(),
                 "finalAmount", result.getFinalAmount(),
-                "discount", DiscountResponse.from(result.getDiscount())
-            ));
+                "discount", discountMapper.toResponse(result.getDiscount())
+            )));
         } else {
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "valid", false,
                 "error", result.getErrorMessage() != null ? result.getErrorMessage() : "Invalid discount"
-            ));
+            )));
         }
     }
 
@@ -86,31 +90,30 @@ public class DiscountController {
         summary = "Validate discount (POST)",
         description = "Validate a discount code for a specific user and amount"
     )
-    public ResponseEntity<Object> validateDiscount(
-            @RequestBody Map<String, Object> request) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> validateDiscount(
+            @RequestBody DiscountValidationRequest request) {
         
-        String code = (String) request.get("code");
-        Object userIdObj = request.get("userId");
-        Long userId = userIdObj != null ? Long.valueOf(userIdObj.toString()) : 0L;
-        BigDecimal amount = request.get("amount") != null ? new BigDecimal(request.get("amount").toString()) : BigDecimal.ZERO;
-        String packageId = (String) request.get("packageId");
+        String code = request.code();
+        Long userId = request.userId() != null ? request.userId() : 0L;
+        BigDecimal amount = request.amount() != null ? request.amount() : BigDecimal.ZERO;
+        String packageId = request.packageId();
         
         log.info("🎟️ Validating discount POST: {} for user: {}, amount: {}", code, userId, amount);
         
         var result = discountService.validateDiscount(code, userId, amount, packageId);
         
         if (result.isValid()) {
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "valid", true,
                 "discountAmount", result.getDiscountAmount(),
                 "finalAmount", result.getFinalAmount(),
-                "discount", DiscountResponse.from(result.getDiscount())
-            ));
+                "discount", discountMapper.toResponse(result.getDiscount())
+            )));
         } else {
-            return ResponseEntity.ok(Map.of(
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "valid", false,
                 "error", result.getErrorMessage() != null ? result.getErrorMessage() : "Invalid discount"
-            ));
+            )));
         }
     }
 
@@ -122,12 +125,12 @@ public class DiscountController {
         summary = "Get discount by code",
         description = "Get a specific discount by its code"
     )
-    public ResponseEntity<DiscountResponse> getDiscount(@PathVariable String code) {
+    public ResponseEntity<ApiResponse<DiscountResponse>> getDiscount(@PathVariable String code) {
         log.info("🎟️ Fetching discount: {}", code);
         
         return discountService.getDiscountByCode(code)
-                .map(DiscountResponse::from)
-                .map(ResponseEntity::ok)
+                .map(discountMapper::toResponse)
+                .map(dto -> ResponseEntity.ok(ApiResponse.success(dto)))
                 .orElse(ResponseEntity.notFound().build());
     }
 
@@ -140,28 +143,14 @@ public class DiscountController {
         summary = "Create discount (Admin)",
         description = "Create a new discount - Admin only"
     )
-    public ResponseEntity<DiscountResponse> createDiscount(@RequestBody DiscountRequest request) {
-        log.info("🎟️ Creating new discount: {}", request.getCode());
+    public ResponseEntity<ApiResponse<DiscountResponse>> createDiscount(@Valid @RequestBody DiscountRequest request) {
+        log.info("🎟️ Creating new discount: {}", request.code());
         
         try {
-            Discount discount = Discount.builder()
-                    .code(request.getCode())
-                    .name(request.getName())
-                    .discountType(request.getDiscountType())
-                    .discountValue(request.getDiscountValue())
-                    .minimumAmount(request.getMinimumAmount())
-                    .maximumDiscount(request.getMaximumDiscount())
-                    .usageLimit(request.getUsageLimit())
-                    .usageLimitPerUser(request.getUsageLimitPerUser())
-                    .isActive(request.getIsActive())
-                    .validFrom(request.getValidFrom())
-                    .validUntil(request.getValidUntil())
-                    .description(request.getDescription())
-                    .applicablePackageId(request.getApplicablePackageId())
-                    .build();
+            Discount discount = discountMapper.toEntity(request);
             
             Discount created = discountService.createDiscount(discount);
-            return ResponseEntity.ok(DiscountResponse.from(created));
+            return ResponseEntity.ok(ApiResponse.success(discountMapper.toResponse(created)));
         } catch (Exception e) {
             log.error("❌ Failed to create discount: {}", e.getMessage());
             return ResponseEntity.badRequest().build();
@@ -177,29 +166,16 @@ public class DiscountController {
         summary = "Update discount (Admin)",
         description = "Update an existing discount - Admin only"
     )
-    public ResponseEntity<DiscountResponse> updateDiscount(
+    public ResponseEntity<ApiResponse<DiscountResponse>> updateDiscount(
             @PathVariable String code,
-            @RequestBody DiscountRequest request) {
+            @Valid @RequestBody DiscountRequest request) {
         log.info("🎟️ Updating discount: {}", code);
         
         try {
-            Discount discount = Discount.builder()
-                    .name(request.getName())
-                    .discountType(request.getDiscountType())
-                    .discountValue(request.getDiscountValue())
-                    .minimumAmount(request.getMinimumAmount())
-                    .maximumDiscount(request.getMaximumDiscount())
-                    .usageLimit(request.getUsageLimit())
-                    .usageLimitPerUser(request.getUsageLimitPerUser())
-                    .isActive(request.getIsActive())
-                    .validFrom(request.getValidFrom())
-                    .validUntil(request.getValidUntil())
-                    .description(request.getDescription())
-                    .applicablePackageId(request.getApplicablePackageId())
-                    .build();
+            Discount discount = discountMapper.toUpdateEntity(request);
             
             Discount updated = discountService.updateDiscount(code, discount);
-            return ResponseEntity.ok(DiscountResponse.from(updated));
+            return ResponseEntity.ok(ApiResponse.success(discountMapper.toResponse(updated)));
         } catch (Exception e) {
             log.error("❌ Failed to update discount: {}", e.getMessage());
             return ResponseEntity.badRequest().build();
@@ -215,12 +191,12 @@ public class DiscountController {
         summary = "Delete discount (Admin)",
         description = "Delete a discount - Admin only"
     )
-    public ResponseEntity<Map<String, String>> deleteDiscount(@PathVariable String code) {
+    public ResponseEntity<ApiResponse<Map<String, String>>> deleteDiscount(@PathVariable String code) {
         log.info("🗑️ Deleting discount: {}", code);
         
         try {
             discountService.deleteDiscount(code);
-            return ResponseEntity.ok(Map.of("message", "Discount deleted successfully"));
+            return ResponseEntity.ok(ApiResponse.success(Map.of("message", "Discount deleted successfully")));
         } catch (Exception e) {
             log.error("❌ Failed to delete discount: {}", e.getMessage());
             return ResponseEntity.badRequest().build();
@@ -236,10 +212,10 @@ public class DiscountController {
         summary = "Deactivate expired discounts (Admin)",
         description = "Deactivate all expired discounts - Admin only"
     )
-    public ResponseEntity<Map<String, String>> deactivateExpiredDiscounts() {
+    public ResponseEntity<ApiResponse<Map<String, String>>> deactivateExpiredDiscounts() {
         log.info("🎟️ Deactivating expired discounts");
         
         discountService.deactivateExpiredDiscounts();
-        return ResponseEntity.ok(Map.of("message", "Expired discounts deactivated successfully"));
+        return ResponseEntity.ok(ApiResponse.success(Map.of("message", "Expired discounts deactivated successfully")));
     }
 }

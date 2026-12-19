@@ -1,7 +1,8 @@
 package com.chatbot.core.penny.model;
 
 import jakarta.persistence.*;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -9,6 +10,7 @@ import lombok.Builder;
 import java.time.LocalDateTime;
 import java.util.UUID;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.model.BaseCreatedEntity;
 
 /**
  * Per-bot public API key for the public chat endpoint.
@@ -16,11 +18,12 @@ import com.chatbot.shared.utils.DateUtils;
  */
 @Entity
 @Table(name = "penny_bot_api_keys")
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class PennyBotApiKey {
+public class PennyBotApiKey extends BaseCreatedEntity {
 
     @Id
     @Column(name = "id")
@@ -61,7 +64,6 @@ public class PennyBotApiKey {
     @PrePersist
     protected void onCreate() {
         if (createdAt == null) {
-            createdAt = DateUtils.nowUtcLocalDateTime();
         }
     }
 }

@@ -14,7 +14,8 @@ import java.time.LocalDateTime;
  * Immutable event recorded on a conversation lifecycle
  * (created, assigned, transferred, escalated, takeover, closed...).
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

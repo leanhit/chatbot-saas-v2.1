@@ -4,6 +4,7 @@ import com.chatbot.spokes.facebook.api.service.FacebookApiService;
 import com.chatbot.spokes.facebook.connection.dto.CreateFacebookConnectionRequest;
 import com.chatbot.spokes.facebook.connection.dto.FacebookConnectionResponse;
 import com.chatbot.spokes.facebook.connection.dto.UpdateFacebookConnectionRequest;
+import com.chatbot.spokes.facebook.connection.mapper.FacebookConnectionResponseMapper;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
@@ -56,18 +57,19 @@ public class FacebookConnectionService {
     private final WebClient facebookWebClient;
     private final FacebookErrorHandler facebookErrorHandler;
     private final FacebookEventProducer facebookEventProducer;
+    private final FacebookConnectionResponseMapper facebookConnectionResponseMapper;
 
     public String createConnection(String ownerId, CreateFacebookConnectionRequest request) {
         // Check create permissions
-        if (!canCreateConnections(ownerId, request.getBotId())) {
+        if (!canCreateConnections(ownerId, request.botId())) {
             throw new RuntimeException("Insufficient privileges to create connections.");
         }
         
         // 1. AUTO-CREATE PENNY BOT nếu chưa có botId
-        String botId = request.getBotId();
+        String botId = request.botId();
         if (botId == null || botId.isEmpty()) {
             log.info("🤖 Auto-creating Penny bot for connection");
-            PennyBot newBot = pennyBotManager.autoCreateBotForConnection(ownerId, request.getPageId());
+            PennyBot newBot = pennyBotManager.autoCreateBotForConnection(ownerId, request.pageId());
             if (newBot == null) {
                 throw new RuntimeException("Failed to auto-create Penny bot for connection");
             }
@@ -89,9 +91,9 @@ public class FacebookConnectionService {
             throw new IllegalStateException("Không tìm thấy tenant ID trong context");
         }
         
-        if (connectionRepository.findByTenantIdAndPageIdAndIsActiveTrue(tenantId, request.getPageId()).isPresent()) {
+        if (connectionRepository.findByTenantIdAndPageIdAndIsActiveTrue(tenantId, request.pageId()).isPresent()) {
             throw new ResourceAlreadyExistsException(
-                "Fanpage with ID " + request.getPageId() + " is already connected to an active bot. Please disconnect the existing bot first."
+                "Fanpage with ID " + request.pageId() + " is already connected to an active bot. Please disconnect the existing bot first."
             );
         }
         
@@ -99,9 +101,9 @@ public class FacebookConnectionService {
         FacebookConnection newConnection = new FacebookConnection();
         newConnection.setId(UUID.randomUUID());
         newConnection.setBotId(botId);
-        newConnection.setBotName(request.getBotName());
-        newConnection.setPageId(request.getPageId());
-        newConnection.setFanpageUrl(request.getFanpageUrl());
+        newConnection.setBotName(request.botName());
+        newConnection.setPageId(request.pageId());
+        newConnection.setFanpageUrl(request.fanpageUrl());
         newConnection.setOwnerId(ownerId);
         newConnection.setFbUserId("");
         newConnection.setCreatedAt(DateUtils.nowUtcLocalDateTime());
@@ -110,15 +112,15 @@ public class FacebookConnectionService {
         newConnection.setActive(true);
 
         // 3.1 TOKEN EXCHANGE LOGIC (like traloitudongV2)
-        String pageAccessToken = request.getPageAccessToken();
+        String pageAccessToken = request.pageAccessToken();
         
         // Nếu có userAccessToken, convert sang long-lived token và lấy page access token
-        if (request.getUserAccessToken() != null && !request.getUserAccessToken().isEmpty()) {
+        if (request.userAccessToken() != null && !request.userAccessToken().isEmpty()) {
             log.info("🔄 Converting user access token to long-lived token for page exchange");
             
             try {
                 // Convert user token to long-lived token
-                String longLivedUserToken = facebookApiService.getLongLivedUserToken(request.getUserAccessToken());
+                String longLivedUserToken = facebookApiService.getLongLivedUserToken(request.userAccessToken());
                 if (longLivedUserToken == null) {
                     throw new RuntimeException("Failed to convert user access token to long-lived token");
                 }
@@ -131,21 +133,22 @@ public class FacebookConnectionService {
                 
                 // Find the specific page that matches the requested pageId
                 Map<String, Object> targetPage = userPages.stream()
-                    .filter(page -> page.get("id").equals(request.getPageId()))
+                    .filter(page -> page.get("id").equals(request.pageId()))
                     .findFirst()
                     .orElse(null);
                 
                 if (targetPage == null) {
-                    throw new RuntimeException("Page ID " + request.getPageId() + " not found in user's pages");
+                    throw new RuntimeException("Page ID " + request.pageId() + " not found in user's pages");
                 }
                 
                 // Extract page access token from the page data
                 pageAccessToken = (String) targetPage.get("access_token");
-                log.info("✅ Successfully retrieved page access token for page: {}", request.getPageId());
+                log.info("✅ Successfully retrieved page access token for page: {}", request.pageId());
                 
             } catch (Exception e) {
-                log.error("❌ Failed to exchange token for page {}: {}", request.getPageId(), e.getMessage());
-                throw new RuntimeException("Token exchange failed: " + e.getMessage(), e);
+                log.error("❌ Failed to exchange token for page {} ({})",
+                        request.pageId(), e.getClass().getSimpleName());
+                throw new RuntimeException("Token exchange failed");
             }
         }
         
@@ -218,20 +221,22 @@ public class FacebookConnectionService {
             }
             
             // 5. Create connection request
-            CreateFacebookConnectionRequest request = new CreateFacebookConnectionRequest();
-            request.setBotId(botId);
-            request.setBotName(botName);
-            request.setPageId(pageId);
-            request.setPageAccessToken(pageAccessToken);
-            request.setFanpageUrl("https://facebook.com/" + pageId);
-            request.setEnabled(true);
+            CreateFacebookConnectionRequest request = CreateFacebookConnectionRequest.builder()
+                    .botId(botId)
+                    .botName(botName)
+                    .pageId(pageId)
+                    .pageAccessToken(pageAccessToken)
+                    .fanpageUrl("https://facebook.com/" + pageId)
+                    .isEnabled(true)
+                    .build();
             
             // 6. Create connection using existing method
             return createConnection(ownerId, request);
             
         } catch (Exception e) {
-            log.error("❌ Failed to create connection with long-lived token: {}", e.getMessage(), e);
-            throw new RuntimeException("Failed to create Facebook connection: " + e.getMessage(), e);
+            log.error("❌ Failed to create Facebook connection with long-lived token for page {} ({})",
+                    pageId, e.getClass().getSimpleName());
+            throw new RuntimeException("Failed to create Facebook connection");
         }
     }
 
@@ -247,7 +252,7 @@ public class FacebookConnectionService {
         }
         List<FacebookConnection> connections = connectionRepository.findByOwnerIdAndIsActiveTrueAndTenantId(ownerId, tenantId);
         return connections.stream()
-                .map(this::convertToDto)
+                .map(facebookConnectionResponseMapper::toResponse)
                 .collect(Collectors.toList());
     }
 
@@ -259,7 +264,7 @@ public class FacebookConnectionService {
         }
         Page<FacebookConnection> connectionsPage = connectionRepository.findByOwnerIdAndIsActiveTrueAndTenantId(ownerId, tenantId, pageable);
         List<FacebookConnectionResponse> dtoList = connectionsPage.getContent().stream()
-                .map(this::convertToDto)
+                .map(facebookConnectionResponseMapper::toResponse)
                 .collect(Collectors.toList());
         return new PageImpl<>(dtoList, pageable, connectionsPage.getTotalElements());
     }
@@ -272,7 +277,7 @@ public class FacebookConnectionService {
         }
         List<FacebookConnection> connections = connectionRepository.findByOwnerIdAndTenantId(ownerId, tenantId);
         return connections.stream()
-                .map(this::convertToDto)
+                .map(facebookConnectionResponseMapper::toResponse)
                 .collect(Collectors.toList());
     }
 
@@ -284,7 +289,7 @@ public class FacebookConnectionService {
         }
         Page<FacebookConnection> connectionsPage = connectionRepository.findByOwnerIdAndTenantId(ownerId, tenantId, pageable);
         List<FacebookConnectionResponse> dtoList = connectionsPage.getContent().stream()
-                .map(this::convertToDto)
+                .map(facebookConnectionResponseMapper::toResponse)
                 .collect(Collectors.toList());
         return new PageImpl<>(dtoList, pageable, connectionsPage.getTotalElements());
     }
@@ -299,7 +304,7 @@ public class FacebookConnectionService {
         // Get connections by botId and verify ownership
         Page<FacebookConnection> connectionsPage = connectionRepository.findByBotIdAndOwnerIdAndTenantId(botId, ownerId, tenantId, pageable);
         List<FacebookConnectionResponse> dtoList = connectionsPage.getContent().stream()
-                .map(this::convertToDto)
+                .map(facebookConnectionResponseMapper::toResponse)
                 .collect(Collectors.toList());
         return new PageImpl<>(dtoList, pageable, connectionsPage.getTotalElements());
     }
@@ -318,20 +323,6 @@ public class FacebookConnectionService {
     }
 
 
-    private FacebookConnectionResponse convertToDto(FacebookConnection connection) {
-        FacebookConnectionResponse dto = new FacebookConnectionResponse();
-        dto.setId(connection.getId());
-        dto.setBotId(connection.getBotId());
-        dto.setBotName(connection.getBotName());
-        dto.setPageId(connection.getPageId());
-        dto.setPageAccessToken(connection.getPageAccessToken());
-        dto.setFanpageUrl(connection.getFanpageUrl());
-        dto.setEnabled(connection.isEnabled());
-        dto.setActive(connection.isActive());
-        dto.setCreatedAt(connection.getCreatedAt());
-        dto.setUpdatedAt(connection.getUpdatedAt());
-        return dto;
-    }
 
     // Convert to Map format for frontend compatibility
     private Map<String, Object> convertToMap(FacebookConnection connection) {
@@ -343,8 +334,8 @@ public class FacebookConnectionService {
         map.put("connectionType", "FACEBOOK");
         map.put("pageId", connection.getPageId());
         map.put("fanpageUrl", connection.getFanpageUrl());
-        map.put("isActive", connection.isActive());
-        map.put("isHealthy", connection.getIsHealthy() != null ? connection.getIsHealthy() : (connection.isActive() && connection.isEnabled()));
+        map.put("isActive", connection. isActive());
+        map.put("isHealthy", connection.getIsHealthy() != null ? connection.getIsHealthy() : (connection. isActive() && connection.isEnabled()));
         map.put("isEnabled", connection.isEnabled());
         map.put("createdAt", connection.getCreatedAt().toString());
         map.put("updatedAt", connection.getUpdatedAt().toString());
@@ -363,26 +354,26 @@ public class FacebookConnectionService {
         if (!canUpdateConnection(ownerId, connection)) {
             throw new RuntimeException("Insufficient privileges to update this connection.");
         }
-        if (request.getBotName() != null) {
-            connection.setBotName(request.getBotName());
+        if (request.botName() != null) {
+            connection.setBotName(request.botName());
         }
-        if (request.getBotId() != null) {
-            connection.setBotId(request.getBotId());
+        if (request.botId() != null) {
+            connection.setBotId(request.botId());
         }
-        if (request.getPageAccessToken() != null) {
-            connection.setPageAccessToken(request.getPageAccessToken());
+        if (request.pageAccessToken() != null) {
+            connection.setPageAccessToken(request.pageAccessToken());
         }
-        if (request.getFanpageUrl() != null) {
-            connection.setFanpageUrl(request.getFanpageUrl());
+        if (request.fanpageUrl() != null) {
+            connection.setFanpageUrl(request.fanpageUrl());
         }
-        if (request.getPageId() != null) {
-            connection.setPageId(request.getPageId());
+        if (request.pageId() != null) {
+            connection.setPageId(request.pageId());
         }
-        if (request.getIsEnabled() != null) {
-            connection.setEnabled(request.getIsEnabled());
+        if (request.isEnabled() != null) {
+            connection.setEnabled(request.isEnabled());
         }
-        if (request.getIsActive() != null) {
-            connection.setActive(request.getIsActive());
+        if (request.isActive() != null) {
+            connection.setActive(request.isActive());
         }
         connection.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
         FacebookConnection updatedConnection = connectionRepository.save(connection);
@@ -393,7 +384,7 @@ public class FacebookConnectionService {
                 .tenantId(updatedConnection.getTenantId())
                 .botId(updatedConnection.getBotId())
                 .pageId(updatedConnection.getPageId())
-                .isActive(updatedConnection.isActive())
+                .isActive(updatedConnection. isActive())
                 .isEnabled(updatedConnection.isEnabled())
                 .updatedAt(updatedConnection.getUpdatedAt())
                 .build();
@@ -547,7 +538,8 @@ public class FacebookConnectionService {
             
             return performHealthCheckForConnection(connection);
         } catch (Exception e) {
-            log.error("Error performing health check for connection {}: {}", connectionId, e.getMessage(), e);
+            log.error("Error performing health check for connection {} ({})",
+                    connectionId, e.getClass().getSimpleName());
             return false;
         }
     }
@@ -602,10 +594,11 @@ public class FacebookConnectionService {
             connectionRepository.save(connection);
             
             if (isTokenError) {
-                log.warn("🔑 Token error during health check for page {}: {}", pageId, 
-                        facebookErrorHandler.extractErrorMessage(e.getResponseBodyAsString()));
+                log.warn("🔑 Token error during health check for page {} (HTTP {})",
+                        pageId, e.getStatusCode().value());
             } else {
-                log.error("❌ Facebook API error during health check for page {}: {}", pageId, e.getResponseBodyAsString());
+                log.error("❌ Facebook API error during health check for page {} (HTTP {})",
+                        pageId, e.getStatusCode().value());
             }
             return false;
             
@@ -616,7 +609,8 @@ public class FacebookConnectionService {
             connection.setHealthCheckFailures(failures);
             connectionRepository.save(connection);
             
-            log.error("❌ Error during health check for page {}: {}", pageId, e.getMessage(), e);
+            log.error("❌ Error during health check for page {} ({})",
+                    pageId, e.getClass().getSimpleName());
             return false;
         }
     }
@@ -663,7 +657,8 @@ public class FacebookConnectionService {
                     }
                 } catch (Exception e) {
                     unhealthyCount++;
-                    log.error("❌ Health check failed for connection {}: {}", connection.getId(), e.getMessage());
+                    log.error("❌ Health check failed for connection {} ({})",
+                            connection.getId(), e.getClass().getSimpleName());
                 } finally {
                     TenantContext.clear();
                 }
@@ -672,7 +667,7 @@ public class FacebookConnectionService {
             log.info("🏁 Scheduled health checks completed. Healthy: {}, Unhealthy: {}", healthyCount, unhealthyCount);
             
         } catch (Exception e) {
-            log.error("❌ Error during scheduled health checks", e);
+            log.error("❌ Error during scheduled health checks ({})", e.getClass().getSimpleName());
         }
     }
     

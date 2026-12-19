@@ -1,17 +1,25 @@
 package com.chatbot.core.message.store.dto;
 
-import lombok.Data;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
-@Data
-public class MessageSendRequest {
-
-    private Long conversationId;
-    private String sender;  // bot | user
-    private String content;
-    
-    // Thêm trường loại tin nhắn để biết cách xử lý (text là phổ biến nhất)
-    private String messageType = "text"; // Mặc định là text
-
-    // Nếu cần gửi các cấu trúc phức tạp (template, button...), trường này sẽ được sử dụng
-    private String rawPayload;
+public record MessageSendRequest(
+        @NotNull
+        @Positive
+        Long conversationId,
+        @NotBlank
+        String sender,
+        @NotBlank
+        String content,
+        String messageType,
+        String rawPayload
+) {
+    public MessageSendRequest(Long conversationId, String sender, String content, String messageType, String rawPayload) {
+        this.conversationId = conversationId;
+        this.sender = sender;
+        this.content = content;
+        this.messageType = messageType != null ? messageType : "text";
+        this.rawPayload = rawPayload;
+    }
 }

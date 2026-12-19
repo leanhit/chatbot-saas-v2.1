@@ -33,8 +33,8 @@ public class IntelligentEscalationService {
     private final ObjectMapper objectMapper;
 
     @Transactional
-    public EscalationRuleDTO createEscalationRule(CreateEscalationRuleRequest request) {
-        log.info("Creating escalation rule: {}", request.getName());
+    public EscalationRuleResponse createEscalationRule(CreateEscalationRuleRequest request) {
+        log.info("Creating escalation rule: {}", request.name());
 
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         if (tenantId == null) {
@@ -42,67 +42,67 @@ public class IntelligentEscalationService {
         }
 
         EscalationRule escalationRule = EscalationRule.builder()
-                .name(request.getName())
-                .description(request.getDescription())
-                .triggerType(request.getTriggerType())
-                .triggerValue(request.getTriggerValue())
-                .thresholdValue(request.getThresholdValue())
-                .timeThresholdMinutes(request.getTimeThresholdMinutes())
-                .conditions(request.getConditions())
-                .escalationAction(request.getEscalationAction())
-                .escalateToAgentId(request.getEscalateToAgentId())
-                .escalateToTeamId(request.getEscalateToTeamId())
-                .escalateToSupervisor(request.getEscalateToSupervisor())
-                .notifySupervisor(request.getNotifySupervisor())
-                .priority(request.getPriority())
-                .isActive(request.getIsActive())
+                .name(request.name())
+                .description(request.description())
+                .triggerType(request.triggerType())
+                .triggerValue(request.triggerValue())
+                .thresholdValue(request.thresholdValue())
+                .timeThresholdMinutes(request.timeThresholdMinutes())
+                .conditions(request.conditions())
+                .escalationAction(request.escalationAction())
+                .escalateToAgentId(request.escalateToAgentId())
+                .escalateToTeamId(request.escalateToTeamId())
+                .escalateToSupervisor(request.escalateToSupervisor())
+                .notifySupervisor(request.notifySupervisor())
+                .priority(request.priority())
+                .isActive(request. isActive())
                 .build();
 
         escalationRule.setTenantId(com.chatbot.core.tenant.infra.TenantContext.getTenantId());
         EscalationRule saved = escalationRuleRepository.save(escalationRule);
 
         log.info("Escalation rule created successfully with ID: {}", saved.getId());
-        return mapToDTO(saved);
+        return mapToDto(saved);
     }
 
     @Transactional
-    public EscalationRuleDTO updateEscalationRule(Long id, UpdateEscalationRuleRequest request) {
+    public EscalationRuleResponse updateEscalationRule(Long id, UpdateEscalationRuleRequest request) {
         log.info("Updating escalation rule with ID: {}", id);
 
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         EscalationRule escalationRule = escalationRuleRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new RuntimeException("Escalation rule not found or access denied"));
 
-        escalationRule.setName(request.getName());
-        escalationRule.setDescription(request.getDescription());
-        if (request.getTriggerType() != null) {
-            escalationRule.setTriggerType(request.getTriggerType());
+        escalationRule.setName(request.name());
+        escalationRule.setDescription(request.description());
+        if (request.triggerType() != null) {
+            escalationRule.setTriggerType(request.triggerType());
         }
-        escalationRule.setTriggerValue(request.getTriggerValue());
-        escalationRule.setThresholdValue(request.getThresholdValue());
-        escalationRule.setTimeThresholdMinutes(request.getTimeThresholdMinutes());
-        escalationRule.setConditions(request.getConditions());
-        if (request.getEscalationAction() != null) {
-            escalationRule.setEscalationAction(request.getEscalationAction());
+        escalationRule.setTriggerValue(request.triggerValue());
+        escalationRule.setThresholdValue(request.thresholdValue());
+        escalationRule.setTimeThresholdMinutes(request.timeThresholdMinutes());
+        escalationRule.setConditions(request.conditions());
+        if (request.escalationAction() != null) {
+            escalationRule.setEscalationAction(request.escalationAction());
         }
-        escalationRule.setEscalateToAgentId(request.getEscalateToAgentId());
-        escalationRule.setEscalateToTeamId(request.getEscalateToTeamId());
-        if (request.getEscalateToSupervisor() != null) {
-            escalationRule.setEscalateToSupervisor(request.getEscalateToSupervisor());
+        escalationRule.setEscalateToAgentId(request.escalateToAgentId());
+        escalationRule.setEscalateToTeamId(request.escalateToTeamId());
+        if (request.escalateToSupervisor() != null) {
+            escalationRule.setEscalateToSupervisor(request.escalateToSupervisor());
         }
-        if (request.getNotifySupervisor() != null) {
-            escalationRule.setNotifySupervisor(request.getNotifySupervisor());
+        if (request.notifySupervisor() != null) {
+            escalationRule.setNotifySupervisor(request.notifySupervisor());
         }
-        if (request.getPriority() != null) {
-            escalationRule.setPriority(request.getPriority());
+        if (request.priority() != null) {
+            escalationRule.setPriority(request.priority());
         }
-        if (request.getIsActive() != null) {
-            escalationRule.setIsActive(request.getIsActive());
+        if (request. isActive() != null) {
+            escalationRule.setIsActive(request. isActive());
         }
 
         EscalationRule updated = escalationRuleRepository.save(escalationRule);
         log.info("Escalation rule updated successfully");
-        return mapToDTO(updated);
+        return mapToDto(updated);
     }
 
     @Transactional
@@ -116,42 +116,42 @@ public class IntelligentEscalationService {
     }
 
     @Transactional(readOnly = true)
-    public EscalationRuleDTO getEscalationRuleById(Long id) {
+    public EscalationRuleResponse getEscalationRuleById(Long id) {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         EscalationRule escalationRule = escalationRuleRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new RuntimeException("Escalation rule not found or access denied"));
-        return mapToDTO(escalationRule);
+        return mapToDto(escalationRule);
     }
 
     @Transactional(readOnly = true)
-    public List<EscalationRuleDTO> getAllEscalationRules() {
+    public List<EscalationRuleResponse> getAllEscalationRules() {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         List<EscalationRule> rules = escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(tenantId);
         return rules.stream()
-                .map(this::mapToDTO)
+                .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public List<EscalationRuleDTO> getEscalationRulesByTriggerType(EscalationRule.TriggerType triggerType) {
+    public List<EscalationRuleResponse> getEscalationRulesByTriggerType(EscalationRule.TriggerType triggerType) {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         List<EscalationRule> rules = escalationRuleRepository.findByTenantIdAndTriggerTypeAndIsActiveTrue(tenantId, triggerType);
         return rules.stream()
-                .map(this::mapToDTO)
+                .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
-    public List<EscalationRuleDTO> getEscalationRulesByAction(EscalationRule.EscalationAction action) {
+    public List<EscalationRuleResponse> getEscalationRulesByAction(EscalationRule.EscalationAction action) {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
         List<EscalationRule> rules = escalationRuleRepository.findByTenantIdAndEscalationActionAndIsActiveTrue(tenantId, action);
         return rules.stream()
-                .map(this::mapToDTO)
+                .map(this::mapToDto)
                 .collect(Collectors.toList());
     }
 
-    private EscalationRuleDTO mapToDTO(EscalationRule escalationRule) {
-        return EscalationRuleDTO.builder()
+    private EscalationRuleResponse mapToDto(EscalationRule escalationRule) {
+        return EscalationRuleResponse.builder()
                 .id((Long) escalationRule.getId())
                 .name(escalationRule.getName())
                 .description(escalationRule.getDescription())
@@ -226,7 +226,7 @@ public class IntelligentEscalationService {
     }
     
     private boolean checkWaitTimeExceeded(EscalationRule rule, EscalationContext context) {
-        if (context.getWaitTimeMinutes() == null) {
+        if (context.waitTimeMinutes() == null) {
             return false;
         }
         
@@ -235,15 +235,15 @@ public class IntelligentEscalationService {
             threshold = rule.getThresholdValue();
         }
         
-        return context.getWaitTimeMinutes() >= threshold;
+        return context.waitTimeMinutes() >= threshold;
     }
     
     private boolean checkNoResponse(EscalationRule rule, EscalationContext context) {
-        if (context.getLastResponseTime() == null) {
+        if (context.lastResponseTime() == null) {
             return false;
         }
         
-        long minutesSinceResponse = ChronoUnit.MINUTES.between(context.getLastResponseTime(), DateUtils.nowUtcLocalDateTime());
+        long minutesSinceResponse = ChronoUnit.MINUTES.between(context.lastResponseTime(), DateUtils.nowUtcLocalDateTime());
         Integer threshold = rule.getTimeThresholdMinutes();
         if (threshold == null) {
             threshold = rule.getThresholdValue();
@@ -253,30 +253,30 @@ public class IntelligentEscalationService {
     }
     
     private boolean checkLowCustomerSatisfaction(EscalationRule rule, EscalationContext context) {
-        if (context.getCustomerSatisfactionScore() == null) {
+        if (context.customerSatisfactionScore() == null) {
             return false;
         }
         
         Integer threshold = rule.getThresholdValue();
-        return context.getCustomerSatisfactionScore() <= threshold;
+        return context.customerSatisfactionScore() <= threshold;
     }
     
     private boolean checkHighPriorityCustomer(EscalationRule rule, EscalationContext context) {
-        if (context.getCustomerPriority() == null) {
+        if (context.customerPriority() == null) {
             return false;
         }
         
         String expectedPriority = rule.getTriggerValue();
-        return expectedPriority != null && expectedPriority.equalsIgnoreCase(context.getCustomerPriority());
+        return expectedPriority != null && expectedPriority.equalsIgnoreCase(context.customerPriority());
     }
     
     private boolean checkCustomerTier(EscalationRule rule, EscalationContext context) {
-        if (context.getCustomerTier() == null) {
+        if (context.customerTier() == null) {
             return false;
         }
         
         String expectedTier = rule.getTriggerValue();
-        return expectedTier != null && expectedTier.equalsIgnoreCase(context.getCustomerTier());
+        return expectedTier != null && expectedTier.equalsIgnoreCase(context.customerTier());
     }
     
     private boolean checkCustomCondition(EscalationRule rule, EscalationContext context) {
@@ -288,7 +288,7 @@ public class IntelligentEscalationService {
         for (Map.Entry<String, Object> entry : rule.getConditions().entrySet()) {
             String key = entry.getKey();
             Object expectedValue = entry.getValue();
-            Object actualValue = context.getCustomData().get(key);
+            Object actualValue = context.customData().get(key);
             
             if (!Objects.equals(expectedValue, actualValue)) {
                 return false;
@@ -480,7 +480,7 @@ public class IntelligentEscalationService {
                     .supervisorNotified(supervisorNotified)
                     .escalated(true)
                     .reason("Escalation rule matched: " + rule.getName())
-                    .metadata(toJson(context.getCustomData()))
+                    .metadata(toJson(context.customData()))
                     .build();
 
             escalationHistoryRepository.save(history);

@@ -9,7 +9,8 @@ import java.time.LocalDateTime;
 /**
  * Record of a failed gRPC call (non-OK status) for later inspection/replay.
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder

@@ -8,6 +8,7 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.time.LocalDateTime;
+import com.chatbot.shared.model.BaseEntity;
 
 /**
  * Tenant API key for programmatic access to /api/tenant-api/**.
@@ -20,7 +21,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
-public class TenantApiKey {
+public class TenantApiKey extends BaseEntity {
 
     public enum KeyRole { OWNER, EDITOR, MEMBER }
 
@@ -64,15 +65,7 @@ public class TenantApiKey {
     @Column(name = "created_by")
     private String createdBy;
 
-    @CreationTimestamp
-    @JsonFormat(pattern = DateUtils.API_DATETIME_FORMAT, timezone = DateUtils.API_TIMEZONE)
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
 
-    @UpdateTimestamp
-    @JsonFormat(pattern = DateUtils.API_DATETIME_FORMAT, timezone = DateUtils.API_TIMEZONE)
-    @Column(name = "updated_at", nullable = false)
-    private LocalDateTime updatedAt;
 
     public boolean isValid() {
         if (!Boolean.TRUE.equals(isActive)) {

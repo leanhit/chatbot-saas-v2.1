@@ -3,12 +3,14 @@ package com.chatbot.core.payment.gateway.model;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
 
 import java.time.LocalDateTime;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.shared.model.BaseCreatedEntity;
 
 /**
  * Dead letter queue for failed webhooks.
@@ -16,11 +18,12 @@ import com.chatbot.shared.utils.DateUtils;
  */
 @Entity
 @Table(name = "webhook_dead_letters")
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class WebhookDeadLetter {
+public class WebhookDeadLetter extends BaseCreatedEntity {
     
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -63,9 +66,6 @@ public class WebhookDeadLetter {
     @Column(name = "processing_notes", columnDefinition = "TEXT")
     private String processingNotes;
     
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false, updatable = false)
-    private LocalDateTime createdAt;
     
     @PrePersist
     protected void onCreate() {

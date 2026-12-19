@@ -1,24 +1,18 @@
 package com.chatbot.core.routing.dto;
 
-import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import java.util.Map;
 
-@Data
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
-public class RoutingAssignmentResult {
-    
-    private Long conversationId;
-    private boolean assigned;
-    private Long assignedAgentId;
-    private Long assignedTeamId;
-    private Long routingRuleId;
-    private String routingStrategy;
-    private LocalDateTime assignedAt;
-    private String reason;
-}
+public record RoutingAssignmentResult(
+        Long conversationId,
+        boolean assigned,
+        Long assignedAgentId,
+        Long assignedTeamId,
+        Long routingRuleId,
+        String routingStrategy,
+        LocalDateTime assignedAt,
+        String reason
+) {}

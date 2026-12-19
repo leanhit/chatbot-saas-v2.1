@@ -5,7 +5,7 @@ import com.chatbot.spokes.facebook.webhook.service.ChatbotProviderService;
 import com.chatbot.spokes.pennybot.config.DefaultMessageConfig;
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.repository.ConversationRepository;
-import com.chatbot.spokes.facebook.dto.FacebookConnectionDTO;
+import com.chatbot.spokes.facebook.dto.FacebookConnectionPayload;
 import com.chatbot.spokes.facebook.service.FacebookConnectionQueryService;
 import com.chatbot.core.penny.kb.KnowledgeBaseSearchService;
 import com.chatbot.core.message.store.repository.MessageRepository;
@@ -354,7 +354,7 @@ public class PennyBotProviderService implements ChatbotProviderService {
             log.debug("Checking active conversations for bot: {}", botId);
             
             // Query conversation repository for active conversations with this botId
-            java.util.List<FacebookConnectionDTO> connections = facebookConnectionQueryService.getActiveConnectionsByBotId(botId);
+            java.util.List<FacebookConnectionPayload> connections = facebookConnectionQueryService.getActiveConnectionsByBotId(botId);
             
             if (connections.isEmpty()) {
                 log.debug("No active connections found for bot: {}", botId);
@@ -364,9 +364,9 @@ public class PennyBotProviderService implements ChatbotProviderService {
             // Check if any connection has recent activity
             java.time.LocalDateTime oneHourAgo = com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime().minusHours(1);
             
-            for (FacebookConnectionDTO connection : connections) {
+            for (FacebookConnectionPayload connection : connections) {
                 java.util.Optional<Conversation> recentConversation = conversationRepository
-                    .findByExternalUserIdAndConnectionId("", connection.getId())
+                    .findByExternalUserIdAndConnectionId("", connection.id())
                     .stream()
                     .filter(c -> c.getUpdatedAt().isAfter(oneHourAgo))
                     .findFirst();

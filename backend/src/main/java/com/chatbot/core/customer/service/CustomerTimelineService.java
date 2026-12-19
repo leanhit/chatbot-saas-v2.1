@@ -1,6 +1,7 @@
 package com.chatbot.core.customer.service;
 
-import com.chatbot.core.customer.dto.TimelineEventDTO;
+import com.chatbot.core.customer.dto.TimelineEventResponse;
+import com.chatbot.core.customer.mapper.CustomerTimelineMapper;
 import com.chatbot.core.customer.model.CustomerNote;
 import com.chatbot.core.customer.model.CustomerProfile;
 import com.chatbot.core.customer.model.Feedback;
@@ -16,7 +17,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -38,31 +38,24 @@ public class CustomerTimelineService {
     private final CustomerNoteRepository noteRepository;
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
+    private final CustomerTimelineMapper timelineMapper;
 
     @Transactional(readOnly = true)
-    public List<TimelineEventDTO> getTimeline(Long customerProfileId, Long tenantId) {
+    public List<TimelineEventResponse> getTimeline(Long customerProfileId, Long tenantId) {
         CustomerProfile profile = customerProfileRepository.findById(customerProfileId)
             .orElseThrow(() -> new IllegalArgumentException("Customer profile not found: " + customerProfileId));
         if (!profile.getTenantId().equals(tenantId)) {
             throw new SecurityException("Customer profile belongs to another tenant");
         }
 
-        List<TimelineEventDTO> events = new ArrayList<>();
+        List<TimelineEventResponse> events = new ArrayList<>();
 
         // 1. Conversations (via externalId ↔ externalUserId link)
         if (profile.getExternalId() != null) {
             List<Conversation> conversations = conversationRepository
                 .findByExternalUserIdAndTenantId(profile.getExternalId(), tenantId);
             for (Conversation c : conversations) {
-                events.add(TimelineEventDTO.builder()
-                    .id("conv-" + c.getId())
-                    .type("conversation")
-                    .title("Conversation #" + c.getId())
-                    .description(c.getStatus() != null ? c.getStatus().name() : null)
-                    .badge(c.getChannel() != null ? c.getChannel().name() : null)
-                    .timestamp(c.getCreatedAt())
-                    .referenceId(c.getId())
-                    .build());
+                events.add(timelineMapper.toConversationEvent(c));
 
                 // Recent messages in this conversation
                 List<Message> messages = messageRepository
@@ -70,14 +63,7 @@ public class CustomerTimelineService {
                 int start = Math.max(0, messages.size() - MAX_MESSAGES_PER_CONVERSATION);
                 for (int i = start; i < messages.size(); i++) {
                     Message m = messages.get(i);
-                    events.add(TimelineEventDTO.builder()
-                        .id("msg-" + m.getId())
-                        .type("message")
-                        .title((m.getSender() != null ? m.getSender() : "unknown") + " message")
-                        .description(truncate(m.getContent(), 200))
-                        .timestamp(m.getCreatedAt())
-                        .referenceId(m.getId())
-                        .build());
+                    events.add(timelineMapper.toMessageEvent(m));
                 }
             }
         }
@@ -86,50 +72,24 @@ public class CustomerTimelineService {
         List<Feedback> feedbackList = feedbackRepository
             .findByCustomerProfileIdAndTenantId(customerProfileId, tenantId);
         for (Feedback f : feedbackList) {
-            events.add(TimelineEventDTO.builder()
-                .id("fb-" + f.getId())
-                .type("feedback")
-                .title("Rating " + f.getRating() + "/5 — " + (f.getType() != null ? f.getType().name() : "GENERAL"))
-                .description(f.getComment())
-                .badge(f.getRating() + "★")
-                .timestamp(f.getSubmittedAt())
-                .referenceId(f.getId())
-                .build());
+            events.add(timelineMapper.toFeedbackEvent(f));
         }
 
         // 3. Notes
         List<CustomerNote> notes = noteRepository
             .findByTenantIdAndCustomerProfileIdAndIsDeletedFalseOrderByCreatedAtDesc(tenantId, customerProfileId);
         for (CustomerNote n : notes) {
-            events.add(TimelineEventDTO.builder()
-                .id("note-" + n.getId())
-                .type("note")
-                .title("Note by " + (n.getAuthorName() != null ? n.getAuthorName() : "agent"))
-                .description(n.getContent())
-                .timestamp(n.getCreatedAt())
-                .referenceId(n.getId())
-                .build());
+            events.add(timelineMapper.toNoteEvent(n));
         }
 
         // 4. First contact marker
         if (profile.getFirstContactAt() != null) {
-            events.add(TimelineEventDTO.builder()
-                .id("first-contact")
-                .type("conversation")
-                .title("First contact")
-                .timestamp(profile.getFirstContactAt())
-                .build());
+            events.add(timelineMapper.toFirstContactEvent(profile.getFirstContactAt()));
         }
 
-        events.sort(Comparator.comparing(TimelineEventDTO::timestamp,
+        events.sort(Comparator.comparing(TimelineEventResponse::timestamp,
             Comparator.nullsLast(Comparator.reverseOrder())));
         return events;
     }
 
-    private String truncate(String s, int max) {
-        if (s == null) {
-            return null;
-        }
-        return s.length() <= max ? s : s.substring(0, max) + "…";
-    }
 }

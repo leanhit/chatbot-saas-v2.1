@@ -1,6 +1,7 @@
 package com.chatbot.core.tenant.controller;
 
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.dto.TenantAuditLogResponse;
 import com.chatbot.core.tenant.model.TenantAuditLog;
 import com.chatbot.core.tenant.repository.TenantAuditLogRepository;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
+import com.chatbot.shared.dto.ApiResponse;
 
 /**
  * Read-only audit log endpoint for tenant admins.
@@ -27,16 +29,17 @@ import java.util.Map;
 public class AuditLogController {
 
     private final TenantAuditLogRepository auditLogRepository;
+    private final com.chatbot.core.tenant.mapper.TenantAuditLogMapper tenantAuditLogMapper;
 
     @GetMapping
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
-    public ResponseEntity<?> getAuditLogs(
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getAuditLogs(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String action) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
-            return ResponseEntity.badRequest().body(com.chatbot.shared.dto.ErrorResponse.fromMessage("Tenant context missing"));
+            return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
         }
         int safeSize = Math.min(Math.max(size, 1), 100);
         PageRequest pageable = PageRequest.of(Math.max(page, 0), safeSize,
@@ -48,11 +51,11 @@ public class AuditLogController {
         } else {
             result = auditLogRepository.findByTenantIdOrderByCreatedAtDesc(tenantId, pageable);
         }
-        return ResponseEntity.ok(Map.of(
-                "content", result.getContent(),
+        return ResponseEntity.ok(ApiResponse.success(Map.of(
+                "content", result.getContent().stream().map(tenantAuditLogMapper::toResponse).toList(),
                 "totalElements", result.getTotalElements(),
                 "totalPages", result.getTotalPages(),
                 "number", result.getNumber()
-        ));
+        )));
     }
 }

@@ -51,9 +51,7 @@ class PublicSimplePaymentControllerTest {
 
     @Test
     void testCreateDepositEndpoint() throws Exception {
-        DepositRequest request = new DepositRequest();
-        request.setAmount(new BigDecimal("50000"));
-        request.setCurrency("VND");
+        DepositRequest request = DepositRequest.builder().amount(new BigDecimal("50000")).currency("VND").build();
 
         mockMvc.perform(post("/api/public/payment/deposit")
                 .contentType(MediaType.APPLICATION_JSON)

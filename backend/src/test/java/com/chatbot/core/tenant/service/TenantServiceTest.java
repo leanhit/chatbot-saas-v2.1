@@ -5,6 +5,7 @@ import com.chatbot.core.membership.model.TenantMember;
 import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.message.store.service.AgentProvisioningService;
+import com.chatbot.core.tenant.mapper.TenantMapper;
 import com.chatbot.core.tenant.dto.CreateTenantRequest;
 import com.chatbot.core.tenant.dto.TenantBasicInfoRequest;
 import com.chatbot.core.tenant.dto.TenantContactInfoRequest;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -58,6 +60,7 @@ class TenantServiceTest {
     @Mock private TenantValidationService tenantValidationService;
     @Mock private AgentProvisioningService agentProvisioningService;
     @Mock private PlatformTransactionManager tenantTransactionManager;
+    @Spy private TenantMapper tenantMapper = new TenantMapper();
 
     @InjectMocks
     private TenantService service;
@@ -150,7 +153,7 @@ class TenantServiceTest {
             .thenReturn(Optional.of(member(t, 7L, TenantRole.EDITOR)));
 
         var resp = service.getTenantForCurrentUser(1L);
-        assertEquals("acme", resp.getTenantKey());
+        assertEquals("acme", resp.tenantKey());
     }
 
     @Test
@@ -295,7 +298,7 @@ class TenantServiceTest {
 
         assertEquals("New Name", t.getName());
         assertEquals(TenantVisibility.PRIVATE, t.getVisibility());
-        assertEquals("New Name", resp.getName());
+        assertEquals("New Name", resp.name());
         verify(auditLogService).logAction(eq(1L), eq("owner@t.com"), eq("UPDATE_BASIC_INFO"), anyString());
     }
 
@@ -337,9 +340,7 @@ class TenantServiceTest {
         when(tenantProfileRepository.findByTenant_Id(1L)).thenReturn(Optional.empty());
         when(tenantProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        TenantContactInfoRequest req = new TenantContactInfoRequest();
-        req.setEmail("contact@acme.com");
-        req.setPhone("0901234567");
+        TenantContactInfoRequest req = TenantContactInfoRequest.builder().email("contact@acme.com").phone("0901234567").build();
 
         service.updateContactInfo("acme", req);
 
@@ -357,8 +358,7 @@ class TenantServiceTest {
         when(tenantProfileRepository.findByTenant_Id(1L)).thenReturn(Optional.of(profile));
         when(tenantProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
-        TenantContactInfoRequest req = new TenantContactInfoRequest();
-        req.setWebsite("https://acme.com");
+        TenantContactInfoRequest req = TenantContactInfoRequest.builder().website("https://acme.com").build();
 
         service.updateContactInfo("acme", req);
 
@@ -408,9 +408,7 @@ class TenantServiceTest {
         when(tenantMemberRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(tenantRepository.findById(1L)).thenReturn(Optional.of(tenant(1L, "acme", TenantStatus.ACTIVE)));
 
-        CreateTenantRequest req = new CreateTenantRequest();
-        req.setName("Acme");
-        req.setVisibility(TenantVisibility.PUBLIC);
+        CreateTenantRequest req = CreateTenantRequest.builder().name("Acme").visibility(TenantVisibility.PUBLIC).build();
 
         var resp = service.createTenant(req);
 
@@ -428,8 +426,7 @@ class TenantServiceTest {
         when(permissionValidator.getCurrentUserEmail()).thenReturn("ghost@t.com");
         when(userRepository.findByEmail("ghost@t.com")).thenReturn(Optional.empty());
 
-        CreateTenantRequest req = new CreateTenantRequest();
-        req.setName("Acme");
+        CreateTenantRequest req = CreateTenantRequest.builder().name("Acme").build();
 
         assertThrows(ResourceNotFoundException.class, () -> service.createTenant(req));
         verify(tenantRepository, never()).save(any());

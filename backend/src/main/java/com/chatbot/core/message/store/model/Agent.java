@@ -17,7 +17,8 @@ import java.util.Set;
  * Agent entity for agent management system
  * Implements Phase 3.1: Agent Management System
  */
-@Data
+@Getter
+@Setter
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
@@ -128,16 +129,7 @@ public class Agent extends BaseTenantEntity {
     @Column(name = "avatar_url")
     private String avatarUrl;
 
-    // Timestamp
-    @CreationTimestamp
-    @Column(name = "created_at", nullable = false)
-    @JsonFormat(pattern = DateUtils.STANDARD_JSON_FORMAT, timezone = DateUtils.STANDARD_TIMEZONE)
-    private LocalDateTime createdAt;
 
-    @UpdateTimestamp
-    @Column(name = "updated_at", nullable = false)
-    @JsonFormat(pattern = DateUtils.STANDARD_JSON_FORMAT, timezone = DateUtils.STANDARD_TIMEZONE)
-    private LocalDateTime updatedAt;
 
     /**
      * Last activity timestamp

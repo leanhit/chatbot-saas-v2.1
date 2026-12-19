@@ -10,6 +10,7 @@ import lombok.Setter;
 import lombok.NoArgsConstructor;
 
 import java.time.LocalDateTime;
+import com.chatbot.shared.model.BaseCreatedEntity;
 
 // TenantInvitation.java
 @Entity
@@ -19,7 +20,7 @@ import java.time.LocalDateTime;
 @Setter
 @NoArgsConstructor
 @AllArgsConstructor
-public class TenantInvitation {
+public class TenantInvitation extends BaseCreatedEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -31,19 +32,17 @@ public class TenantInvitation {
     @Column(nullable = false)
     private String email;
     
-    @Column(nullable = false)
+    @Column(nullable = false, length = 50)
     @Enumerated(EnumType.STRING)
     private TenantRole role;
     
     @Column(nullable = false)
     private String token;
     
-    @Column(nullable = false)
+    @Column(nullable = false, length = 50)
     @Enumerated(EnumType.STRING)
     private InvitationStatus status;
     
-    @Column(name = "created_at", nullable = false)
-    private LocalDateTime createdAt;
     
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;

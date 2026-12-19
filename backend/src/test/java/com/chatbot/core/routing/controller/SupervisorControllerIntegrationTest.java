@@ -10,6 +10,7 @@ import org.mockito.MockitoAnnotations;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
 
 import java.util.*;
 
@@ -22,6 +23,7 @@ class SupervisorControllerIntegrationTest {
 
     private MockMvc mockMvc;
     private ObjectMapper objectMapper;
+    private LocalValidatorFactoryBean validator;
 
     @Mock
     private IntelligentSupervisorService supervisorService;
@@ -31,23 +33,26 @@ class SupervisorControllerIntegrationTest {
         MockitoAnnotations.openMocks(this);
         objectMapper = new ObjectMapper();
         IntelligentSupervisorController controller = new IntelligentSupervisorController(supervisorService);
+        validator = new LocalValidatorFactoryBean();
+        validator.afterPropertiesSet();
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .setValidator(validator)
                 .setControllerAdvice(new com.chatbot.shared.exceptions.GlobalExceptionHandler())
                 .build();
+    }
+
+    @AfterEach
+    void tearDown() {
+        validator.close();
     }
 
     @Test
     void testPostStartSession() throws Exception {
         // Arrange
-        CreateSupervisorSessionRequest request = new CreateSupervisorSessionRequest();
-        request.setSupervisorId(100L);
-        request.setConversationId(200L);
-        request.setSessionType(SupervisorSession.SessionType.MONITORING);
+        CreateSupervisorSessionRequest request = new CreateSupervisorSessionRequest(
+                100L, 200L, SupervisorSession.SessionType.MONITORING, null, null, null, null);
 
-        SupervisorSessionDTO response = new SupervisorSessionDTO();
-        response.setId(1L);
-        response.setSupervisorId(100L);
-        response.setConversationId(200L);
+        SupervisorSessionResponse response = SupervisorSessionResponse.builder().id(1L).supervisorId(100L).conversationId(200L).build();
 
         when(supervisorService.startSupervisorSession(any(CreateSupervisorSessionRequest.class))).thenReturn(response);
 
@@ -56,23 +61,31 @@ class SupervisorControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.id").value(1L))
-                .andExpect(jsonPath("$.supervisorId").value(100L));
+                .andExpect(jsonPath("$.data.id").value(1L))
+                .andExpect(jsonPath("$.data.supervisorId").value(100L));
+    }
+
+    @Test
+    void testPostStartSessionRejectsMissingRequiredFieldsBeforeService() throws Exception {
+        mockMvc.perform(post("/api/routing/supervisor-sessions")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{}"))
+                .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(supervisorService);
     }
 
     @Test
     void testPostIntervene() throws Exception {
         // Arrange
-        SupervisorSessionDTO response = new SupervisorSessionDTO();
-        response.setId(1L);
-        response.setInterventionCount(1);
+        SupervisorSessionResponse response = SupervisorSessionResponse.builder().id(1L).interventionCount(1).build();
 
         when(supervisorService.recordIntervention(1L)).thenReturn(response);
 
         // Act & Assert
         mockMvc.perform(put("/api/routing/supervisor-sessions/1/intervention"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.interventionCount").value(1));
+                .andExpect(jsonPath("$.data.interventionCount").value(1));
     }
 
     @Test
@@ -82,9 +95,7 @@ class SupervisorControllerIntegrationTest {
         request.put("notes", "Test notes");
         request.put("rating", 5);
 
-        SupervisorSessionDTO response = new SupervisorSessionDTO();
-        response.setId(1L);
-        response.setSessionStatus(SupervisorSession.SessionStatus.ENDED);
+        SupervisorSessionResponse response = SupervisorSessionResponse.builder().id(1L).sessionStatus(SupervisorSession.SessionStatus.ENDED).build();
 
         when(supervisorService.endSupervisorSession(eq(1L), eq("Test notes"), eq(5))).thenReturn(response);
 
@@ -93,16 +104,14 @@ class SupervisorControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.sessionStatus").value("ENDED"));
+                .andExpect(jsonPath("$.data.sessionStatus").value("ENDED"));
     }
 
     @Test
     void testGetSessionsBySupervisor() throws Exception {
         // Arrange
-        List<SupervisorSessionDTO> sessions = new ArrayList<>();
-        SupervisorSessionDTO session1 = new SupervisorSessionDTO();
-        session1.setId(1L);
-        session1.setSupervisorId(100L);
+        List<SupervisorSessionResponse> sessions = new ArrayList<>();
+        SupervisorSessionResponse session1 = SupervisorSessionResponse.builder().id(1L).supervisorId(100L).build();
         sessions.add(session1);
 
         when(supervisorService.getSupervisorSessionsBySupervisor(100L)).thenReturn(sessions);
@@ -110,16 +119,14 @@ class SupervisorControllerIntegrationTest {
         // Act & Assert
         mockMvc.perform(get("/api/routing/supervisor-sessions/supervisor/100"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].supervisorId").value(100L));
+                .andExpect(jsonPath("$.data[0].supervisorId").value(100L));
     }
 
     @Test
     void testGetSessionsByConversation() throws Exception {
         // Arrange
-        List<SupervisorSessionDTO> sessions = new ArrayList<>();
-        SupervisorSessionDTO session1 = new SupervisorSessionDTO();
-        session1.setId(1L);
-        session1.setConversationId(200L);
+        List<SupervisorSessionResponse> sessions = new ArrayList<>();
+        SupervisorSessionResponse session1 = SupervisorSessionResponse.builder().id(1L).conversationId(200L).build();
         sessions.add(session1);
 
         when(supervisorService.getSupervisorSessionsByConversation(200L)).thenReturn(sessions);
@@ -127,7 +134,7 @@ class SupervisorControllerIntegrationTest {
         // Act & Assert
         mockMvc.perform(get("/api/routing/supervisor-sessions/conversation/200"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$[0].conversationId").value(200L));
+                .andExpect(jsonPath("$.data[0].conversationId").value(200L));
     }
 
     @Test
@@ -138,7 +145,7 @@ class SupervisorControllerIntegrationTest {
         // Act & Assert
         mockMvc.perform(get("/api/routing/supervisor-sessions/active/count/100"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$").value(5L));
+                .andExpect(jsonPath("$.data").value(5));
     }
 
     @Test
@@ -149,9 +156,8 @@ class SupervisorControllerIntegrationTest {
         request.put("conversationId", 200L);
         request.put("sessionType", "TAKEOVER");
 
-        SupervisorTakeoverResult result = new SupervisorTakeoverResult();
-        result.setSuccess(true);
-        result.setSessionId(1L);
+        SupervisorTakeoverResult result = new SupervisorTakeoverResult(
+                null, null, true, 1L, null, null, null, null);
 
         when(supervisorService.takeoverConversation(eq(100L), eq(200L), eq(SupervisorSession.SessionType.TAKEOVER)))
                 .thenReturn(result);
@@ -161,16 +167,39 @@ class SupervisorControllerIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.success").value(true));
+                .andExpect(jsonPath("$.data.success").value(true));
+    }
+
+    @Test
+    void testPostTakeoverDefaultsSessionTypeWhenOmitted() throws Exception {
+        SupervisorTakeoverResult result = new SupervisorTakeoverResult(
+                null, null, true, 1L, null, null, null, null);
+
+        when(supervisorService.takeoverConversation(eq(100L), eq(200L), eq(SupervisorSession.SessionType.TAKEOVER)))
+                .thenReturn(result);
+
+        mockMvc.perform(post("/api/routing/supervisor-sessions/takeover")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"supervisorId\":100,\"conversationId\":200}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.success").value(true));
+    }
+
+    @Test
+    void testSendWhisperUsesContentField() throws Exception {
+        mockMvc.perform(post("/api/routing/supervisor-sessions/1/whisper")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"content\":\"Please review\"}"))
+                .andExpect(status().isOk());
+
+        verify(supervisorService).sendWhisper(1L, "Please review");
     }
 
     @Test
     void testInvalidSessionStartRejected() throws Exception {
         // Arrange
-        CreateSupervisorSessionRequest request = new CreateSupervisorSessionRequest();
-        request.setSupervisorId(100L);
-        request.setConversationId(200L);
-        request.setSessionType(SupervisorSession.SessionType.MONITORING);
+        CreateSupervisorSessionRequest request = new CreateSupervisorSessionRequest(
+                100L, 200L, SupervisorSession.SessionType.MONITORING, null, null, null, null);
 
         when(supervisorService.startSupervisorSession(any(CreateSupervisorSessionRequest.class)))
                 .thenThrow(new IllegalStateException("Active session already exists"));

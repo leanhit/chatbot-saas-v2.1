@@ -14,7 +14,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import com.chatbot.shared.address.dto.*;
-import com.chatbot.shared.address.dto.AddressDetailResponseDTO;
+import com.chatbot.shared.address.dto.AddressDetailResponse;
 import com.chatbot.shared.address.model.OwnerType;
 import com.chatbot.shared.address.service.AddressService;
 import com.chatbot.core.tenant.infra.TenantContext;
@@ -34,18 +34,18 @@ public class AddressController {
         description = "Create a new address for the tenant",
         responses = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Address created successfully",
-                content = @Content(schema = @Schema(implementation = AddressResponseDTO.class))),
+                content = @Content(schema = @Schema(implementation = AddressResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid address data or missing tenant context")
         }
     )
-    public ResponseEntity<AddressResponseDTO> create(
-            @Valid @RequestBody AddressRequestDTO dto) {
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AddressResponse>> create(
+            @Valid @RequestBody AddressRequest dto) {
         
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             return ResponseEntity.badRequest().build();
         }
-        return ResponseEntity.ok(addressService.createAddress(tenantId, dto));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.createAddress(tenantId, dto)));
     }
 
     // Lấy địa chỉ duy nhất của owner (single address)
@@ -55,12 +55,12 @@ public class AddressController {
         description = "Retrieve a single address by owner type and ID",
         responses = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Address retrieved successfully",
-                content = @Content(schema = @Schema(implementation = AddressDetailResponseDTO.class))),
+                content = @Content(schema = @Schema(implementation = AddressDetailResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Missing tenant context"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Address not found")
         }
     )
-    public ResponseEntity<AddressDetailResponseDTO> getSingleByOwner(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AddressDetailResponse>> getSingleByOwner(
             @PathVariable OwnerType type,
             @PathVariable Long id) {
         
@@ -70,7 +70,7 @@ public class AddressController {
         }
         
         try {
-            return ResponseEntity.ok(addressService.getSingleAddressByOwner(tenantId, type, id));
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.getSingleAddressByOwner(tenantId, type, id)));
         } catch (RuntimeException e) {
             return ResponseEntity.notFound().build();
         }
@@ -83,11 +83,11 @@ public class AddressController {
         description = "Retrieve existing address or create new one for owner",
         responses = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Address retrieved or created successfully",
-                content = @Content(schema = @Schema(implementation = AddressDetailResponseDTO.class))),
+                content = @Content(schema = @Schema(implementation = AddressDetailResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Missing tenant context")
         }
     )
-    public ResponseEntity<AddressDetailResponseDTO> getOrCreateSingleAddress(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AddressDetailResponse>> getOrCreateSingleAddress(
             @PathVariable OwnerType type,
             @PathVariable Long id) {
         
@@ -96,7 +96,7 @@ public class AddressController {
             return ResponseEntity.badRequest().build();
         }
         
-        return ResponseEntity.ok(addressService.getOrCreateSingleAddress(tenantId, type, id));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.getOrCreateSingleAddress(tenantId, type, id)));
     }
 
     @GetMapping("/{id}")
@@ -105,19 +105,19 @@ public class AddressController {
         description = "Retrieve address details by ID",
         responses = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Address retrieved successfully",
-                content = @Content(schema = @Schema(implementation = AddressDetailResponseDTO.class))),
+                content = @Content(schema = @Schema(implementation = AddressDetailResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Missing tenant context"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Address not found")
         }
     )
-    public ResponseEntity<AddressDetailResponseDTO> getById(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AddressDetailResponse>> getById(
             @PathVariable Long id) {
         
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             return ResponseEntity.badRequest().build();
         }
-        return ResponseEntity.ok(addressService.getAddressDetail(tenantId, id));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.getAddressDetail(tenantId, id)));
     }
 
     @PutMapping("/{id}")
@@ -126,14 +126,14 @@ public class AddressController {
         description = "Update an existing address",
         responses = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Address updated successfully",
-                content = @Content(schema = @Schema(implementation = AddressResponseDTO.class))),
+                content = @Content(schema = @Schema(implementation = AddressResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid address data or missing tenant context"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Address not found")
         }
     )
-    public ResponseEntity<AddressResponseDTO> update(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AddressResponse>> update(
             @PathVariable Long id,
-            @Valid @RequestBody AddressRequestDTO dto) {
+            @Valid @RequestBody AddressRequest dto) {
         
         log.info("🔄 [ADDRESS CONTROLLER] Update address request - ID: {}, tenantKey from context: {}", id, TenantContext.getCurrentTenant());
         
@@ -145,9 +145,9 @@ public class AddressController {
         
         try {
             log.info("✅ [ADDRESS CONTROLLER] Calling service to update address");
-            AddressResponseDTO response = addressService.updateAddress(tenantId, id, dto);
+            AddressResponse response = addressService.updateAddress(tenantId, id, dto);
             log.info("✅ [ADDRESS CONTROLLER] Address updated successfully");
-            return ResponseEntity.ok(response);
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
         } catch (Exception e) {
             log.error("❌ [ADDRESS CONTROLLER] Failed to update address: {}", e.getMessage(), e);
             throw e;
@@ -161,12 +161,12 @@ public class AddressController {
         description = "Update specific fields of an address",
         responses = {
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", description = "Address fields updated successfully",
-                content = @Content(schema = @Schema(implementation = AddressDetailResponseDTO.class))),
+                content = @Content(schema = @Schema(implementation = AddressDetailResponse.class))),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400", description = "Invalid address data or missing tenant context"),
             @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404", description = "Address not found")
         }
     )
-    public ResponseEntity<AddressDetailResponseDTO> updateAddressFields(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AddressDetailResponse>> updateAddressFields(
             @PathVariable Long id,
             @Valid @RequestBody AddressUpdateRequest dto) {
         
@@ -174,7 +174,7 @@ public class AddressController {
         if (tenantId == null) {
             return ResponseEntity.badRequest().build();
         }
-        return ResponseEntity.ok(addressService.updateAddressFields(tenantId, id, dto));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.updateAddressFields(tenantId, id, dto)));
     }
 
     @DeleteMapping("/{id}")
@@ -200,40 +200,40 @@ public class AddressController {
 
     // User-specific endpoints (no tenant required)
     @GetMapping("/user/{type}/{id}")
-    public ResponseEntity<AddressDetailResponseDTO> getUserAddress(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AddressDetailResponse>> getUserAddress(
             @PathVariable OwnerType type,
             @PathVariable Long id) {
         
         try {
-            return ResponseEntity.ok(addressService.getUserAddress(type, id));
+            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.getUserAddress(type, id)));
         } catch (RuntimeException e) {
             return ResponseEntity.notFound().build();
         }
     }
 
     @GetMapping("/user/{type}/{id}/ensure")
-    public ResponseEntity<AddressDetailResponseDTO> getOrCreateUserAddress(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AddressDetailResponse>> getOrCreateUserAddress(
             @PathVariable OwnerType type,
             @PathVariable Long id) {
         
-        return ResponseEntity.ok(addressService.getOrCreateUserAddress(type, id));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.getOrCreateUserAddress(type, id)));
     }
 
     @PutMapping("/user/{type}/{ownerId}")
-    public ResponseEntity<AddressDetailResponseDTO> updateUserAddress(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AddressDetailResponse>> updateUserAddress(
             @PathVariable OwnerType type,
             @PathVariable Long ownerId,
             @Valid @RequestBody AddressUpdateRequest dto) {
         
-        return ResponseEntity.ok(addressService.updateUserAddress(type, ownerId, dto));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.updateUserAddress(type, ownerId, dto)));
     }
 
     // Tenant-specific update endpoint by tenantKey (UUID)
     @PutMapping("/tenant/{tenantKey}")
-    public ResponseEntity<AddressDetailResponseDTO> updateTenantAddress(
+    public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AddressDetailResponse>> updateTenantAddress(
             @PathVariable String tenantKey,
             @Valid @RequestBody AddressUpdateRequest dto) {
         
-        return ResponseEntity.ok(addressService.updateTenantAddress(tenantKey, dto));
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.updateTenantAddress(tenantKey, dto)));
     }
 }

@@ -5,13 +5,15 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
-import lombok.Data;
+import lombok.Getter;
+import lombok.Setter;
 import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.UUID;
+import com.chatbot.shared.model.BaseEntity;
 
 /**
  * Bot Rule Entity - Định nghĩa rule tùy chỉnh cho bot
@@ -19,11 +21,12 @@ import java.util.UUID;
 @Slf4j
 @Entity
 @Table(name = "penny_bot_rules")
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class BotRule {
+public class BotRule extends BaseEntity {
 
     @Id
     @Column(name = "id")
@@ -99,16 +102,9 @@ public class BotRule {
     @Column(name = "deleted_by")
     private String deletedBy;
 
-    @PrePersist
-    protected void onCreate() {
-        createdAt = DateUtils.nowUtcLocalDateTime();
-        updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
 
-    @PreUpdate
-    protected void onUpdate() {
-        updatedAt = DateUtils.nowUtcLocalDateTime();
-    }
+
+
 
     /**
      * Increment execution count

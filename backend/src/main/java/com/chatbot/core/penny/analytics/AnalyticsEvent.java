@@ -20,7 +20,8 @@ import com.chatbot.shared.utils.DateUtils;
     @Index(name = "idx_timestamp", columnList = "timestamp"),
     @Index(name = "idx_bot_timestamp", columnList = "bot_id, timestamp")
 })
-@Data
+@Getter
+@Setter
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor

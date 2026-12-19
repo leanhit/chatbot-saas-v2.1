@@ -1,7 +1,7 @@
 package com.chatbot.core.customer.controller;
 
-import com.chatbot.core.customer.dto.CustomerDto;
-import com.chatbot.core.customer.dto.CustomerStatsDto;
+import com.chatbot.core.customer.dto.CustomerResponse;
+import com.chatbot.core.customer.dto.CustomerStatsResponse;
 import com.chatbot.core.customer.service.CustomerService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -15,6 +15,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/customers")
@@ -27,7 +28,7 @@ public class CustomerController {
 
     @GetMapping
     @Operation(summary = "Get all customers with pagination")
-    public ResponseEntity<Page<CustomerDto>> getCustomers(
+    public ResponseEntity<ApiResponse<Page<CustomerResponse>>> getCustomers(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(defaultValue = "updatedAt") String sort,
@@ -36,46 +37,46 @@ public class CustomerController {
         Sort.Direction sortDirection = Sort.Direction.fromOptionalString(direction.toUpperCase()).orElse(Sort.Direction.DESC);
         Pageable pageable = PageRequest.of(page, size, Sort.by(sortDirection, sort));
         
-        return ResponseEntity.ok(customerService.getCustomers(pageable));
+        return ResponseEntity.ok(ApiResponse.success(customerService.getCustomers(pageable)));
     }
 
     @GetMapping("/{psid}")
     @Operation(summary = "Get customer details by PSID")
-    public ResponseEntity<CustomerDto> getCustomerByPsid(@PathVariable String psid) {
-        return ResponseEntity.ok(customerService.getCustomerByPsid(psid));
+    public ResponseEntity<ApiResponse<CustomerResponse>> getCustomerByPsid(@PathVariable String psid) {
+        return ResponseEntity.ok(ApiResponse.success(customerService.getCustomerByPsid(psid)));
     }
 
     @GetMapping("/search")
     @Operation(summary = "Search customers by keyword")
-    public ResponseEntity<Page<CustomerDto>> searchCustomers(
+    public ResponseEntity<ApiResponse<Page<CustomerResponse>>> searchCustomers(
             @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "updatedAt"));
-        return ResponseEntity.ok(customerService.searchCustomers(keyword, pageable));
+        return ResponseEntity.ok(ApiResponse.success(customerService.searchCustomers(keyword, pageable)));
     }
 
     @GetMapping("/status/{status}")
     @Operation(summary = "Get customers by status")
-    public ResponseEntity<Page<CustomerDto>> getCustomersByStatus(
+    public ResponseEntity<ApiResponse<Page<CustomerResponse>>> getCustomersByStatus(
             @PathVariable String status,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
         
         Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "updatedAt"));
-        return ResponseEntity.ok(customerService.getCustomersByStatus(status, pageable));
+        return ResponseEntity.ok(ApiResponse.success(customerService.getCustomersByStatus(status, pageable)));
     }
 
     @GetMapping("/stats")
     @Operation(summary = "Get customer statistics summary")
-    public ResponseEntity<CustomerStatsDto> getCustomerStats() {
-        return ResponseEntity.ok(customerService.getCustomerStats());
+    public ResponseEntity<ApiResponse<CustomerStatsResponse>> getCustomerStats() {
+        return ResponseEntity.ok(ApiResponse.success(customerService.getCustomerStats()));
     }
 
     @GetMapping("/statuses")
     @Operation(summary = "Get list of available customer statuses")
-    public ResponseEntity<List<String>> getAvailableStatuses() {
-        return ResponseEntity.ok(customerService.getAvailableStatuses());
+    public ResponseEntity<ApiResponse<List<String>>> getAvailableStatuses() {
+        return ResponseEntity.ok(ApiResponse.success(customerService.getAvailableStatuses()));
     }
 }

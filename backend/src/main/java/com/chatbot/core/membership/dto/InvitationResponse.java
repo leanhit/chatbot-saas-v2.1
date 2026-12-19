@@ -1,28 +1,21 @@
 package com.chatbot.core.membership.dto;
 
+import lombok.Builder;
 import com.chatbot.core.membership.model.InvitationStatus;
 import com.chatbot.core.membership.model.TenantRole;
-
-import lombok.Builder;
-import lombok.Getter;
-import lombok.Setter;
-
 import java.time.LocalDateTime;
 
-// InvitationResponse.java
-@Getter
 @Builder
-@Setter
-public class InvitationResponse {
-    private Long id;
-    private String name; // Tenant name for backwards compatibility
-    private String tenantName;
-    private String tenantKey;
-    private String email;
-    private TenantRole role;
-    private InvitationStatus status;
-    private LocalDateTime createdAt;
-    private LocalDateTime expiresAt;
-    private String invitedByName;
-    private String token; // Add token for accept/reject functionality
-}
+public record InvitationResponse(
+        Long id,
+        String name,
+        String tenantName,
+        String tenantKey,
+        String email,
+        TenantRole role,
+        InvitationStatus status,
+        LocalDateTime createdAt,
+        LocalDateTime expiresAt,
+        String invitedByName,
+        String token
+) {}

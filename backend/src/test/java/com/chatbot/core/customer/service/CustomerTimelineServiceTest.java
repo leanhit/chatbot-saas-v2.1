@@ -1,6 +1,7 @@
 package com.chatbot.core.customer.service;
 
-import com.chatbot.core.customer.dto.TimelineEventDTO;
+import com.chatbot.core.customer.dto.TimelineEventResponse;
+import com.chatbot.core.customer.mapper.CustomerTimelineMapper;
 import com.chatbot.core.customer.model.CustomerNote;
 import com.chatbot.core.customer.model.CustomerProfile;
 import com.chatbot.core.customer.model.Feedback;
@@ -17,6 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDateTime;
@@ -36,6 +38,7 @@ class CustomerTimelineServiceTest {
     @Mock private CustomerNoteRepository noteRepository;
     @Mock private ConversationRepository conversationRepository;
     @Mock private MessageRepository messageRepository;
+    @Spy private CustomerTimelineMapper timelineMapper = new CustomerTimelineMapper();
 
     @InjectMocks
     private CustomerTimelineService service;
@@ -105,7 +108,7 @@ class CustomerTimelineServiceTest {
         when(noteRepository.findByTenantIdAndCustomerProfileIdAndIsDeletedFalseOrderByCreatedAtDesc(1L, 1L))
             .thenReturn(List.of(note));
 
-        List<TimelineEventDTO> events = service.getTimeline(1L, 1L);
+        List<TimelineEventResponse> events = service.getTimeline(1L, 1L);
 
         // conv + msg + fb + note + first-contact = 5 events
         assertEquals(5, events.size());
@@ -116,20 +119,20 @@ class CustomerTimelineServiceTest {
         assertEquals("conv-10", events.get(3).id());
         assertEquals("first-contact", events.get(4).id());
 
-        TimelineEventDTO convEvent = events.get(3);
+        TimelineEventResponse convEvent = events.get(3);
         assertEquals("conversation", convEvent.type());
         assertEquals("FACEBOOK", convEvent.badge());
         assertEquals(10L, convEvent.referenceId());
 
-        TimelineEventDTO msgEvent = events.get(2);
+        TimelineEventResponse msgEvent = events.get(2);
         assertEquals("message", msgEvent.type());
         assertEquals("user message", msgEvent.title());
 
-        TimelineEventDTO fbEvent = events.get(1);
+        TimelineEventResponse fbEvent = events.get(1);
         assertEquals("feedback", fbEvent.type());
         assertEquals("4★", fbEvent.badge());
 
-        TimelineEventDTO noteEvent = events.get(0);
+        TimelineEventResponse noteEvent = events.get(0);
         assertEquals("note", noteEvent.type());
         assertEquals("Note by Agent A", noteEvent.title());
     }
@@ -140,7 +143,7 @@ class CustomerTimelineServiceTest {
         when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
         stubEmptySources(1L, 1L, null);
 
-        List<TimelineEventDTO> events = service.getTimeline(1L, 1L);
+        List<TimelineEventResponse> events = service.getTimeline(1L, 1L);
 
         // only first-contact marker
         assertEquals(1, events.size());
@@ -170,8 +173,8 @@ class CustomerTimelineServiceTest {
         when(noteRepository.findByTenantIdAndCustomerProfileIdAndIsDeletedFalseOrderByCreatedAtDesc(1L, 1L))
             .thenReturn(List.of());
 
-        List<TimelineEventDTO> events = service.getTimeline(1L, 1L);
-        TimelineEventDTO msgEvent = events.stream()
+        List<TimelineEventResponse> events = service.getTimeline(1L, 1L);
+        TimelineEventResponse msgEvent = events.stream()
             .filter(e -> "msg-100".equals(e.id())).findFirst().orElseThrow();
 
         assertTrue(msgEvent.description().length() <= 202); // 200 chars + ellipsis
@@ -203,7 +206,7 @@ class CustomerTimelineServiceTest {
         when(noteRepository.findByTenantIdAndCustomerProfileIdAndIsDeletedFalseOrderByCreatedAtDesc(1L, 1L))
             .thenReturn(List.of());
 
-        List<TimelineEventDTO> events = service.getTimeline(1L, 1L);
+        List<TimelineEventResponse> events = service.getTimeline(1L, 1L);
         long msgEvents = events.stream().filter(e -> "message".equals(e.type())).count();
 
         assertEquals(50, msgEvents); // capped at MAX_MESSAGES_PER_CONVERSATION
@@ -226,7 +229,7 @@ class CustomerTimelineServiceTest {
         when(noteRepository.findByTenantIdAndCustomerProfileIdAndIsDeletedFalseOrderByCreatedAtDesc(1L, 1L))
             .thenReturn(List.of());
 
-        List<TimelineEventDTO> events = service.getTimeline(1L, 1L);
+        List<TimelineEventResponse> events = service.getTimeline(1L, 1L);
         assertEquals(1, events.size());
         assertEquals("fb-50", events.get(0).id());
     }
