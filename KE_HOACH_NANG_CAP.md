@@ -534,12 +534,12 @@ public record UpdateFollowUpRequest(
 
 #### Task
 
-- [ ] Entity follow-up tenant-scoped.
-- [ ] CRUD và complete/cancel.
-- [ ] Notification in-app.
-- [ ] Hiển thị trong inbox/customer detail.
-- [ ] Scheduler gửi reminder; không gửi trùng.
-- [ ] Timezone và timestamp contract test.
+- [x] Entity follow-up tenant-scoped (`FollowUp`, `follow_ups`, migration V4).
+- [x] CRUD và complete/cancel (`/api/follow-ups`, active-member mutations, audit log).
+- [x] Notification in-app (`FollowUpReminderService` → `NotificationWebSocketHandler`).
+- [x] Hiển thị trong customer detail (tab Follow-up); inbox chưa làm.
+- [x] Scheduler gửi reminder; không gửi trùng (`claimReminder` conditional update, cron `followup.reminder.cron`).
+- [x] Timezone và timestamp contract test (UTC `LocalDateTime`, `FollowUpReminderServiceTest`).
 
 ### 6.4 Epic 2.4: Quick reply
 

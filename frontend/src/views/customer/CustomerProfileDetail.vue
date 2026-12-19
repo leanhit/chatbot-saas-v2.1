@@ -368,6 +368,107 @@
               </div>
             </div>
           </div>
+
+          <!-- Tab: Follow-ups -->
+          <div v-if="activeTab === 'followups'">
+            <!-- Create form -->
+            <div class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4 mb-4">
+              <h3 class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-3">Follow-up mới</h3>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <input
+                  v-model="fuForm.title"
+                  type="text"
+                  maxlength="300"
+                  placeholder="Tiêu đề *"
+                  class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white text-sm"
+                />
+                <input
+                  v-model="fuForm.dueAt"
+                  type="datetime-local"
+                  class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white text-sm"
+                />
+                <select
+                  v-model="fuForm.assignedAgentId"
+                  class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white text-sm"
+                >
+                  <option :value="null">Chưa giao agent</option>
+                  <option v-for="a in agents" :key="a.id" :value="a.id">{{ a.name }}</option>
+                </select>
+                <input
+                  v-model="fuForm.note"
+                  type="text"
+                  maxlength="2000"
+                  placeholder="Ghi chú (tuỳ chọn)"
+                  class="px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white text-sm"
+                />
+              </div>
+              <div class="flex justify-end mt-3">
+                <button
+                  @click="createFollowUp"
+                  :disabled="fuSaving || !fuForm.title.trim() || !fuForm.dueAt"
+                  class="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {{ fuSaving ? 'Đang lưu...' : 'Tạo follow-up' }}
+                </button>
+              </div>
+            </div>
+
+            <!-- List -->
+            <div v-if="followUpsLoading" class="text-center py-8">
+              <Icon icon="mdi:loading" class="animate-spin text-3xl text-blue-600" />
+            </div>
+            <div v-else-if="followUps.length === 0" class="text-center py-12 text-gray-400 dark:text-gray-500">
+              <Icon icon="mdi:alarm-off" class="text-4xl mb-2" />
+              <p class="text-sm">Chưa có follow-up nào</p>
+            </div>
+            <div v-else class="space-y-2">
+              <div
+                v-for="fu in followUps"
+                :key="fu.id"
+                class="bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 px-4 py-3"
+              >
+                <div class="flex items-start justify-between gap-3">
+                  <div class="flex-1 min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-sm font-medium text-gray-900 dark:text-white">{{ fu.title }}</span>
+                      <span :class="followUpStatusClass(fu.status)" class="px-2 py-0.5 text-[10px] font-semibold rounded-full">
+                        {{ followUpStatusLabel(fu.status) }}
+                      </span>
+                      <span
+                        v-if="fu.status === 'OPEN' && isOverdue(fu.dueAt)"
+                        class="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300"
+                      >Quá hạn</span>
+                    </div>
+                    <p v-if="fu.note" class="text-xs text-gray-500 dark:text-gray-400 mt-1 whitespace-pre-wrap">{{ fu.note }}</p>
+                    <p class="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                      Hạn: {{ formatDueAt(fu.dueAt) }}
+                      <span v-if="fu.assignedAgentName"> · {{ fu.assignedAgentName }}</span>
+                      <span v-if="fu.completedAt"> · Xong: {{ formatDueAt(fu.completedAt) }}</span>
+                    </p>
+                  </div>
+                  <div v-if="fu.status === 'OPEN'" class="flex gap-1 shrink-0">
+                    <button
+                      @click="completeFollowUp(fu.id)"
+                      class="px-2 py-1 text-xs bg-green-600 text-white rounded hover:bg-green-700"
+                      title="Đánh dấu hoàn thành"
+                    >Xong</button>
+                    <button
+                      @click="cancelFollowUp(fu.id)"
+                      class="px-2 py-1 text-xs border border-gray-300 dark:border-gray-600 text-gray-600 dark:text-gray-300 rounded hover:bg-gray-50 dark:hover:bg-gray-700"
+                      title="Hủy"
+                    >Hủy</button>
+                  </div>
+                  <button
+                    @click="deleteFollowUp(fu.id)"
+                    class="text-gray-400 hover:text-red-500 shrink-0"
+                    title="Xóa"
+                  >
+                    <Icon icon="mdi:delete-outline" class="text-lg" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </template>
@@ -432,6 +533,8 @@ import { Icon } from '@iconify/vue'
 import { useI18n } from 'vue-i18n'
 import customerProfileApi from '@/api/customerProfileApi'
 import customerTagApi from '@/api/customerTagApi'
+import followUpApi from '@/api/followUpApi'
+import agentApi from '@/api/agentApi'
 import feedbackApi from '@/api/feedbackApi'
 import VIPBadge from '@/components/customer/VIPBadge.vue'
 import CustomerTimeline from '@/components/customer/CustomerTimeline.vue'
@@ -475,11 +578,19 @@ const availableTags = computed(() =>
   allTags.value.filter(t => !assignedTagIds.value.has(t.id))
 )
 
+// Follow-ups
+const followUps = ref([])
+const followUpsLoading = ref(false)
+const agents = ref([])
+const fuSaving = ref(false)
+const fuForm = ref({ title: '', dueAt: '', note: '', assignedAgentId: null })
+
 const tabs = [
   { id: 'info', label: 'Thông tin', icon: 'mdi:account-details' },
   { id: 'timeline', label: 'Lịch sử', icon: 'mdi:timeline' },
   { id: 'feedback', label: 'Feedback', icon: 'mdi:star' },
   { id: 'notes', label: 'Ghi chú', icon: 'mdi:note-text' },
+  { id: 'followups', label: 'Follow-up', icon: 'mdi:alarm-check' },
 ]
 
 const infoFields = computed(() => {
@@ -632,6 +743,106 @@ async function createAndAssignTag() {
   }
 }
 
+async function loadFollowUps() {
+  followUpsLoading.value = true
+  try {
+    const res = await followUpApi.list({ customerProfileId: Number(route.params.id) })
+    followUps.value = Array.isArray(res) ? res : []
+  } catch (err) {
+    console.error('Load follow-ups error:', err)
+    followUps.value = []
+  } finally {
+    followUpsLoading.value = false
+  }
+}
+
+async function loadAgents() {
+  try {
+    const res = await agentApi.getActiveAgents()
+    const data = res?.data
+    agents.value = Array.isArray(data) ? data : (data?.content || [])
+  } catch {
+    agents.value = []
+  }
+}
+
+// datetime-local (giờ local) → UTC 'YYYY-MM-DDTHH:mm:ss' cho backend
+function toUtcDateTime(localStr) {
+  if (!localStr) return null
+  return new Date(localStr).toISOString().slice(0, 19)
+}
+
+// Backend lưu UTC LocalDateTime → hiển thị giờ local
+function formatDueAt(utcStr) {
+  if (!utcStr) return '-'
+  const d = new Date(utcStr.includes('Z') ? utcStr : utcStr + 'Z')
+  return isNaN(d) ? utcStr : d.toLocaleString('vi-VN')
+}
+
+function isOverdue(utcStr) {
+  if (!utcStr) return false
+  return new Date(utcStr + 'Z') < new Date()
+}
+
+function followUpStatusClass(status) {
+  return {
+    OPEN: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',
+    COMPLETED: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300',
+    CANCELLED: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
+  }[status] || 'bg-gray-100 text-gray-600'
+}
+
+function followUpStatusLabel(status) {
+  return { OPEN: 'Đang mở', COMPLETED: 'Hoàn thành', CANCELLED: 'Đã hủy' }[status] || status
+}
+
+async function createFollowUp() {
+  if (!fuForm.value.title.trim() || !fuForm.value.dueAt) return
+  fuSaving.value = true
+  try {
+    await followUpApi.create({
+      customerProfileId: Number(route.params.id),
+      title: fuForm.value.title.trim(),
+      note: fuForm.value.note || null,
+      dueAt: toUtcDateTime(fuForm.value.dueAt),
+      assignedAgentId: fuForm.value.assignedAgentId,
+    })
+    fuForm.value = { title: '', dueAt: '', note: '', assignedAgentId: null }
+    await loadFollowUps()
+  } catch (err) {
+    console.error('Create follow-up error:', err)
+  } finally {
+    fuSaving.value = false
+  }
+}
+
+async function completeFollowUp(id) {
+  try {
+    await followUpApi.complete(id)
+    await loadFollowUps()
+  } catch (err) {
+    console.error('Complete follow-up error:', err)
+  }
+}
+
+async function cancelFollowUp(id) {
+  try {
+    await followUpApi.cancel(id)
+    await loadFollowUps()
+  } catch (err) {
+    console.error('Cancel follow-up error:', err)
+  }
+}
+
+async function deleteFollowUp(id) {
+  try {
+    await followUpApi.delete(id)
+    await loadFollowUps()
+  } catch (err) {
+    console.error('Delete follow-up error:', err)
+  }
+}
+
 async function removeNote(noteId) {
   try {
     await customerProfileApi.deleteCustomerNote(noteId)
@@ -741,5 +952,7 @@ onMounted(async () => {
   loadTimeline()
   loadNotes()
   loadTags()
+  loadFollowUps()
+  loadAgents()
 })
 </script>
