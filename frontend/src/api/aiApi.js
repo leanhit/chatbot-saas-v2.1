@@ -3,8 +3,8 @@ import axios from '@/plugins/axios'
 
 export const aiApi = {
   // AI suggestions
-  generateSuggestion: (conversationId, agentId = null) =>
-    axios.post('/ai/suggestions/generate', { conversationId, agentId }),
+  generateSuggestion: (conversationId, agentId = null, tone = null, language = null) =>
+    axios.post('/ai/suggestions/generate', { conversationId, agentId, tone, language }),
   getSuggestionsForConversation: (conversationId) =>
     axios.get(`/ai/suggestions/conversation/${conversationId}`),
   getPendingSuggestions: () => axios.get('/ai/suggestions/pending'),

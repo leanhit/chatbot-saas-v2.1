@@ -40,15 +40,26 @@
       <div>
         <div class="flex items-center justify-between mb-2">
           <span class="text-xs font-medium text-gray-500 dark:text-gray-400 uppercase">Reply suggestions</span>
-          <button
-            @click="generate"
-            :disabled="generating"
-            class="text-xs px-2 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50 flex items-center gap-1"
-          >
-            <Icon v-if="generating" icon="mdi:loading" class="animate-spin" />
-            <Icon v-else icon="mdi:creation" />
-            {{ generating ? 'Generating...' : 'Generate' }}
-          </button>
+          <div class="flex items-center gap-1">
+            <select v-model="suggestTone" class="text-xs border dark:border-gray-600 rounded px-1 py-0.5 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200">
+              <option value="">Tone</option>
+              <option value="friendly">Friendly</option>
+              <option value="professional">Professional</option>
+              <option value="empathetic">Empathetic</option>
+              <option value="concise">Concise</option>
+            </select>
+            <input v-model="suggestLanguage" type="text" placeholder="Lang" maxlength="20"
+              class="w-14 text-xs border dark:border-gray-600 rounded px-1 py-0.5 bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-200" />
+            <button
+              @click="generate"
+              :disabled="generating"
+              class="text-xs px-2 py-1 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:opacity-50 flex items-center gap-1"
+            >
+              <Icon v-if="generating" icon="mdi:loading" class="animate-spin" />
+              <Icon v-else icon="mdi:creation" />
+              {{ generating ? 'Generating...' : 'Generate' }}
+            </button>
+          </div>
         </div>
 
         <p v-if="genMessage" class="text-xs mb-2" :class="genOk ? 'text-green-600' : 'text-amber-600'">
@@ -109,6 +120,8 @@ const generating = ref(false)
 const responding = ref(null)
 const genMessage = ref('')
 const genOk = ref(true)
+const suggestTone = ref('')
+const suggestLanguage = ref('')
 
 const sentimentClass = computed(() => {
   const label = (sentiment.value?.label || '').toUpperCase()
@@ -180,7 +193,9 @@ async function generate() {
   genMessage.value = ''
   try {
     const agentId = authStore.user?.id || null
-    const { data } = await aiApi.generateSuggestion(props.conversationId, agentId)
+    const { data } = await aiApi.generateSuggestion(
+      props.conversationId, agentId,
+      suggestTone.value || null, suggestLanguage.value || null)
     if (data && data.id) {
       genMessage.value = 'Suggestion generated'
       genOk.value = true

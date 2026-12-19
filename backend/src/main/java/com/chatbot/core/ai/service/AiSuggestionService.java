@@ -12,6 +12,7 @@ import com.chatbot.core.penny.providers.llm.LlmRequest;
 import com.chatbot.core.penny.providers.llm.LlmResponse;
 import com.chatbot.core.penny.providers.llm.LlmRoutingService;
 import com.chatbot.core.penny.repository.PennyBotRepository;
+import com.chatbot.core.penny.service.AiUsageLogService;
 import com.chatbot.core.tenant.infra.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -49,18 +50,28 @@ public class AiSuggestionService {
     private final MessageRepository messageRepository;
     private final PennyBotRepository pennyBotRepository;
     private final LlmRoutingService llmRoutingService;
+    private final AiSuggestionRateLimiter rateLimiter;
+    private final AiUsageLogService aiUsageLogService;
 
     /**
      * Generate an AI suggestion for a conversation.
      * Returns empty Optional on any failure (never throws to caller).
      */
-    @Transactional(transactionManager = "messageTransactionManager", rollbackFor = Exception.class)
     public Optional<AiSuggestion> generateSuggestion(Long conversationId, Long agentId) {
+        return generateSuggestion(conversationId, agentId, null, null);
+    }
+
+    @Transactional(transactionManager = "messageTransactionManager", rollbackFor = Exception.class)
+    public Optional<AiSuggestion> generateSuggestion(Long conversationId, Long agentId,
+                                                     String tone, String language) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             log.warn("[AI Suggestion] No tenant context, skipping generation for conversation {}", conversationId);
             return Optional.empty();
         }
+
+        // Rate limit theo tenant trước khi gọi LLM (expensive call)
+        rateLimiter.checkAndIncrement(tenantId);
 
         try {
             Conversation conversation = conversationRepository.findByIdAndTenantId(conversationId, tenantId)
@@ -81,7 +92,7 @@ public class AiSuggestionService {
             List<LlmRequest.Message> history = buildHistory(recentMessages);
 
             LlmRequest request = LlmRequest.builder()
-                .systemPrompt(buildSystemPrompt())
+                .systemPrompt(buildSystemPrompt(tone, language))
                 .userMessage(buildUserMessage(conversation, recentMessages))
                 .conversationHistory(history)
                 .temperature(0.4f)
@@ -92,8 +103,16 @@ public class AiSuggestionService {
             if (response == null || !response.isSuccess() || response.getText() == null || response.getText().isBlank()) {
                 log.warn("[AI Suggestion] LLM provider failed for conversation {}: {}",
                     conversationId, response != null ? response.getErrorMessage() : "null response");
+                aiUsageLogService.record(tenantId, String.valueOf(conversationId), "AI_SUGGESTION",
+                    bot.getModelName(), null, null, null, "FAILED",
+                    response != null ? response.getErrorMessage() : "null response");
                 return Optional.empty();
             }
+
+            aiUsageLogService.record(tenantId, String.valueOf(conversationId), "AI_SUGGESTION",
+                response.getModel() != null ? response.getModel() : bot.getModelName(),
+                response.getPromptTokens(), response.getCompletionTokens(), response.getTotalTokens(),
+                "SUCCESS", null);
 
             String rawText = response.getText().trim();
             Double confidence = extractConfidence(rawText);
@@ -188,18 +207,31 @@ public class AiSuggestionService {
         return Optional.of(suggestionRepository.save(suggestion));
     }
 
-    private String buildSystemPrompt() {
-        return "You are an AI assistant helping a human customer support agent. " +
-               "Based on the conversation context, suggest a helpful, concise reply the agent could send to the customer. " +
-               "Do NOT send anything yourself — this is only a suggestion for the agent to review. " +
-               "Reply in the same language as the customer. " +
-               "End your response with a line: confidence: <number between 0 and 1>.";
+    private String buildSystemPrompt(String tone, String language) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("You are an AI assistant helping a human customer support agent. ");
+        sb.append("Based on the conversation context, suggest a helpful, concise reply the agent could send to the customer. ");
+        sb.append("Do NOT send anything yourself — this is only a suggestion for the agent to review. ");
+        if (language != null && !language.isBlank()) {
+            sb.append("Reply in ").append(language).append(". ");
+        } else {
+            sb.append("Reply in the same language as the customer. ");
+        }
+        if (tone != null && !tone.isBlank()) {
+            sb.append("Use a ").append(tone).append(" tone. ");
+        }
+        sb.append("End your response with a line: confidence: <number between 0 and 1>.");
+        return sb.toString();
     }
 
     private String buildUserMessage(Conversation conversation, List<Message> messages) {
         StringBuilder sb = new StringBuilder();
         sb.append("Customer: ").append(
             conversation.getUserName() != null ? conversation.getUserName() : conversation.getExternalUserId());
+        // Customer facts được phép: tier + status (không gửi PII nhạy cảm)
+        if (conversation.getCustomerTier() != null) {
+            sb.append(" (tier: ").append(conversation.getCustomerTier()).append(")");
+        }
         sb.append("\nRecent conversation:\n");
         int start = Math.max(0, messages.size() - MAX_CONTEXT_MESSAGES);
         for (int i = start; i < messages.size(); i++) {

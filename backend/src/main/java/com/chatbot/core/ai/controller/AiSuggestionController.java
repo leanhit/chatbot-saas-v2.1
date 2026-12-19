@@ -32,7 +32,8 @@ public class AiSuggestionController {
     @PostMapping("/generate")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
     public ResponseEntity<ApiResponse<?>> generateSuggestion(@Valid @RequestBody GenerateSuggestionRequest request) {
-        var result = aiSuggestionService.generateSuggestion(request.conversationId(), request.agentId());
+        var result = aiSuggestionService.generateSuggestion(
+            request.conversationId(), request.agentId(), request.tone(), request.language());
         if (result.isPresent()) {
             return ResponseEntity.ok(ApiResponse.success(aiMapper.toResponse(result.get())));
         }

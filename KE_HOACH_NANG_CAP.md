@@ -607,12 +607,12 @@ public record SuggestionResponse(
 ) {}
 ```
 
-- [ ] Input chỉ conversationId trong tenant.
-- [ ] Context gồm tin nhắn mới nhất + customer facts được phép.
-- [ ] Không gửi PII/token không cần.
-- [ ] Suggestion không tự gửi vào channel.
-- [ ] Accept/reject event đi analytics.
-- [ ] Timeout/rate limit theo package.
+- [x] Input chỉ conversationId trong tenant (`findByIdAndTenantId`; DTO `GenerateSuggestionRequest` + tone/language).
+- [x] Context gồm tin nhắn mới nhất + customer facts được phép (10 tin gần nhất + customer name/tier; không gửi PII nhạy cảm).
+- [x] Không gửi PII/token không cần (chỉ name/tier + message text; không token/secret).
+- [x] Suggestion không tự gửi vào channel (display-only, agent accept/reject thủ công).
+- [x] Accept/reject event đi analytics (`AnalyticsAggregationService` đếm aiSuggestions accepted/rejected theo ngày).
+- [x] Timeout/rate limit theo package (`AiSuggestionRateLimiter` Redis per-tenant `ai.suggestion.rate-limit.per-minute`, fail-open; LLM timeout qua provider config).
 
 ### 7.3 Epic 3.3: Chatbot builder
 
