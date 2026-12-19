@@ -459,6 +459,43 @@
 
     <!-- Documents Tab -->
     <div v-if="activeTab === 'documents'">
+      <!-- RAG chunk search test + index rebuild (Epic 3.1) -->
+      <div v-if="effectiveBotId" class="mb-6 bg-white dark:bg-gray-800 rounded-lg border border-gray-200 dark:border-gray-700 p-4">
+        <div class="flex flex-wrap items-center gap-3">
+          <div class="flex-1 min-w-[220px]">
+            <input v-model="chunkQuery" type="text" placeholder="Test RAG search — nhập câu hỏi..."
+              @keyup.enter="searchChunks"
+              class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-700 text-gray-900 dark:text-white text-sm" />
+          </div>
+          <button @click="searchChunks" :disabled="!chunkQuery || chunkSearching"
+            class="px-4 py-2 bg-primary text-white rounded-lg text-sm disabled:opacity-50">
+            {{ chunkSearching ? 'Đang tìm...' : 'Tìm kiếm' }}
+          </button>
+          <button @click="rebuildEmbeddings" :disabled="rebuilding"
+            class="px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg text-gray-700 dark:text-gray-200 text-sm disabled:opacity-50">
+            {{ rebuilding ? 'Đang rebuild...' : 'Rebuild embeddings' }}
+          </button>
+          <span v-if="missingEmbeddings !== null" class="text-xs text-gray-500 dark:text-gray-400">
+            {{ missingEmbeddings }} chunk thiếu embedding
+          </span>
+        </div>
+        <div v-if="rebuildResult" class="mt-3 text-sm text-green-600 dark:text-green-400">
+          Rebuild xong: {{ rebuildResult.reembedded }}/{{ rebuildResult.scanned }} chunk re-embedded, {{ rebuildResult.failed }} lỗi.
+        </div>
+        <div v-if="chunkResults" class="mt-4 space-y-2">
+          <div v-for="(r, i) in chunkResults" :key="i"
+            class="border border-gray-200 dark:border-gray-700 rounded-lg p-3 text-sm">
+            <div class="flex items-center gap-2 flex-wrap mb-1">
+              <span class="font-medium text-gray-900 dark:text-white">{{ r.documentName }}</span>
+              <span v-if="r.pageNumber" class="text-xs px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 rounded">Trang {{ r.pageNumber }}</span>
+              <span v-if="r.sheetName" class="text-xs px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 rounded">{{ r.sheetName }}</span>
+              <span class="text-xs text-gray-400">chunk #{{ r.chunkIndex }}</span>
+            </div>
+            <p class="text-gray-600 dark:text-gray-400 text-xs">{{ r.textPreview }}</p>
+          </div>
+          <p v-if="chunkResults.length === 0" class="text-sm text-gray-400">Không tìm thấy chunk nào phù hợp.</p>
+        </div>
+      </div>
       <DocumentUpload :bot-id="effectiveBotId" :tenant-id="tenantId" />
     </div>
 
@@ -546,7 +583,15 @@ export default {
       
       // Test search
       testQuery: '',
-      testResults: null
+      testResults: null,
+
+      // RAG chunk search + rebuild (Epic 3.1)
+      chunkQuery: '',
+      chunkResults: null,
+      chunkSearching: false,
+      missingEmbeddings: null,
+      rebuilding: false,
+      rebuildResult: null
     };
   },
   computed: {
@@ -600,6 +645,9 @@ export default {
           }
           this.loadArticles();
           this.loadStats();
+          this.loadMissingEmbeddings();
+        } else {
+          this.missingEmbeddings = null;
         }
       }
     }
@@ -750,6 +798,47 @@ export default {
       }
     },
     
+    async searchChunks() {
+      if (!this.chunkQuery || !this.effectiveBotId) return;
+      this.chunkSearching = true;
+      try {
+        const response = await pennyApi.searchKnowledgeChunks(this.effectiveBotId, this.chunkQuery);
+        const payload = response.data?.data ?? response.data;
+        this.chunkResults = Array.isArray(payload) ? payload : [];
+      } catch (error) {
+        console.error('Error searching chunks:', error);
+        this.chunkResults = [];
+      } finally {
+        this.chunkSearching = false;
+      }
+    },
+
+    async loadMissingEmbeddings() {
+      if (!this.effectiveBotId) return;
+      try {
+        const response = await pennyApi.getMissingEmbeddings(this.effectiveBotId);
+        const payload = response.data?.data ?? response.data;
+        this.missingEmbeddings = payload?.missingEmbeddings ?? null;
+      } catch (error) {
+        console.error('Error loading missing embeddings:', error);
+      }
+    },
+
+    async rebuildEmbeddings() {
+      if (!this.effectiveBotId || this.rebuilding) return;
+      this.rebuilding = true;
+      this.rebuildResult = null;
+      try {
+        const response = await pennyApi.rebuildKnowledgeEmbeddings(this.effectiveBotId);
+        this.rebuildResult = response.data?.data ?? response.data ?? null;
+        await this.loadMissingEmbeddings();
+      } catch (error) {
+        console.error('Error rebuilding embeddings:', error);
+      } finally {
+        this.rebuilding = false;
+      }
+    },
+
     async handleTestSearch() {
       if (!this.testQuery || !this.effectiveBotId) return;
       

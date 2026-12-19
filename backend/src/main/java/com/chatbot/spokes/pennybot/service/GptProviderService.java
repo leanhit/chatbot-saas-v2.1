@@ -5,6 +5,7 @@ import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.penny.kb.KnowledgeBaseSearchService;
 import com.chatbot.core.penny.providers.PromptTemplateService;
+import com.chatbot.core.penny.service.AiUsageLogService;
 import com.chatbot.spokes.facebook.webhook.service.ChatbotProviderService;
 import com.openai.client.OpenAIClient;
 import com.openai.client.okhttp.OpenAIOkHttpClient;
@@ -16,7 +17,6 @@ import com.openai.models.chat.completions.ChatCompletionUserMessageParam;
 import io.github.resilience4j.circuitbreaker.annotation.CircuitBreaker;
 import io.github.resilience4j.retry.annotation.Retry;
 import jakarta.annotation.PostConstruct;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -57,15 +57,18 @@ public class GptProviderService implements ChatbotProviderService {
     private final PromptTemplateService promptTemplateService;
     private final KnowledgeBaseSearchService knowledgeBaseSearchService;
     private final ConversationRepository conversationRepository;
+    private final AiUsageLogService aiUsageLogService;
 
     private OpenAIClient openAIClient;
 
     public GptProviderService(PromptTemplateService promptTemplateService,
                               KnowledgeBaseSearchService knowledgeBaseSearchService,
-                              ConversationRepository conversationRepository) {
+                              ConversationRepository conversationRepository,
+                              AiUsageLogService aiUsageLogService) {
         this.promptTemplateService = promptTemplateService;
         this.knowledgeBaseSearchService = knowledgeBaseSearchService;
         this.conversationRepository = conversationRepository;
+        this.aiUsageLogService = aiUsageLogService;
     }
 
     @PostConstruct
@@ -143,9 +146,14 @@ public class GptProviderService implements ChatbotProviderService {
                 .flatMap(choice -> choice.message().content())
                 .orElse("Xin lỗi, tôi không thể tạo phản hồi lúc này. Vui lòng thử lại.");
 
+            long totalTokens = completion.usage().map(u -> u.totalTokens()).orElse(0L);
             log.info("✅ [GPT] Response generated ({} chars), model: {}, tokens used: {}",
-                responseText.length(), model,
-                completion.usage().map(u -> u.totalTokens()).orElse(0L));
+                responseText.length(), model, totalTokens);
+
+            aiUsageLogService.record(tenantId, botId, "GPT_CHAT", model,
+                completion.usage().map(u -> (int) u.promptTokens()).orElse(null),
+                completion.usage().map(u -> (int) u.completionTokens()).orElse(null),
+                (int) totalTokens, "SUCCESS", null);
 
             Map<String, Object> response = new HashMap<>();
             response.put("status", "success");
@@ -160,6 +168,8 @@ public class GptProviderService implements ChatbotProviderService {
 
         } catch (Exception e) {
             log.error("❌ [GPT] Error calling OpenAI API: {}", e.getMessage(), e);
+            aiUsageLogService.record(TenantContext.getTenantId(), botId, "GPT_CHAT", model,
+                null, null, null, "FAILED", e.getMessage());
             return buildErrorResponse(botId, senderId, e.getMessage());
         }
     }

@@ -18,6 +18,13 @@ public interface PennyKnowledgeChunkRepository extends JpaRepository<PennyKnowle
 
     List<PennyKnowledgeChunk> findByBotIdAndTenantId(UUID botId, Long tenantId);
 
+    /** Chunks chưa có embedding — dùng cho rebuild job (idempotent). */
+    List<PennyKnowledgeChunk> findByBotIdAndTenantIdAndEmbeddingIsNull(UUID botId, Long tenantId);
+
+    /** Đếm chunks thiếu embedding — metric cho rebuild job. */
+    @Query("SELECT COUNT(c) FROM PennyKnowledgeChunk c WHERE c.botId = :botId AND c.tenantId = :tenantId AND c.embedding IS NULL")
+    long countMissingEmbedding(@Param("botId") UUID botId, @Param("tenantId") Long tenantId);
+
     List<PennyKnowledgeChunk> findByDocumentIdOrderByChunkIndex(UUID documentId);
 
     @Query("SELECT c FROM PennyKnowledgeChunk c WHERE c.botId = :botId AND c.tenantId = :tenantId ORDER BY c.chunkIndex")

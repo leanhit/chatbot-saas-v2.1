@@ -11,6 +11,7 @@ import com.chatbot.core.penny.kb.KnowledgeBaseSearchService;
 import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.message.store.service.LLMClient;
+import com.chatbot.core.penny.service.AiUsageLogService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Primary;
@@ -58,9 +59,13 @@ public class PennyBotProviderService implements ChatbotProviderService {
     // Tool Calling / Function Calling Order Lookup Service
     private final OrderLookupService orderLookupService;
 
+    // AI usage logging (Epic 3.1)
+    private final AiUsageLogService aiUsageLogService;
+
     @Override
     public Map<String, Object> sendMessage(String botId, String senderId, String messageText) {
-        log.info("Sending message to PennyBot - Bot: {}, Sender: {}, Message: {}", botId, senderId, messageText);
+        log.info("Sending message to PennyBot - Bot: {}, Sender: {}, Message: {}", botId, senderId,
+            messageText != null && messageText.length() > 50 ? messageText.substring(0, 50) + "..." : messageText);
         
         try {
             // Generate bot response with conversation history context + RAG + Tool Calling
@@ -212,6 +217,8 @@ public class PennyBotProviderService implements ChatbotProviderService {
                 if (aiResponse != null && !aiResponse.trim().isEmpty()) {
                     log.info("🤖 [LLM RAG & Tool Calling] Generated response for sender {}. RAG: {}, Tools: {}, History: {}",
                         senderId, ragContext != null, toolContext != null, history.size());
+                    aiUsageLogService.record(tenantId, botIdStr, "PENNY_LLM_FALLBACK", null,
+                        null, null, null, "SUCCESS", null);
                     return aiResponse.trim();
                 }
             } catch (Exception e) {

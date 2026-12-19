@@ -577,14 +577,16 @@ Backend có response template; cần tái cấu trúc thành tenant quick reply 
 
 ### 7.1 Epic 3.1: Penny Bot context/RAG
 
-- [ ] Tenant-scoped knowledge index.
-- [ ] Chunking và embedding có tenantId + documentId.
-- [ ] Retrieval filter tenant trước rerank.
-- [ ] Không dùng kết quả embedding cross-tenant.
-- [ ] Prompt không log full user message và secret.
-- [ ] AI usage log tenant/bot/request type/token/cost.
-- [ ] Trả response DTO thay map nếu contract biết.
-- [ ] Circuit breaker và fallback botpress/Penny.
+- [x] Tenant-scoped knowledge index (`penny_knowledge_chunks` tenantId+botId+documentId, pgvector HNSW).
+- [x] Chunking và embedding có tenantId + documentId (`DocumentProcessingService`, `TextChunkerService`, `EmbeddingService`).
+- [x] Retrieval filter tenant trước rerank (SQL `WHERE bot_id AND tenant_id` trong `PennyKnowledgeChunkRepository`; chưa có rerank stage).
+- [x] Không dùng kết quả embedding cross-tenant (mọi query đều filter tenantId; `getDocument` trả null khi khác tenant).
+- [x] Prompt không log full user message và secret (truncate 50 chars trong `PennyBotProviderService`/`GptProviderService`; API key không log).
+- [x] AI usage log tenant/bot/request type/token/cost (`AiUsageLog` + `AiUsageLogService` async, hook `GptProviderService`/`PennyBotProviderService`, migration `message/V4`).
+- [x] Trả response DTO thay map nếu contract biết (provider webhook response giữ Map để tương thích `ChatbotProviderService`; search trả `ChunkSource` record).
+- [x] Circuit breaker và fallback botpress/Penny (`LlmRoutingService` CB + provider fallback; `@CircuitBreaker`/`@Retry` trên `GptProviderService`; `EmbeddingService` CB + cache fallback).
+- [x] Citation/source trả về UI (`GET /penny/knowledge-base/search` → `ChunkSource` documentName/page/chunkIndex; snippet prompt có `[Document: name]`; test-search panel trong `KnowledgeBaseList.vue`).
+- [x] Index rebuild job idempotent (`KnowledgeIndexRebuildService` chỉ re-embed chunks `embedding IS NULL`; `POST /penny/knowledge-base/rebuild-embeddings`, `GET /missing-embeddings`).
 
 ### 7.2 Epic 3.2: AI gợi ý trả lời
 

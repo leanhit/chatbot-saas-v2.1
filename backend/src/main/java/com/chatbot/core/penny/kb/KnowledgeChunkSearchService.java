@@ -1,7 +1,9 @@
 package com.chatbot.core.penny.kb;
 
 import com.chatbot.core.penny.model.PennyKnowledgeChunk;
+import com.chatbot.core.penny.model.PennyKnowledgeDocument;
 import com.chatbot.core.penny.repository.PennyKnowledgeChunkRepository;
+import com.chatbot.core.penny.repository.PennyKnowledgeDocumentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -10,7 +12,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * KnowledgeChunkSearchService — RAG search service for retrieving relevant document chunks
@@ -33,6 +37,7 @@ public class KnowledgeChunkSearchService {
     private int maxContextTokens;
 
     private final PennyKnowledgeChunkRepository chunkRepository;
+    private final PennyKnowledgeDocumentRepository documentRepository;
     private final EmbeddingService embeddingService;
     private final ObjectProvider<MeterRegistry> meterRegistryProvider;
 
@@ -107,6 +112,41 @@ public class KnowledgeChunkSearchService {
     }
 
     /**
+     * Search và trả về chunks kèm source (document name, page, chunk index)
+     * để UI hiển thị citation. Tenant-scoped qua botId+tenantId trong query.
+     */
+    public List<ChunkSource> searchWithSources(UUID botId, Long tenantId, String queryText) {
+        List<PennyKnowledgeChunk> chunks = search(botId, tenantId, queryText);
+        Map<UUID, String> docNames = documentNames(chunks);
+        return chunks.stream()
+                .map(c -> new ChunkSource(
+                        c.getDocumentId(),
+                        docNames.getOrDefault(c.getDocumentId(), "document"),
+                        c.getChunkIndex(),
+                        c.getPageNumber(),
+                        c.getSheetName(),
+                        preview(c.getChunkText())))
+                .collect(Collectors.toList());
+    }
+
+    /** Source/citation info cho một chunk được retrieve. */
+    public record ChunkSource(UUID documentId, String documentName, Integer chunkIndex,
+                              Integer pageNumber, String sheetName, String textPreview) {}
+
+    private String preview(String text) {
+        if (text == null) return "";
+        String t = text.replaceAll("\\s+", " ").trim();
+        return t.length() > 300 ? t.substring(0, 300) + "…" : t;
+    }
+
+    private Map<UUID, String> documentNames(List<PennyKnowledgeChunk> chunks) {
+        List<UUID> ids = chunks.stream().map(PennyKnowledgeChunk::getDocumentId).distinct().toList();
+        if (ids.isEmpty()) return Map.of();
+        return documentRepository.findAllById(ids).stream()
+                .collect(Collectors.toMap(PennyKnowledgeDocument::getId, PennyKnowledgeDocument::getDocumentName, (a, b) -> a));
+    }
+
+    /**
      * Format retrieved chunks as context snippets for LLM prompt
      * 
      * @param chunks List of chunks to format
@@ -117,11 +157,12 @@ public class KnowledgeChunkSearchService {
             return "";
         }
 
+        Map<UUID, String> docNames = documentNames(chunks);
         StringBuilder context = new StringBuilder();
         int totalTokens = 0;
 
         for (PennyKnowledgeChunk chunk : chunks) {
-            String snippet = chunkToContextSnippet(chunk);
+            String snippet = chunkToContextSnippet(chunk, docNames.get(chunk.getDocumentId()));
             // Prefer the token count recorded at chunk time; fall back to a
             // conservative estimate (~3.5 chars/token for mixed vi/en text).
             int chunkTokens = chunk.getChunkTokens() != null && chunk.getChunkTokens() > 0
@@ -154,9 +195,10 @@ public class KnowledgeChunkSearchService {
     /**
      * Convert chunk to context snippet format
      */
-    private String chunkToContextSnippet(PennyKnowledgeChunk chunk) {
+    private String chunkToContextSnippet(PennyKnowledgeChunk chunk, String documentName) {
         StringBuilder sb = new StringBuilder();
-        sb.append("[Document Chunk #").append(chunk.getChunkIndex()).append("]");
+        sb.append("[Document: ").append(documentName != null ? documentName : "unknown")
+          .append(" — Chunk #").append(chunk.getChunkIndex()).append("]");
         
         if (chunk.getPageNumber() != null) {
             sb.append(" (Page ").append(chunk.getPageNumber()).append(")");

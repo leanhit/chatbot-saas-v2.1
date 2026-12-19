@@ -536,6 +536,36 @@ export const pennyApi = {
     },
 
     /**
+     * Search document chunks with citation (document name, page, chunk index)
+     */
+    searchKnowledgeChunks(botId, q) {
+        if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
+        return axios.get('/penny/knowledge-base/search', {
+            params: { botId, q }
+        }).catch(handleApiError);
+    },
+
+    /**
+     * Count chunks missing embeddings (preview before rebuild)
+     */
+    getMissingEmbeddings(botId) {
+        if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
+        return axios.get('/penny/knowledge-base/missing-embeddings', {
+            params: { botId }
+        }).catch(handleApiError);
+    },
+
+    /**
+     * Rebuild embedding index (idempotent — chỉ re-embed chunks thiếu embedding)
+     */
+    rebuildKnowledgeEmbeddings(botId) {
+        if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
+        return axios.post('/penny/knowledge-base/rebuild-embeddings', null, {
+            params: { botId }
+        }).catch(handleApiError);
+    },
+
+    /**
      * Re-process a document
      */
     reprocessKnowledgeDocument(documentId, file) {

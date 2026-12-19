@@ -1,8 +1,10 @@
 package com.chatbot.core.penny.controller;
 
 import com.chatbot.core.penny.dto.KnowledgeDocumentResponse;
+import com.chatbot.core.penny.kb.KnowledgeChunkSearchService;
 import com.chatbot.core.penny.model.PennyKnowledgeDocument;
 import com.chatbot.core.penny.service.DocumentProcessingService;
+import com.chatbot.core.penny.service.KnowledgeIndexRebuildService;
 import com.chatbot.core.tenant.infra.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -13,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import com.chatbot.shared.dto.ApiResponse;
 
@@ -29,6 +32,8 @@ import com.chatbot.shared.dto.ApiResponse;
 public class KnowledgeDocumentController {
 
     private final DocumentProcessingService documentProcessingService;
+    private final KnowledgeChunkSearchService knowledgeChunkSearchService;
+    private final KnowledgeIndexRebuildService knowledgeIndexRebuildService;
     private final com.chatbot.core.penny.mapper.KnowledgeDocumentMapper knowledgeDocumentMapper;
 
     private Long getTenantId() {
@@ -192,6 +197,60 @@ public class KnowledgeDocumentController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponse.error("Failed to reprocess document"));
         }
+    }
+
+    /**
+     * Test RAG search — trả về chunks kèm citation (document name, page, chunk index).
+     * GET /api/v1/penny/knowledge-base/search?botId={botId}&q={query}
+     */
+    @GetMapping("/search")
+    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    public ResponseEntity<ApiResponse<List<KnowledgeChunkSearchService.ChunkSource>>> searchChunks(
+            @RequestParam UUID botId,
+            @RequestParam String q) {
+        Long tenantId = getTenantId();
+        try {
+            List<KnowledgeChunkSearchService.ChunkSource> results =
+                    knowledgeChunkSearchService.searchWithSources(botId, tenantId, q);
+            return ResponseEntity.ok(ApiResponse.success(results));
+        } catch (Exception e) {
+            log.error("Error searching chunks: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ApiResponse.error("Failed to search knowledge base"));
+        }
+    }
+
+    /**
+     * Rebuild embedding index — idempotent: chỉ re-embed chunks thiếu embedding.
+     * POST /api/v1/penny/knowledge-base/rebuild-embeddings?botId={botId}
+     */
+    @PostMapping("/rebuild-embeddings")
+    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    public ResponseEntity<ApiResponse<KnowledgeIndexRebuildService.RebuildResult>> rebuildEmbeddings(
+            @RequestParam UUID botId) {
+        Long tenantId = getTenantId();
+        try {
+            KnowledgeIndexRebuildService.RebuildResult result =
+                    knowledgeIndexRebuildService.rebuildMissingEmbeddings(botId, tenantId);
+            return ResponseEntity.ok(ApiResponse.success(result));
+        } catch (Exception e) {
+            log.error("Error rebuilding embeddings: {}", e.getMessage(), e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(ApiResponse.error("Failed to rebuild embeddings"));
+        }
+    }
+
+    /**
+     * Số chunks đang thiếu embedding (preview trước khi rebuild).
+     * GET /api/v1/penny/knowledge-base/missing-embeddings?botId={botId}
+     */
+    @GetMapping("/missing-embeddings")
+    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> missingEmbeddings(
+            @RequestParam UUID botId) {
+        Long tenantId = getTenantId();
+        long missing = knowledgeIndexRebuildService.countMissingEmbeddings(botId, tenantId);
+        return ResponseEntity.ok(ApiResponse.success(Map.of("missingEmbeddings", missing)));
     }
 
     // Response DTOs
