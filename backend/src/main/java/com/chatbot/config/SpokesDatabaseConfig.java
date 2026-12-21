@@ -22,7 +22,9 @@ import java.util.Properties;
     basePackages = {
         "com.chatbot.spokes.odoo.repository",
         "com.chatbot.spokes.marketplace.repository",
-        "com.chatbot.spokes.social.repository"
+        "com.chatbot.spokes.social.repository",
+        "com.chatbot.spokes.facebook.webhook.repository",
+        "com.chatbot.spokes.facebook.outbound.repository"
     },
     entityManagerFactoryRef = "spokesEntityManagerFactory",
     transactionManagerRef = "spokesTransactionManager"
@@ -46,7 +48,9 @@ public class SpokesDatabaseConfig {
         em.setPackagesToScan(
             "com.chatbot.spokes.odoo.model",
             "com.chatbot.spokes.marketplace.model",
-            "com.chatbot.spokes.social.model"
+            "com.chatbot.spokes.social.model",
+            "com.chatbot.spokes.facebook.webhook.model",
+            "com.chatbot.spokes.facebook.outbound.model"
         );
 
         HibernateJpaVendorAdapter vendorAdapter = new HibernateJpaVendorAdapter();

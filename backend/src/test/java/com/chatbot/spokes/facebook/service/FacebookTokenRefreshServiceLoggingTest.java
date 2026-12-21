@@ -6,6 +6,8 @@ import ch.qos.logback.core.read.ListAppender;
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
 import com.chatbot.spokes.facebook.handler.FacebookErrorHandler;
+import com.chatbot.spokes.facebook.metrics.FacebookMetricsService;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
@@ -19,6 +21,8 @@ import reactor.core.publisher.Mono;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 class FacebookTokenRefreshServiceLoggingTest {
 
@@ -45,7 +49,8 @@ class FacebookTokenRefreshServiceLoggingTest {
         FacebookTokenRefreshService service = new FacebookTokenRefreshService(
                 mock(FacebookConnectionRepository.class),
                 mock(FacebookErrorHandler.class),
-                webClient);
+                webClient,
+                new FacebookMetricsService(new SimpleMeterRegistry()));
         ReflectionTestUtils.setField(service, "appId", "facebook-app-id");
         ReflectionTestUtils.setField(service, "appSecret", appSecret);
 
@@ -70,5 +75,25 @@ class FacebookTokenRefreshServiceLoggingTest {
             logger.detachAppender(appender);
             appender.stop();
         }
+    }
+
+    @Test
+    void suspectedRevocationIsRecordedWithoutPageIdMetricLabels() {
+        FacebookConnectionRepository repository = mock(FacebookConnectionRepository.class);
+        FacebookMetricsService metrics = mock(FacebookMetricsService.class);
+        FacebookTokenRefreshService service = new FacebookTokenRefreshService(
+                repository,
+                mock(FacebookErrorHandler.class),
+                WebClient.builder().build(),
+                metrics);
+        ReflectionTestUtils.setField(service, "refreshFailureCounts",
+                java.util.Map.of("page-456", new java.util.concurrent.atomic.AtomicInteger(5)));
+        FacebookConnection connection = new FacebookConnection();
+        connection.setPageId("page-456");
+
+        org.junit.jupiter.api.Assertions.assertFalse(service.refreshToken(connection));
+
+        verify(metrics).recordTokenExpired();
+        verify(metrics).recordTokenRevocationSuspected();
     }
 }

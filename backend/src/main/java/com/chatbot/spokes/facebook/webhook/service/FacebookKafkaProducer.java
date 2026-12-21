@@ -4,10 +4,16 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
 import com.chatbot.config.KafkaConfig;
+import com.fasterxml.jackson.core.JsonProcessingException;
+
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 /**
  * Kafka producer that forwards Facebook webhook payloads to the {@code facebook-events}
@@ -20,6 +26,9 @@ public class FacebookKafkaProducer {
 
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final ObjectMapper objectMapper;
+
+    @Value("${facebook.webhook.kafka.send-timeout-ms:3000}")
+    private long sendTimeoutMs;
 
     public FacebookKafkaProducer(@Autowired(required = false) KafkaTemplate<String, String> kafkaTemplate, ObjectMapper objectMapper) {
         this.kafkaTemplate = kafkaTemplate;
@@ -44,13 +53,23 @@ public class FacebookKafkaProducer {
             log.warn("[Kafka] Kafka disabled, cannot send message for key: {}", key);
             throw new IllegalStateException("Kafka producer is disabled (kafkaTemplate is null)");
         }
+        String json;
         try {
-            String json = objectMapper.writeValueAsString(payload);
-            kafkaTemplate.send(new ProducerRecord<>(KafkaConfig.FACEBOOK_EVENT_TOPIC, key, json));
-            log.info("[Kafka] Produced message to topic {} with key {}: {}", KafkaConfig.FACEBOOK_EVENT_TOPIC, key, json);
-        } catch (Exception e) {
-            log.error("[Kafka] Failed to produce message: {}", e.getMessage(), e);
-            throw new RuntimeException("Failed to send event to Kafka topic: " + KafkaConfig.FACEBOOK_EVENT_TOPIC, e);
+            json = objectMapper.writeValueAsString(payload);
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("Failed to serialize Facebook Kafka event", e);
+        }
+
+        try {
+            kafkaTemplate.send(
+                    new ProducerRecord<>(KafkaConfig.FACEBOOK_EVENT_TOPIC, key, json))
+                    .get(sendTimeoutMs, TimeUnit.MILLISECONDS);
+            log.info("[Kafka] Published event to topic {}", KafkaConfig.FACEBOOK_EVENT_TOPIC);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while publishing Facebook Kafka event", e);
+        } catch (ExecutionException | TimeoutException e) {
+            throw new IllegalStateException("Failed to publish Facebook Kafka event", e);
         }
     }
 }

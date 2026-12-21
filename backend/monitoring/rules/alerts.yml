@@ -224,3 +224,95 @@ groups:
         annotations:
           summary: "Payment processing failures"
           description: "Payment processing failure rate is above 10%."
+
+  - name: facebook.rules
+    rules:
+      - alert: FacebookWebhookAppSecretMissing
+        expr: facebook_webhook_app_secret_configured == 0
+        for: 1m
+        labels:
+          severity: critical
+          service: facebook
+        annotations:
+          summary: "Facebook webhook App Secret is missing"
+          description: "Facebook webhook signature verification has no valid App Secret configured."
+
+      - alert: FacebookWebhookSignatureMismatch
+        expr: sum(increase(facebook_webhook_signature_failures_total{reason="signature_mismatch"}[5m])) >= 5
+        for: 1m
+        labels:
+          severity: warning
+          service: facebook
+        annotations:
+          summary: "Facebook webhook signature mismatches increased"
+          description: "At least 5 Facebook webhook signature mismatches occurred in the last 5 minutes."
+
+      - alert: FacebookWebhookKafkaFallbackBurst
+        expr: sum(increase(facebook_webhook_kafka_fallbacks_total[5m])) >= 5
+        for: 1m
+        labels:
+          severity: warning
+          service: facebook
+        annotations:
+          summary: "Facebook webhook Kafka fallbacks increased"
+          description: "At least 5 webhook events used synchronous fallback in the last 5 minutes; check Kafka availability and consumer lag."
+
+      - alert: FacebookWebhookDeadLetter
+        expr: increase(facebook_webhook_kafka_dlt_total[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+          service: facebook
+        annotations:
+          summary: "Facebook webhook event entered the DLT"
+          description: "A Facebook event was recovered to facebook-events.DLT after consumer retries. Preserve it; no automatic replay is configured."
+
+      - alert: FacebookOutboundFailureBurst
+        expr: sum(increase(facebook_outbound_messages_total{status="failed"}[5m])) >= 5
+        for: 2m
+        labels:
+          severity: warning
+          service: facebook
+        annotations:
+          summary: "Facebook outbound failures increased"
+          description: "At least 5 Facebook outbound sends failed in the last 5 minutes."
+
+      - alert: FacebookOutboundDeadLetter
+        expr: increase(facebook_outbound_messages_total{status="dlq"}[5m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+          service: facebook
+        annotations:
+          summary: "Facebook outbound messages entered the DLQ"
+          description: "One or more Facebook outbound messages entered the dead-letter queue in the last 5 minutes."
+
+      - alert: FacebookTokenExpired
+        expr: increase(facebook_token_health_expired_total[15m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+          service: facebook
+        annotations:
+          summary: "A Facebook token is expired"
+          description: "Facebook token expiry was observed or set during refresh handling in the last 15 minutes."
+
+      - alert: FacebookTokenExpiringSoon
+        expr: increase(facebook_token_health_expiring_soon_total[1h]) > 0
+        for: 1m
+        labels:
+          severity: warning
+          service: facebook
+        annotations:
+          summary: "A Facebook token is expiring soon"
+          description: "A Facebook token expiring within one hour was observed in the last hour."
+
+      - alert: FacebookTokenRevocationSuspected
+        expr: increase(facebook_token_health_revocation_suspected_total[15m]) > 0
+        for: 1m
+        labels:
+          severity: critical
+          service: facebook
+        annotations:
+          summary: "Facebook token revocation is suspected"
+          description: "Facebook refresh failures reached the revocation suspicion threshold in the last 15 minutes."

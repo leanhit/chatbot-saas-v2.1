@@ -5,39 +5,39 @@ import com.chatbot.spokes.facebook.webhook.dto.FacebookKafkaEvent;
 import com.chatbot.spokes.facebook.webhook.processor.FacebookEventProcessor;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Service;
+
+import java.io.IOException;
 
 /**
  * Kafka consumer that processes Facebook webhook events asynchronously by delegating to FacebookEventProcessor.
  */
 @Service("facebookWebhookEventConsumer")
 @ConditionalOnProperty(name = "kafka.enabled", havingValue = "true", matchIfMissing = false)
-@Slf4j
 @RequiredArgsConstructor
 public class FacebookEventConsumer {
 
     private final FacebookEventProcessor eventProcessor;
     private final ObjectMapper objectMapper;
 
-    @KafkaListener(topics = KafkaConfig.FACEBOOK_EVENT_TOPIC, groupId = "facebook-consumer-group", containerFactory = "kafkaListenerContainerFactory")
+    @KafkaListener(topics = KafkaConfig.FACEBOOK_EVENT_TOPIC, groupId = "facebook-consumer-group", containerFactory = "facebookKafkaListenerContainerFactory")
     public void consume(String messageJson) {
-        FacebookKafkaEvent event = null;
+        FacebookKafkaEvent event;
         try {
             event = objectMapper.readValue(messageJson, FacebookKafkaEvent.class);
-        } catch (Exception e) {
-            log.error("❌ [Kafka Consumer] Failed to deserialize Facebook event ({})",
-                    e.getClass().getSimpleName());
-            return;
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Invalid Facebook Kafka event JSON", e);
         }
 
-        try {
-            eventProcessor.processEvent(event);
-        } catch (Exception e) {
-            // Already handled and logged in processEvent
+        if (event == null || event.tenantId() == null
+                || event.pageId() == null || event.pageId().isBlank()
+                || event.senderId() == null || event.senderId().isBlank()
+                || event.messaging() == null) {
+            throw new IllegalArgumentException("Facebook Kafka event is missing required fields");
         }
+        eventProcessor.processEvent(event);
     }
 
     /**

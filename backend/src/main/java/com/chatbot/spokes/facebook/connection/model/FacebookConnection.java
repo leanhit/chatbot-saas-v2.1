@@ -1,6 +1,8 @@
 package com.chatbot.spokes.facebook.connection.model;
 
 import com.chatbot.core.tenant.infra.BaseTenantEntity;
+import com.chatbot.spokes.facebook.token.security.FacebookConnectionEncryptionMetadataListener;
+import com.chatbot.spokes.facebook.token.security.FacebookCredentialAttributeConverter;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.Getter;
@@ -13,6 +15,7 @@ import java.util.UUID;
 @Getter
 @Setter
 @Entity
+@EntityListeners(FacebookConnectionEncryptionMetadataListener.class)
 @Table(name = "facebook_connection",
     uniqueConstraints = @UniqueConstraint(
         name = "uk_facebook_connection_tenant_page",
@@ -35,10 +38,18 @@ public class FacebookConnection extends BaseTenantEntity {
     @Column(name = "fanpage_url")
     private String fanpageUrl;
     @Column(name = "page_access_token")
+    @Convert(converter = FacebookCredentialAttributeConverter.class)
     private String pageAccessToken;
     
     @Column(name = "user_access_token")
+    @Convert(converter = FacebookCredentialAttributeConverter.class)
     private String userAccessToken;
+
+    @Column(name = "token_key_version")
+    private String tokenKeyVersion;
+
+    @Column(name = "token_encryption_rotated_at")
+    private LocalDateTime tokenEncryptionRotatedAt;
     
     @Column(name = "token_updated_at")
     private LocalDateTime tokenUpdatedAt;

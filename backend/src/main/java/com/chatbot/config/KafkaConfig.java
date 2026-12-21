@@ -1,7 +1,12 @@
 package com.chatbot.config;
 
 import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.common.TopicPartition;
+import com.chatbot.spokes.facebook.metrics.FacebookMetricsService;
+import org.apache.kafka.clients.admin.NewTopic;
+import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.beans.factory.annotation.Value;
@@ -16,6 +21,7 @@ import org.springframework.kafka.core.ProducerFactory;
 import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.kafka.listener.DeadLetterPublishingRecoverer;
+import org.springframework.kafka.listener.RetryListener;
 import org.springframework.util.backoff.FixedBackOff;
 
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -29,6 +35,7 @@ import java.util.Map;
 public class KafkaConfig {
 
     public static final String FACEBOOK_EVENT_TOPIC = "facebook-events";
+    public static final String FACEBOOK_EVENT_DLT_TOPIC = FACEBOOK_EVENT_TOPIC + ".DLT";
     public static final String MINIO_EVENT_TOPIC = "minio-events";
     public static final String SPOKES_EVENT_TOPIC = "spokes-events";
 
@@ -76,6 +83,48 @@ public class KafkaConfig {
         return factory;
     }
 
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<String, String> facebookKafkaListenerContainerFactory(
+            DefaultErrorHandler facebookEventErrorHandler) {
+        ConcurrentKafkaListenerContainerFactory<String, String> factory =
+                new ConcurrentKafkaListenerContainerFactory<>();
+        factory.setConsumerFactory(consumerFactory());
+        factory.getContainerProperties().setAckMode(ContainerProperties.AckMode.RECORD);
+
+        factory.setCommonErrorHandler(facebookEventErrorHandler);
+        return factory;
+    }
+
+    @Bean
+    public RetryListener facebookDltMetricsRetryListener(FacebookMetricsService metrics) {
+        return new RetryListener() {
+            @Override
+            public void failedDelivery(
+                    ConsumerRecord<?, ?> record, Exception exception, int deliveryAttempt) {
+            }
+
+            @Override
+            public void recovered(ConsumerRecord<?, ?> record, Exception exception) {
+                if (FACEBOOK_EVENT_TOPIC.equals(record.topic())) {
+                    metrics.recordInboundDeadLetter();
+                }
+            }
+        };
+    }
+
+    @Bean
+    public DefaultErrorHandler facebookEventErrorHandler(
+            RetryListener facebookDltMetricsRetryListener) {
+        DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(
+                kafkaTemplate(),
+                (record, exception) -> new TopicPartition(
+                        FACEBOOK_EVENT_DLT_TOPIC, record.partition()));
+        DefaultErrorHandler errorHandler = new DefaultErrorHandler(
+                recoverer, new FixedBackOff(2000L, 3));
+        errorHandler.setRetryListeners(facebookDltMetricsRetryListener);
+        return errorHandler;
+    }
+
     // ---------- Topic Creation ----------
     @Bean
     public org.springframework.kafka.core.KafkaAdmin kafkaAdmin() {
@@ -87,6 +136,11 @@ public class KafkaConfig {
     @Bean
     public NewTopic facebookEventTopic() {
         return new NewTopic(FACEBOOK_EVENT_TOPIC, 3, (short) 1);
+    }
+
+    @Bean
+    public NewTopic facebookEventDltTopic() {
+        return new NewTopic(FACEBOOK_EVENT_DLT_TOPIC, 3, (short) 1);
     }
     
     @Bean

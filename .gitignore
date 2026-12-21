@@ -74,4 +74,5 @@ secrets-generated.yaml
 # Backups
 /backups/
 *.dump
+/backend/monitoring/secrets/
 

@@ -114,6 +114,147 @@
       </div>
     </div>
 
+    <section
+      v-if="canViewFacebookTokenHealth"
+      class="bg-white dark:bg-gray-800 shadow rounded-lg mb-8"
+    >
+      <div class="px-4 py-5 sm:px-6 flex items-start justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-medium text-gray-900 dark:text-white">
+            {{ $t('penny.connections.tokenHealth.title') }}
+          </h2>
+          <p class="mt-1 text-sm text-gray-500 dark:text-gray-400">
+            {{ $t('penny.connections.tokenHealth.description') }}
+          </p>
+        </div>
+        <button
+          type="button"
+          class="inline-flex items-center gap-2 px-3 py-2 text-sm border border-gray-300 dark:border-gray-600 rounded-md text-gray-700 dark:text-gray-200 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50"
+          :disabled="loadingTokenHealth"
+          @click="fetchFacebookTokenHealth(tokenHealthPage)"
+        >
+          <Icon icon="mdi:refresh" :class="{ 'animate-spin': loadingTokenHealth }" />
+          {{ $t('penny.connections.tokenHealth.retry') }}
+        </button>
+      </div>
+
+      <div v-if="loadingTokenHealth" class="px-6 py-6 text-center text-gray-500 dark:text-gray-400">
+        <Icon icon="mdi:loading" class="inline animate-spin mr-2" />
+        {{ $t('penny.connections.tokenHealth.loading') }}
+      </div>
+      <div
+        v-else-if="tokenHealthError"
+        role="alert"
+        class="mx-6 mb-6 rounded-md bg-red-50 dark:bg-red-900/30 p-4 text-sm text-red-700 dark:text-red-200"
+      >
+        <p>{{ tokenHealthError }}</p>
+        <button
+          type="button"
+          class="mt-2 font-medium underline"
+          @click="fetchFacebookTokenHealth(tokenHealthPage)"
+        >
+          {{ $t('penny.connections.tokenHealth.retry') }}
+        </button>
+      </div>
+      <div
+        v-else-if="tokenHealthPages.length === 0"
+        class="px-6 pb-6 text-sm text-gray-500 dark:text-gray-400"
+      >
+        {{ $t('penny.connections.tokenHealth.noPages') }}
+      </div>
+      <div v-else class="overflow-x-auto border-t border-gray-200 dark:border-gray-700">
+        <table class="min-w-full divide-y divide-gray-200 dark:divide-gray-700">
+          <thead class="bg-gray-50 dark:bg-gray-700/50">
+            <tr>
+              <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-300">
+                {{ $t('penny.connections.tokenHealth.pageId') }}
+              </th>
+              <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-300">
+                {{ $t('penny.connections.tokenHealth.status') }}
+              </th>
+              <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-300">
+                {{ $t('penny.connections.tokenHealth.expiresAt') }}
+              </th>
+              <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-300">
+                {{ $t('penny.connections.tokenHealth.updatedAt') }}
+              </th>
+              <th class="px-6 py-3 text-left text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-300">
+                {{ $t('penny.connections.tokenHealth.connection') }}
+              </th>
+              <th v-if="canForceRefreshFacebookToken" class="px-6 py-3 text-right text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-300">
+                {{ $t('penny.connections.actions') }}
+              </th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-gray-200 dark:divide-gray-700">
+            <tr v-for="page in tokenHealthPages" :key="page.pageId">
+              <td class="px-6 py-4 whitespace-nowrap text-sm font-medium text-gray-900 dark:text-white">
+                {{ page.pageId }}
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap">
+                <span
+                  class="inline-flex rounded-full px-2 py-1 text-xs font-semibold"
+                  :class="tokenHealthStatusClass(page.status)"
+                >
+                  {{ tokenHealthStatusLabel(page.status) }}
+                </span>
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">
+                {{ formatDateTime(page.expiresAt, { fallback: $t('penny.connections.tokenHealth.notAvailable') }) }}
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">
+                {{ formatDateTime(page.tokenUpdatedAt, { fallback: $t('penny.connections.tokenHealth.notAvailable') }) }}
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-600 dark:text-gray-300">
+                {{ page.enabled ? $t('penny.connections.tokenHealth.enabled') : $t('penny.connections.tokenHealth.disabled') }}
+              </td>
+              <td v-if="canForceRefreshFacebookToken" class="px-6 py-4 whitespace-nowrap text-right">
+                <button
+                  type="button"
+                  class="text-sm font-medium text-blue-600 dark:text-blue-400 hover:underline disabled:opacity-50"
+                  :disabled="Boolean(refreshingFacebookPageId)"
+                  @click="forceRefreshFacebookPageToken(page.pageId)"
+                >
+                  <Icon
+                    v-if="refreshingFacebookPageId === page.pageId"
+                    icon="mdi:loading"
+                    class="inline animate-spin mr-1"
+                  />
+                  {{ refreshingFacebookPageId === page.pageId
+                    ? $t('penny.connections.tokenHealth.refreshing')
+                    : $t('penny.connections.tokenHealth.refresh') }}
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <div class="flex items-center justify-between px-6 py-3">
+          <button
+            type="button"
+            class="text-sm text-gray-600 dark:text-gray-300 disabled:opacity-40"
+            :disabled="tokenHealthPage <= 0 || loadingTokenHealth"
+            @click="fetchFacebookTokenHealth(tokenHealthPage - 1)"
+          >
+            {{ $t('penny.connections.tokenHealth.previous') }}
+          </button>
+          <span class="text-sm text-gray-500 dark:text-gray-400">
+            {{ $t('penny.connections.tokenHealth.pageSummary', {
+              current: tokenHealthPage + 1,
+              total: Math.max(tokenHealthTotalPages, 1)
+            }) }}
+          </span>
+          <button
+            type="button"
+            class="text-sm text-gray-600 dark:text-gray-300 disabled:opacity-40"
+            :disabled="tokenHealthPage + 1 >= tokenHealthTotalPages || loadingTokenHealth"
+            @click="fetchFacebookTokenHealth(tokenHealthPage + 1)"
+          >
+            {{ $t('penny.connections.tokenHealth.next') }}
+          </button>
+        </div>
+      </div>
+    </section>
+
     <!-- No Bot Selected -->
     <div v-if="!selectedBot" class="bg-white dark:bg-gray-800 shadow rounded-lg">
       <div class="px-4 py-8 text-center">
@@ -276,14 +417,16 @@
 </template>
 
 <script>
-import { computed, ref, onMounted } from 'vue'
+import { computed, ref, onMounted, watch } from 'vue'
 import { Icon } from '@iconify/vue'
 import { useI18n } from 'vue-i18n'
 import { driver } from 'driver.js'
 import 'driver.js/dist/driver.css'
 import { formatDate, formatDateTime } from '@/utils/dateUtils'
+import { pennyConnectionApi } from '@/api/pennyConnectionApi'
 import { usePennyConnectionStore } from '@/stores/pennyConnectionStore'
 import { usePennyBotStore } from '@/stores/pennyBotStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useGatewayTenantStore } from '@/stores/tenant/gateway/myTenantStore'
 import { useToast } from '@/composables/useToast'
 import PennyConnectionModal from './components/PennyConnectionModal.vue'
@@ -301,6 +444,7 @@ export default {
     const toast = useToast()
     const pennyConnectionStore = usePennyConnectionStore()
     const pennyBotStore = usePennyBotStore()
+    const authStore = useAuthStore()
     const tenantStore = useGatewayTenantStore()
 
     // Computed
@@ -309,6 +453,13 @@ export default {
     )
     const canDeleteConnections = computed(() =>
       tenantStore.currentTenant?.role === 'OWNER'
+    )
+    const canViewFacebookTokenHealth = computed(() =>
+      tenantStore.currentTenant?.role === 'OWNER'
+      || authStore.currentUser?.systemRole === 'ADMIN'
+    )
+    const canForceRefreshFacebookToken = computed(() =>
+      authStore.currentUser?.systemRole === 'ADMIN'
     )
     const connections = computed(() => pennyConnectionStore.connections)
     const activeConnections = computed(() => 
@@ -334,8 +485,99 @@ export default {
     const selectedBot = ref(null)
     const showDeleteConnConfirm = ref(false)
     const connToDelete = ref(null)
+    const tokenHealthPages = ref([])
+    const tokenHealthPage = ref(0)
+    const tokenHealthTotalPages = ref(0)
+    const loadingTokenHealth = ref(false)
+    const tokenHealthError = ref('')
+    const refreshingFacebookPageId = ref(null)
+    let tokenHealthRequestId = 0
 
     // Methods
+    const fetchFacebookTokenHealth = async (page = tokenHealthPage.value) => {
+      if (!canViewFacebookTokenHealth.value) return
+      const requestId = ++tokenHealthRequestId
+      loadingTokenHealth.value = true
+      tokenHealthError.value = ''
+
+      try {
+        const response = await pennyConnectionApi.getFacebookTokenHealth(page, 20)
+        if (requestId !== tokenHealthRequestId) return
+        const pageData = response.data
+        if (!pageData || !Array.isArray(pageData.content)) {
+          throw new Error(t('penny.connections.tokenHealth.loadFailed'))
+        }
+        tokenHealthPages.value = pageData.content
+        tokenHealthPage.value = pageData.page
+        tokenHealthTotalPages.value = pageData.totalPages
+      } catch (error) {
+        if (requestId !== tokenHealthRequestId) return
+        tokenHealthError.value = error.localizedMessage
+          || error.response?.data?.message
+          || error.message
+          || t('penny.connections.tokenHealth.loadFailed')
+      } finally {
+        if (requestId === tokenHealthRequestId) {
+          loadingTokenHealth.value = false
+        }
+      }
+    }
+
+    const forceRefreshFacebookPageToken = async (pageId) => {
+      if (!canForceRefreshFacebookToken.value || refreshingFacebookPageId.value) return
+      refreshingFacebookPageId.value = pageId
+      try {
+        const response = await pennyConnectionApi.forceRefreshFacebookToken(pageId)
+        if (response.data?.success !== true) {
+          throw new Error(response.data?.message || t('penny.connections.tokenHealth.refreshFailed'))
+        }
+        toast.success(t('penny.connections.tokenHealth.refreshSuccess'))
+        await fetchFacebookTokenHealth(tokenHealthPage.value)
+      } catch (error) {
+        toast.error(error, t('penny.connections.tokenHealth.refreshFailed'))
+      } finally {
+        refreshingFacebookPageId.value = null
+      }
+    }
+
+    const tokenHealthStatusLabel = (status) => {
+      const labels = {
+        VALID: 'valid',
+        EXPIRING_SOON: 'expiringSoon',
+        EXPIRED: 'expired',
+        UNKNOWN: 'unknown',
+        NOT_FOUND: 'notFound'
+      }
+      return t(`penny.connections.tokenHealth.${labels[status] || 'unknown'}`)
+    }
+
+    const tokenHealthStatusClass = (status) => {
+      const classes = {
+        VALID: 'bg-green-100 text-green-800 dark:bg-green-800 dark:text-green-100',
+        EXPIRING_SOON: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-800 dark:text-yellow-100',
+        EXPIRED: 'bg-red-100 text-red-800 dark:bg-red-800 dark:text-red-100',
+        UNKNOWN: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200',
+        NOT_FOUND: 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-200'
+      }
+      return classes[status] || classes.UNKNOWN
+    }
+
+    watch(
+      () => [tenantStore.currentTenant?.tenantKey, canViewFacebookTokenHealth.value],
+      ([tenantKey, canView]) => {
+        tokenHealthRequestId += 1
+        tokenHealthPages.value = []
+        tokenHealthPage.value = 0
+        tokenHealthTotalPages.value = 0
+        tokenHealthError.value = ''
+        loadingTokenHealth.value = false
+        if (tenantKey && canView) {
+          fetchFacebookTokenHealth(0)
+        }
+      },
+      { immediate: true }
+    )
+
     const fetchConnections = async () => {
       if (!selectedBot.value) {
         console.warn('No bot selected for fetching connections')
@@ -531,6 +773,8 @@ export default {
       healthyConnections,
       canManageConnections,
       canDeleteConnections,
+      canViewFacebookTokenHealth,
+      canForceRefreshFacebookToken,
       loadingConnections,
       updatingConnection,
       deletingConnection,
@@ -544,9 +788,19 @@ export default {
       selectedBot,
       showDeleteConnConfirm,
       connToDelete,
+      tokenHealthPages,
+      tokenHealthPage,
+      tokenHealthTotalPages,
+      loadingTokenHealth,
+      tokenHealthError,
+      refreshingFacebookPageId,
 
       // Methods
       fetchConnections,
+      fetchFacebookTokenHealth,
+      forceRefreshFacebookPageToken,
+      tokenHealthStatusLabel,
+      tokenHealthStatusClass,
       selectBot,
       toggleConnectionStatus,
       editConnection,

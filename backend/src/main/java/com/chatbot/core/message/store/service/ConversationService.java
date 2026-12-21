@@ -216,7 +216,8 @@ public class ConversationService {
      */
     @Transactional(transactionManager = "messageTransactionManager", rollbackFor = Exception.class)
     public Conversation takeoverConversation(Long conversationId, Long agentAssignedId) {
-        return conversationRepo.findById(conversationId)
+        Long tenantId = requireTenantId();
+        return conversationRepo.findByIdAndTenantId(conversationId, tenantId)
             .map(c -> {
                 if (c.getIsClosedByAgent()) {
                     // Không tiếp quản conversation đã đóng
@@ -241,7 +242,8 @@ public class ConversationService {
      */
     @Transactional(transactionManager = "messageTransactionManager", rollbackFor = Exception.class)
     public Conversation releaseConversation(Long conversationId) {
-        return conversationRepo.findById(conversationId)
+        Long tenantId = requireTenantId();
+        return conversationRepo.findByIdAndTenantId(conversationId, tenantId)
             .map(c -> {
                 if (c.getIsClosedByAgent()) {
                     // Không release conversation đã đóng (mặc dù hành động close đã làm điều này)
@@ -415,6 +417,16 @@ public class ConversationService {
             throw new com.chatbot.shared.exceptions.BaseException(com.chatbot.shared.exceptions.ErrorCode.TENANT_CONTEXT_MISSING, "Tenant ID not found in context");
         }
         return conversationRepo.findByConnectionIdAndExternalUserIdAndTenantId(connectionId, externalUserId, tenantId);
+    }
+
+    private Long requireTenantId() {
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new com.chatbot.shared.exceptions.BaseException(
+                    com.chatbot.shared.exceptions.ErrorCode.TENANT_CONTEXT_MISSING,
+                    "Tenant ID not found in context");
+        }
+        return tenantId;
     }
 
 

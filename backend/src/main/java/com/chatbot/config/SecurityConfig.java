@@ -167,6 +167,8 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/health", "/actuator/health/**", "/api/actuator/health", "/health").permitAll()
                 .requestMatchers("/actuator/**", "/api/actuator/**").hasRole("ADMIN")
                 .requestMatchers("/penny/bots/*/chat/public").permitAll()
+                .requestMatchers(HttpMethod.GET,
+                        "/api/connection/facebook/auto-connect/oauth/callback").permitAll()
                 .requestMatchers("/webhooks/**", "/api/webhooks/**").permitAll()
                 .requestMatchers("/webhooks/facebook/botpress/**").permitAll()
                 .requestMatchers("/webhooks/facebook/pennybot/**").permitAll()

@@ -16,9 +16,12 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.domain.Page;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 import java.security.Principal;
 import java.util.List;
 import java.util.Map;
@@ -33,6 +36,9 @@ public class FacebookConnectionController {
 
     private final FacebookConnectionService facebookConnectionService;
     private final TenantPermissionValidator permissionValidator;
+
+    @Value("${facebook.autoconnect.legacy-token-endpoints.enabled:false}")
+    private boolean legacyTokenEndpointsEnabled;
 
     public FacebookConnectionController(FacebookConnectionService facebookConnectionService,
                                         TenantPermissionValidator permissionValidator) {
@@ -61,6 +67,7 @@ public class FacebookConnectionController {
     )
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<String>> createConnection(@Valid @RequestBody CreateFacebookConnectionRequest request, Principal principal) {
         requireOwnerOrEditor();
+        requireLegacyTokenEndpointsEnabled();
         // ✅ Validate tenant context
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -88,6 +95,7 @@ public class FacebookConnectionController {
             @RequestParam(required = false, defaultValue = "Auto-generated Bot") String botName,
             Principal principal) {
         requireOwnerOrEditor();
+        requireLegacyTokenEndpointsEnabled();
         // ✅ Validate tenant context
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -125,9 +133,22 @@ public class FacebookConnectionController {
                                                    @Valid @RequestBody UpdateFacebookConnectionRequest request,
                                                    Principal principal) {
         requireOwnerOrEditor();
+        if (request.pageAccessToken() != null && !legacyTokenEndpointsEnabled) {
+            throw new ResponseStatusException(
+                    HttpStatus.GONE,
+                    "Direct Facebook token updates are disabled; reconnect with OAuth");
+        }
         String ownerId = principal.getName();
         facebookConnectionService.updateConnection(connectionId, ownerId, request);
         return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success("Connection updated successfully."));
+    }
+
+    private void requireLegacyTokenEndpointsEnabled() {
+        if (!legacyTokenEndpointsEnabled) {
+            throw new ResponseStatusException(
+                    HttpStatus.GONE,
+                    "Direct Facebook token connection is disabled; use the OAuth flow");
+        }
     }
     
     @GetMapping

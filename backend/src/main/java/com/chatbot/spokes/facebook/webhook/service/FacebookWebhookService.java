@@ -2,11 +2,13 @@ package com.chatbot.spokes.facebook.webhook.service;
 
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
+import com.chatbot.spokes.facebook.metrics.FacebookMetricsService;
 import com.chatbot.spokes.facebook.webhook.dto.WebhookRequest;
 import com.chatbot.spokes.facebook.webhook.dto.FacebookKafkaEvent;
 import com.chatbot.spokes.facebook.webhook.model.FacebookMessageType;
 import com.chatbot.spokes.facebook.webhook.processor.FacebookEventProcessor;
 import lombok.extern.slf4j.Slf4j;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -24,6 +26,7 @@ public class FacebookWebhookService {
     private final FacebookKafkaProducer kafkaProducer;
     private final FacebookConnectionRepository connectionRepository;
     private final FacebookEventProcessor eventProcessor;
+    private final FacebookMetricsService facebookMetricsService;
 
     @Value("${facebook.webhook.verify-token:your_facebook_verify_token}")
     private String verifyToken;
@@ -34,12 +37,22 @@ public class FacebookWebhookService {
     @Value("${facebook.webhook.signature-check.enabled:true}")
     private boolean signatureCheckEnabled;
 
+    @Value("${spring.profiles.active:dev}")
+    private String activeProfile;
+
     public FacebookWebhookService(FacebookKafkaProducer kafkaProducer, 
                                   FacebookConnectionRepository connectionRepository,
-                                  FacebookEventProcessor eventProcessor) {
+                                  FacebookEventProcessor eventProcessor,
+                                  FacebookMetricsService facebookMetricsService) {
         this.kafkaProducer = kafkaProducer;
         this.connectionRepository = connectionRepository;
         this.eventProcessor = eventProcessor;
+        this.facebookMetricsService = facebookMetricsService;
+    }
+
+    @PostConstruct
+    void reportAppSecretConfiguration() {
+        facebookMetricsService.recordWebhookAppSecretConfigured(hasValidAppSecret());
     }
 
     /** Verify webhook request from Facebook (GET verification) */
@@ -52,17 +65,23 @@ public class FacebookWebhookService {
     public boolean verifySignature(String rawPayload, String signatureHeader) {
         if (!signatureCheckEnabled) {
             log.debug("Webhook signature verification disabled.");
-            return true;
+            if ("prod".equalsIgnoreCase(activeProfile)
+                    || "production".equalsIgnoreCase(activeProfile)) {
+                log.error("Facebook webhook signature verification cannot be disabled in production");
+                return recordSignatureResult(false,
+                        FacebookMetricsService.SignatureFailureReason.VERIFICATION_DISABLED_IN_PRODUCTION);
+            }
+            return recordSignatureResult(true);
         }
 
-        if (appSecret == null || appSecret.isBlank() || appSecret.startsWith("your-")) {
-            log.warn("⚠️ Facebook App Secret is not configured or uses placeholder. Skipping signature verification.");
-            return true;
+        if (!hasValidAppSecret()) {
+            log.error("Facebook App Secret is missing or uses a placeholder");
+            return recordSignatureResult(false, FacebookMetricsService.SignatureFailureReason.MISSING_APP_SECRET);
         }
 
         if (signatureHeader == null || signatureHeader.isBlank()) {
             log.warn("⚠️ Missing X-Hub-Signature / X-Hub-Signature-256 header in webhook request.");
-            return false;
+            return recordSignatureResult(false, FacebookMetricsService.SignatureFailureReason.MISSING_SIGNATURE);
         }
 
         try {
@@ -96,13 +115,18 @@ public class FacebookWebhookService {
             );
 
             if (!isValid) {
-                log.warn("❌ Webhook signature verification failed! Signature header: {}", signatureHeader);
+                log.warn("Facebook webhook signature verification failed");
+                return recordSignatureResult(false, FacebookMetricsService.SignatureFailureReason.SIGNATURE_MISMATCH);
             }
-            return isValid;
+            return recordSignatureResult(true);
         } catch (Exception e) {
             log.error("❌ Error calculating webhook HMAC signature: {}", e.getMessage(), e);
-            return false;
+            return recordSignatureResult(false, FacebookMetricsService.SignatureFailureReason.VERIFICATION_ERROR);
         }
+    }
+
+    private boolean hasValidAppSecret() {
+        return appSecret != null && !appSecret.isBlank() && !appSecret.startsWith("your-");
     }
 
     /** Forward incoming webhook payload to Kafka for async processing or process synchronously */
@@ -148,24 +172,28 @@ public class FacebookWebhookService {
                         kafkaProducer.send(senderId, event);
                         log.info("✅ [Kafka Producer] Webhook event published. Page: {}, User (Key): {}", actualPageId, senderId);
                     } catch (Exception e) {
-                        log.warn("⚠️ [Kafka Fallback] Kafka is unavailable or failed: {}. Falling back to synchronous event processing.", e.getMessage());
-                        try {
-                            eventProcessor.processEvent(event);
-                            log.info("✅ [Synchronous Fallback] Processed webhook event synchronously for user: {}", senderId);
-                        } catch (Exception syncEx) {
-                            log.error("❌ [Synchronous Fallback] Error processing event synchronously: {}", syncEx.getMessage(), syncEx);
-                        }
+                        facebookMetricsService.recordKafkaFallback();
+                        log.warn("⚠️ [Kafka Fallback] Publish failed ({}); processing synchronously",
+                                e.getClass().getSimpleName());
+                        processSynchronously(event, senderId);
                     }
                 } else {
                     log.info("ℹ️ [Synchronous Processing] Kafka is disabled. Processing webhook event synchronously.");
-                    try {
-                        eventProcessor.processEvent(event);
-                        log.info("✅ [Synchronous Processing] Processed webhook event synchronously for user: {}", senderId);
-                    } catch (Exception syncEx) {
-                        log.error("❌ [Synchronous Processing] Error processing event synchronously: {}", syncEx.getMessage(), syncEx);
-                    }
+                    processSynchronously(event, senderId);
                 }
             }
+        }
+    }
+
+    private void processSynchronously(FacebookKafkaEvent event, String senderId) {
+        try {
+            eventProcessor.processEvent(event);
+            log.info("✅ Synchronously processed Facebook event for user: {}", senderId);
+        } catch (RuntimeException e) {
+            log.error("❌ Synchronous Facebook event processing failed ({})",
+                    e.getClass().getSimpleName());
+            throw new IllegalStateException(
+                    "Facebook event processing failed; webhook delivery must be retried", e);
         }
     }
 
@@ -199,24 +227,41 @@ public class FacebookWebhookService {
     /**
      * Find tenantId by querying FacebookConnection
      */
-    private Long findTenantIdByPageId(String pageId) {
+    Long findTenantIdByPageId(String pageId) {
         // 1. Try to find active and enabled connection(s)
         List<FacebookConnection> activeConnections = connectionRepository.findByPageIdForWebhook(pageId);
         if (!activeConnections.isEmpty()) {
             if (activeConnections.size() > 1) {
-                log.warn("⚠️ Multiple active connections found for pageId: {} ({} connections). Using first one.", 
-                    pageId, activeConnections.size());
+                long tenantCount = activeConnections.stream()
+                        .map(FacebookConnection::getTenantId)
+                        .filter(java.util.Objects::nonNull)
+                        .distinct()
+                        .count();
+                if (tenantCount > 1) {
+                    facebookMetricsService.recordAmbiguousPageMapping();
+                    log.error("Ambiguous Facebook page mapping: pageId={} belongs to {} tenants",
+                            pageId, tenantCount);
+                    return null;
+                }
+                if (activeConnections.size() > 1) {
+                    log.warn("Multiple active Facebook connections found for pageId={} in the same tenant",
+                            pageId);
+                }
             }
             return activeConnections.get(0).getTenantId();
         }
 
-        // 2. Fallback to any connection
-        List<FacebookConnection> allConnections = connectionRepository.findAllByPageId(pageId);
-        if (!allConnections.isEmpty()) {
-            log.warn("⚠️ No active connections found for pageId: {}. Using inactive connection as fallback.", pageId);
-            return allConnections.get(0).getTenantId();
-        }
-
         return null;
+    }
+
+    private boolean recordSignatureResult(boolean accepted) {
+        facebookMetricsService.recordSignatureCheck(accepted);
+        return accepted;
+    }
+
+    private boolean recordSignatureResult(
+            boolean accepted, FacebookMetricsService.SignatureFailureReason reason) {
+        facebookMetricsService.recordSignatureCheck(accepted, reason);
+        return accepted;
     }
 }

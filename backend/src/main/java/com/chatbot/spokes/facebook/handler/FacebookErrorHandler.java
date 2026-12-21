@@ -20,6 +20,8 @@ public class FacebookErrorHandler {
     private static final Pattern ERROR_CODE_PATTERN = Pattern.compile("\"error_code\":\\s*(\\d+)");
     private static final Pattern ERROR_SUBCODE_PATTERN = Pattern.compile("\"error_subcode\":\\s*(\\d+)");
     private static final Pattern OAUTH_EXCEPTION_PATTERN = Pattern.compile("OAuthException");
+    private static final Pattern TOKEN_EXPIRED_CODE_PATTERN =
+            Pattern.compile("\"code\"\\s*:\\s*190\\b");
     
     /**
      * Check if exception is a token-related error
@@ -50,7 +52,7 @@ public class FacebookErrorHandler {
      */
     public boolean isTokenExpiredError(String responseBody) {
         return OAUTH_EXCEPTION_PATTERN.matcher(responseBody).find() &&
-               responseBody.contains("\"code\":190");
+               TOKEN_EXPIRED_CODE_PATTERN.matcher(responseBody).find();
     }
     
     /**

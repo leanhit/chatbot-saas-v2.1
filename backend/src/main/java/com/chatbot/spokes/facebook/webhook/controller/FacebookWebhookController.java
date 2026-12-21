@@ -1,13 +1,14 @@
 package com.chatbot.spokes.facebook.webhook.controller;
 
 import com.chatbot.spokes.facebook.webhook.dto.WebhookRequest;
+import com.chatbot.spokes.facebook.webhook.service.FacebookWebhookRateLimiter;
 import com.chatbot.spokes.facebook.webhook.service.FacebookWebhookService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 
 /**
  * Facebook Webhook Controller
@@ -15,12 +16,28 @@ import lombok.extern.slf4j.Slf4j;
  */
 @RestController
 @RequestMapping("/webhooks/facebook/botpress")
-@RequiredArgsConstructor
 @Slf4j
 public class FacebookWebhookController {
 
     private final FacebookWebhookService webhookService;
     private final ObjectMapper objectMapper;
+    private final FacebookWebhookRateLimiter rateLimiter;
+
+    @Autowired
+    public FacebookWebhookController(
+            FacebookWebhookService webhookService,
+            ObjectMapper objectMapper) {
+        this(webhookService, objectMapper, null);
+    }
+
+    public FacebookWebhookController(
+            FacebookWebhookService webhookService,
+            ObjectMapper objectMapper,
+            FacebookWebhookRateLimiter rateLimiter) {
+        this.webhookService = webhookService;
+        this.objectMapper = objectMapper;
+        this.rateLimiter = rateLimiter;
+    }
 
     // Endpoint cho xác thực webhook của Facebook (GET)
     @GetMapping
@@ -53,14 +70,35 @@ public class FacebookWebhookController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Invalid signature");
         }
 
+        WebhookRequest request;
         try {
-            WebhookRequest request = objectMapper.readValue(rawPayload, WebhookRequest.class);
+            request = objectMapper.readValue(rawPayload, WebhookRequest.class);
+        } catch (Exception e) {
+            log.warn("❌ Failed to parse Facebook webhook payload ({})",
+                    e.getClass().getSimpleName());
+            return ResponseEntity.badRequest().body("Payload processing error");
+        }
+
+        java.util.List<String> pageIds = request.getEntry() == null
+                ? java.util.List.of()
+                : request.getEntry().stream()
+                        .map(WebhookRequest.Entry::getId)
+                        .filter(pageId -> pageId != null && !pageId.isBlank())
+                        .distinct()
+                        .toList();
+        if (rateLimiter != null && !rateLimiter.allow(pageIds)) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body("Rate limit exceeded");
+        }
+
+        try {
             webhookService.handleWebhookEvent(request);
             return ResponseEntity.ok("EVENT_RECEIVED");
         } catch (Exception e) {
-            log.error("❌ Failed to parse or process Facebook webhook payload ({})",
+            log.error("❌ Failed to process Facebook webhook payload ({})",
                     e.getClass().getSimpleName());
-            return ResponseEntity.badRequest().body("Payload processing error");
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                    .body("Temporary processing failure");
         }
     }
 }

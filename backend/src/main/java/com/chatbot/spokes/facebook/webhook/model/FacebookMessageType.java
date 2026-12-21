@@ -17,5 +17,6 @@ public enum FacebookMessageType {
     READ,
     DELIVERY,
     ECHO,
+    REFERRAL,
     UNKNOWN
 }

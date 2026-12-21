@@ -22,6 +22,7 @@ import com.chatbot.core.membership.model.TenantMember;
 import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.membership.model.MembershipStatus;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.spokes.facebook.handler.FacebookErrorHandler;
 
 import org.springframework.data.domain.Page;
@@ -60,10 +61,7 @@ public class FacebookConnectionService {
     private final FacebookConnectionResponseMapper facebookConnectionResponseMapper;
 
     public String createConnection(String ownerId, CreateFacebookConnectionRequest request) {
-        // Check create permissions
-        if (!canCreateConnections(ownerId, request.botId())) {
-            throw new RuntimeException("Insufficient privileges to create connections.");
-        }
+        assertCanCreateConnection(ownerId, request.botId());
         
         // 1. AUTO-CREATE PENNY BOT nếu chưa có botId
         String botId = request.botId();
@@ -73,6 +71,7 @@ public class FacebookConnectionService {
             if (newBot == null) {
                 throw new RuntimeException("Failed to auto-create Penny bot for connection");
             }
+
             botId = newBot.getId().toString();
             log.info("✅ Auto-created Penny bot: {}", botId);
         } else {
@@ -170,6 +169,12 @@ public class FacebookConnectionService {
         facebookEventProducer.publishConnectionCreated(event);
         
         return savedConnection.getId().toString();
+    }
+
+    public void assertCanCreateConnection(String userId, String botId) {
+        if (!canCreateConnections(userId, botId)) {
+            throw new InsufficientPermissionException("Insufficient privileges to create connections.");
+        }
     }
 
     /**

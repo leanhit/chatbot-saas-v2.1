@@ -384,7 +384,7 @@
           {{ $t('Cancel') }}
         </button>
         <button
-          v-if="isEditMode"
+          v-if="isEditMode && canViewFacebookTokenHealth"
           type="button"
           @click="testConnection"
           :disabled="!canTestConnection"
@@ -414,6 +414,8 @@ import { Icon } from '@iconify/vue'
 import { useI18n } from 'vue-i18n'
 import { pennyConnectionApi } from '@/api/pennyConnectionApi'
 import { usePennyBotStore } from '@/stores/pennyBotStore'
+import { useAuthStore } from '@/stores/authStore'
+import { useGatewayTenantStore } from '@/stores/tenant/gateway/myTenantStore'
 import { useToast } from '@/composables/useToast'
 import {
   ConnectionType,
@@ -441,6 +443,8 @@ export default {
     const { t } = useI18n()
     const toast = useToast()
     const pennyBotStore = usePennyBotStore()
+    const authStore = useAuthStore()
+    const tenantStore = useGatewayTenantStore()
     const submitting = ref(false)
     const copiedKey = ref(null)
     const availableBots = ref([])
@@ -476,9 +480,13 @@ export default {
     ]
 
     const isEditMode = computed(() => !!props.connection)
+    const canViewFacebookTokenHealth = computed(() =>
+      tenantStore.currentTenant?.role === 'OWNER'
+      || authStore.currentUser?.systemRole === 'ADMIN'
+    )
 
     const canTestConnection = computed(() => {
-      return isEditMode.value && !!formData.value.pageId
+      return isEditMode.value && canViewFacebookTokenHealth.value && !!formData.value.pageId
     })
 
     const isConnectionConfigValid = () => {
@@ -653,6 +661,7 @@ export default {
       copiedKey,
       availableBots,
       isEditMode,
+      canViewFacebookTokenHealth,
       canTestConnection,
       connectionTypes,
       onConnectionTypeChange,

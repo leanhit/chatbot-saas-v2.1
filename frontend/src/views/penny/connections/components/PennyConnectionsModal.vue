@@ -192,6 +192,7 @@
                           <Icon icon="mdi:information" class="h-4 w-4" />
                         </button>
                         <button
+                          v-if="canViewFacebookTokenHealth"
                           @click="testConnection(connection)"
                           :disabled="testingConnection"
                           class="action-btn test"
@@ -200,6 +201,7 @@
                           <Icon icon="mdi:test-tube" class="h-4 w-4" />
                         </button>
                         <button
+                          v-if="canViewFacebookTokenHealth"
                           @click="checkHealth(connection)"
                           :disabled="checkingHealth"
                           class="action-btn health"
@@ -277,6 +279,7 @@ import { useI18n } from 'vue-i18n'
 import { formatDateTime } from '@/utils/dateUtils'
 import { usePennyConnectionStore } from '@/stores/pennyConnectionStore'
 import { useToast } from '@/composables/useToast'
+import { useAuthStore } from '@/stores/authStore'
 import PennyConnectionModal from './PennyConnectionModal.vue'
 import {
   ConnectionType,
@@ -302,6 +305,7 @@ export default {
     const { t } = useI18n()
     const toast = useToast()
     const pennyConnectionStore = usePennyConnectionStore()
+    const authStore = useAuthStore()
     const tenantStore = useGatewayTenantStore()
 
     // State
@@ -320,6 +324,10 @@ export default {
     )
     const canDeleteConnections = computed(() =>
       tenantStore.currentTenant?.role === 'OWNER'
+    )
+    const canViewFacebookTokenHealth = computed(() =>
+      tenantStore.currentTenant?.role === 'OWNER'
+      || authStore.currentUser?.systemRole === 'ADMIN'
     )
     const loadingConnections = computed(() => pennyConnectionStore.loadingConnections)
     const activeConnections = computed(() => pennyConnectionStore.activeConnections)
@@ -527,6 +535,7 @@ export default {
       healthyConnections,
       canManageConnections,
       canDeleteConnections,
+      canViewFacebookTokenHealth,
       filteredConnections,
 
       // Methods

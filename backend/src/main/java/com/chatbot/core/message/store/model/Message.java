@@ -52,6 +52,12 @@ public class Message extends BaseTenantEntity {
     @Column(name = "sent_time")
     private LocalDateTime sentTime; // Thời gian gốc trên nền tảng, có thể null
 
+    @Column(name = "delivered_at")
+    private LocalDateTime deliveredAt;
+
+    @Column(name = "read_at")
+    private LocalDateTime readAt;
+
     
     @Column(name = "tenant_id")
     private Long tenantId;

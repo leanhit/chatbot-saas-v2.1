@@ -51,6 +51,7 @@ public class FbAutoConnectService {
      * Tự động kết nối fanpage
      */
     public synchronized AutoConnectResponse autoConnect(String ownerId, String botId, String userAccessToken) {
+        facebookConnectionService.assertCanCreateConnection(ownerId, botId);
         log.info("🔹 Bắt đầu auto connect fanpage cho ownerId={}", ownerId);
 
         List<String> connectedPages = new ArrayList<>();

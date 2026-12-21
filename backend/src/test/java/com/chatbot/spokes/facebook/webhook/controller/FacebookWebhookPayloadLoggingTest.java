@@ -13,19 +13,23 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
-import static org.springframework.http.HttpStatus.BAD_REQUEST;
+import static org.springframework.http.HttpStatus.SERVICE_UNAVAILABLE;
 
 class FacebookWebhookPayloadLoggingTest {
 
     @Test
     void processingErrorDoesNotLogWebhookPayload() {
         String privateMessage = "private-user-message";
-        String payload = "{\"object\":\"page\",\"entry\":[],\"message\":\"" + privateMessage + "\"}";
+        String payload = "{\"object\":\"page\",\"entry\":[{\"id\":\"page-1\","
+                + "\"messaging\":[{\"sender\":{\"id\":\"user-1\"},"
+                + "\"recipient\":{\"id\":\"page-1\"},\"message\":{\"mid\":\"mid-1\","
+                + "\"text\":\"" + privateMessage + "\"}}]}]}";
         FacebookWebhookService service = mock(FacebookWebhookService.class);
         when(service.verifySignature(payload, null)).thenReturn(true);
         org.mockito.Mockito.doThrow(new RuntimeException("Failed while handling " + privateMessage))
                 .when(service).handleWebhookEvent(any());
-        FacebookWebhookController controller = new FacebookWebhookController(service, new ObjectMapper());
+        FacebookWebhookController controller = new FacebookWebhookController(
+                service, new ObjectMapper());
 
         Logger logger = (Logger) LoggerFactory.getLogger(FacebookWebhookController.class);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();
@@ -34,7 +38,7 @@ class FacebookWebhookPayloadLoggingTest {
         try {
             var response = controller.handleWebhookEvent(null, null, payload);
 
-            assertEquals(BAD_REQUEST, response.getStatusCode());
+            assertEquals(SERVICE_UNAVAILABLE, response.getStatusCode());
             assertFalse(appender.list.stream()
                     .map(ILoggingEvent::getFormattedMessage)
                     .anyMatch(message -> message.contains(privateMessage)));

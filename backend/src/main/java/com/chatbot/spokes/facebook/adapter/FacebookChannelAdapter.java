@@ -9,7 +9,8 @@ import com.chatbot.shared.messenger.dto.SendChannelMessageRequest;
 import com.chatbot.spokes.facebook.connection.exception.ConnectionNotFoundException;
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
-import com.chatbot.spokes.facebook.messenger.service.FacebookMessengerService;
+import com.chatbot.spokes.facebook.outbound.model.FacebookOutboundMessage;
+import com.chatbot.spokes.facebook.outbound.service.FacebookOutboundService;
 import com.chatbot.spokes.facebook.user.dto.FacebookUserInfo;
 import com.chatbot.spokes.facebook.user.service.FacebookUserService;
 import com.chatbot.spokes.facebook.webhook.dto.FacebookKafkaEvent;
@@ -28,8 +29,8 @@ import java.util.UUID;
 public class FacebookChannelAdapter implements ChannelAdapter {
 
     private final FacebookConnectionRepository connectionRepository;
-    private final FacebookMessengerService facebookMessengerService;
     private final FacebookUserService facebookUserService;
+    private final FacebookOutboundService facebookOutboundService;
 
     @Override
     public Channel getChannel() {
@@ -94,16 +95,50 @@ public class FacebookChannelAdapter implements ChannelAdapter {
                 request.connectionId(),
                 request.externalUserId(),
                 request.content(),
-                request.messageType() == null ? "TEXT" : request.messageType()
+                request.messageType() == null ? "TEXT" : request.messageType(),
+                request.idempotencyKey(),
+                request.metadata()
         );
     }
 
     @Override
     public boolean sendMessage(OutboundChannelMessage message) {
-        if (message == null) {
+        if (message == null || message.connectionId() == null
+                || message.externalUserId() == null || message.externalUserId().isBlank()) {
             return false;
         }
-        return sendMessage(message.connectionId(), message.externalUserId(), message.content());
+
+        try {
+            String operationKey = message.idempotencyKey();
+            if (operationKey == null || operationKey.isBlank()) {
+                operationKey = "facebook:outbound:" + UUID.randomUUID();
+            }
+            OutboundChannelMessage normalized = new OutboundChannelMessage(
+                    message.connectionId(),
+                    message.externalUserId(),
+                    message.content(),
+                    message.messageType() == null ? "TEXT" : message.messageType(),
+                    operationKey,
+                    message.metadata() == null ? Map.of() : message.metadata());
+            FacebookConnection connection = connectionRepository.findById(normalized.connectionId())
+                    .orElseThrow(() -> new ConnectionNotFoundException(normalized.connectionId()));
+            if (connection.getTenantId() == null) {
+                log.warn("Facebook connection {} missing tenantId", normalized.connectionId());
+                return false;
+            }
+            FacebookOutboundMessage queued =
+                    facebookOutboundService.enqueue(normalized, operationKey);
+            if (queued.getStatus() == FacebookOutboundMessage.Status.PENDING) {
+                facebookOutboundService.sendNow(queued);
+            }
+            log.info("Facebook adapter queued/sent message for page {}, recipient {}",
+                    connection.getPageId(), normalized.externalUserId());
+            return true;
+        } catch (Exception e) {
+            log.error("❌ [FacebookAdapter] Error sending message via Facebook connection {}: {}",
+                    message.connectionId(), e.getMessage(), e);
+            return false;
+        }
     }
 
     @Override
@@ -113,21 +148,13 @@ public class FacebookChannelAdapter implements ChannelAdapter {
             return false;
         }
 
-        try {
-            FacebookConnection connection = connectionRepository.findById(connectionId)
-                    .orElseThrow(() -> new ConnectionNotFoundException(connectionId));
-
-            String pageId = connection.getPageId();
-            String pageAccessToken = connection.getPageAccessToken();
-
-            log.info("🤖 [FacebookAdapter] Dispatching message via Page ID: {} to PSID: {}", pageId, recipientExternalId);
-            facebookMessengerService.sendMessageToUser(pageId, recipientExternalId, content, pageAccessToken);
-            log.info("📤 [FacebookAdapter] Successfully sent message to recipient: {}", recipientExternalId);
-            return true;
-        } catch (Exception e) {
-            log.error("❌ [FacebookAdapter] Error sending message via Facebook connection {}: {}", connectionId, e.getMessage(), e);
-            return false;
-        }
+        return sendMessage(new OutboundChannelMessage(
+                connectionId,
+                recipientExternalId,
+                content,
+                "TEXT",
+                "facebook:outbound:" + UUID.randomUUID(),
+                Map.of()));
     }
 
     @Override

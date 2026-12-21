@@ -5,10 +5,15 @@ import com.chatbot.core.message.store.model.Channel;
 import com.chatbot.core.message.store.model.Message;
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
-import com.chatbot.spokes.facebook.messenger.service.FacebookMessengerService;
+import com.chatbot.shared.messenger.dto.OutboundChannelMessage;
+import com.chatbot.spokes.facebook.outbound.model.FacebookOutboundMessage;
+import com.chatbot.spokes.facebook.outbound.service.FacebookOutboundService;
+import com.chatbot.spokes.facebook.metrics.FacebookMetricsService;
 import com.chatbot.spokes.facebook.webhook.dto.WebhookRequest;
 import com.chatbot.spokes.facebook.webhook.dto.FacebookKafkaEvent;
 import com.chatbot.spokes.facebook.webhook.model.FacebookMessageType;
+import com.chatbot.spokes.facebook.webhook.repository.FacebookInboundDedupRepository;
+import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.penny.service.PennyBotManager;
 import com.chatbot.core.message.store.service.ConversationService;
 import com.chatbot.core.message.store.service.MessageService;
@@ -22,14 +27,13 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.stereotype.Service;
-import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.TimeUnit;
-import com.github.benmanes.caffeine.cache.Cache;
-import com.github.benmanes.caffeine.cache.Caffeine;
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 
 /**
  * Service that processes Facebook webhook events with full business logic.
@@ -42,49 +46,55 @@ import com.github.benmanes.caffeine.cache.Caffeine;
 public class FacebookEventProcessor {
 
     private final FacebookConnectionRepository connectionRepository;
+    private final FacebookMetricsService facebookMetricsService;
     private final PennyBotManager pennyBotManager;
-    private final FacebookMessengerService facebookMessengerService;
+    private final FacebookOutboundService facebookOutboundService;
     private final ConversationService conversationService;
     private final MessageService messageService;
     private final TakeoverService takeoverService;
     private final AIEscalationService aiEscalationService;
     private final ErrorWorkflow errorWorkflow;
     private final ConversationEndWorkflow conversationEndWorkflow;
-    private final RedisTemplate<String, String> redisTemplate;
+    private final FacebookInboundDedupRepository inboundDedupRepository;
+    private final MessageRepository messageRepository;
 
-    // Caffeine Cache with 15-minute TTL for in-memory deduplication fallback
-    private final Cache<String, Boolean> dedupCache = Caffeine.newBuilder()
-            .expireAfterWrite(15, TimeUnit.MINUTES)
-            .maximumSize(10000)
-            .build();
-
-    public boolean tryDedup(String mid) {
-        if (mid == null) return false;
-        try {
-            String key = "facebook:dedup:mid:" + mid;
-            Boolean acquired = redisTemplate.opsForValue().setIfAbsent(key, "true", java.time.Duration.ofMinutes(15));
-            return Boolean.TRUE.equals(acquired);
-        } catch (Exception e) {
-            log.error("❌ Failed to check deduplication in Redis: {}, falling back to Caffeine cache", e.getMessage());
-            return dedupCache.getIfPresent(mid) == null && dedupCache.asMap().putIfAbsent(mid, true) == null;
-        }
+    @Transactional(transactionManager = "spokesTransactionManager")
+    public boolean tryDedup(FacebookConnection connection, String mid) {
+        return claimDedup(connection, mid).isPresent();
     }
 
-    public void removeDedup(String mid) {
-        if (mid == null) return;
-        try {
-            String key = "facebook:dedup:mid:" + mid;
-            redisTemplate.delete(key);
-            dedupCache.invalidate(mid);
-            log.info("🔄 Cleared deduplication key for mid={} to allow retry", mid);
-        } catch (Exception e) {
-            log.error("❌ Failed to remove deduplication key: {}", e.getMessage());
-            try {
-                dedupCache.invalidate(mid);
-            } catch (Exception ex) {
-                // ignore
-            }
+    @Transactional(transactionManager = "spokesTransactionManager")
+    public void markDedupProcessed(FacebookConnection connection, String mid, UUID processingToken) {
+        if (connection == null || mid == null || processingToken == null) return;
+        LocalDateTime now = com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime();
+        inboundDedupRepository.markProcessed(
+                connection.getTenantId(), connection.getPageId(), mid, processingToken, now);
+    }
+
+    @Transactional(transactionManager = "spokesTransactionManager")
+    public void markDedupFailed(
+            FacebookConnection connection, String mid, UUID processingToken, String error) {
+        if (connection == null || mid == null || processingToken == null) return;
+        LocalDateTime now = com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime();
+        String errorMessage = error != null && error.length() > 500 ? error.substring(0, 500) : error;
+        inboundDedupRepository.markFailed(
+                connection.getTenantId(), connection.getPageId(), mid, processingToken, errorMessage, now);
+    }
+
+    private Optional<UUID> claimDedup(FacebookConnection connection, String mid) {
+        if (connection == null || mid == null || connection.getTenantId() == null
+                || connection.getPageId() == null) return Optional.empty();
+        UUID processingToken = UUID.randomUUID();
+        LocalDateTime now = com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime();
+        LocalDateTime leaseExpiresAt = now.plus(15, ChronoUnit.MINUTES);
+        int claimed = inboundDedupRepository.claimForProcessing(
+                UUID.randomUUID(), connection.getTenantId(), connection.getPageId(), mid,
+                processingToken, leaseExpiresAt, now);
+        if (claimed == 0) {
+            facebookMetricsService.recordInboundDuplicate();
+            return Optional.empty();
         }
+        return Optional.of(processingToken);
     }
 
     public String extractMid(WebhookRequest.Messaging messaging) {
@@ -101,6 +111,10 @@ public class FacebookEventProcessor {
         if (messaging.getReaction() != null && messaging.getReaction().getMid() != null) {
             return messaging.getReaction().getMid();
         }
+        if (messaging.getReferral() != null) {
+            String senderId = messaging.getSender() != null ? messaging.getSender().getId() : "unknown";
+            return "referral:" + senderId + ":" + String.valueOf(messaging.getReferral().getRef());
+        }
         return null;
     }
 
@@ -116,6 +130,12 @@ public class FacebookEventProcessor {
         // Set tenant context for thread-safety and partition routing
         TenantContext.setTenantId(event.tenantId());
         log.info("📥 Processing event. Tenant: {}, User: {}", event.tenantId(), event.senderId());
+        long startedAt = System.nanoTime();
+        FacebookMessageType eventType = FacebookMessageType.UNKNOWN;
+        String outcome = "processed";
+        FacebookConnection processingConnection = null;
+        String processingMid = null;
+        UUID processingToken = null;
 
         try {
             // Get connection with tenantId and pageId
@@ -125,14 +145,22 @@ public class FacebookEventProcessor {
 
             if (connectionOpt.isEmpty() || !connectionOpt.get().isEnabled()) {
                 log.warn("⚠️ Connection disabled or not found for Tenant: {}, Page: {}", event.tenantId(), event.pageId());
+                outcome = "ignored";
                 return;
             }
 
             FacebookConnection connection = connectionOpt.get();
             WebhookRequest.Messaging messaging = event.messaging();
-            FacebookMessageType type = classifyMessage(messaging);
+            eventType = classifyMessage(messaging);
+            processingConnection = connection;
+            processingMid = extractMid(messaging);
+            processingToken = processingMid == null ? null : claimDedup(connection, processingMid).orElse(null);
+            if (processingMid != null && processingToken == null) {
+                outcome = "duplicate";
+                return;
+            }
 
-            switch (type) {
+            switch (eventType) {
                 case TEXT:
                     handleTextMessage(connection, event.senderId(), messaging.getMessage());
                     break;
@@ -153,26 +181,37 @@ public class FacebookEventProcessor {
                     handleReaction(connection, event.senderId(), messaging);
                     break;
                 case READ:
-                    handleRead(messaging);
+                    handleRead(connection, event.senderId(), messaging);
                     break;
                 case DELIVERY:
-                    handleDelivery(messaging);
+                    handleDelivery(connection, event.senderId(), messaging);
+                    break;
+                case REFERRAL:
+                    handleReferral(connection, event.senderId(), messaging);
                     break;
                 default:
                     log.info("⚠️ Unknown message type, skipping.");
             }
+            if (processingToken != null) {
+                markDedupProcessed(connection, processingMid, processingToken);
+            }
         } catch (Exception e) {
+            outcome = "failed";
             log.error("❌ Message processing exception: {}", e.getMessage(), e);
 
-            // Clear dedup key on exception so retry can re-attempt processing
-            String mid = extractMid(event.messaging());
-            if (mid != null) {
-                removeDedup(mid);
+            if (processingMid != null && processingToken != null) {
+                try {
+                    markDedupFailed(processingConnection, processingMid, processingToken, e.getMessage());
+                } catch (Exception markFailure) {
+                    log.error("Failed to mark Facebook inbound event as failed", markFailure);
+                }
             }
             throw new RuntimeException("Error processing Facebook event", e);
         } finally {
             // Guarantee TenantContext clean-up to prevent context leaking
             TenantContext.clear();
+            facebookMetricsService.recordInboundProcessing(
+                    eventType, outcome, System.nanoTime() - startedAt);
         }
     }
 
@@ -182,11 +221,6 @@ public class FacebookEventProcessor {
         String mid = message.getMid();
         String text = message.getText();
         if (text == null || text.isEmpty() || mid == null) return;
-
-        if (!tryDedup(mid)) {
-            log.info("⚠️ Skipping duplicate message mid=" + mid);
-            return;
-        }
 
         log.info("✉️ Processing TEXT: " + text);
 
@@ -203,7 +237,7 @@ public class FacebookEventProcessor {
                     "user",
                     text,
                     FacebookMessageType.TEXT.name(),
-                    Map.of("mid", mid)
+                    Map.of("externalMessageId", mid)
             );
             log.info("✅ Saved user text message to DB. Conversation ID: " + conversation.getId() + ", Message ID: " + savedMessage.getId());
         } catch (Exception e) {
@@ -217,10 +251,7 @@ public class FacebookEventProcessor {
 
     private void handleAttachmentMessage(FacebookConnection connection, String senderId, WebhookRequest.Messaging messaging) {
         String mid = messaging.getMessage().getMid();
-        if (mid == null || !tryDedup(mid)) {
-            log.info("⚠️ Skipping duplicate attachment mid=" + mid);
-            return;
-        }
+        if (mid == null) return;
 
         UUID connectionId = connection.getId();
         Channel channel = Channel.FACEBOOK;
@@ -240,7 +271,7 @@ public class FacebookEventProcessor {
                             "user",
                             "[" + type.toUpperCase() + "]",
                             FacebookMessageType.ATTACHMENT.name(),
-                            Map.of("mid", mid, "url", url, "type", type)
+                            Map.of("externalMessageId", mid, "url", url, "type", type)
                     );
                     log.info("✅ Saved attachment message to DB. Message ID: " + savedMessage.getId());
                 } catch (Exception e) {
@@ -259,11 +290,6 @@ public class FacebookEventProcessor {
         String messageContent = text != null && !text.isEmpty() ? text : payload;
         String mid = messaging.getMessage().getMid();
 
-        if (mid != null && !tryDedup(mid)) {
-            log.info("⚠️ Skipping duplicate QuickReply mid=" + mid);
-            return;
-        }
-
         UUID connectionId = connection.getId();
         Channel channel = Channel.FACEBOOK;
         Conversation conversation = conversationService.findOrCreate(connectionId, senderId, channel);
@@ -275,7 +301,7 @@ public class FacebookEventProcessor {
                     "user",
                     messageContent,
                     FacebookMessageType.QUICK_REPLY.name(),
-                    Map.of("payload", payload, "mid", mid)
+                    Map.of("payload", payload, "externalMessageId", mid)
             );
             log.info("✅ Saved QuickReply to DB. Message ID: " + savedMessage.getId());
         } catch (Exception e) {
@@ -292,11 +318,6 @@ public class FacebookEventProcessor {
         Long timestamp = messaging.getTimestamp();
         String postbackDedupKey = "postback:" + senderId + ":" + payload + (timestamp != null ? ":" + timestamp : "");
 
-        if (!tryDedup(postbackDedupKey)) {
-            log.info("⚠️ Skipping duplicate Postback key=" + postbackDedupKey);
-            return;
-        }
-
         UUID connectionId = connection.getId();
         Channel channel = Channel.FACEBOOK;
         Conversation conversation = conversationService.findOrCreate(connectionId, senderId, channel);
@@ -308,7 +329,7 @@ public class FacebookEventProcessor {
                     "user",
                     text,
                     FacebookMessageType.POSTBACK.name(),
-                    Map.of("payload", payload)
+                    Map.of("payload", payload, "externalMessageId", postbackDedupKey)
             );
             log.info("✅ Saved Postback to DB. Message ID: " + savedMessage.getId());
         } catch (Exception e) {
@@ -324,16 +345,71 @@ public class FacebookEventProcessor {
         String emoji = messaging.getReaction().getEmoji();
         String mid = messaging.getReaction().getMid();
 
-        if (mid == null || !tryDedup(mid)) return;
+        if (mid == null) return;
         log.info("❤️ REACTION: action=" + action + ", emoji=" + emoji);
     }
 
-    private void handleRead(WebhookRequest.Messaging messaging) {
-        log.info("👀 READ: watermark=" + messaging.getRead().getWatermark());
+    private void handleRead(FacebookConnection connection, String senderId, WebhookRequest.Messaging messaging) {
+        Long watermark = messaging.getRead() != null ? messaging.getRead().getWatermark() : null;
+        java.time.LocalDateTime readAt = watermark != null
+                ? java.time.LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(watermark), java.time.ZoneOffset.UTC)
+                : com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime();
+        conversationService.findByConnectionIdAndExternalUserId(connection.getId(), senderId)
+                .ifPresent(conversation -> {
+                    java.util.List<Message> messages =
+                            messageRepository.findByConversationIdAndTenantId(conversation.getId(), connection.getTenantId());
+                    for (Message message : messages) {
+                        if (!"user".equals(message.getSender()) && message.getSentTime() != null
+                                && message.getSentTime().isBefore(readAt) && message.getReadAt() == null) {
+                            message.setReadAt(readAt);
+                        }
+                    }
+                    messageRepository.saveAll(messages);
+                });
     }
 
-    private void handleDelivery(WebhookRequest.Messaging messaging) {
-        log.info("📬 DELIVERY: mids=" + messaging.getDelivery().getMids());
+    private void handleDelivery(FacebookConnection connection, String senderId,
+                                WebhookRequest.Messaging messaging) {
+        if (messaging.getDelivery() == null || messaging.getDelivery().getMids() == null) return;
+        java.time.LocalDateTime deliveredAt = messaging.getDelivery().getWatermark() != null
+                ? java.time.LocalDateTime.ofInstant(
+                        java.time.Instant.ofEpochMilli(messaging.getDelivery().getWatermark()),
+                        java.time.ZoneOffset.UTC)
+                : com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime();
+        for (String mid : messaging.getDelivery().getMids()) {
+            messageRepository.findByExternalMessageIdAndTenantId(mid, connection.getTenantId())
+                    .ifPresent(message -> {
+                        if (message.getDeliveredAt() == null) {
+                            message.setDeliveredAt(deliveredAt);
+                            messageRepository.save(message);
+                        }
+                    });
+        }
+    }
+
+    private void handleReferral(FacebookConnection connection, String senderId,
+                                WebhookRequest.Messaging messaging) {
+        WebhookRequest.Referral referral = messaging.getReferral();
+        if (referral == null) return;
+        Conversation conversation = conversationService.findOrCreate(
+                connection.getId(), senderId, Channel.FACEBOOK);
+        String text = "[Referral] " + (referral.getRef() != null ? referral.getRef()
+                : referral.getSource() != null ? referral.getSource() : "Facebook");
+        try {
+            messageService.saveMessage(
+                    conversation.getId(),
+                    "user",
+                    text,
+                    FacebookMessageType.REFERRAL.name(),
+                    java.util.Map.of(
+                            "externalMessageId", "referral:" + senderId + ":" + text,
+                            "ref", referral.getRef() != null ? referral.getRef() : "",
+                            "source", referral.getSource() != null ? referral.getSource() : "",
+                            "adId", referral.getAdId() != null ? referral.getAdId() : "",
+                            "postId", referral.getPostId() != null ? referral.getPostId() : ""));
+        } catch (Exception e) {
+            log.error("Failed to save Facebook referral message: {}", e.getMessage());
+        }
     }
 
     /**
@@ -411,10 +487,31 @@ public class FacebookEventProcessor {
 
                 // Send to Facebook
                 try {
-                    facebookMessengerService.sendTextMessage(connection.getPageAccessToken(), senderId, botReply);
-                    log.info("✅ Sent bot reply to Facebook. Conversation ID: " + conversation.getId());
+                    String operationKey = botMessageSaved != null
+                            ? "facebook:bot-reply:" + botMessageSaved.getId()
+                            : "facebook:bot-reply:" + UUID.randomUUID();
+                    OutboundChannelMessage outboundMessage = new OutboundChannelMessage(
+                            connection.getId(),
+                            senderId,
+                            botReply,
+                            "TEXT",
+                            operationKey,
+                            Map.of());
+                    FacebookOutboundMessage queued =
+                            facebookOutboundService.enqueue(outboundMessage, operationKey);
+                    FacebookOutboundMessage result =
+                            queued.getStatus() == FacebookOutboundMessage.Status.PENDING
+                                    ? facebookOutboundService.sendNow(queued)
+                                    : queued;
+                    if (result.getStatus() == FacebookOutboundMessage.Status.SENT) {
+                        log.info("✅ Sent bot reply to Facebook. Conversation ID: {}",
+                                conversation.getId());
+                    } else {
+                        log.warn("Facebook bot reply remains in status {} for conversation {}",
+                                result.getStatus(), conversation.getId());
+                    }
                 } catch (Exception e) {
-                    log.error("❌ Failed to send bot reply to Facebook: " + e.getMessage());
+                    log.error("❌ Failed to enqueue Facebook bot reply: {}", e.getMessage(), e);
                 }
 
                 // Save bot message to Redis for Takeover history
@@ -468,6 +565,7 @@ public class FacebookEventProcessor {
         else if (messaging.getReaction() != null) return FacebookMessageType.REACTION;
         else if (messaging.getRead() != null) return FacebookMessageType.READ;
         else if (messaging.getDelivery() != null) return FacebookMessageType.DELIVERY;
+        else if (messaging.getReferral() != null) return FacebookMessageType.REFERRAL;
 
         return FacebookMessageType.UNKNOWN;
     }

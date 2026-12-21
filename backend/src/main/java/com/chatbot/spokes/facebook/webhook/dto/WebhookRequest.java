@@ -30,6 +30,7 @@ public class WebhookRequest {
         private Read read;
         private Reaction reaction;
         private QuickReply quickReply;
+        private Referral referral;
     }
 
     @Data
@@ -82,6 +83,15 @@ public class WebhookRequest {
     public static class QuickReply {
         private String payload;
         private String title;
+    }
+
+    @Data
+    public static class Referral {
+        private String ref;
+        private String source;
+        private String type;
+        private String adId;
+        private String postId;
     }
 
     @Data

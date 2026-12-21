@@ -4,6 +4,7 @@ import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
 import com.chatbot.spokes.facebook.exception.FacebookTokenException;
 import com.chatbot.spokes.facebook.handler.FacebookErrorHandler;
+import com.chatbot.spokes.facebook.metrics.FacebookMetricsService;
 import com.chatbot.core.tenant.infra.TenantContext;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -35,6 +36,7 @@ public class FacebookTokenRefreshService {
     private final FacebookConnectionRepository connectionRepository;
     private final FacebookErrorHandler facebookErrorHandler;
     private final WebClient webClient;
+    private final FacebookMetricsService facebookMetricsService;
     
     @Value("${facebook.autoConnect.appId}")
     private String appId;
@@ -44,10 +46,12 @@ public class FacebookTokenRefreshService {
 
     public FacebookTokenRefreshService(FacebookConnectionRepository connectionRepository,
                                       FacebookErrorHandler facebookErrorHandler,
-                                      @Qualifier("facebookWebClient") WebClient webClient) {
+                                      @Qualifier("facebookWebClient") WebClient webClient,
+                                      FacebookMetricsService facebookMetricsService) {
         this.connectionRepository = connectionRepository;
         this.facebookErrorHandler = facebookErrorHandler;
         this.webClient = webClient;
+        this.facebookMetricsService = facebookMetricsService;
     }
     
     // Cache to prevent multiple refresh attempts for same page
@@ -203,6 +207,7 @@ public class FacebookTokenRefreshService {
                 connection.setTokenUpdatedAt(DateUtils.nowUtcLocalDateTime());
                 connection.setTokenExpiresAt(DateUtils.nowUtcLocalDateTime()); // Expired
                 connectionRepository.save(connection);
+                facebookMetricsService.recordTokenExpired();
                 
                 // Increment failure count
                 incrementRefreshFailureCount(pageId);
@@ -484,6 +489,8 @@ public class FacebookTokenRefreshService {
         connection.setTokenUpdatedAt(DateUtils.nowUtcLocalDateTime());
         connection.setTokenExpiresAt(DateUtils.nowUtcLocalDateTime()); // Mark as expired
         connectionRepository.save(connection);
+        facebookMetricsService.recordTokenExpired();
+        facebookMetricsService.recordTokenRevocationSuspected();
         
         log.warn("🚨 TOKEN REVOCATION WARNING: Page {} token marked as revoked. Manual re-authentication required.", 
                 connection.getPageId());

@@ -85,6 +85,25 @@ public class FacebookApiGraphService {
         return List.of();
     }
 
+    public String exchangeAuthorizationCode(String code, String redirectUri) {
+        Map<String, Object> response = webClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/oauth/access_token")
+                        .queryParam("client_id", appId)
+                        .queryParam("client_secret", appSecret)
+                        .queryParam("redirect_uri", redirectUri)
+                        .queryParam("code", code)
+                        .build())
+                .retrieve()
+                .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
+                .block();
+        Object accessToken = response == null ? null : response.get("access_token");
+        if (!(accessToken instanceof String token) || token.isBlank()) {
+            throw new IllegalStateException("Facebook authorization code exchange returned no token");
+        }
+        return token;
+    }
+
     /**
      * Convert user token short term to long term với unified error handling
      */

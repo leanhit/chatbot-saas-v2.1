@@ -853,6 +853,8 @@ Một tính năng chỉ được xem hoàn tất khi:
 
 Các mục dưới đây là backlog còn lại, không tính phần đã triển khai nhưng chưa cần cập nhật checklist.
 
+Kế hoạch chi tiết Facebook Messenger: [KE_HOACH_NANG_CAP_FACEBOOK.md](/home/ubuntu/ltanh/chatbot-saas/chatbot-saas-v2.1/KE_HOACH_NANG_CAP_FACEBOOK.md).
+
 ### 18.1 Provider/channel chưa có API hoặc credentials chính thức
 
 - [ ] Instagram DM:

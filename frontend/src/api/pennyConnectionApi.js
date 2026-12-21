@@ -18,6 +18,15 @@ const getFacebookTokenStatus = (pageId) => {
   return axios.get(`/facebook/tokens/status/${encodeURIComponent(pageId)}`).catch(handleApiError)
 }
 
+const getFacebookTokenHealth = (page = 0, size = 20) => {
+  return axios.get('/facebook/tokens/status', { params: { page, size } }).catch(handleApiError)
+}
+
+const forceRefreshFacebookToken = (pageId) => {
+  if (!pageId) return Promise.reject(new Error('Page ID is required to refresh Facebook token'))
+  return axios.post(`/facebook/tokens/refresh/${encodeURIComponent(pageId)}`).catch(handleApiError)
+}
+
 export const pennyConnectionApi = {
   // Get all connections for a bot
   getConnections(botId) {
@@ -106,6 +115,14 @@ export const pennyConnectionApi = {
 
   getFacebookTokenStatus(pageId) {
     return getFacebookTokenStatus(pageId)
+  },
+
+  getFacebookTokenHealth(page, size) {
+    return getFacebookTokenHealth(page, size)
+  },
+
+  forceRefreshFacebookToken(pageId) {
+    return forceRefreshFacebookToken(pageId)
   },
 
   // Auto-connect Facebook pages

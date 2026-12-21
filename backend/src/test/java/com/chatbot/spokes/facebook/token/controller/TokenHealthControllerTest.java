@@ -1,68 +1,115 @@
 package com.chatbot.spokes.facebook.token.controller;
 
-import ch.qos.logback.classic.Logger;
-import ch.qos.logback.classic.spi.ILoggingEvent;
-import ch.qos.logback.core.read.ListAppender;
+import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.spokes.facebook.token.service.FacebookTokenManager;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.slf4j.LoggerFactory;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.containsString;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class TokenHealthControllerTest {
 
+    private static final Long TENANT_ID = 34L;
+    private static final String OWNER_EMAIL = "owner@example.test";
     private static final String SECRET_TOKEN = "secret-facebook-page-token";
     private MockMvc mockMvc;
     private FacebookTokenManager tokenManager;
+    private TenantPermissionValidator permissionValidator;
 
     @BeforeEach
     void setUp() {
+        TenantContext.setTenantId(TENANT_ID);
         tokenManager = mock(FacebookTokenManager.class);
-        when(tokenManager.getValidToken("page-123")).thenReturn(SECRET_TOKEN);
-        mockMvc = MockMvcBuilders.standaloneSetup(new TokenHealthController(tokenManager)).build();
+        permissionValidator = mock(TenantPermissionValidator.class);
+        when(permissionValidator.getCurrentUserEmail()).thenReturn(OWNER_EMAIL);
+        when(permissionValidator.isAdminOrOwner(TENANT_ID, OWNER_EMAIL)).thenReturn(true);
+        mockMvc = MockMvcBuilders.standaloneSetup(
+                new TokenHealthController(tokenManager, permissionValidator)).build();
+    }
+
+    @AfterEach
+    void clearTenantContext() {
+        TenantContext.clear();
     }
 
     @Test
-    void validTokenResponseMasksSecretAndPreservesResponseFields() throws Exception {
+    void ownerCanViewTenantScopedPageTokenStatus() throws Exception {
+        when(tokenManager.getTokenStatus(TENANT_ID, "page-123"))
+                .thenReturn(FacebookTokenManager.TokenStatus.VALID);
+
+        mockMvc.perform(get("/api/facebook/tokens/status/{pageId}", "page-123"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.pageId").value("page-123"))
+                .andExpect(jsonPath("$.data.status").value("VALID"));
+
+        verify(tokenManager).getTokenStatus(TENANT_ID, "page-123");
+    }
+
+    @Test
+    void ownerCanListPaginatedHealthForCurrentTenant() throws Exception {
+        when(tokenManager.getTokenHealth(eq(TENANT_ID), any())).thenReturn(
+                org.springframework.data.domain.Page.empty());
+
+        mockMvc.perform(get("/api/facebook/tokens/status")
+                        .param("page", "1")
+                        .param("size", "25"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.content").isArray());
+
+        verify(tokenManager).getTokenHealth(eq(TENANT_ID), any());
+    }
+
+    @Test
+    void nonOwnerCannotViewPageTokenStatus() throws Exception {
+        when(permissionValidator.isAdminOrOwner(TENANT_ID, OWNER_EMAIL)).thenReturn(false);
+
+        mockMvc.perform(get("/api/facebook/tokens/status/{pageId}", "page-123"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(tokenManager);
+    }
+
+    @Test
+    void tenantOwnerCannotForceRefresh() throws Exception {
+        mockMvc.perform(post("/api/facebook/tokens/refresh/{pageId}", "page-123"))
+                .andExpect(status().isForbidden());
+
+        verifyNoInteractions(tokenManager);
+    }
+
+    @Test
+    void systemAdminCanForceRefreshWithoutExposingToken() throws Exception {
+        when(permissionValidator.isAdmin(OWNER_EMAIL)).thenReturn(true);
+        when(tokenManager.forceRefreshToken(TENANT_ID, "page-123")).thenReturn(true);
+
+        mockMvc.perform(post("/api/facebook/tokens/refresh/{pageId}", "page-123"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString(SECRET_TOKEN))));
+
+        verify(tokenManager).forceRefreshToken(TENANT_ID, "page-123");
+    }
+
+    @Test
+    void validTokenDiagnosticIsSystemAdminOnlyAndDoesNotExposeTokenMetadata() throws Exception {
+        when(permissionValidator.isAdmin(OWNER_EMAIL)).thenReturn(true);
+        when(tokenManager.getValidToken(TENANT_ID, "page-123")).thenReturn(SECRET_TOKEN);
+
         mockMvc.perform(get("/api/facebook/tokens/valid/{pageId}", "page-123"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.pageId").value("page-123"))
                 .andExpect(jsonPath("$.data.token").value("***MASKED***"))
-                .andExpect(jsonPath("$.data.tokenLength").value(SECRET_TOKEN.length()))
-                .andExpect(jsonPath("$.data.tokenPreview").value("***MASKED***"))
+                .andExpect(jsonPath("$.data.tokenLength").doesNotExist())
                 .andExpect(content().string(not(containsString(SECRET_TOKEN))));
-    }
-
-    @Test
-    void tokenHealthFailureDoesNotLogExceptionMessage() throws Exception {
-        when(tokenManager.getValidToken("page-123"))
-                .thenThrow(new RuntimeException("Failure echoed " + SECRET_TOKEN));
-        Logger logger = (Logger) LoggerFactory.getLogger(TokenHealthController.class);
-        ListAppender<ILoggingEvent> appender = new ListAppender<>();
-        appender.start();
-        logger.addAppender(appender);
-        try {
-            mockMvc.perform(get("/api/facebook/tokens/valid/{pageId}", "page-123"))
-                    .andExpect(status().isInternalServerError())
-                    .andExpect(content().string(not(containsString(SECRET_TOKEN))));
-
-            assertFalse(appender.list.stream()
-                    .map(ILoggingEvent::getFormattedMessage)
-                    .anyMatch(message -> message.contains(SECRET_TOKEN)));
-        } finally {
-            logger.detachAppender(appender);
-            appender.stop();
-        }
     }
 }

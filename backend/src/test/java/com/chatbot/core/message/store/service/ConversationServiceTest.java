@@ -263,7 +263,8 @@ class ConversationServiceTest {
         Conversation conversation = createConversation(conversationId, "user-1");
         conversation.setIsClosedByAgent(false);
 
-        when(conversationRepository.findById(conversationId)).thenReturn(Optional.of(conversation));
+        when(conversationRepository.findByIdAndTenantId(conversationId, testTenantId))
+                .thenReturn(Optional.of(conversation));
         when(conversationRepository.save(any(Conversation.class))).thenReturn(conversation);
 
         // Act
@@ -285,7 +286,8 @@ class ConversationServiceTest {
         Conversation conversation = createConversation(conversationId, "user-1");
         conversation.setIsClosedByAgent(true);
 
-        when(conversationRepository.findById(conversationId)).thenReturn(Optional.of(conversation));
+        when(conversationRepository.findByIdAndTenantId(conversationId, testTenantId))
+                .thenReturn(Optional.of(conversation));
 
         // Act & Assert
         assertThrows(IllegalStateException.class, () -> {
@@ -302,7 +304,8 @@ class ConversationServiceTest {
         conversation.setIsTakenOverByAgent(true);
         conversation.setAgentAssignedId(100L);
 
-        when(conversationRepository.findById(conversationId)).thenReturn(Optional.of(conversation));
+        when(conversationRepository.findByIdAndTenantId(conversationId, testTenantId))
+                .thenReturn(Optional.of(conversation));
         when(conversationRepository.save(any(Conversation.class))).thenReturn(conversation);
 
         // Act

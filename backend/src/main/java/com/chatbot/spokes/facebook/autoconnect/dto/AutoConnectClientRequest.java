@@ -41,11 +41,16 @@ public record AutoConnectClientRequest(
             @NotNull(message = "User access token is required")
             String userAccessToken,
 
-            @Builder.Default
             Boolean isEnabled
     ) {
+        public ConnectionData {
+            if (isEnabled == null) {
+                isEnabled = true;
+            }
+        }
+
         public Boolean isEnabled() {
-            return isEnabled != null ? isEnabled : true;
+            return isEnabled;
         }
     }
 }

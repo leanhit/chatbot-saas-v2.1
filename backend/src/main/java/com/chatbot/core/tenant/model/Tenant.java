@@ -13,8 +13,8 @@ import java.util.UUID;
 @Entity
 @Table(name = "tenants")
 @AttributeOverrides({
-    @AttributeOverride(name = "createdAt", column = @Column(name = "createdat", nullable = false)),
-    @AttributeOverride(name = "updatedAt", column = @Column(name = "updatedat", nullable = false))
+    @AttributeOverride(name = "createdAt", column = @Column(name = "created_at", nullable = false)),
+    @AttributeOverride(name = "updatedAt", column = @Column(name = "updated_at", nullable = false))
 })
 @Getter
 @Setter

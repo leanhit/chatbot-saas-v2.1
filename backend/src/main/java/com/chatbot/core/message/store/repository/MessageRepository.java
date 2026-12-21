@@ -1,5 +1,6 @@
 package com.chatbot.core.message.store.repository;
 
+import com.chatbot.core.message.store.model.Channel;
 import com.chatbot.core.message.store.model.Message;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -9,8 +10,10 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 public interface MessageRepository extends JpaRepository<Message, Long> {
 
@@ -111,6 +114,23 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     
     // Find message by external message ID and tenantId (for idempotency)
     Optional<Message> findByExternalMessageIdAndTenantId(String externalMessageId, Long tenantId);
+
+    @Query("""
+        SELECT MAX(COALESCE(m.sentTime, m.createdAt))
+        FROM Message m
+        JOIN Conversation c ON c.id = m.conversationId
+        WHERE m.sender = 'user'
+          AND m.tenantId = :tenantId
+          AND c.tenantId = :tenantId
+          AND c.connectionId = :connectionId
+          AND c.externalUserId = :externalUserId
+          AND c.channel = :channel
+        """)
+    LocalDateTime findLastUserMessageAt(
+        @Param("tenantId") Long tenantId,
+        @Param("connectionId") UUID connectionId,
+        @Param("externalUserId") String externalUserId,
+        @Param("channel") Channel channel);
 
     // Count messages by sender and tenantId
     @Query("SELECT COUNT(m) FROM Message m WHERE m.sender = :sender AND m.tenantId = :tenantId")

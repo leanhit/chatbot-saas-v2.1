@@ -1,9 +1,11 @@
 # Alertmanager Configuration for Chatbot SaaS v2.1
 global:
+  # Provision this secret file on the deployment host; never commit it.
   smtp_smarthost: 'smtp.gmail.com:587'
   smtp_from: 'alerts@truyenthongviet.vn'
   smtp_auth_username: 'alerts@truyenthongviet.vn'
-  smtp_auth_password: 'your_gmail_app_password'
+  smtp_auth_password_file: /run/secrets/alertmanager_smtp_password
+  smtp_require_tls: true
   resolve_timeout: 5m
 
 # Route configuration
@@ -12,9 +14,10 @@ route:
   group_wait: 10s
   group_interval: 10s
   repeat_interval: 12h
-  receiver: 'web.hook'
+  # Unmatched alerts fall back to email instead of an unimplemented localhost webhook.
+  receiver: 'warning-alerts'
   routes:
-    # Critical alerts go to email and Slack
+    # Critical alerts go to email.
     - match:
         severity: critical
       receiver: 'critical-alerts'
@@ -38,38 +41,36 @@ route:
 
 # Receivers configuration
 receivers:
-  # Critical alerts - Email + Slack
+  # Critical alerts - Email
   - name: 'critical-alerts'
     email_configs:
       - to: 'admin@truyenthongviet.vn,devops@truyenthongviet.vn'
-        subject: '[CRITICAL] {{ .GroupLabels.alertname }} - Chatbot SaaS v2.1'
-        body: |
+        headers:
+          Subject: '[CRITICAL][{{ .Status }}] {{ .GroupLabels.alertname }} - Chatbot SaaS v2.1'
+        text: |
+          Notification status: {{ .Status }}
           {{ range .Alerts }}
+          Status: {{ .Status }}
           Alert: {{ .Annotations.summary }}
           Description: {{ .Annotations.description }}
+          Started at: {{ .StartsAt }}
+          {{ if eq .Status "resolved" }}Resolved at: {{ .EndsAt }}{{ end }}
           Labels: {{ range .Labels.SortedPairs }}{{ .Name }}={{ .Value }} {{ end }}
           {{ end }}
-    slack_configs:
-      - api_url: 'YOUR_SLACK_WEBHOOK_URL'
-        channel: '#alerts-critical'
-        title: 'Critical Alert: {{ .GroupLabels.alertname }}'
-        text: |
-          {{ range .Alerts }}
-          *Alert:* {{ .Annotations.summary }}
-          *Description:* {{ .Annotations.description }}
-          *Labels:* {{ range .Labels.SortedPairs }}{{ .Name }}={{ .Value }} {{ end }}
-          {{ end }}
-        send_resolved: true
-
   # Warning alerts - Email only
   - name: 'warning-alerts'
     email_configs:
       - to: 'devops@truyenthongviet.vn'
-        subject: '[WARNING] {{ .GroupLabels.alertname }} - Chatbot SaaS v2.1'
-        body: |
+        headers:
+          Subject: '[WARNING][{{ .Status }}] {{ .GroupLabels.alertname }} - Chatbot SaaS v2.1'
+        text: |
+          Notification status: {{ .Status }}
           {{ range .Alerts }}
+          Status: {{ .Status }}
           Alert: {{ .Annotations.summary }}
           Description: {{ .Annotations.description }}
+          Started at: {{ .StartsAt }}
+          {{ if eq .Status "resolved" }}Resolved at: {{ .EndsAt }}{{ end }}
           Labels: {{ range .Labels.SortedPairs }}{{ .Name }}={{ .Value }} {{ end }}
           {{ end }}
 
@@ -77,23 +78,18 @@ receivers:
   - name: 'business-alerts'
     email_configs:
       - to: 'business@truyenthongviet.vn,product@truyenthongviet.vn'
-        subject: '[INFO] {{ .GroupLabels.alertname }} - Chatbot SaaS v2.1'
-        body: |
+        headers:
+          Subject: '[INFO][{{ .Status }}] {{ .GroupLabels.alertname }} - Chatbot SaaS v2.1'
+        text: |
+          Notification status: {{ .Status }}
           {{ range .Alerts }}
+          Status: {{ .Status }}
           Alert: {{ .Annotations.summary }}
           Description: {{ .Annotations.description }}
+          Started at: {{ .StartsAt }}
+          {{ if eq .Status "resolved" }}Resolved at: {{ .EndsAt }}{{ end }}
           Labels: {{ range .Labels.SortedPairs }}{{ .Name }}={{ .Value }} {{ end }}
           {{ end }}
-
-  # Webhook receiver for custom integrations
-  - name: 'web.hook'
-    webhook_configs:
-      - url: 'http://localhost:8080/webhooks/alerts'
-        send_resolved: true
-        http_config:
-          basic_auth:
-            username: 'alertmanager'
-            password: 'alertmanager_password'
 
 # Inhibition rules
 inhibit_rules:
@@ -110,7 +106,3 @@ inhibit_rules:
     target_match_re:
       alertname: '(HighCPUUsage|HighMemoryUsage|DiskSpaceLow)'
     equal: ['instance']
-
-# Templates
-templates:
-  - '/etc/alertmanager/templates/*.tmpl'

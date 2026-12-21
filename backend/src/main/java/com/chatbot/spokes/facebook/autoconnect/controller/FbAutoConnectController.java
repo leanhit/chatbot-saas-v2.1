@@ -5,13 +5,19 @@ import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.spokes.facebook.autoconnect.dto.CreateFbAutoConnectRequest;
+import com.chatbot.spokes.facebook.autoconnect.dto.FacebookOAuthStartResponse;
 import com.chatbot.spokes.facebook.autoconnect.service.FbAutoConnectService;
+import com.chatbot.spokes.facebook.autoconnect.service.FacebookOAuthFlowService;
+import com.chatbot.spokes.facebook.autoconnect.service.FacebookOAuthStateService;
 import com.chatbot.spokes.facebook.autoconnect.dto.AutoConnectResponse;
 import com.chatbot.spokes.facebook.autoconnect.dto.AutoConnectClientRequest;
 import com.chatbot.spokes.facebook.connection.service.FacebookConnectionService;
 import com.chatbot.spokes.facebook.connection.dto.CreateFacebookConnectionRequest;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
@@ -26,13 +32,19 @@ public class FbAutoConnectController {
   private final FbAutoConnectService fbAutoConnectService;
   private final FacebookConnectionService facebookConnectionService;
   private final TenantPermissionValidator permissionValidator;
+  private final FacebookOAuthFlowService facebookOAuthFlowService;
+
+  @Value("${facebook.autoconnect.legacy-token-endpoints.enabled:false}")
+  private boolean legacyTokenEndpointsEnabled;
 
   public FbAutoConnectController(FbAutoConnectService fbAutoConnectService,
                                  FacebookConnectionService facebookConnectionService,
-                                 TenantPermissionValidator permissionValidator) {
+                                 TenantPermissionValidator permissionValidator,
+                                 FacebookOAuthFlowService facebookOAuthFlowService) {
     this.fbAutoConnectService = fbAutoConnectService;
     this.facebookConnectionService = facebookConnectionService;
     this.permissionValidator = permissionValidator;
+    this.facebookOAuthFlowService = facebookOAuthFlowService;
   }
 
   private void requireOwnerOrEditor() {
@@ -48,6 +60,7 @@ public class FbAutoConnectController {
   public ResponseEntity<ApiResponse<AutoConnectResponse>> autoConnect(@Valid @RequestBody CreateFbAutoConnectRequest request,
                           Principal principal) {
     requireOwnerOrEditor();
+    requireLegacyTokenEndpointsEnabled();
     String ownerId = principal.getName();
 
     log.info("📩 Received auto-connect request for bot {}", request.botId());
@@ -67,6 +80,7 @@ public class FbAutoConnectController {
   public ResponseEntity<ApiResponse<AutoConnectResponse>> autoConnectClient(@Valid @RequestBody AutoConnectClientRequest request,
                               Principal principal) {
     requireOwnerOrEditor();
+    requireLegacyTokenEndpointsEnabled();
     String ownerId = principal.getName();
     
     log.info("📩 Received auto-connect-client request for {} connections", request.connections().size());
@@ -110,5 +124,47 @@ public class FbAutoConnectController {
             .build();
     
     return ResponseEntity.ok(ApiResponse.success(result));
+  }
+
+  @PostMapping("/oauth/start")
+  public ResponseEntity<ApiResponse<FacebookOAuthStartResponse>> startOAuth(
+          @RequestParam String botId, Principal principal) {
+    requireOwnerOrEditor();
+    facebookConnectionService.assertCanCreateConnection(principal.getName(), botId);
+    FacebookOAuthStartResponse response = facebookOAuthFlowService.start(
+            TenantContext.getTenantId(), principal.getName(), botId);
+    return ResponseEntity.ok(ApiResponse.success(response));
+  }
+
+  @GetMapping("/oauth/callback")
+  public ResponseEntity<ApiResponse<AutoConnectResponse>> oauthCallback(
+          @RequestParam(required = false) String code,
+          @RequestParam(required = false) String state,
+          @RequestParam(required = false) String error) {
+    FacebookOAuthStateService.OAuthState oauthState =
+            facebookOAuthFlowService.consumeState(state);
+    if (error != null) {
+      throw new ResponseStatusException(
+              HttpStatus.BAD_REQUEST, "Facebook authorization was not completed");
+    }
+
+    String userAccessToken =
+            facebookOAuthFlowService.exchangeAuthorizationCode(code);
+    TenantContext.setTenantId(oauthState.tenantId());
+    try {
+      AutoConnectResponse result = fbAutoConnectService.autoConnect(
+              oauthState.ownerId(), oauthState.botId(), userAccessToken);
+      return ResponseEntity.ok(ApiResponse.success(result));
+    } finally {
+      TenantContext.clear();
+    }
+  }
+
+  private void requireLegacyTokenEndpointsEnabled() {
+    if (!legacyTokenEndpointsEnabled) {
+      throw new ResponseStatusException(
+              HttpStatus.GONE,
+              "Direct Facebook token connection is disabled; use the OAuth flow");
+    }
   }
 }

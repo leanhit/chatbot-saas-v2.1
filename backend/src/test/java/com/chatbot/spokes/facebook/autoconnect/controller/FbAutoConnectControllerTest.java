@@ -7,20 +7,28 @@ import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.spokes.facebook.autoconnect.dto.AutoConnectResponse;
-import com.chatbot.spokes.facebook.autoconnect.dto.CreateFbAutoConnectRequest;
-import com.chatbot.spokes.facebook.autoconnect.service.FbAutoConnectService;
-import com.chatbot.spokes.facebook.connection.service.FacebookConnectionService;
 import com.chatbot.spokes.facebook.autoconnect.dto.AutoConnectClientRequest;
+import com.chatbot.spokes.facebook.autoconnect.dto.CreateFbAutoConnectRequest;
+import com.chatbot.spokes.facebook.autoconnect.dto.FacebookOAuthStartResponse;
+import com.chatbot.spokes.facebook.autoconnect.service.FbAutoConnectService;
+import com.chatbot.spokes.facebook.autoconnect.service.FacebookOAuthFlowService;
+import com.chatbot.spokes.facebook.autoconnect.service.FacebookOAuthStateService;
+import com.chatbot.spokes.facebook.connection.service.FacebookConnectionService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.security.Principal;
 import java.util.List;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -35,12 +43,14 @@ class FbAutoConnectControllerTest {
     private final FbAutoConnectService autoConnectService = mock(FbAutoConnectService.class);
     private final FacebookConnectionService connectionService = mock(FacebookConnectionService.class);
     private final TenantPermissionValidator permissionValidator = mock(TenantPermissionValidator.class);
+    private final FacebookOAuthFlowService oauthFlowService = mock(FacebookOAuthFlowService.class);
     private FbAutoConnectController controller;
 
     @BeforeEach
     void setUp() {
         TenantContext.setTenantId(TENANT_ID);
-        controller = new FbAutoConnectController(autoConnectService, connectionService, permissionValidator);
+        controller = new FbAutoConnectController(
+                autoConnectService, connectionService, permissionValidator, oauthFlowService);
     }
 
     @AfterEach
@@ -50,6 +60,7 @@ class FbAutoConnectControllerTest {
 
     @Test
     void autoConnectDoesNotWriteAccessTokenToLogs() {
+        ReflectionTestUtils.setField(controller, "legacyTokenEndpointsEnabled", true);
         String secretToken = "user-access-token-secret";
         when(permissionValidator.getCurrentUserEmail()).thenReturn(OWNER_EMAIL);
         when(permissionValidator.isOwnerOrEditor(TENANT_ID, OWNER_EMAIL)).thenReturn(true);
@@ -107,6 +118,7 @@ class FbAutoConnectControllerTest {
 
     @Test
     void autoConnectClientDoesNotLogTokenFromConnectionFailure() {
+        ReflectionTestUtils.setField(controller, "legacyTokenEndpointsEnabled", true);
         String secretToken = "user-access-token-in-error";
         when(permissionValidator.getCurrentUserEmail()).thenReturn(OWNER_EMAIL);
         when(permissionValidator.isOwnerOrEditor(TENANT_ID, OWNER_EMAIL)).thenReturn(true);
@@ -135,5 +147,69 @@ class FbAutoConnectControllerTest {
             logger.detachAppender(appender);
             appender.stop();
         }
+    }
+
+    @Test
+    void directTokenEndpointsAreDisabledByDefault() {
+        when(permissionValidator.getCurrentUserEmail()).thenReturn(OWNER_EMAIL);
+        when(permissionValidator.isOwnerOrEditor(TENANT_ID, OWNER_EMAIL)).thenReturn(true);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> controller.autoConnect(
+                        new CreateFbAutoConnectRequest("bot-123", "raw-token"),
+                        () -> OWNER_EMAIL));
+
+        assertEquals(HttpStatus.GONE, exception.getStatusCode());
+        verify(autoConnectService, never()).autoConnect(any(), any(), any());
+    }
+
+    @Test
+    void manualTokenEndpointIsDisabledByDefault() {
+        when(permissionValidator.getCurrentUserEmail()).thenReturn(OWNER_EMAIL);
+        when(permissionValidator.isOwnerOrEditor(TENANT_ID, OWNER_EMAIL)).thenReturn(true);
+        AutoConnectClientRequest request = AutoConnectClientRequest.builder()
+                .connections(List.of())
+                .build();
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> controller.autoConnectClient(request, () -> OWNER_EMAIL));
+
+        assertEquals(HttpStatus.GONE, exception.getStatusCode());
+        verify(connectionService, never()).createConnection(any(), any());
+    }
+
+    @Test
+    void oauthStartRequiresOwnerAndReturnsAuthorizationUrl() {
+        when(permissionValidator.getCurrentUserEmail()).thenReturn(OWNER_EMAIL);
+        when(permissionValidator.isOwnerOrEditor(TENANT_ID, OWNER_EMAIL)).thenReturn(true);
+        FacebookOAuthStartResponse startResponse = new FacebookOAuthStartResponse(
+                "https://www.facebook.com/dialog/oauth?state=opaque", 600);
+        when(oauthFlowService.start(TENANT_ID, OWNER_EMAIL, "bot-123"))
+                .thenReturn(startResponse);
+
+        var response = controller.startOAuth("bot-123", () -> OWNER_EMAIL);
+
+        assertEquals(startResponse, response.getBody().getData());
+        verify(connectionService).assertCanCreateConnection(OWNER_EMAIL, "bot-123");
+    }
+
+    @Test
+    void callbackUsesConsumedStateAndClearsTenantContext() {
+        FacebookOAuthStateService.OAuthState state =
+                new FacebookOAuthStateService.OAuthState(TENANT_ID, OWNER_EMAIL, "bot-123");
+        when(oauthFlowService.consumeState("state-value")).thenReturn(state);
+        when(oauthFlowService.exchangeAuthorizationCode("code-value"))
+                .thenReturn("exchanged-access-token");
+        AutoConnectResponse connectResponse =
+                AutoConnectResponse.builder().isSuccess(true).build();
+        when(autoConnectService.autoConnect(
+                OWNER_EMAIL, "bot-123", "exchanged-access-token"))
+                .thenReturn(connectResponse);
+
+        var response = controller.oauthCallback("code-value", "state-value", null);
+
+        assertEquals(connectResponse, response.getBody().getData());
+        verify(oauthFlowService).consumeState("state-value");
+        assertNull(TenantContext.getTenantId());
     }
 }

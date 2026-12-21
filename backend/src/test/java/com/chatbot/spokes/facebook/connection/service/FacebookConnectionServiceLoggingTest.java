@@ -4,9 +4,13 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.chatbot.core.identity.model.SystemRole;
+import com.chatbot.core.membership.model.MembershipStatus;
+import com.chatbot.core.membership.model.TenantMember;
+import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.penny.model.PennyBot;
 import com.chatbot.core.penny.service.PennyBotManager;
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.UserRepository;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
@@ -41,6 +45,75 @@ class FacebookConnectionServiceLoggingTest {
     @AfterEach
     void clearTenantContext() {
         TenantContext.clear();
+    }
+
+    @Test
+    void editorCannotCreateConnectionForAnotherUsersBot() {
+        String editorEmail = "editor@example.com";
+        String botId = UUID.randomUUID().toString();
+        UserRepository userRepository = mock(UserRepository.class);
+        TenantMemberRepository tenantMemberRepository = mock(TenantMemberRepository.class);
+        PennyBotManager pennyBotManager = mock(PennyBotManager.class);
+        User editor = mock(User.class);
+        TenantMember membership = mock(TenantMember.class);
+        PennyBot bot = mock(PennyBot.class);
+
+        when(userRepository.findByEmail(editorEmail)).thenReturn(Optional.of(editor));
+        when(editor.getSystemRole()).thenReturn(SystemRole.USER);
+        when(editor.getId()).thenReturn(22L);
+        when(tenantMemberRepository.findByTenant_IdAndUserId(11L, 22L))
+                .thenReturn(Optional.of(membership));
+        when(membership.getStatus()).thenReturn(MembershipStatus.ACTIVE);
+        when(membership.getRole()).thenReturn(TenantRole.EDITOR);
+        when(pennyBotManager.getBot(UUID.fromString(botId))).thenReturn(bot);
+        when(bot.getOwnerId()).thenReturn("another-user@example.com");
+
+        FacebookConnectionService service = new FacebookConnectionService(
+                mock(FacebookConnectionRepository.class),
+                pennyBotManager,
+                userRepository,
+                tenantMemberRepository,
+                mock(FacebookApiService.class),
+                mock(WebClient.class),
+                mock(FacebookErrorHandler.class),
+                mock(FacebookEventProducer.class),
+                mock(FacebookConnectionResponseMapper.class));
+        TenantContext.setTenantId(11L);
+
+        assertThrows(InsufficientPermissionException.class,
+                () -> service.assertCanCreateConnection(editorEmail, botId));
+    }
+
+    @Test
+    void tenantOwnerCanCreateConnectionForAnyBot() {
+        String ownerEmail = "owner@example.com";
+        String botId = UUID.randomUUID().toString();
+        UserRepository userRepository = mock(UserRepository.class);
+        TenantMemberRepository tenantMemberRepository = mock(TenantMemberRepository.class);
+        User owner = mock(User.class);
+        TenantMember membership = mock(TenantMember.class);
+
+        when(userRepository.findByEmail(ownerEmail)).thenReturn(Optional.of(owner));
+        when(owner.getSystemRole()).thenReturn(SystemRole.USER);
+        when(owner.getId()).thenReturn(33L);
+        when(tenantMemberRepository.findByTenant_IdAndUserId(11L, 33L))
+                .thenReturn(Optional.of(membership));
+        when(membership.getStatus()).thenReturn(MembershipStatus.ACTIVE);
+        when(membership.getRole()).thenReturn(TenantRole.OWNER);
+
+        FacebookConnectionService service = new FacebookConnectionService(
+                mock(FacebookConnectionRepository.class),
+                mock(PennyBotManager.class),
+                userRepository,
+                tenantMemberRepository,
+                mock(FacebookApiService.class),
+                mock(WebClient.class),
+                mock(FacebookErrorHandler.class),
+                mock(FacebookEventProducer.class),
+                mock(FacebookConnectionResponseMapper.class));
+        TenantContext.setTenantId(11L);
+
+        service.assertCanCreateConnection(ownerEmail, botId);
     }
 
     @Test

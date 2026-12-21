@@ -4,6 +4,7 @@ import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
+import com.chatbot.spokes.facebook.metrics.FacebookMetricsService;
 import com.chatbot.spokes.facebook.webhook.processor.FacebookEventProcessor;
 import com.chatbot.spokes.facebook.webhook.service.FacebookKafkaProducer;
 import com.chatbot.spokes.facebook.webhook.service.FacebookWebhookService;
@@ -26,9 +27,11 @@ class FacebookWebhookVerificationLoggingTest {
         FacebookWebhookService service = new FacebookWebhookService(
                 mock(FacebookKafkaProducer.class),
                 mock(FacebookConnectionRepository.class),
-                mock(FacebookEventProcessor.class));
+                mock(FacebookEventProcessor.class),
+                mock(FacebookMetricsService.class));
         ReflectionTestUtils.setField(service, "verifyToken", secret);
-        FacebookWebhookController controller = new FacebookWebhookController(service, new ObjectMapper());
+        FacebookWebhookController controller = new FacebookWebhookController(
+                service, new ObjectMapper());
 
         Logger controllerLogger = (Logger) LoggerFactory.getLogger(FacebookWebhookController.class);
         Logger serviceLogger = (Logger) LoggerFactory.getLogger(FacebookWebhookService.class);

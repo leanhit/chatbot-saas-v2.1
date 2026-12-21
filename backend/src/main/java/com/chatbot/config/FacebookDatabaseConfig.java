@@ -8,10 +8,15 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.context.annotation.Primary;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.orm.jpa.JpaTransactionManager;
 import org.springframework.orm.jpa.LocalContainerEntityManagerFactoryBean;
 import org.springframework.orm.jpa.vendor.HibernateJpaVendorAdapter;
+import org.springframework.orm.hibernate5.SpringBeanContainer;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.jdbc.core.JdbcTemplate;
+import com.chatbot.spokes.facebook.token.security.FacebookCredentialEncryptionProperties;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 
 import javax.sql.DataSource;
 import java.util.HashMap;
@@ -24,6 +29,7 @@ import java.util.Properties;
  * enabling better decoupling from other spokes
  */
 @Configuration
+@EnableConfigurationProperties(FacebookCredentialEncryptionProperties.class)
 @EnableJpaRepositories(
     basePackages = {
         "com.chatbot.spokes.facebook.repository",
@@ -35,6 +41,12 @@ import java.util.Properties;
 )
 public class FacebookDatabaseConfig {
 
+    private final ConfigurableListableBeanFactory beanFactory;
+
+    public FacebookDatabaseConfig(ConfigurableListableBeanFactory beanFactory) {
+        this.beanFactory = beanFactory;
+    }
+
     @Value("${app.hibernate.ddl-auto:none}")
     private String ddlAuto;
 
@@ -42,6 +54,11 @@ public class FacebookDatabaseConfig {
     @ConfigurationProperties(prefix = "app.datasource.user")
     public DataSource facebookDataSource() {
         return DataSourceBuilder.create().build();
+    }
+
+    @Bean
+    public JdbcTemplate facebookJdbcTemplate() {
+        return new JdbcTemplate(facebookDataSource());
     }
 
     @Bean
@@ -66,6 +83,7 @@ public class FacebookDatabaseConfig {
         properties.put("hibernate.format_sql", "false");
         properties.put("hibernate.jdbc.lob.non_contextual_creation", "true");
         properties.put("hibernate.jdbc.time_out", "30");
+        properties.put("hibernate.resource.beans.container", new SpringBeanContainer(beanFactory));
         
         Properties jpaProperties = new Properties();
         jpaProperties.putAll(properties);

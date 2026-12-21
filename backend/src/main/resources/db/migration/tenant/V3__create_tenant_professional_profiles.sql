@@ -1,3 +1,4 @@
+-- Consolidate tenant professional profile data from legacy rows.
 CREATE TABLE public.tenant_professional_profiles (
     tenant_id bigint NOT NULL PRIMARY KEY,
     job_title character varying(255),

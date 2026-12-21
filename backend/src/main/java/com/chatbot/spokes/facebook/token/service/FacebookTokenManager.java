@@ -3,12 +3,17 @@ package com.chatbot.spokes.facebook.token.service;
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
 import com.chatbot.spokes.facebook.api.service.FacebookApiService;
+import com.chatbot.spokes.facebook.metrics.FacebookMetricsService;
+import com.chatbot.spokes.facebook.token.dto.FacebookPageTokenHealth;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
-import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
 import com.chatbot.shared.utils.DateUtils;
 
 @Service
@@ -17,11 +22,14 @@ public class FacebookTokenManager {
 
     private final FacebookConnectionRepository connectionRepository;
     private final FacebookApiService facebookApiService;
+    private final FacebookMetricsService facebookMetricsService;
 
     public FacebookTokenManager(FacebookConnectionRepository connectionRepository,
-                               FacebookApiService facebookApiService) {
+                               FacebookApiService facebookApiService,
+                               FacebookMetricsService facebookMetricsService) {
         this.connectionRepository = connectionRepository;
         this.facebookApiService = facebookApiService;
+        this.facebookMetricsService = facebookMetricsService;
     }
 
     /**
@@ -29,19 +37,15 @@ public class FacebookTokenManager {
      * @param pageId Facebook Page ID
      * @return Valid page access token
      */
-    @Transactional(readOnly = true)
-    public String getValidToken(String pageId) {
+    @Transactional
+    public String getValidToken(Long tenantId, String pageId) {
         log.debug("🔍 Getting valid token for page: {}", pageId);
-        
-        List<FacebookConnection> connections = connectionRepository.findByPageIdForWebhook(pageId);
-        if (connections.isEmpty()) {
-            throw new RuntimeException("❌ No active connection found for page: " + pageId);
-        }
-        if (connections.size() > 1) {
-            log.warn("⚠️ Multiple active connections found for page: {} ({} connections). Using first one.", pageId, connections.size());
-        }
-        FacebookConnection connection = connections.get(0);
-        
+
+        FacebookConnection connection = connectionRepository
+                .findByTenantIdAndPageIdAndIsActiveTrue(tenantId, pageId)
+                .filter(FacebookConnection::isEnabled)
+                .orElseThrow(() -> new IllegalArgumentException("No active connection found for page"));
+
         // Check if token is expired or expiring soon (within 1 hour)
         if (isTokenExpiringSoon(connection)) {
             log.info("🔄 Token expiring soon for page: {}, refreshing...", pageId);
@@ -146,55 +150,65 @@ public class FacebookTokenManager {
      * Manually trigger token refresh (for admin/health check)
      */
     @Transactional
-    public boolean forceRefreshToken(String pageId) {
-        try {
-            List<FacebookConnection> connections = connectionRepository.findByPageIdForWebhook(pageId);
-            if (connections.isEmpty()) {
-                throw new RuntimeException("No active connection found for page: " + pageId);
-            }
-            if (connections.size() > 1) {
-                log.warn("⚠️ Multiple active connections found for page: {} ({} connections). Using first one.", pageId, connections.size());
-            }
-            FacebookConnection connection = connections.get(0);
-            
-            String newToken = refreshToken(connection);
-            
-            // Check if refresh was successful
-            return !newToken.equals(connection.getPageAccessToken());
-            
-        } catch (Exception e) {
-            log.error("❌ Force refresh failed for page {} ({})",
-                    pageId, e.getClass().getSimpleName());
+    public boolean forceRefreshToken(Long tenantId, String pageId) {
+        Optional<FacebookConnection> result = connectionRepository
+                .findByTenantIdAndPageIdAndIsActiveTrue(tenantId, pageId)
+                .filter(FacebookConnection::isEnabled);
+        if (result.isEmpty()) {
             return false;
         }
+        FacebookConnection connection = result.get();
+        String previousToken = connection.getPageAccessToken();
+        String newToken = refreshToken(connection);
+
+        return newToken != null && !Objects.equals(previousToken, newToken);
     }
 
     /**
      * Get token status for monitoring
      */
     @Transactional(readOnly = true)
-    public TokenStatus getTokenStatus(String pageId) {
-        List<FacebookConnection> connections = connectionRepository.findByPageIdForWebhook(pageId);
-        
-        if (connections.isEmpty()) {
+    public TokenStatus getTokenStatus(Long tenantId, String pageId) {
+        Optional<FacebookConnection> result = connectionRepository
+                .findByTenantIdAndPageIdAndIsActiveTrue(tenantId, pageId);
+        if (result.isEmpty()) {
             return TokenStatus.NOT_FOUND;
         }
-        
-        if (connections.size() > 1) {
-            log.warn("⚠️ Multiple active connections found for page: {} ({} connections). Using first one.", pageId, connections.size());
+
+        FacebookConnection connection = result.get();
+        return recordTokenStatus(connection.getTokenExpiresAt());
+    }
+
+    @Transactional(readOnly = true)
+    public Page<FacebookPageTokenHealth> getTokenHealth(Long tenantId, Pageable pageable) {
+        return connectionRepository.findByTenantIdAndIsActiveTrue(tenantId, pageable)
+                .map(connection -> new FacebookPageTokenHealth(
+                        connection.getPageId(),
+                        classifyTokenStatus(connection.getTokenExpiresAt()),
+                        connection.getTokenExpiresAt(),
+                        connection.getTokenUpdatedAt(),
+                        connection.isEnabled()));
+    }
+
+    private TokenStatus recordTokenStatus(LocalDateTime expiresAt) {
+        TokenStatus status = classifyTokenStatus(expiresAt);
+        if (status == TokenStatus.EXPIRED) {
+            facebookMetricsService.recordTokenExpired();
+        } else if (status == TokenStatus.EXPIRING_SOON) {
+            facebookMetricsService.recordTokenExpiringSoon();
         }
-        
-        FacebookConnection connection = connections.get(0);
-        
-        if (connection.getTokenExpiresAt() == null) {
+        return status;
+    }
+
+    private TokenStatus classifyTokenStatus(LocalDateTime expiresAt) {
+        if (expiresAt == null) {
             return TokenStatus.UNKNOWN;
         }
-        
+
         LocalDateTime now = DateUtils.nowUtcLocalDateTime();
-        
-        if (connection.getTokenExpiresAt().isBefore(now)) {
+        if (expiresAt.isBefore(now)) {
             return TokenStatus.EXPIRED;
-        } else if (connection.getTokenExpiresAt().isBefore(now.plusHours(1))) {
+        } else if (expiresAt.isBefore(now.plusHours(1))) {
             return TokenStatus.EXPIRING_SOON;
         } else {
             return TokenStatus.VALID;

@@ -8,6 +8,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -26,7 +27,8 @@ class FacebookEventConsumerLoggingTest {
         appender.start();
         logger.addAppender(appender);
         try {
-            consumer.consume(malformedJson);
+            assertThrows(IllegalArgumentException.class,
+                    () -> consumer.consume(malformedJson));
 
             assertFalse(appender.list.stream()
                     .map(ILoggingEvent::getFormattedMessage)

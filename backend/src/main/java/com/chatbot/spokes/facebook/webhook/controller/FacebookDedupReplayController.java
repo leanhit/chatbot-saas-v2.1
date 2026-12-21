@@ -1,0 +1,47 @@
+package com.chatbot.spokes.facebook.webhook.controller;
+
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.shared.dto.ApiResponse;
+import com.chatbot.shared.exceptions.ErrorCode;
+import com.chatbot.spokes.facebook.webhook.dto.FacebookDedupReplayRequest;
+import com.chatbot.spokes.facebook.webhook.service.FacebookDedupReplayService;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/facebook/webhook/dedup")
+@RequiredArgsConstructor
+public class FacebookDedupReplayController {
+
+    private final FacebookDedupReplayService replayService;
+    private final TenantPermissionValidator permissionValidator;
+
+    @PostMapping("/replay")
+    public ResponseEntity<ApiResponse<Boolean>> replay(
+            @Valid @RequestBody FacebookDedupReplayRequest request) {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null
+                || !permissionValidator.isAdminOrOwner(tenantId, email)) {
+            throw new InsufficientPermissionException(
+                    ErrorCode.INSUFFICIENT_PERMISSION,
+                    "Only tenant owner or system admin can replay Facebook events");
+        }
+
+        boolean reset = replayService.resetForReplay(
+                request.pageId(), request.mid());
+        if (!reset) {
+            return ResponseEntity.ok(ApiResponse.success(
+                    false, "Dedup record was not eligible for replay"));
+        }
+        return ResponseEntity.ok(ApiResponse.success(
+                true, "Dedup record reset; redelivery can reclaim it"));
+    }
+}

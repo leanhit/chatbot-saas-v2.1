@@ -66,6 +66,10 @@ public interface FacebookConnectionRepository extends JpaRepository<FacebookConn
     
     @Query("SELECT fc FROM FacebookConnection fc WHERE fc.tenantId = :tenantId AND fc.isActive = true")
     List<FacebookConnection> findByTenantIdAndIsActiveTrue(@Param("tenantId") Long tenantId);
+
+    @Query("SELECT fc FROM FacebookConnection fc WHERE fc.tenantId = :tenantId AND fc.isActive = true")
+    Page<FacebookConnection> findByTenantIdAndIsActiveTrue(
+            @Param("tenantId") Long tenantId, Pageable pageable);
     
     // Tìm theo botId và isActive (cho agent messages)
     Optional<FacebookConnection> findByBotIdAndIsActiveTrue(@Param("botId") String botId);

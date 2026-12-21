@@ -8,6 +8,7 @@ import com.chatbot.spokes.facebook.webhook.dto.FacebookKafkaEvent;
 import com.chatbot.spokes.facebook.webhook.dto.WebhookRequest;
 import org.junit.jupiter.api.Test;
 
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -15,7 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 class FacebookChannelAdapterTest {
 
-    private final FacebookChannelAdapter adapter = new FacebookChannelAdapter(null, null, null);
+    private final FacebookChannelAdapter adapter =
+            new FacebookChannelAdapter(null, null, null);
 
     private FacebookKafkaEvent eventWith(WebhookRequest.Messaging messaging) {
         return FacebookKafkaEvent.builder()
@@ -102,14 +104,18 @@ class FacebookChannelAdapterTest {
     void normalizeOutboundMapsRequest() {
         UUID connectionId = UUID.randomUUID();
         SendChannelMessageRequest request = new SendChannelMessageRequest(
-                connectionId, "psid-1", "Reply");
+                connectionId, "psid-1", "Reply", "QUICK_REPLY",
+                "request-123", Map.of("quickReplies", java.util.List.of(
+                        Map.of("content_type", "text", "title", "Yes"))));
 
         OutboundChannelMessage result = adapter.normalizeOutbound(request);
 
         assertEquals(connectionId, result.connectionId());
         assertEquals("psid-1", result.externalUserId());
         assertEquals("Reply", result.content());
-        assertEquals("TEXT", result.messageType());
+        assertEquals("QUICK_REPLY", result.messageType());
+        assertEquals("request-123", result.idempotencyKey());
+        assertEquals(request.metadata(), result.metadata());
     }
 
     @Test
