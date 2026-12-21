@@ -51,6 +51,7 @@ public class IdentityHubConfig {
         Map<String, Object> properties = new HashMap<>();
         properties.put("hibernate.hbm2ddl.auto", ddlAuto);
         properties.put("hibernate.dialect", "org.hibernate.dialect.PostgreSQLDialect");
+        properties.put("hibernate.physical_naming_strategy", "org.hibernate.boot.model.naming.CamelCaseToUnderscoresNamingStrategy");
         properties.put("hibernate.jdbc.time_zone", "UTC");
         properties.put("hibernate.show_sql", "false");
         properties.put("hibernate.format_sql", "false");
