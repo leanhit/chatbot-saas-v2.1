@@ -19,4 +19,6 @@ public interface MarketplaceChannelAccountRepository
             String channelAccountId);
 
     List<MarketplaceChannelAccount> findByTenantIdAndActiveTrueOrderByUpdatedAtDesc(Long tenantId);
+
+    long countByTenantIdAndActiveTrue(Long tenantId);
 }

@@ -1,6 +1,7 @@
 package com.chatbot.spokes.social.service;
 
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import com.chatbot.spokes.marketplace.service.MarketplaceCredentialEncryptionService;
 import com.chatbot.spokes.social.dto.SocialChannelAccountDtos;
 import com.chatbot.spokes.social.model.SocialChannelAccount;
@@ -23,6 +24,7 @@ class SocialChannelAccountServiceTest {
 
     @Mock private SocialChannelAccountRepository repository;
     @Mock private MarketplaceCredentialEncryptionService encryptionService;
+    @Mock private PackageLimitValidationService limitValidationService;
 
     @AfterEach
     void clearTenant() {
@@ -34,7 +36,7 @@ class SocialChannelAccountServiceTest {
         when(encryptionService.encrypt(anyString())).thenReturn("encrypted");
         when(repository.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         SocialChannelAccountService service =
-                new SocialChannelAccountService(repository, encryptionService);
+                new SocialChannelAccountService(repository, encryptionService, limitValidationService);
 
         SocialChannelAccountDtos.Response response =
                 TenantContext.executeWithTenantId(7L, () ->
@@ -59,7 +61,7 @@ class SocialChannelAccountServiceTest {
                 7L, SocialChannelAccount.Channel.ZALO, "oa-1"))
                 .thenReturn(Optional.of(existing));
         SocialChannelAccountService service =
-                new SocialChannelAccountService(repository, encryptionService);
+                new SocialChannelAccountService(repository, encryptionService, limitValidationService);
 
         assertThrows(IllegalArgumentException.class,
                 () -> TenantContext.executeWithTenantId(7L, () ->
@@ -74,7 +76,7 @@ class SocialChannelAccountServiceTest {
         when(repository.findByIdAndTenantId(UUID.fromString("11111111-1111-1111-1111-111111111111"), 7L))
                 .thenReturn(Optional.empty());
         SocialChannelAccountService service =
-                new SocialChannelAccountService(repository, encryptionService);
+                new SocialChannelAccountService(repository, encryptionService, limitValidationService);
 
         UUID id = UUID.fromString("11111111-1111-1111-1111-111111111111");
         assertFalse(TenantContext.executeWithTenantId(7L, () -> service.revoke(id)));

@@ -907,7 +907,9 @@
       "complete": "Complete",
       "errors": "Errors ({count})",
       "connectionsManagement": "Connections Management",
-      "selectFanpagesToConnect": "Select fanpages to connect"
+      "selectFanpagesToConnect": "Select fanpages to connect",
+      "remainingConnections": "Your plan has {count} connection(s) remaining",
+      "connectionLimitReached": "Connection limit reached for your current plan"
     },
     "rules": {
       "title": "Rules",

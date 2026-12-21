@@ -86,17 +86,21 @@
 
           <div v-else class="pages-list">
             <div class="select-all-section">
-              <label class="select-all-checkbox">
+              <label class="select-all-checkbox" :class="{ 'opacity-50 cursor-not-allowed': selectAllDisabled }">
                 <input
                   type="checkbox"
                   v-model="selectAll"
                   @change="toggleSelectAll"
+                  :disabled="selectAllDisabled"
                   class="checkbox-input"
                 />
                 <span class="checkbox-text">
                   {{ $t('penny.connections.selectAll', { count: availablePages.length }) }}
                 </span>
               </label>
+              <p v-if="showLimitHint" class="limit-hint">
+                {{ $t('penny.connections.remainingConnections', { count: channelLimitInfo?.remainingSlots ?? 0 }) }}
+              </p>
             </div>
 
             <div class="pages-grid">
@@ -274,6 +278,7 @@ import { ref, computed, onMounted } from 'vue'
 import { Icon } from '@iconify/vue'
 import { useI18n } from 'vue-i18n'
 import { pennyConnectionApi } from '@/api/pennyConnectionApi'
+import { tenantApi } from '@/api/tenantApi'
 import { useToast } from '@/composables/useToast'
 
 export default {
@@ -303,8 +308,24 @@ export default {
     const selectAll = ref(false)
     const results = ref({})
     const userAccessToken = ref(null)
+    const channelLimitInfo = ref(null)
 
     // Computed
+    const maxSelectable = computed(() => {
+      if (!channelLimitInfo.value || channelLimitInfo.value.isUnlimited) {
+        return availablePages.value.length
+      }
+      return Math.min(channelLimitInfo.value.remainingSlots ?? 0, availablePages.value.length)
+    })
+
+    const selectAllDisabled = computed(() => {
+      return availablePages.value.length > maxSelectable.value
+    })
+
+    const showLimitHint = computed(() => {
+      return channelLimitInfo.value && !channelLimitInfo.value.isUnlimited
+    })
+
     const canProceed = computed(() => {
       if (step.value === 'login') return !loggingIn.value
       if (step.value === 'select') return selectedPages.value.length > 0 && !processing.value
@@ -377,19 +398,34 @@ export default {
       }
     }
 
+    const loadChannelLimitInfo = async () => {
+      try {
+        channelLimitInfo.value = await tenantApi.getChannelLimitInfo()
+      } catch (error) {
+        console.warn('Failed to load channel limit info, allowing unlimited selection:', error)
+        channelLimitInfo.value = null
+      }
+    }
+
     const togglePageSelection = (page) => {
       const index = selectedPages.value.indexOf(page.id)
       if (index > -1) {
         selectedPages.value.splice(index, 1)
       } else {
+        if (selectedPages.value.length >= maxSelectable.value) {
+          toast.warning(t('penny.connections.connectionLimitReached'))
+          return
+        }
         selectedPages.value.push(page.id)
       }
-      selectAll.value = selectedPages.value.length === availablePages.value.length
+      selectAll.value = selectedPages.value.length === availablePages.value.length && !selectAllDisabled.value
     }
 
     const toggleSelectAll = () => {
       if (selectAll.value) {
-        selectedPages.value = availablePages.value.map(page => page.id)
+        selectedPages.value = availablePages.value
+          .slice(0, maxSelectable.value)
+          .map(page => page.id)
       } else {
         selectedPages.value = []
       }
@@ -508,6 +544,7 @@ export default {
       if (typeof window.FB === 'undefined') {
         console.warn('Facebook SDK not loaded. Please check index.html.')
       }
+      loadChannelLimitInfo()
     })
 
     return {
@@ -520,6 +557,10 @@ export default {
       selectedPages,
       selectAll,
       results,
+      channelLimitInfo,
+      maxSelectable,
+      selectAllDisabled,
+      showLimitHint,
       canProceed,
       handleFacebookLogin,
       togglePageSelection,
@@ -921,6 +962,16 @@ export default {
 
 .dark .checkbox-text {
   color: #d1d5db;
+}
+
+.limit-hint {
+  margin: 8px 0 0;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.dark .limit-hint {
+  color: #9ca3af;
 }
 
 .pages-grid {

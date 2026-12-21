@@ -7,6 +7,7 @@ import com.chatbot.spokes.facebook.autoconnect.dto.AutoConnectResponse;
 import com.chatbot.spokes.facebook.autoconnect.dto.ConnectionError;
 import com.chatbot.spokes.facebook.webhook.service.FacebookApiGraphService;
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,6 +25,7 @@ public class FbAutoConnectService {
     private final FacebookConnectionService facebookConnectionService;
     private final FbConnectionPersistenceService persistenceService; // tách transaction ra service riêng
     private final FacebookApiGraphService facebookApiGraphService;
+    private final PackageLimitValidationService limitValidationService;
 
     private static class ConnectionToProcess {
         FacebookConnection connection;
@@ -40,11 +42,13 @@ public class FbAutoConnectService {
     public FbAutoConnectService(FacebookConnectionRepository connectionRepository,
                                 FacebookConnectionService facebookConnectionService,
                                 FbConnectionPersistenceService persistenceService,
-                                FacebookApiGraphService facebookApiGraphService) {
+                                FacebookApiGraphService facebookApiGraphService,
+                                PackageLimitValidationService limitValidationService) {
         this.connectionRepository = connectionRepository;
         this.facebookConnectionService = facebookConnectionService;
         this.persistenceService = persistenceService;
         this.facebookApiGraphService = facebookApiGraphService;
+        this.limitValidationService = limitValidationService;
     }
 
     /**
@@ -84,6 +88,9 @@ public class FbAutoConnectService {
         Map<String, FacebookConnection> existingMap = existingConnections.stream()
                 .collect(Collectors.toMap(FacebookConnection::getPageId, c -> c));
 
+        // Remaining channel slots from package (new connections + reactivations consume slots)
+        int slotsLeft = limitValidationService.getRemainingChannelConnectionSlots(tenantId);
+
         List<FacebookConnection> toSave = new ArrayList<>();
 
         // 3️⃣ Xử lý từng page
@@ -101,6 +108,18 @@ public class FbAutoConnectService {
             FacebookConnection conn = existingMap.get(pageId);
             boolean isNew = (conn == null);
             boolean wasInactive = false;
+
+            // New connections and reactivations consume a channel slot; active ones only refresh token
+            boolean needsSlot = isNew || (conn != null && !conn. isActive());
+            if (needsSlot) {
+                if (slotsLeft <= 0) {
+                    errors.add(new ConnectionError(pageName,
+                            "Đã đạt giới hạn số kênh kết nối của gói hiện tại"));
+                    log.info("⛔ Bỏ qua trang {} ({}) do vượt giới hạn connection", pageName, pageId);
+                    continue;
+                }
+                slotsLeft--;
+            }
 
             if (isNew) {
                 conn = new FacebookConnection();

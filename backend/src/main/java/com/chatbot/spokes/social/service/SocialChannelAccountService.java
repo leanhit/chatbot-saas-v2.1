@@ -1,6 +1,7 @@
 package com.chatbot.spokes.social.service;
 
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import com.chatbot.spokes.marketplace.service.MarketplaceCredentialEncryptionService;
 import com.chatbot.spokes.social.dto.SocialChannelAccountDtos.CreateRequest;
 import com.chatbot.spokes.social.dto.SocialChannelAccountDtos.Response;
@@ -21,10 +22,12 @@ public class SocialChannelAccountService {
 
     private final SocialChannelAccountRepository repository;
     private final MarketplaceCredentialEncryptionService encryptionService;
+    private final PackageLimitValidationService limitValidationService;
 
     @Transactional
     public Response create(CreateRequest request) {
         Long tenantId = requireTenant();
+        limitValidationService.validateChannelConnection(tenantId);
         repository.findByTenantIdAndChannelAndExternalAccountId(
                         tenantId, request.channel(), request.externalAccountId())
                 .ifPresent(existing -> {

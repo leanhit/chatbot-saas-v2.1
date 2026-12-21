@@ -49,6 +49,16 @@ export const tenantApi = {
       throw error;
     }
   },
+  // Get channel connection limit info (remaining slots, current usage)
+  async getChannelLimitInfo() {
+    try {
+      const response = await axios.get('/v1/package-limits/channel-info');
+      return response.data;
+    } catch (error) {
+      handleTenantError(error);
+      throw error;
+    }
+  },
   async getUserTenants() {
     return axios.get('/tenants/me');
   },

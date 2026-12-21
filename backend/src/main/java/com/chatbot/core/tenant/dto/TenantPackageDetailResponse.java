@@ -18,5 +18,6 @@ public record TenantPackageDetailResponse(
         String packageCurrency,
         String packageDuration,
         Integer chatbotLimit,
-        Integer messageLimit
+        Integer messageLimit,
+        Integer channelLimit
 ) {}

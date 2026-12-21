@@ -10,6 +10,7 @@ import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.penny.model.PennyBot;
 import com.chatbot.core.penny.service.PennyBotManager;
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.UserRepository;
@@ -77,7 +78,8 @@ class FacebookConnectionServiceLoggingTest {
                 mock(WebClient.class),
                 mock(FacebookErrorHandler.class),
                 mock(FacebookEventProducer.class),
-                mock(FacebookConnectionResponseMapper.class));
+                mock(FacebookConnectionResponseMapper.class),
+                mock(PackageLimitValidationService.class));
         TenantContext.setTenantId(11L);
 
         assertThrows(InsufficientPermissionException.class,
@@ -110,7 +112,8 @@ class FacebookConnectionServiceLoggingTest {
                 mock(WebClient.class),
                 mock(FacebookErrorHandler.class),
                 mock(FacebookEventProducer.class),
-                mock(FacebookConnectionResponseMapper.class));
+                mock(FacebookConnectionResponseMapper.class),
+                mock(PackageLimitValidationService.class));
         TenantContext.setTenantId(11L);
 
         service.assertCanCreateConnection(ownerEmail, botId);
@@ -146,7 +149,8 @@ class FacebookConnectionServiceLoggingTest {
                 mock(WebClient.class),
                 mock(FacebookErrorHandler.class),
                 mock(FacebookEventProducer.class),
-                mock(FacebookConnectionResponseMapper.class));
+                mock(FacebookConnectionResponseMapper.class),
+                mock(PackageLimitValidationService.class));
         TenantContext.setTenantId(11L);
         CreateFacebookConnectionRequest request = CreateFacebookConnectionRequest.builder()
                 .botId(botId)
@@ -208,7 +212,8 @@ class FacebookConnectionServiceLoggingTest {
                 facebookWebClient,
                 errorHandler,
                 mock(FacebookEventProducer.class),
-                mock(FacebookConnectionResponseMapper.class));
+                mock(FacebookConnectionResponseMapper.class),
+                mock(PackageLimitValidationService.class));
 
         Logger logger = (Logger) LoggerFactory.getLogger(FacebookConnectionService.class);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();

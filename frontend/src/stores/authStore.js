@@ -18,6 +18,17 @@ if (savedRefreshToken === 'null' || savedRefreshToken === null) {
   localStorage.removeItem('refreshToken')
 }
 
+// Extract detailed server-side error messages (e.g. validation errors array)
+// The axios interceptor overwrites response.data.message with a generic localized
+// message, so prefer the raw `errors` array when present.
+const extractErrorMessage = (err, fallback) => {
+  const data = err?.response?.data
+  if (Array.isArray(data?.errors) && data.errors.length > 0) {
+    return data.errors.join('\n')
+  }
+  return data?.message || err?.message || fallback
+}
+
 export const useAuthStore = defineStore('auth', () => {
   // State
   const user = ref(null)
@@ -159,7 +170,7 @@ export const useAuthStore = defineStore('auth', () => {
       }
       return { success: true, data: authData }
     } catch (err) {
-      const message = err.response?.data?.message || err.message || 'Login failed'
+      const message = extractErrorMessage(err, 'Login failed')
       error.value = message
       return { success: false, error: message }
     } finally {
@@ -246,7 +257,7 @@ export const useAuthStore = defineStore('auth', () => {
       
       return { success: true, data: authData }
     } catch (err) {
-      const message = err.response?.data?.message || err.message || 'Registration failed'
+      const message = extractErrorMessage(err, 'Registration failed')
       error.value = message
       return { success: false, error: message }
     } finally {

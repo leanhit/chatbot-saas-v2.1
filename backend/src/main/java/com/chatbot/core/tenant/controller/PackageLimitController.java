@@ -44,6 +44,29 @@ public class PackageLimitController {
     }
 
     /**
+     * Get channel connection limit information for current tenant
+     */
+    @GetMapping("/channel-info")
+    @PreAuthorize("isAuthenticated()")
+    @Operation(summary = "Get channel connection limit info", description = "Get current channel connection usage and limits for the authenticated tenant")
+    public ResponseEntity<ApiResponse<PackageLimitValidationService.ChannelConnectionLimitInfo>> getChannelConnectionLimitInfo() {
+        try {
+            Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+            if (tenantId == null) {
+                throw new RuntimeException("Tenant ID not found in context");
+            }
+
+            PackageLimitValidationService.ChannelConnectionLimitInfo limitInfo =
+                    limitValidationService.getChannelConnectionLimitInfo(tenantId);
+
+            return ResponseEntity.ok(ApiResponse.success(limitInfo, "Channel connection limit information retrieved successfully"));
+        } catch (Exception e) {
+            log.error("Error getting channel connection limit info", e);
+            return ResponseEntity.badRequest().body(ApiResponse.error("Error getting channel connection limit info: "));
+        }
+    }
+
+    /**
      * Get chatbot limit information for specific tenant
      */
     @GetMapping("/chatbot-info/{tenantId}")

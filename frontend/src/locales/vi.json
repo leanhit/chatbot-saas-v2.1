@@ -902,7 +902,9 @@
       "autoConnect": "Tự động kết nối",
       "selectBotToView": "Chọn một Bot để Xem Kết nối",
       "selectBotDescription": "Vui lòng chọn một bot từ menu thả xuống ở trên để xem và quản lý kết nối của nó.",
-      "selectFanpagesToConnect": "Chọn fanpage để kết nối"
+      "selectFanpagesToConnect": "Chọn fanpage để kết nối",
+      "remainingConnections": "Gói của bạn còn {count} kết nối khả dụng",
+      "connectionLimitReached": "Đã đạt giới hạn số kênh kết nối của gói hiện tại"
     },
     "rules": {
       "title": "Quy tắc",

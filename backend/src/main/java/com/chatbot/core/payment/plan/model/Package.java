@@ -54,6 +54,10 @@ public class Package extends BaseEntity {
     @Column(name = "ai_token_limit", nullable = false)
     @Builder.Default
     private Integer aiTokenLimit = -1;
+
+    @Column(name = "channel_limit", nullable = false)
+    @Builder.Default
+    private Integer channelLimit = -1;
     
     @Column(name = "has_priority_support", nullable = false)
     private Boolean hasPrioritySupport;

@@ -203,6 +203,7 @@ public class TenantPackageService {
                 .packageDuration(currentPackage.getDuration())
                 .chatbotLimit(currentPackage.getChatbotLimit())
                 .messageLimit(currentPackage.getMessageLimit())
+                .channelLimit(currentPackage.getChannelLimit())
                 .build();
     }
 

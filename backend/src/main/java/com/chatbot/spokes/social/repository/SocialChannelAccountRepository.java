@@ -18,4 +18,6 @@ public interface SocialChannelAccountRepository
             String externalAccountId);
 
     List<SocialChannelAccount> findByTenantIdAndActiveTrueOrderByUpdatedAtDesc(Long tenantId);
+
+    long countByTenantIdAndActiveTrue(Long tenantId);
 }

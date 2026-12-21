@@ -5,6 +5,9 @@ import com.chatbot.core.payment.plan.service.PackageService;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.tenant.exception.BusinessLogicException;
 import com.chatbot.core.tenant.repository.TenantRepository;
+import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
+import com.chatbot.spokes.marketplace.repository.MarketplaceChannelAccountRepository;
+import com.chatbot.spokes.social.repository.SocialChannelAccountRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -19,6 +22,9 @@ public class PackageLimitValidationService {
     private final PackageService packageService;
     private final PennyBotRepository pennyBotRepository;
     private final TenantRepository tenantRepository;
+    private final FacebookConnectionRepository facebookConnectionRepository;
+    private final SocialChannelAccountRepository socialChannelAccountRepository;
+    private final MarketplaceChannelAccountRepository marketplaceChannelAccountRepository;
     
     /**
      * Check if tenant can create more chatbots based on their Simple Payment package
@@ -179,11 +185,125 @@ public class PackageLimitValidationService {
     }
     
     /**
+     * Count all active channel connections (Facebook pages, social accounts, marketplace accounts)
+     * for a tenant across the spokes databases.
+     */
+    @Transactional(value = "tenantTransactionManager", readOnly = true, rollbackFor = Exception.class)
+    public long countActiveChannelConnections(Long tenantId) {
+        long facebook = facebookConnectionRepository.countByTenantIdAndIsActiveTrue(tenantId);
+        long social = socialChannelAccountRepository.countByTenantIdAndActiveTrue(tenantId);
+        long marketplace = marketplaceChannelAccountRepository.countByTenantIdAndActiveTrue(tenantId);
+        return facebook + social + marketplace;
+    }
+
+    /**
+     * Remaining channel connection slots for tenant. Integer.MAX_VALUE when unlimited.
+     */
+    @Transactional(value = "tenantTransactionManager", readOnly = true, rollbackFor = Exception.class)
+    public int getRemainingChannelConnectionSlots(Long tenantId) {
+        Package currentPackage = tenantPackageService.getCurrentTenantPackage(tenantId);
+        if (currentPackage == null) {
+            return 0;
+        }
+        if (isUnlimited(currentPackage.getChannelLimit())) {
+            return Integer.MAX_VALUE;
+        }
+        long current = countActiveChannelConnections(tenantId);
+        return (int) Math.max(0, currentPackage.getChannelLimit() - current);
+    }
+
+    /**
+     * Validate that tenant can create one more channel connection.
+     * Throws BusinessLogicException when the package channel limit is reached.
+     */
+    @Transactional(value = "tenantTransactionManager", rollbackFor = Exception.class)
+    public void validateChannelConnection(Long tenantId) {
+        Package currentPackage = tenantPackageService.getCurrentTenantPackage(tenantId);
+        if (currentPackage == null) {
+            throw new BusinessLogicException("No package assigned to tenant. Please contact support.");
+        }
+
+        Integer channelLimit = currentPackage.getChannelLimit();
+        if (isUnlimited(channelLimit)) {
+            return;
+        }
+
+        long currentCount = countActiveChannelConnections(tenantId);
+        if (currentCount >= channelLimit) {
+            String message = String.format(
+                "Connection limit exceeded! Your %s package allows %d channel connections. You currently have %d active connections.",
+                currentPackage.getName(), channelLimit, currentCount);
+            log.warn("[CHANNEL LIMIT EXCEEDED] Tenant {} - Package: {}, Limit: {}, Current: {}",
+                    tenantId, currentPackage.getName(), channelLimit, currentCount);
+            throw new BusinessLogicException(message);
+        }
+
+        log.info("[CHANNEL VALIDATION PASSED] Tenant {} can create connection. Current: {}, Limit: {}",
+                tenantId, currentCount, channelLimit);
+    }
+
+    /**
+     * Get channel connection limit information for tenant
+     */
+    @Transactional(value = "tenantTransactionManager", readOnly = true, rollbackFor = Exception.class)
+    public ChannelConnectionLimitInfo getChannelConnectionLimitInfo(Long tenantId) {
+        Package currentPackage = tenantPackageService.getCurrentTenantPackage(tenantId);
+        if (currentPackage == null) {
+            return ChannelConnectionLimitInfo.builder()
+                    .tenantId(tenantId)
+                    .packageName("No Package")
+                    .packageId("none")
+                    .totalLimit(0)
+                    .currentCount(0)
+                    .remainingSlots(0)
+                    .canCreateMore(false)
+                    .isUnlimited(false)
+                    .build();
+        }
+
+        long currentCount = countActiveChannelConnections(tenantId);
+        Integer limit = currentPackage.getChannelLimit();
+        boolean unlimited = isUnlimited(limit);
+        int remaining = unlimited ? Integer.MAX_VALUE : (int) Math.max(0, limit - currentCount);
+
+        return ChannelConnectionLimitInfo.builder()
+                .tenantId(tenantId)
+                .packageName(currentPackage.getName())
+                .packageId(currentPackage.getPackageId())
+                .totalLimit(unlimited ? -1 : limit)
+                .currentCount((int) currentCount)
+                .remainingSlots(remaining)
+                .canCreateMore(unlimited || remaining > 0)
+                .isUnlimited(unlimited)
+                .build();
+    }
+
+    private boolean isUnlimited(Integer limit) {
+        return limit == null || limit == -1 || limit >= Integer.MAX_VALUE;
+    }
+
+    /**
      * DTO for chatbot limit information
      */
     @lombok.Data
     @lombok.Builder
     public static class ChatbotLimitInfo {
+        private Long tenantId;
+        private String packageName;
+        private String packageId;
+        private Integer totalLimit;
+        private Integer currentCount;
+        private Integer remainingSlots;
+        private Boolean canCreateMore;
+        private Boolean isUnlimited;
+    }
+
+    /**
+     * DTO for channel connection limit information
+     */
+    @lombok.Data
+    @lombok.Builder
+    public static class ChannelConnectionLimitInfo {
         private Long tenantId;
         private String packageName;
         private String packageId;

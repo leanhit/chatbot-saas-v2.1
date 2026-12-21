@@ -1,6 +1,7 @@
 package com.chatbot.spokes.marketplace.service;
 
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import com.chatbot.spokes.marketplace.dto.MarketplaceChannelAccountDtos.CreateRequest;
 import com.chatbot.spokes.marketplace.dto.MarketplaceChannelAccountDtos.Response;
 import com.chatbot.spokes.marketplace.dto.MarketplaceChannelAccountDtos.RotateRequest;
@@ -20,10 +21,12 @@ public class MarketplaceChannelAccountService {
 
     private final MarketplaceChannelAccountRepository repository;
     private final MarketplaceCredentialEncryptionService encryptionService;
+    private final PackageLimitValidationService limitValidationService;
 
     @Transactional
     public Response create(CreateRequest request) {
         Long tenantId = requireTenant();
+        limitValidationService.validateChannelConnection(tenantId);
         repository.findByTenantIdAndProviderAndShopIdAndChannelAccountId(
                         tenantId, request.provider(), request.shopId(), request.channelAccountId())
                 .ifPresent(existing -> {

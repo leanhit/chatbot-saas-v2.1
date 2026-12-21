@@ -6,6 +6,7 @@ import com.chatbot.spokes.facebook.connection.dto.FacebookConnectionResponse;
 import com.chatbot.spokes.facebook.connection.dto.UpdateFacebookConnectionRequest;
 import com.chatbot.spokes.facebook.connection.mapper.FacebookConnectionResponseMapper;
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
 import com.chatbot.spokes.facebook.events.FacebookConnectionCreatedEvent;
@@ -59,9 +60,17 @@ public class FacebookConnectionService {
     private final FacebookErrorHandler facebookErrorHandler;
     private final FacebookEventProducer facebookEventProducer;
     private final FacebookConnectionResponseMapper facebookConnectionResponseMapper;
+    private final PackageLimitValidationService limitValidationService;
 
     public String createConnection(String ownerId, CreateFacebookConnectionRequest request) {
         assertCanCreateConnection(ownerId, request.botId());
+
+        // Enforce package channel connection limit before creating bot/connection
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new IllegalStateException("Không tìm thấy tenant ID trong context");
+        }
+        limitValidationService.validateChannelConnection(tenantId);
         
         // 1. AUTO-CREATE PENNY BOT nếu chưa có botId
         String botId = request.botId();
@@ -85,11 +94,6 @@ public class FacebookConnectionService {
         }
 
         // 2. KIỂM TRA TÍNH DUY NHẤT CỦA FANPAGE
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            throw new IllegalStateException("Không tìm thấy tenant ID trong context");
-        }
-        
         if (connectionRepository.findByTenantIdAndPageIdAndIsActiveTrue(tenantId, request.pageId()).isPresent()) {
             throw new ResourceAlreadyExistsException(
                 "Fanpage with ID " + request.pageId() + " is already connected to an active bot. Please disconnect the existing bot first."

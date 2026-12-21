@@ -55,6 +55,13 @@ public class Category extends BaseTenantEntity {
         this.tenantId = tenantId;
     }
 
+    @Override
+    protected boolean allowsNullTenantScope() {
+        // Category supports global rows (tenantId = null) shared across tenants,
+        // e.g. "avatar" and "tenant-logo" categories used by MinIO storage adapter.
+        return true;
+    }
+
 
 
 

@@ -78,7 +78,7 @@ public abstract class BaseTenantEntity {
             Long currentTenantId = TenantContext.getTenantId();
             if (currentTenantId != null) {
                 this.setTenantId(currentTenantId);
-            } else {
+            } else if (!allowsNullTenantScope()) {
                 throw new IllegalStateException(
                     "TenantContext không được set — không thể tạo entity " +
                     this.getClass().getSimpleName() + " mà không có tenant scope.");
@@ -91,6 +91,14 @@ public abstract class BaseTenantEntity {
         updatedBy = getCurrentUserId();
     }
     
+    /**
+     * Whether this entity type may be persisted without tenant scope (tenantId = null).
+     * Override in entities that support global/shared rows (e.g. Category).
+     */
+    protected boolean allowsNullTenantScope() {
+        return false;
+    }
+
     @PreUpdate
     protected void onUpdate() {
         updatedBy = getCurrentUserId();
