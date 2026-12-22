@@ -3,6 +3,8 @@ package com.chatbot.core.payment.transaction.repository;
 import com.chatbot.core.payment.transaction.model.PaymentStatus;
 import com.chatbot.core.payment.transaction.model.SimplePayment;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -16,6 +18,10 @@ import java.util.Optional;
 public interface SimplePaymentRepository extends JpaRepository<SimplePayment, Long> {
 
     Optional<SimplePayment> findByReferenceCode(String referenceCode);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT p FROM SimplePayment p WHERE p.referenceCode = :referenceCode")
+    Optional<SimplePayment> findByReferenceCodeWithLock(@Param("referenceCode") String referenceCode);
 
     Optional<SimplePayment> findByReferenceCodeAndTenantId(String referenceCode, Long tenantId);
 
@@ -32,6 +38,24 @@ public interface SimplePaymentRepository extends JpaRepository<SimplePayment, Lo
     List<SimplePayment> findActivePendingPayments(@Param("now") LocalDateTime now);
 
     boolean existsByReferenceCode(String referenceCode);
+    boolean existsByBankTransactionId(String bankTransactionId);
+
+    @org.springframework.data.jpa.repository.Modifying
+    @org.springframework.transaction.annotation.Transactional(
+        value = "paymentTransactionManager", rollbackFor = Exception.class)
+    @Query("""
+        UPDATE SimplePayment p
+        SET p.status = :expiredStatus
+        WHERE p.referenceCode = :referenceCode
+          AND p.status = :pendingStatus
+          AND p.expiresAt IS NOT NULL
+          AND p.expiresAt < :now
+        """)
+    int expirePendingPayment(
+        @Param("referenceCode") String referenceCode,
+        @Param("pendingStatus") PaymentStatus pendingStatus,
+        @Param("expiredStatus") PaymentStatus expiredStatus,
+        @Param("now") LocalDateTime now);
 
     // Methods for free package limit validation
     @Query("SELECT COUNT(p) FROM SimplePayment p WHERE p.tenantId = :tenantId AND p.createdAt >= :monthStart AND p.status = :status")
@@ -74,7 +98,7 @@ public interface SimplePaymentRepository extends JpaRepository<SimplePayment, Lo
     Long countByStatusAndTenantId(@Param("status") PaymentStatus status, @Param("tenantId") Long tenantId);
 
     @org.springframework.data.jpa.repository.Modifying
-    @org.springframework.transaction.annotation.Transactional(value = "messageTransactionManager", rollbackFor = Exception.class)
+    @org.springframework.transaction.annotation.Transactional(value = "paymentTransactionManager", rollbackFor = Exception.class)
     @Query("DELETE FROM SimplePayment p WHERE p.tenantId = :tenantId")
     void deleteByTenantId(@Param("tenantId") Long tenantId);
 }

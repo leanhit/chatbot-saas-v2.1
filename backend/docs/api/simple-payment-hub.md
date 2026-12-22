@@ -2,9 +2,19 @@
 
 ## Overview
 
-The **SimplePayment Hub** provides consolidated subscription package management (SaaS Packages) and automated bank deposits via **VietQR** for the chatbot SaaS platform. 
+The **SimplePayment Hub** provides consolidated subscription package management (SaaS Packages) and bank deposits via **VietQR** for the chatbot SaaS platform.
+
+The default receiving account is BIDV account `8808386879`, account name `Le The Anh` (BIDV BIN `970418`). Override with `PAYMENT_BANK_*` environment variables or the bank configuration endpoint.
 
 It replaces the legacy, distributed **Billing Hub** and **Wallet Hub**. Instead of complex distributed transactions (Sagas), SimplePayment Hub leverages local database transactions (`@Transactional`) in the shared database `traloitudong_db` to ensure strong consistency and high reliability.
+
+### Authorization
+
+- Tenant-scoped payment analytics are available to the current tenant OWNER (via the tenant permission evaluator) or `SYSTEM_ADMIN`.
+- Invoice reads are limited to the invoice's user, its tenant OWNER, or `SYSTEM_ADMIN`; changing invoice status or deleting an invoice requires `SYSTEM_ADMIN`.
+- Merchant API-key operations are limited to the owning tenant OWNER or `SYSTEM_ADMIN`; deactivating expired keys across tenants requires `SYSTEM_ADMIN`.
+- Global bank configuration, webhook registry management, refunds, and payment simulation require `SYSTEM_ADMIN`.
+- Reading the bank transfer details remains public.
 
 ---
 
@@ -94,7 +104,7 @@ All payment and deposit endpoints are prefixed with `/api/simple-payment`.
 ### Create Deposit Request (VietQR)
 Initialize a payment transaction. Generates a unique `referenceCode` and returns the VietQR string/details for scanning.
 * **URL:** `POST /api/simple-payment/deposit`
-* **Security:** Authenticated User
+* **Security:** Authenticated OWNER of the tenant
 * **Request Body:**
 ```json
 {
@@ -126,7 +136,7 @@ Initialize a payment transaction. Generates a unique `referenceCode` and returns
 ### Check Payment Status
 Poll the status of a specific payment using its reference code.
 * **URL:** `GET /api/simple-payment/status/{referenceCode}`
-* **Security:** Authenticated User
+* **Security:** Authenticated owner of the payment/tenant
 * **Response:**
 ```json
 {
@@ -143,26 +153,42 @@ Poll the status of a specific payment using its reference code.
 ### Get Deposit History
 Retrieve the current user's payment history.
 * **URL:** `GET /api/simple-payment/history`
-* **Security:** Authenticated User
+* **Security:** Authenticated current user
+
+### Get Monthly Deposit Usage
+Returns completed deposit count and amount for the current month. Monthly deposit caps are not enforced (`monthlyLimitsEnforced: false`).
+* **URL:** `GET /api/simple-payment/deposit-limits`
+* **Security:** Authenticated user with access to the active tenant
+
+### Request a Payment Refund
+System administrators enqueue refunds for asynchronous processing. The endpoint returns `202 Accepted`; payment history/status reports `REFUND_PENDING` until the user balance ledger, payment, and invoice are synchronized, then reports `REFUNDED`.
+* **URL:** `POST /api/simple-payment/admin/refund/{referenceCode}`
+* **Security:** `SYSTEM_ADMIN`
+* **Retry behavior:** The outbox retries transient failures automatically. If automatic attempts are exhausted, the payment remains `REFUND_PENDING`; repeating the admin request requeues processing.
+* **Entitlements:** A refund does not automatically downgrade the package; it remains unchanged pending manual review.
 
 ### Get Bank Info
 Retrieve the manual transfer bank details configured in the system.
 * **URL:** `GET /api/simple-payment/bank-info`
-* **Security:** Authenticated User
+* **Security:** Public bank information endpoint
 * **Response:**
 ```json
 {
   "success": true,
   "data": {
-    "bankName": "MB Bank (Ngân hàng Quân đội)",
-    "accountNo": "9704031139446416",
-    "accountName": "CONG TY CHATBOT VIETNAM"
+    "bankName": "BIDV",
+    "accountNumber": "8808386879",
+    "accountName": "Le The Anh",
+    "branch": "Ho Chi Minh City"
   }
 }
 ```
 
 ### Simulate Bank Payment (Development/Testing Environment Only)
 Helper endpoint to simulate an incoming bank transfer webhook or polling matches for a reference code.
+The endpoint is enabled only when `simplepayment.payment.simulation-enabled=true`. The `dev` profile enables it; Docker defaults to disabled and can be enabled for local testing with `PAYMENT_SIMULATION_ENABLED=true`. Keep it disabled in production. Payment tenant context comes from `X-Tenant-Key` (resolved by the tenant middleware) or the authenticated user's active tenant; raw `X-Tenant-ID` values are not trusted.
+
+Simulation is available only through the authenticated `/api/simple-payment` controller and requires the `SYSTEM_ADMIN` role. The public controller does not expose a simulation route. The request requires a non-blank `referenceCode` and a positive `amount`; the amount must exactly match the pending deposit.
 * **URL:** `POST /api/simple-payment/test/simulate-payment`
 * **Request Body:**
 ```json
@@ -172,6 +198,28 @@ Helper endpoint to simulate an incoming bank transfer webhook or polling matches
   "bankTransactionId": "FT26052388910"
 }
 ```
+
+## 🔐 Bank Webhook
+
+Configure a SePay or Casso webhook to send verified bank transactions to:
+
+```text
+https://truyenthongviet.vn/api/webhooks/simple-payment/bank
+```
+
+Required production environment variables:
+
+```env
+PAYMENT_BANK_NAME=BIDV
+PAYMENT_BANK_ACCOUNT_NUMBER=8808386879
+PAYMENT_BANK_ACCOUNT_NAME=Le The Anh
+PAYMENT_BANK_BIN=970418
+BANK_API_PROVIDER=sepay
+BANK_API_KEY=provider_api_key
+BANK_WEBHOOK_SECRET=long_random_shared_secret
+```
+
+The webhook accepts `X-Signature`, `X-Sepay-Signature`, `X-Api-Key`, or `Authorization: Apikey/Bearer`.
 
 ### Manually Complete Payment (Admin Only)
 Allow system administrators to force complete a pending payment (e.g., when manual banking confirmation is required).

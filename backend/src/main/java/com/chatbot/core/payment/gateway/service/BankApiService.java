@@ -10,6 +10,7 @@ import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.Optional;
 import com.chatbot.shared.utils.DateUtils;
 
 @Service
@@ -29,25 +30,20 @@ public class BankApiService {
      * This is a mock implementation for development
      */
     public String findTransactionByReference(String referenceCode) {
-        log.info("🏦 Finding bank transaction for reference: {}", referenceCode);
+        return findCompletedTransactionByReference(referenceCode)
+            .map(BankTransactionDetails::transactionId)
+            .orElse(null);
+    }
 
-        // Check mock storage
+    public Optional<BankTransactionDetails> findCompletedTransactionByReference(String referenceCode) {
         BankTransaction transaction = mockTransactions.get(referenceCode);
         if (transaction != null && transaction.isCompleted()) {
-            log.info("✅ Found completed transaction: {}", transaction.getTransactionId());
-            return transaction.getTransactionId();
+            return Optional.of(transaction.toDetails());
         }
 
-        // Check Redis for real-time transactions
-        String redisKey = "bank:transaction:" + referenceCode;
-        Object transactionData = redisTemplate.opsForValue().get(redisKey);
-        if (transactionData != null) {
-            log.info("✅ Found transaction in Redis: {}", referenceCode);
-            return "TXN-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        }
-
-        log.debug("💳 No transaction found for reference: {}", referenceCode);
-        return null;
+        Object data = redisTemplate.opsForValue().get("bank:transaction:" + referenceCode);
+        return toDetails(data)
+            .filter(BankTransactionDetails::isCompleted);
     }
 
     /**
@@ -55,6 +51,9 @@ public class BankApiService {
      * This is for testing purposes
      */
     public String simulateTransaction(String referenceCode, BigDecimal amount, String description) {
+        if (referenceCode == null || referenceCode.isBlank() || amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("A payment reference and positive amount are required");
+        }
         log.info("🧪 Simulating bank transaction: {}, amount: {}", referenceCode, amount);
 
         String transactionId = "TXN-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
@@ -72,7 +71,19 @@ public class BankApiService {
 
         // Store in Redis for real-time checking
         String redisKey = "bank:transaction:" + referenceCode;
-        redisTemplate.opsForValue().set(redisKey, transaction, java.time.Duration.ofHours(24));
+        Map<String, Object> transactionData = Map.of(
+            "transactionId", transactionId,
+            "referenceCode", referenceCode,
+            "amount", amount,
+            "description", description == null ? "" : description,
+            "status", "COMPLETED",
+            "completedAt", transaction.getCompletedAt().toString()
+        );
+        redisTemplate.opsForValue().set(redisKey, transactionData, java.time.Duration.ofHours(24));
+        redisTemplate.opsForValue().set(
+            "bank:transaction-id:" + transactionId,
+            transactionData,
+            java.time.Duration.ofHours(24));
 
         log.info("✅ Simulated transaction created: {}", transactionId);
         return transactionId;
@@ -91,8 +102,9 @@ public class BankApiService {
             }
         }
 
-        // In production, this would call the actual bank API
-        return false;
+        return toDetails(redisTemplate.opsForValue().get("bank:transaction-id:" + transactionId))
+            .map(BankTransactionDetails::isCompleted)
+            .orElse(false);
     }
 
     /**
@@ -114,7 +126,69 @@ public class BankApiService {
             }
         }
 
-        return null;
+        Object data = redisTemplate.opsForValue().get("bank:transaction-id:" + transactionId);
+        return toDetails(data).map(BankTransactionDetails::asMap).orElse(null);
+    }
+
+    private Optional<BankTransactionDetails> toDetails(Object data) {
+        if (data instanceof BankTransaction transaction) {
+            return Optional.of(transaction.toDetails());
+        }
+        if (!(data instanceof Map<?, ?> map)) {
+            return Optional.empty();
+        }
+        try {
+            String transactionId = value(map, "transactionId");
+            String referenceCode = value(map, "referenceCode");
+            String status = value(map, "status");
+            Object rawAmount = map.get("amount");
+            BigDecimal amount = rawAmount == null ? null : new BigDecimal(rawAmount.toString());
+            String description = value(map, "description");
+            String completedAt = value(map, "completedAt");
+            if (transactionId == null || referenceCode == null || status == null || amount == null) {
+                return Optional.empty();
+            }
+            return Optional.of(new BankTransactionDetails(
+                transactionId,
+                referenceCode,
+                amount,
+                description,
+                status,
+                completedAt == null ? null : LocalDateTime.parse(completedAt)
+            ));
+        } catch (IllegalArgumentException | java.time.DateTimeException e) {
+            log.warn("Ignoring malformed bank transaction data in Redis");
+            return Optional.empty();
+        }
+    }
+
+    private String value(Map<?, ?> map, String key) {
+        Object value = map.get(key);
+        return value == null ? null : value.toString();
+    }
+
+    public record BankTransactionDetails(
+        String transactionId,
+        String referenceCode,
+        BigDecimal amount,
+        String description,
+        String status,
+        LocalDateTime completedAt
+    ) {
+        public boolean isCompleted() {
+            return "COMPLETED".equalsIgnoreCase(status);
+        }
+
+        private Map<String, Object> asMap() {
+            return Map.of(
+                "transactionId", transactionId,
+                "referenceCode", referenceCode,
+                "amount", amount,
+                "description", description == null ? "" : description,
+                "status", status,
+                "completedAt", completedAt == null ? "" : completedAt
+            );
+        }
     }
 
     /**
@@ -139,6 +213,11 @@ public class BankApiService {
 
         public boolean isCompleted() {
             return "COMPLETED".equals(status);
+        }
+
+        private BankTransactionDetails toDetails() {
+            return new BankTransactionDetails(
+                transactionId, referenceCode, amount, description, status, completedAt);
         }
     }
 }

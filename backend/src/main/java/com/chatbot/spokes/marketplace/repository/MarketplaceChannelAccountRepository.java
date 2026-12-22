@@ -21,4 +21,6 @@ public interface MarketplaceChannelAccountRepository
     List<MarketplaceChannelAccount> findByTenantIdAndActiveTrueOrderByUpdatedAtDesc(Long tenantId);
 
     long countByTenantIdAndActiveTrue(Long tenantId);
+
+    long countByTenantIdAndProviderAndActiveTrue(Long tenantId, MarketplaceChannelAccount.Provider provider);
 }

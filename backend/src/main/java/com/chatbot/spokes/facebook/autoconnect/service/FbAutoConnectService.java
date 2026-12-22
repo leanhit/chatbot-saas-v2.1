@@ -89,7 +89,7 @@ public class FbAutoConnectService {
                 .collect(Collectors.toMap(FacebookConnection::getPageId, c -> c));
 
         // Remaining channel slots from package (new connections + reactivations consume slots)
-        int slotsLeft = limitValidationService.getRemainingChannelConnectionSlots(tenantId);
+        int slotsLeft = limitValidationService.getRemainingChannelConnectionSlots(tenantId, "FACEBOOK");
 
         List<FacebookConnection> toSave = new ArrayList<>();
 

@@ -53,6 +53,9 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
+import org.springframework.boot.test.context.TestConfiguration;
+import org.springframework.context.annotation.Profile;
+import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.ClientResponse;
@@ -89,6 +92,7 @@ import static org.mockito.Mockito.verify;
 import org.mockito.ArgumentCaptor;
 
 @SpringJUnitConfig(FacebookWebhookKafkaIntegrationTest.KafkaTestConfiguration.class)
+@ActiveProfiles("facebook-kafka-test")
 @EmbeddedKafka(
         partitions = 3,
         topics = KafkaConfig.FACEBOOK_EVENT_TOPIC,
@@ -243,7 +247,8 @@ class FacebookWebhookKafkaIntegrationTest {
                 mac.doFinal(payload.getBytes(StandardCharsets.UTF_8)));
     }
 
-    @Configuration
+    @TestConfiguration
+    @Profile("facebook-kafka-test")
     @EnableKafka
     static class KafkaTestConfiguration {
 

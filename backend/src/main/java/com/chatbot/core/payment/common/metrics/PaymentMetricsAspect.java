@@ -22,7 +22,6 @@ public class PaymentMetricsAspect {
         
         try {
             Object result = joinPoint.proceed();
-            paymentMetricsService.incrementPaymentCreated();
             paymentMetricsService.stopPaymentProcessingTimer(sample);
             return result;
         } catch (Exception e) {
@@ -38,7 +37,6 @@ public class PaymentMetricsAspect {
         
         try {
             Object result = joinPoint.proceed();
-            paymentMetricsService.incrementPaymentCompleted();
             paymentMetricsService.stopPaymentProcessingTimer(sample);
             return result;
         } catch (Exception e) {

@@ -5,12 +5,7 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.NoArgsConstructor;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.jpa.domain.support.AuditingEntityListener;
-
 import jakarta.persistence.*;
-import java.time.LocalDateTime;
-import com.chatbot.shared.utils.DateUtils;
 import com.chatbot.shared.model.BaseCreatedEntity;
 
 @Entity
@@ -26,7 +21,6 @@ import com.chatbot.shared.model.BaseCreatedEntity;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@EntityListeners(AuditingEntityListener.class)
 public class PaymentAuditLog extends BaseCreatedEntity {
 
     @Id
@@ -70,17 +64,13 @@ public class PaymentAuditLog extends BaseCreatedEntity {
     @Column(name = "metadata", columnDefinition = "TEXT")
     private String metadata;
 
-    @CreatedDate
-    @Column(name = "created_at", nullable = false, updatable = false)
-    @Builder.Default
-    private LocalDateTime createdAt = DateUtils.nowUtcLocalDateTime();
-
     public enum AuditAction {
         PAYMENT_CREATED,
         PAYMENT_COMPLETED,
         PAYMENT_FAILED,
         PAYMENT_EXPIRED,
         PAYMENT_CANCELLED,
+        PAYMENT_REFUND_REQUESTED,
         PAYMENT_REFUNDED,
         PAYMENT_RETRIED,
         BALANCE_UPDATED,
@@ -88,6 +78,9 @@ public class PaymentAuditLog extends BaseCreatedEntity {
         DISCOUNT_APPLIED,
         WEBHOOK_SENT,
         WEBHOOK_FAILED,
+        INVOICE_GENERATED,
+        INVOICE_CANCELLED,
+        INVOICE_REFUNDED,
         CONFIG_CHANGED
     }
 }

@@ -2,9 +2,11 @@
 simplepayment:
   # Bank Account Configuration
   bank:
-    name: ${PAYMENT_BANK_NAME:Vietcombank}
-    account-number: ${PAYMENT_BANK_ACCOUNT_NUMBER}
-    account-name: ${PAYMENT_BANK_ACCOUNT_NAME}
+    name: ${PAYMENT_BANK_NAME:BIDV}
+    account-number: ${PAYMENT_BANK_ACCOUNT_NUMBER:8808386879}
+    account-name: ${PAYMENT_BANK_ACCOUNT_NAME:Le The Anh}
+    branch: ${PAYMENT_BANK_BRANCH:Ho Chi Minh City}
+    bank-bin: ${PAYMENT_BANK_BIN:970418}
     
   # Bank API Configuration
   bank-api:
@@ -14,6 +16,7 @@ simplepayment:
     timeout: 30000
     retry-attempts: 5
     retry-delay: 2000
+    webhook-secret: ${BANK_WEBHOOK_SECRET}
     
   # QR Code Configuration
   qr-code:
@@ -24,6 +27,7 @@ simplepayment:
     
   # Payment Configuration
   payment:
+    simulation-enabled: false
     qr-expiry-hours: 24
     min-amount: 10000
     max-amount: 50000000

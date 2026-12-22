@@ -15,16 +15,21 @@ import com.chatbot.core.payment.transaction.model.SimplePayment;
 import com.chatbot.core.payment.transaction.repository.SimplePaymentRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.core.payment.gateway.service.QRCodeService;
+import com.chatbot.core.payment.gateway.service.BankApiService;
+import com.chatbot.core.payment.plan.service.PackageValidationService;
 
 @Service
 @RequiredArgsConstructor
@@ -35,6 +40,15 @@ public class SimplePaymentService {
     private final PaymentAuditService paymentAuditService;
     private final PaymentMetricsService paymentMetricsService;
     private final ApplicationEventPublisher eventPublisher;
+    private final QRCodeService qrCodeService;
+    private final BankApiService bankApiService;
+    private final PackageValidationService packageValidationService;
+    @Value("${simplepayment.payment.min-amount:10000}")
+    private BigDecimal minimumPaymentAmount = new BigDecimal("10000");
+    @Value("${simplepayment.payment.max-amount:50000000}")
+    private BigDecimal maximumPaymentAmount = new BigDecimal("50000000");
+    @Value("${simplepayment.payment.allowed-currencies:VND}")
+    private String allowedPaymentCurrencies = "VND";
 
     // Dependencies to be injected after gateway migration
     // private final QRCodeService qrCodeService;
@@ -50,6 +64,34 @@ public class SimplePaymentService {
      */
     @Transactional("paymentTransactionManager")
     public DepositResponse createDeposit(DepositRequest request, Long userId, Long tenantId) {
+        if (request == null || request.amount() == null || request.amount().signum() <= 0) {
+            throw new IllegalArgumentException("Deposit amount must be positive");
+        }
+        if (request.amount().compareTo(minimumPaymentAmount) < 0
+                || request.amount().compareTo(maximumPaymentAmount) > 0) {
+            throw new IllegalArgumentException(String.format(
+                "Deposit amount must be between %s and %s",
+                minimumPaymentAmount.toPlainString(), maximumPaymentAmount.toPlainString()));
+        }
+        if ("VND".equalsIgnoreCase(request.currency())
+                && request.amount().stripTrailingZeros().scale() > 0) {
+            throw new IllegalArgumentException("VND deposit amount must be a whole number");
+        }
+        boolean currencyAllowed = Arrays.stream(allowedPaymentCurrencies.split(","))
+            .map(String::trim)
+            .anyMatch(currency -> currency.equalsIgnoreCase(request.currency()));
+        if (!currencyAllowed) {
+            throw new IllegalArgumentException("Unsupported payment currency");
+        }
+        if (request.targetPackageId() != null) {
+            if (!packageValidationService.isValidPackage(request.targetPackageId())) {
+                throw new IllegalArgumentException("Target package is missing or inactive");
+            }
+            if (!packageValidationService.isPaymentAmountValid(
+                    request.targetPackageId(), request.amount())) {
+                throw new IllegalArgumentException("Deposit amount does not match the target package price");
+            }
+        }
         log.info("📱 Creating deposit request for user: {}, amount: {}, targetPackage: {}", 
                 userId, request.amount(), request.targetPackageId());
 
@@ -70,16 +112,10 @@ public class SimplePaymentService {
 
         SimplePayment savedPayment = paymentRepository.save(payment);
 
-        // QR code generation will be added after gateway migration
-        // String qrContent = qrCodeService.generateQRCode(...);
-        // savedPayment.setQrContent(qrContent);
-        // paymentRepository.save(savedPayment);
-
-        // Publish event for event-driven processing
-        eventPublisher.publishEvent(new PaymentCompletedEvent(
-            this, referenceCode, userId, tenantId, request.amount(), request.currency(),
-            null, request.targetPackageId(), savedPayment.getCreatedAt(), request.description()
-        ));
+        String qrContent = qrCodeService.generateQRCode(
+            request.amount(), referenceCode, request.description());
+        savedPayment.setQrContent(qrContent);
+        savedPayment = paymentRepository.save(savedPayment);
 
         // Log audit
         paymentAuditService.logPaymentAction(
@@ -99,7 +135,7 @@ public class SimplePaymentService {
         paymentMetricsService.recordPaymentAmount(request.amount());
 
         log.info("✅ Deposit request created: {}", referenceCode);
-        return depositMapper.toResponse(savedPayment, null); // QR content null until gateway migration
+        return depositMapper.toResponse(savedPayment, qrContent);
     }
 
     /**
@@ -136,27 +172,62 @@ public class SimplePaymentService {
                 .orElseThrow(() -> new PaymentNotFoundException("Payment not found: " + referenceCode));
     }
 
+    @Transactional(readOnly = true, transactionManager = "paymentTransactionManager")
+    public SimplePayment getPaymentByReferenceAndTenant(String referenceCode, Long tenantId) {
+        return paymentRepository.findByReferenceCodeAndTenantId(referenceCode, tenantId)
+                .orElseThrow(() -> new PaymentNotFoundException("Payment not found: " + referenceCode));
+    }
+
     /**
      * Hoàn thành thanh toán (Event-Driven version)
      * This method only updates the payment status and fires events
      * Downstream processing (package upgrade, balance credit, notifications) is handled by event listeners
      */
     @Transactional(propagation = org.springframework.transaction.annotation.Propagation.REQUIRES_NEW, transactionManager = "paymentTransactionManager")
-    public void completePayment(String referenceCode, String bankTransactionId) {
+    public boolean completePayment(String referenceCode, String bankTransactionId) {
         log.info("✅ Completing payment: {}", referenceCode);
+        String normalizedBankTransactionId =
+            bankTransactionId == null ? null : bankTransactionId.trim();
+        if (normalizedBankTransactionId == null || normalizedBankTransactionId.isEmpty()) {
+            throw new IllegalArgumentException("Bank transaction ID is required");
+        }
 
-        SimplePayment payment = paymentRepository.findByReferenceCode(referenceCode)
+        SimplePayment payment = paymentRepository.findByReferenceCodeWithLock(referenceCode)
                 .orElseThrow(() -> new PaymentNotFoundException("Payment not found: " + referenceCode));
-        
+
+        if (paymentRepository.existsByBankTransactionId(normalizedBankTransactionId)
+                && !normalizedBankTransactionId.equals(payment.getBankTransactionId())) {
+            throw new IllegalArgumentException("Bank transaction ID is already used");
+        }
+
         if (payment.getStatus() != PaymentStatus.PENDING) {
             log.warn("Payment {} is not pending: {}", referenceCode, payment.getStatus());
-            return;
+            return false;
+        }
+
+        LocalDateTime now = DateUtils.nowUtcLocalDateTime();
+        if (payment.getExpiresAt() != null && !payment.getExpiresAt().isAfter(now)) {
+            payment.setStatus(PaymentStatus.EXPIRED);
+            paymentRepository.save(payment);
+            paymentAuditService.logPaymentAction(
+                referenceCode,
+                payment.getUserId(),
+                payment.getTenantId(),
+                AuditAction.PAYMENT_EXPIRED,
+                "PENDING",
+                "EXPIRED",
+                payment.getAmount(),
+                "Payment completion rejected because the deposit expired",
+                null
+            );
+            paymentMetricsService.incrementPaymentExpired();
+            return false;
         }
 
         // Update payment status
         payment.setStatus(PaymentStatus.COMPLETED);
-        payment.setBankTransactionId(bankTransactionId);
-        payment.setCompletedAt(DateUtils.nowUtcLocalDateTime());
+        payment.setBankTransactionId(normalizedBankTransactionId);
+        payment.setCompletedAt(now);
         paymentRepository.save(payment);
 
         // Publish PaymentCompletedEvent for downstream processing
@@ -167,7 +238,7 @@ public class SimplePaymentService {
             payment.getTenantId(),
             payment.getAmount(),
             payment.getCurrency(),
-            bankTransactionId,
+            normalizedBankTransactionId,
             payment.getTargetPackageId(),
             payment.getCompletedAt(),
             payment.getDescription()
@@ -190,6 +261,7 @@ public class SimplePaymentService {
         paymentMetricsService.incrementPaymentCompleted();
 
         log.info("✅ Payment completed successfully: {}", referenceCode);
+        return true;
     }
 
     /**
@@ -229,11 +301,18 @@ public class SimplePaymentService {
 
         for (SimplePayment payment : pendingPayments) {
             try {
-                // Bank API check will be added after gateway migration
-                // String bankTransactionId = bankApiService.findTransactionByReference(payment.getReferenceCode());
-                // if (bankTransactionId != null) {
-                //     completePayment(payment.getReferenceCode(), bankTransactionId);
-                // }
+                var transaction = bankApiService.findCompletedTransactionByReference(
+                    payment.getReferenceCode());
+                if (transaction.isPresent()
+                        && transaction.get().amount() != null
+                        && payment.getAmount().compareTo(transaction.get().amount()) == 0) {
+                    completePayment(
+                        payment.getReferenceCode(),
+                        transaction.get().transactionId());
+                } else if (transaction.isPresent()) {
+                    log.warn("Bank transaction amount mismatch for payment {}",
+                        payment.getReferenceCode());
+                }
             } catch (Exception e) {
                 log.error("❌ Error checking payment {}: {}", payment.getReferenceCode(), e.getMessage());
             }
@@ -243,16 +322,24 @@ public class SimplePaymentService {
     }
 
     /**
-     * Get current deposit limits for user/tenant
+     * Get current-month deposit usage. Monthly caps are not enforced.
      */
     @Transactional(readOnly = true, transactionManager = "paymentTransactionManager")
     public Map<String, Object> getCurrentDepositLimits(Long userId, Long tenantId) {
-        // Package validation will be added after plan migration
+        LocalDateTime monthStart = DateUtils.nowUtcLocalDateTime().withDayOfMonth(1)
+            .withHour(0).withMinute(0).withSecond(0).withNano(0);
+        Long completedCount = paymentRepository.countByTenantIdAndCreatedAtAfterAndStatus(
+            tenantId, monthStart, PaymentStatus.COMPLETED);
+        BigDecimal completedAmount = paymentRepository.sumAmountByTenantIdAndCreatedAtAfterAndStatus(
+            tenantId, monthStart, PaymentStatus.COMPLETED);
         return Map.of(
             "userId", userId,
             "tenantId", tenantId,
-            "status", "MIGRATION_IN_PROGRESS",
-            "message", "Package validation service will be migrated in plan subdomain"
+            "monthStart", monthStart.toString(),
+            "completedDepositsThisMonth", completedCount == null ? 0L : completedCount,
+            "completedAmountThisMonth", completedAmount == null ? BigDecimal.ZERO : completedAmount,
+            "monthlyLimitsEnforced", false,
+            "status", "ACTIVE"
         );
     }
 

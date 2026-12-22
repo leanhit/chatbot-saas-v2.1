@@ -1,10 +1,14 @@
 package com.chatbot.core.payment.plan.dto;
 
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+
 import java.math.BigDecimal;
 
 public record DiscountValidationRequest(
-        String code,
+        @NotBlank String code,
         Long userId,
-        BigDecimal amount,
+        @NotNull @Positive BigDecimal amount,
         String packageId
 ) {}

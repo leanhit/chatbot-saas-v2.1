@@ -7,9 +7,12 @@ import com.chatbot.core.payment.common.metrics.PaymentMetricsService;
 import com.chatbot.core.payment.transaction.model.PaymentStatus;
 import com.chatbot.core.payment.transaction.model.SimplePayment;
 import com.chatbot.core.payment.transaction.repository.SimplePaymentRepository;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -19,7 +22,6 @@ import java.util.List;
 import com.chatbot.shared.utils.DateUtils;
 
 @Service
-@RequiredArgsConstructor
 @Slf4j
 public class PaymentExpirationService {
 
@@ -27,13 +29,26 @@ public class PaymentExpirationService {
     private final PaymentAuditService paymentAuditService;
     private final PaymentMetricsService paymentMetricsService;
     private final ApplicationEventPublisher eventPublisher;
+    private final PlatformTransactionManager paymentTransactionManager;
+
+    public PaymentExpirationService(
+            SimplePaymentRepository paymentRepository,
+            PaymentAuditService paymentAuditService,
+            PaymentMetricsService paymentMetricsService,
+            ApplicationEventPublisher eventPublisher,
+            @Qualifier("paymentTransactionManager") PlatformTransactionManager paymentTransactionManager) {
+        this.paymentRepository = paymentRepository;
+        this.paymentAuditService = paymentAuditService;
+        this.paymentMetricsService = paymentMetricsService;
+        this.eventPublisher = eventPublisher;
+        this.paymentTransactionManager = paymentTransactionManager;
+    }
 
     /**
      * Scheduled job to expire pending payments
      * Runs every hour
      */
     @Scheduled(cron = "0 0 * * * ?")
-    @Transactional("paymentTransactionManager")
     public void expirePendingPayments() {
         log.info("⏰ Checking for expired payments...");
 
@@ -41,10 +56,12 @@ public class PaymentExpirationService {
         List<SimplePayment> expiredPayments = paymentRepository.findByStatusAndExpiresAtBefore(
             PaymentStatus.PENDING, now
         );
+        TransactionTemplate transactionTemplate = new TransactionTemplate(paymentTransactionManager);
+        transactionTemplate.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 
         for (SimplePayment payment : expiredPayments) {
             try {
-                expirePayment(payment);
+                transactionTemplate.executeWithoutResult(status -> expirePayment(payment));
             } catch (Exception e) {
                 log.error("❌ Failed to expire payment {}: {}", payment.getReferenceCode(), e.getMessage());
             }
@@ -56,9 +73,21 @@ public class PaymentExpirationService {
     @Transactional("paymentTransactionManager")
     public void expirePayment(SimplePayment payment) {
         log.info("⏰ Expiring payment: {}", payment.getReferenceCode());
+        if (payment.getStatus() != PaymentStatus.PENDING) {
+            return;
+        }
+        LocalDateTime now = DateUtils.nowUtcLocalDateTime();
+        if (payment.getExpiresAt() == null || !payment.getExpiresAt().isBefore(now)) {
+            return;
+        }
 
+        int updated = paymentRepository.expirePendingPayment(
+            payment.getReferenceCode(), PaymentStatus.PENDING,
+            PaymentStatus.EXPIRED, now);
+        if (updated != 1) {
+            return;
+        }
         payment.setStatus(PaymentStatus.EXPIRED);
-        paymentRepository.save(payment);
 
         // Publish event
         eventPublisher.publishEvent(new PaymentFailedEvent(

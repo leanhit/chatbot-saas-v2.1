@@ -54,6 +54,7 @@ public class PackageMapper {
                 .messageLimit(packageEntity.getMessageLimit())
                 .chatbotLimit(packageEntity.getChatbotLimit())
                 .aiTokenLimit(packageEntity.getAiTokenLimit())
+                .channelLimit(packageEntity.getChannelLimit())
                 .hasPrioritySupport(packageEntity.getHasPrioritySupport())
                 .hasAnalytics(packageEntity.getHasAnalytics())
                 .hasAdvancedAnalytics(packageEntity.getHasAdvancedAnalytics())

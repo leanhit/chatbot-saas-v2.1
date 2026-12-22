@@ -23,20 +23,20 @@ import com.chatbot.shared.dto.ApiResponse;
 @RequestMapping("/api/admin/merchant/keys")
 @RequiredArgsConstructor
 @Slf4j
-@Tag(name = "Merchant API Key Management", description = "Admin endpoints for managing merchant API keys")
+@Tag(name = "Merchant API Key Management", description = "Tenant-owner and system-admin endpoints for merchant API keys")
 public class MerchantApiKeyController {
 
     private final MerchantApiKeyRepository merchantApiKeyRepository;
     private final com.chatbot.core.payment.merchant.mapper.MerchantMapper merchantMapper;
 
     /**
-     * Get all merchant API keys
+     * Get merchant API keys for the current tenant
      */
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
     @Operation(
-        summary = "Get all merchant API keys (Admin)",
-        description = "Get all merchant API keys - Admin only"
+        summary = "Get current tenant API keys",
+        description = "Get merchant API keys for the current tenant owner or a system admin"
     )
     public ResponseEntity<ApiResponse<List<MerchantApiKeyResponse>>> getAllApiKeys() {
         log.info("🔑 Fetching all merchant API keys");
@@ -54,10 +54,10 @@ public class MerchantApiKeyController {
      * Get API keys for a specific tenant
      */
     @GetMapping("/tenant/{tenantId}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @tenantSecurity.isTenantOwner(#tenantId)")
     @Operation(
-        summary = "Get tenant API keys (Admin)",
-        description = "Get API keys for a specific tenant - Admin only"
+        summary = "Get tenant API keys",
+        description = "Get API keys for a tenant owner or a system admin"
     )
     public ResponseEntity<ApiResponse<List<MerchantApiKeyResponse>>> getTenantApiKeys(@PathVariable Long tenantId) {
         log.info("🔑 Fetching API keys for tenant: {}", tenantId);
@@ -71,10 +71,10 @@ public class MerchantApiKeyController {
      * Create new merchant API key
      */
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @tenantSecurity.isTenantOwner(#request.tenantId())")
     @Operation(
-        summary = "Create API key (Admin)",
-        description = "Create a new merchant API key - Admin only"
+        summary = "Create API key",
+        description = "Create a merchant API key for a tenant owned by the caller or by a system admin"
     )
     public ResponseEntity<ApiResponse<MerchantApiKeyResponse>> createApiKey(@Valid @RequestBody MerchantApiKeyRequest request) {
         log.info("🔑 Creating new API key for tenant: {}", request.tenantId());
@@ -114,10 +114,10 @@ public class MerchantApiKeyController {
      * Update merchant API key
      */
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @merchantApiKeySecurity.isTenantOwner(#id)")
     @Operation(
-        summary = "Update API key (Admin)",
-        description = "Update an existing merchant API key - Admin only"
+        summary = "Update API key",
+        description = "Update an API key belonging to the caller's tenant or by a system admin"
     )
     public ResponseEntity<ApiResponse<MerchantApiKeyResponse>> updateApiKey(
             @PathVariable Long id,
@@ -149,10 +149,10 @@ public class MerchantApiKeyController {
      * Delete merchant API key
      */
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @merchantApiKeySecurity.isTenantOwner(#id)")
     @Operation(
-        summary = "Delete API key (Admin)",
-        description = "Delete a merchant API key - Admin only"
+        summary = "Delete API key",
+        description = "Delete an API key belonging to the caller's tenant or by a system admin"
     )
     public ResponseEntity<ApiResponse<Map<String, String>>> deleteApiKey(@PathVariable Long id) {
         log.info("🗑️ Deleting API key: {}", id);
@@ -170,10 +170,10 @@ public class MerchantApiKeyController {
      * Regenerate API secret
      */
     @PostMapping("/{id}/regenerate-secret")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @merchantApiKeySecurity.isTenantOwner(#id)")
     @Operation(
-        summary = "Regenerate API secret (Admin)",
-        description = "Regenerate the API secret for a merchant - Admin only"
+        summary = "Regenerate API secret",
+        description = "Regenerate a tenant API secret for its owner or by a system admin"
     )
     public ResponseEntity<ApiResponse<Map<String, String>>> regenerateSecret(@PathVariable Long id) {
         log.info("🔄 Regenerating API secret for key: {}", id);
@@ -202,10 +202,10 @@ public class MerchantApiKeyController {
      * Regenerate webhook secret
      */
     @PostMapping("/{id}/regenerate-webhook-secret")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @merchantApiKeySecurity.isTenantOwner(#id)")
     @Operation(
-        summary = "Regenerate webhook secret (Admin)",
-        description = "Regenerate the webhook secret for a merchant - Admin only"
+        summary = "Regenerate webhook secret",
+        description = "Regenerate a tenant webhook secret for its owner or by a system admin"
     )
     public ResponseEntity<ApiResponse<Map<String, String>>> regenerateWebhookSecret(@PathVariable Long id) {
         log.info("🔄 Regenerating webhook secret for key: {}", id);
@@ -234,10 +234,10 @@ public class MerchantApiKeyController {
      * Deactivate expired API keys
      */
     @PostMapping("/deactivate-expired")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
     @Operation(
-        summary = "Deactivate expired API keys (Admin)",
-        description = "Deactivate all expired API keys - Admin only"
+        summary = "Deactivate expired API keys",
+        description = "Deactivate expired API keys across tenants - SYSTEM_ADMIN only"
     )
     public ResponseEntity<ApiResponse<Map<String, Object>>> deactivateExpiredKeys() {
         log.info("🔄 Deactivating expired API keys");

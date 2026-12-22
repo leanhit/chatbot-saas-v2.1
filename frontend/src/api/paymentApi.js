@@ -48,16 +48,6 @@ class PaymentAPI {
     }
   }
 
-  // Update bank information (admin only)
-  async updateBankInfo(bankInfo) {
-    try {
-      const response = await axios.put('/simple-payment/admin/bank-info', bankInfo)
-      return response
-    } catch (error) {
-      throw error
-    }
-  }
-
   // Simulate payment (test endpoint)
   async simulatePayment(referenceCode, amount) {
     try {

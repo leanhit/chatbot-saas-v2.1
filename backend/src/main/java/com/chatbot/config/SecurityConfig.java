@@ -186,7 +186,6 @@ public class SecurityConfig {
                 .requestMatchers("/api/public/payment/**").permitAll()
                 .requestMatchers("/api/public/simple-payment/**").permitAll()
                 .requestMatchers("/api/simple-payment/public/**").permitAll()
-                .requestMatchers("/api/simple-payment/events/**", "/api/payment/events/**").permitAll()
                 .requestMatchers("/api/simple-payment/bank-info").permitAll()
                 .requestMatchers("/api/simple-payment/health").permitAll()
                 .requestMatchers("/api/v1/merchant/payments/**").permitAll()

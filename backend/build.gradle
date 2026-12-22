@@ -128,6 +128,10 @@ dependencies {
     implementation 'org.springframework.retry:spring-retry:2.0.5'
     implementation 'org.springframework:spring-aspects:6.1.5'
 
+    // QR code rendering
+    implementation 'com.google.zxing:core:3.5.3'
+    implementation 'com.google.zxing:javase:3.5.3'
+
     // -------------------------------
     // Micrometer (for metrics)
     // -------------------------------

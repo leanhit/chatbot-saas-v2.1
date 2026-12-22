@@ -5,11 +5,18 @@ import com.chatbot.core.payment.plan.dto.DiscountResponse;
 import com.chatbot.core.payment.plan.dto.DiscountValidationRequest;
 import com.chatbot.core.payment.plan.model.Discount;
 import com.chatbot.core.payment.plan.service.DiscountService;
+import com.chatbot.core.payment.transaction.service.PaymentContextService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.userdetails.UserDetails;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -23,11 +30,13 @@ import jakarta.validation.Valid;
 @RequestMapping({"/api/payment/discounts", "/api/v1/discounts", "/api/discounts"})
 @RequiredArgsConstructor
 @Slf4j
+@Validated
 @Tag(name = "Discount Management", description = "Discount management endpoints")
 public class DiscountController {
 
     private final DiscountService discountService;
     private final com.chatbot.core.payment.plan.mapper.DiscountMapper discountMapper;
+    private final PaymentContextService paymentContextService;
 
     /**
      * Get all active discounts
@@ -52,19 +61,20 @@ public class DiscountController {
      * Validate discount (GET)
      */
     @GetMapping("/validate")
+    @PreAuthorize("isAuthenticated()")
     @Operation(
         summary = "Validate discount (GET)",
-        description = "Validate a discount code with query params"
+        description = "Validate a discount code for the authenticated user; any supplied user ID is ignored"
     )
     public ResponseEntity<ApiResponse<Map<String, Object>>> validateDiscountGet(
-            @RequestParam String code,
-            @RequestParam(required = false) Long userId,
-            @RequestParam BigDecimal amount,
-            @RequestParam(required = false) String packageId) {
+            @RequestParam @NotBlank String code,
+            @RequestParam @Positive BigDecimal amount,
+            @RequestParam(required = false) String packageId,
+            @AuthenticationPrincipal UserDetails userDetails) {
 
         log.info("🎟️ Validating discount GET: {} for amount: {}", code, amount);
 
-        Long effectiveUserId = userId != null ? userId : 0L;
+        Long effectiveUserId = paymentContextService.extractUserId(userDetails);
         var result = discountService.validateDiscount(code, effectiveUserId, amount, packageId);
 
         if (result.isValid()) {
@@ -86,16 +96,18 @@ public class DiscountController {
      * Validate discount (POST)
      */
     @PostMapping("/validate")
+    @PreAuthorize("isAuthenticated()")
     @Operation(
         summary = "Validate discount (POST)",
-        description = "Validate a discount code for a specific user and amount"
+        description = "Validate a discount code for the authenticated user; request userId is ignored"
     )
     public ResponseEntity<ApiResponse<Map<String, Object>>> validateDiscount(
-            @RequestBody DiscountValidationRequest request) {
+            @Valid @RequestBody DiscountValidationRequest request,
+            @AuthenticationPrincipal UserDetails userDetails) {
         
         String code = request.code();
-        Long userId = request.userId() != null ? request.userId() : 0L;
-        BigDecimal amount = request.amount() != null ? request.amount() : BigDecimal.ZERO;
+        Long userId = paymentContextService.extractUserId(userDetails);
+        BigDecimal amount = request.amount();
         String packageId = request.packageId();
         
         log.info("🎟️ Validating discount POST: {} for user: {}, amount: {}", code, userId, amount);

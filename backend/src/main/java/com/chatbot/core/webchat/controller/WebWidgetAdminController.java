@@ -1,6 +1,7 @@
 package com.chatbot.core.webchat.controller;
 
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import com.chatbot.core.webchat.dto.CreateWebWidgetRequest;
 import com.chatbot.core.webchat.dto.WebWidgetResponse;
 import com.chatbot.core.webchat.mapper.WebChatMapper;
@@ -32,6 +33,7 @@ public class WebWidgetAdminController {
 
     private final WebWidgetConnectionRepository repository;
     private final WebChatMapper webChatMapper;
+    private final PackageLimitValidationService limitValidationService;
     private final SecureRandom secureRandom = new SecureRandom();
 
     @GetMapping
@@ -51,6 +53,7 @@ public class WebWidgetAdminController {
         if (TenantContext.getTenantId() == null) {
             throw new UnauthorizedException("Tenant context is required to create a web widget");
         }
+        limitValidationService.validateChannelConnection(TenantContext.getTenantId(), "WEB");
         WebWidgetConnection connection = WebWidgetConnection.builder()
                 .name(request.name())
                 .publicKey(generatePublicKey())

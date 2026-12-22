@@ -63,6 +63,9 @@
                 AI tokens
               </th>
               <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                Connections/channel
+              </th>
+              <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                 {{ $t('admin.package.status') }}
               </th>
               <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 dark:text-gray-400 uppercase tracking-wider">
@@ -97,6 +100,9 @@
               </td>
               <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
                 {{ pkg.aiTokenLimit === -1 || pkg.aiTokenLimit === 2147483647 ? 'Unlimited' : pkg.aiTokenLimit?.toLocaleString() }}
+              </td>
+              <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900 dark:text-white">
+                {{ pkg.channelLimit === -1 || pkg.channelLimit === 2147483647 || pkg.channelLimit == null ? 'Unlimited' : pkg.channelLimit }}
               </td>
               <td class="px-6 py-4 whitespace-nowrap">
                 <span class="px-2 py-1 inline-flex text-xs leading-5 font-semibold rounded-full" :class="pkg.isActive ? 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200' : 'bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200'">
@@ -217,6 +223,16 @@
                 <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">AI token limit</label>
                 <input
                   v-model.number="formData.aiTokenLimit"
+                  type="number"
+                  min="-1"
+                  class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:text-white"
+                  placeholder="-1 = Unlimited"
+                />
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Connections per channel</label>
+                <input
+                  v-model.number="formData.channelLimit"
                   type="number"
                   min="-1"
                   class="w-full px-3 py-2 border border-gray-300 dark:border-gray-600 rounded-md shadow-sm focus:outline-none focus:ring-blue-500 focus:border-blue-500 dark:bg-gray-800 dark:text-white"
@@ -401,6 +417,7 @@ export default {
       messageLimit: null,
       chatbotLimit: null,
       aiTokenLimit: -1,
+      channelLimit: -1,
       hasPrioritySupport: false,
       hasDedicatedSupport: false,
       hasAnalytics: false,
@@ -450,6 +467,9 @@ export default {
       if (formData.value.aiTokenLimit === 2147483647) {
         formData.value.aiTokenLimit = -1
       }
+      if (formData.value.channelLimit === 2147483647) {
+        formData.value.channelLimit = -1
+      }
       showEditModal.value = true
     }
 
@@ -465,6 +485,9 @@ export default {
         }
         if (!formData.value.aiTokenLimit) {
           formData.value.aiTokenLimit = -1
+        }
+        if (formData.value.channelLimit === -1 || formData.value.channelLimit === null || formData.value.channelLimit === undefined) {
+          formData.value.channelLimit = -1
         }
 
         if (showEditModal.value) {
@@ -524,6 +547,7 @@ export default {
         messageLimit: null,
         chatbotLimit: null,
         aiTokenLimit: -1,
+        channelLimit: -1,
         hasPrioritySupport: false,
         hasDedicatedSupport: false,
         hasAnalytics: false,

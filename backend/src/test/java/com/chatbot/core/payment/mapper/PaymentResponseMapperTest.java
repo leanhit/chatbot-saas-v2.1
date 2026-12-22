@@ -120,9 +120,9 @@ class PaymentResponseMapperTest {
         assertEquals("PAY-40", response.getReferenceCode());
         assertEquals("PENDING", response.getStatus());
         assertEquals("qr-content", response.getQrContent());
-        assertEquals("1234567890", response.getBankAccountNumber());
-        assertEquals("CHATBOT SaaS", response.getBankAccountName());
-        assertEquals("Vietcombank", response.getBankName());
+        assertEquals("8808386879", response.getBankAccountNumber());
+        assertEquals("Le The Anh", response.getBankAccountName());
+        assertEquals("BIDV", response.getBankName());
         assertEquals(expiresAt, response.getExpiresAt());
         assertEquals(createdAt, response.getCreatedAt());
     }

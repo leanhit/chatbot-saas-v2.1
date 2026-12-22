@@ -96,6 +96,8 @@
             <option value="">{{ $t('payment.history.all') }}</option>
             <option value="COMPLETED">{{ $t('payment.history.completed') }}</option>
             <option value="PENDING">{{ $t('payment.history.pending') }}</option>
+            <option value="REFUND_PENDING">{{ $t('payment.history.refundPending') }}</option>
+            <option value="REFUNDED">{{ $t('payment.history.refunded') }}</option>
             <option value="FAILED">{{ $t('payment.history.failed') }}</option>
             <option value="EXPIRED">{{ $t('payment.history.expired') }}</option>
           </select>
@@ -195,7 +197,7 @@
                     <Icon icon="mdi:refresh" />
                   </button>
                   <button
-                    v-if="payment.status === 'PENDING'"
+                    v-if="payment.status === 'PENDING' && isAdmin"
                     @click="simulatePayment(payment.referenceCode, payment.amount)"
                     class="text-green-600 hover:text-green-800 dark:text-green-400 dark:hover:text-green-300"
                     :title="$t('payment.history.actions.simulate')"
@@ -294,10 +296,7 @@ export default {
 
     const simulatePayment = async (referenceCode, amount) => {
       try {
-        const response = await axios.post('/api/public/simple-payment/test/simulate-payment', {
-          referenceCode,
-          amount
-        })
+        const response = await paymentAPI.simulatePayment(referenceCode, amount)
 
         if (response.data || response.status === 200) {
           paymentStore.setMessage(t('payment.history.messages.simulateSuccess'), 'success')

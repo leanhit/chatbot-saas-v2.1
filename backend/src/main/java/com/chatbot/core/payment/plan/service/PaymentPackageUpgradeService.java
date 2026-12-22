@@ -8,18 +8,23 @@ import com.chatbot.core.payment.plan.model.PackageUpgradeAudit;
 import com.chatbot.core.payment.plan.model.PackageUpgradeAudit.UpgradeStatus;
 import com.chatbot.core.payment.plan.repository.PackageUpgradeAuditRepository;
 import com.chatbot.core.payment.plan.repository.PackageRepository;
+import com.chatbot.core.payment.transaction.model.PaymentStatus;
 import com.chatbot.core.payment.transaction.model.SimplePayment;
+import com.chatbot.core.payment.transaction.repository.SimplePaymentRepository;
 import com.chatbot.core.payment.transaction.service.BalanceService;
 import com.chatbot.core.tenant.service.TenantPackageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.Objects;
 import com.chatbot.shared.utils.DateUtils;
 
 @Service
@@ -33,13 +38,14 @@ public class PaymentPackageUpgradeService {
     private final BalanceService balanceService;
     private final PaymentAuditService paymentAuditService;
     private final TenantPackageService tenantPackageService;
+    private final SimplePaymentRepository paymentRepository;
 
     /**
      * Event listener for PaymentCompletedEvent
      * This handles package upgrade in an event-driven manner
      */
     @Async
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW, transactionManager = "paymentTransactionManager")
     public void handlePaymentCompletedEvent(PaymentCompletedEvent event) {
         log.info("📦 [EVENT] Handling PaymentCompletedEvent for reference: {}", event.getReferenceCode());
@@ -70,12 +76,48 @@ public class PaymentPackageUpgradeService {
         log.info("📝 [DEBUG] processPackageUpgrade called - referenceCode: {}, targetPackageId: {}, tenantId: {}",
                 payment.getReferenceCode(), payment.getTargetPackageId(), payment.getTenantId());
 
+        String referenceCode = payment.getReferenceCode();
+        SimplePayment storedPayment = paymentRepository.findByReferenceCodeWithLock(referenceCode)
+            .orElseThrow(() -> new IllegalStateException(
+                "Cannot upgrade package for unknown payment: " + referenceCode));
+        if (storedPayment.getStatus() != PaymentStatus.COMPLETED) {
+            log.warn("Skipping package upgrade for payment {} in status {}",
+                storedPayment.getReferenceCode(), storedPayment.getStatus());
+            return false;
+        }
+        if (!Objects.equals(payment.getUserId(), storedPayment.getUserId())
+                || !Objects.equals(payment.getTenantId(), storedPayment.getTenantId())
+                || payment.getAmount() == null
+                || payment.getAmount().compareTo(storedPayment.getAmount()) != 0
+                || !Objects.equals(payment.getTargetPackageId(), storedPayment.getTargetPackageId())) {
+            throw new IllegalStateException(
+                "Package upgrade event does not match payment " + storedPayment.getReferenceCode());
+        }
+        payment = storedPayment;
+
         if (payment.getTargetPackageId() == null || payment.getTargetPackageId().trim().isEmpty()) {
             log.debug("💳 Payment {} has no target package, skipping upgrade", payment.getReferenceCode());
             return false;
         }
 
         String targetPackageId = payment.getTargetPackageId().trim();
+        var successfulAudits = auditRepository.findByPaymentReferenceCode(payment.getReferenceCode()).stream()
+            .filter(audit -> audit.getUpgradeStatus() == UpgradeStatus.SUCCESS)
+            .toList();
+        if (!successfulAudits.isEmpty()) {
+            boolean matchingAudit = successfulAudits.stream()
+                .allMatch(audit -> Objects.equals(audit.getTenantId(), storedPayment.getTenantId())
+                && Objects.equals(audit.getUserId(), storedPayment.getUserId())
+                && Objects.equals(audit.getToPackageId(), targetPackageId)
+                && audit.getPaymentAmount().compareTo(storedPayment.getAmount()) == 0);
+            if (!matchingAudit) {
+                throw new IllegalStateException(
+                    "Package upgrade audit does not match payment " + payment.getReferenceCode());
+            }
+            log.info("Package upgrade already applied for payment {}", payment.getReferenceCode());
+            return true;
+        }
+
         PackageUpgradeAudit audit = createAuditRecord(payment, targetPackageId);
 
         try {
@@ -111,7 +153,8 @@ public class PaymentPackageUpgradeService {
             audit.setFromPackageId(currentPackageId);
 
             // Credit user balance
-            balanceService.creditUserBalance(payment.getUserId(), targetPackage.getPrice());
+            balanceService.creditUserBalance(
+                payment.getUserId(), targetPackage.getPrice(), payment.getReferenceCode());
 
             // Upgrade tenant package
             if (payment.getTenantId() != null) {

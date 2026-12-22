@@ -23,6 +23,12 @@ public class BalanceService {
         userBalanceService.creditUserBalance(userId, amount);
     }
 
+    @Transactional(transactionManager = "userTransactionManager")
+    public void creditUserBalance(Long userId, BigDecimal amount, String paymentReference) {
+        log.info("💰 Crediting user balance for payment: {}", paymentReference);
+        userBalanceService.creditUserBalance(userId, amount, paymentReference);
+    }
+
     /**
      * Deduct user balance
      */
@@ -32,6 +38,11 @@ public class BalanceService {
         userBalanceService.deductUserBalance(userId, amount);
     }
 
+    @Transactional(transactionManager = "userTransactionManager")
+    public void deductUserBalance(Long userId, BigDecimal amount, String paymentReference) {
+        log.info("💸 Deducting user balance for refund: {}", paymentReference);
+        userBalanceService.deductUserBalance(userId, amount, paymentReference);
+    }
     /**
      * Check sufficient balance
      */

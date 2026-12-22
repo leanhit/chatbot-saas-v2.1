@@ -27,7 +27,7 @@ public class SocialChannelAccountService {
     @Transactional
     public Response create(CreateRequest request) {
         Long tenantId = requireTenant();
-        limitValidationService.validateChannelConnection(tenantId);
+        limitValidationService.validateChannelConnection(tenantId, request.channel().name());
         repository.findByTenantIdAndChannelAndExternalAccountId(
                         tenantId, request.channel(), request.externalAccountId())
                 .ifPresent(existing -> {

@@ -1,6 +1,11 @@
 package com.chatbot.core.payment.transaction.service;
 
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.membership.model.MembershipStatus;
+import com.chatbot.core.membership.repository.TenantMemberRepository;
+import com.chatbot.core.user.repository.UserRepository;
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.user.model.User;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -12,45 +17,49 @@ import jakarta.servlet.http.HttpServletRequest;
 @RequiredArgsConstructor
 @Slf4j
 public class PaymentContextService {
+    private final UserRepository userRepository;
+    private final TenantMemberRepository tenantMemberRepository;
 
     /**
      * Extract user ID from UserDetails
      */
     public Long extractUserId(UserDetails userDetails) {
-        // This will be implemented after user service integration
-        // For now, return a placeholder
-        log.debug("Extracting user ID from UserDetails: {}", userDetails.getUsername());
-        return 0L; // Placeholder
+        if (userDetails == null || userDetails.getUsername() == null) {
+            throw new InsufficientPermissionException("User authentication is required");
+        }
+        return extractUserId(userDetails.getUsername());
+    }
+
+    public Long extractUserId(String username) {
+        if (username == null || username.isBlank()) {
+            throw new InsufficientPermissionException("User authentication is required");
+        }
+        User user = userRepository.findByEmail(username)
+            .orElseThrow(() -> new InsufficientPermissionException("Authenticated user was not found"));
+        return user.getId();
     }
 
     /**
      * Extract tenant ID from HTTP request
      */
     public Long extractTenantId(HttpServletRequest request) {
-        // Try to get from TenantContext first
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId != null) {
-            return tenantId;
-        }
-
-        // Fallback to header extraction
-        String tenantIdHeader = request.getHeader("X-Tenant-ID");
-        if (tenantIdHeader != null) {
-            try {
-                return Long.parseLong(tenantIdHeader);
-            } catch (NumberFormatException e) {
-                log.warn("Invalid tenant ID in header: {}", tenantIdHeader);
-            }
-        }
-
-        return null;
+        return TenantContext.getTenantId();
     }
 
     /**
      * Validate that user has access to the tenant
      */
     public void validateTenantAccess(Long userId, Long tenantId) {
-        // This will be implemented after tenant service integration
-        log.debug("Validating tenant access for user: {}, tenant: {}", userId, tenantId);
+        if (tenantId == null) {
+            throw new InsufficientPermissionException("Tenant context is required");
+        }
+        if (userId == null) {
+            throw new InsufficientPermissionException("User authentication is required");
+        }
+        boolean active = tenantMemberRepository
+            .existsByTenant_IdAndUserIdAndStatus(tenantId, userId, MembershipStatus.ACTIVE);
+        if (!active) {
+            throw new InsufficientPermissionException("User does not belong to this tenant");
+        }
     }
 }

@@ -12,7 +12,7 @@ const SLAMonitoring = () => import("../../views/admin/SLAMonitoring.vue");
 const EscalationTiers = () => import("../../views/admin/EscalationTiers.vue");
 
 export default [
-  { path: "/admin/bank-account", name: "admin-bank-account", component: BankAccountManagement, meta: { requiresAuth: true, requiresSystemAdmin: true, title: "Bank Account Management" + appname } },
+  { path: "/admin/bank-account", name: "admin-bank-account", component: BankAccountManagement, meta: { requiresAuth: true, requiresSystemAdmin: true, title: "Bank Account Information" + appname } },
   { path: "/admin/packages", name: "admin-packages", component: PackageManagement, meta: { requiresAuth: true, requiresSystemAdmin: true, title: "Package Management" + appname } },
   { path: "/admin/discounts", name: "admin-discounts", component: DiscountManagement, meta: { requiresAuth: true, requiresSystemAdmin: true, title: "Discount Management" + appname } },
   { path: "/admin/analytics", name: "admin-analytics", component: PaymentAnalytics, meta: { requiresAuth: true, requiresSystemAdmin: true, title: "Payment Analytics" + appname } },

@@ -2,6 +2,7 @@ package com.chatbot.core.payment.transaction.model;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
+import lombok.experimental.SuperBuilder;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.NoArgsConstructor;
@@ -19,7 +20,7 @@ import com.chatbot.shared.model.BaseEntity;
 @Table(name = "simple_payments")
 @Getter
 @Setter
-@Builder
+@SuperBuilder
 @NoArgsConstructor
 @AllArgsConstructor
 @EntityListeners(AuditingEntityListener.class)
@@ -63,12 +64,6 @@ public class SimplePayment extends BaseEntity {
 
     @Column(name = "expires_at")
     private LocalDateTime expiresAt;
-
-    @CreatedDate
-    @Column(name = "created_at", nullable = false, updatable = false)
-    @Builder.Default
-    private LocalDateTime createdAt = DateUtils.nowUtcLocalDateTime();
-
 
     @Column(name = "completed_at")
     private LocalDateTime completedAt;

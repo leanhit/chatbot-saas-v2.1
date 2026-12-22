@@ -32,6 +32,7 @@ public class InvoiceController {
      * Get invoice by invoice number
      */
     @GetMapping("/{invoiceNumber}")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @invoiceSecurity.canReadInvoice(#invoiceNumber, principal)")
     @Operation(
         summary = "Get invoice by number",
         description = "Get a specific invoice by its invoice number"
@@ -40,7 +41,10 @@ public class InvoiceController {
         log.info("📄 Fetching invoice: {}", invoiceNumber);
 
         try {
-            Invoice invoice = invoiceService.getInvoiceByNumberAndTenant(invoiceNumber, TenantContext.getTenantId());
+            Long tenantId = TenantContext.getTenantId();
+            Invoice invoice = tenantId == null
+                ? invoiceService.getInvoiceByNumber(invoiceNumber)
+                : invoiceService.getInvoiceByNumberAndTenant(invoiceNumber, tenantId);
             return ResponseEntity.ok(ApiResponse.success(invoiceMapper.toResponse(invoice)));
         } catch (Exception e) {
             log.error("❌ Failed to fetch invoice: {}", e.getMessage());
@@ -52,6 +56,7 @@ public class InvoiceController {
      * Get invoices for current user
      */
     @GetMapping("/user/{userId}")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or #userId == @paymentContextService.extractUserId(principal) or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
     @Operation(
         summary = "Get user invoices",
         description = "Get all invoices for a specific user"
@@ -59,7 +64,11 @@ public class InvoiceController {
     public ResponseEntity<ApiResponse<List<InvoiceResponse>>> getUserInvoices(@PathVariable Long userId) {
         log.info("📄 Fetching invoices for user: {}", userId);
 
-        List<InvoiceResponse> invoices = invoiceService.getUserInvoices(userId, TenantContext.getTenantId())
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            return ResponseEntity.status(403).body(ApiResponse.error("Tenant context required"));
+        }
+        List<InvoiceResponse> invoices = invoiceService.getUserInvoices(userId, tenantId)
                 .stream().map(invoiceMapper::toResponse).toList();
         return ResponseEntity.ok(ApiResponse.success(invoices));
     }
@@ -68,6 +77,7 @@ public class InvoiceController {
      * Get invoices for tenant
      */
     @GetMapping("/tenant/{tenantId}")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @tenantSecurity.isTenantOwner(#tenantId)")
     @Operation(
         summary = "Get tenant invoices",
         description = "Get all invoices for a specific tenant"
@@ -86,13 +96,13 @@ public class InvoiceController {
     }
 
     /**
-     * Update invoice status - Admin only
+     * Update invoice status - SYSTEM_ADMIN only
      */
     @PutMapping("/{invoiceNumber}/status")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
     @Operation(
-        summary = "Update invoice status (Admin)",
-        description = "Update invoice status - Admin only"
+        summary = "Update invoice status (SYSTEM_ADMIN)",
+        description = "Update invoice status - SYSTEM_ADMIN only"
     )
     public ResponseEntity<ApiResponse<InvoiceResponse>> updateInvoiceStatus(
             @PathVariable String invoiceNumber,
@@ -111,13 +121,13 @@ public class InvoiceController {
     }
 
     /**
-     * Delete invoice - Admin only
+     * Delete invoice - SYSTEM_ADMIN only
      */
     @DeleteMapping("/{invoiceNumber}")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
     @Operation(
-        summary = "Delete invoice (Admin)",
-        description = "Delete an invoice - Admin only"
+        summary = "Delete invoice (SYSTEM_ADMIN)",
+        description = "Delete an invoice - SYSTEM_ADMIN only"
     )
     public ResponseEntity<ApiResponse<Map<String, String>>> deleteInvoice(@PathVariable String invoiceNumber) {
         log.info("🗑️ Deleting invoice: {}", invoiceNumber);

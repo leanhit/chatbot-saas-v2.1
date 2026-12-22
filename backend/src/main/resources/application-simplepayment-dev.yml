@@ -2,9 +2,11 @@
 simplepayment:
   # Bank Account Configuration
   bank:
-    name: "Vietcombank"
-    account-number: "1234567890"
-    account-name: "CHATBOT SaaS"
+    name: "BIDV"
+    account-number: "8808386879"
+    account-name: "Le The Anh"
+    branch: "Ho Chi Minh City"
+    bank-bin: "970418"
     
   # Bank API Configuration
   bank-api:
@@ -14,6 +16,7 @@ simplepayment:
     timeout: 30000
     retry-attempts: 3
     retry-delay: 1000
+    webhook-secret: ${BANK_WEBHOOK_SECRET:dev-bank-webhook-secret}
     
   # QR Code Configuration
   qr-code:
@@ -24,6 +27,7 @@ simplepayment:
     
   # Payment Configuration
   payment:
+    simulation-enabled: true
     qr-expiry-hours: 24
     min-amount: 10000
     max-amount: 50000000

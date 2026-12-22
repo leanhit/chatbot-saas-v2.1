@@ -4,7 +4,8 @@ import com.chatbot.core.payment.common.event.PaymentCompletedEvent;
 import com.chatbot.core.payment.transaction.dto.PaymentStatusResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
@@ -31,7 +32,11 @@ public class PaymentSseService {
         // 15 minutes timeout for SSE stream
         SseEmitter emitter = new SseEmitter(15 * 60 * 1000L);
 
-        emittersMap.computeIfAbsent(referenceCode, k -> new CopyOnWriteArrayList<>()).add(emitter);
+        emittersMap.compute(referenceCode, (key, emitters) -> {
+            List<SseEmitter> current = emitters == null ? new CopyOnWriteArrayList<>() : emitters;
+            current.add(emitter);
+            return current;
+        });
 
         emitter.onCompletion(() -> removeEmitter(referenceCode, emitter));
         emitter.onTimeout(() -> removeEmitter(referenceCode, emitter));
@@ -47,7 +52,8 @@ public class PaymentSseService {
                             "message", "Subscribed to payment status updates"
                     )));
         } catch (IOException e) {
-            log.warn("⚠️ [SSE] Failed to send initial connection event for: {}", referenceCode);
+            log.warn("⚠️ [SSE] Failed to send initial connection event for: {}", referenceCode, e);
+            emitter.completeWithError(e);
             removeEmitter(referenceCode, emitter);
         }
 
@@ -68,10 +74,12 @@ public class PaymentSseService {
                             .data(response));
                     emitter.complete();
                 } catch (Exception e) {
-                    log.warn("⚠️ [SSE] Error pushing event to subscriber for: {}", referenceCode);
+                    log.warn("⚠️ [SSE] Error pushing event to subscriber for: {}", referenceCode, e);
+                    emitter.completeWithError(e);
+                } finally {
+                    removeEmitter(referenceCode, emitter);
                 }
             }
-            emittersMap.remove(referenceCode);
         } else {
             log.info("ℹ️ [SSE] No active subscribers for reference: {}", referenceCode);
         }
@@ -81,7 +89,7 @@ public class PaymentSseService {
      * Listen to Spring PaymentCompletedEvent and emit SSE
      */
     @Async
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     public void handlePaymentCompletedEvent(PaymentCompletedEvent event) {
         log.info("📶 [SSE EVENT] Received PaymentCompletedEvent for: {}", event.getReferenceCode());
         PaymentStatusResponse response = new PaymentStatusResponse();
@@ -99,12 +107,9 @@ public class PaymentSseService {
     }
 
     private void removeEmitter(String referenceCode, SseEmitter emitter) {
-        List<SseEmitter> emitters = emittersMap.get(referenceCode);
-        if (emitters != null) {
+        emittersMap.computeIfPresent(referenceCode, (key, emitters) -> {
             emitters.remove(emitter);
-            if (emitters.isEmpty()) {
-                emittersMap.remove(referenceCode);
-            }
-        }
+            return emitters.isEmpty() ? null : emitters;
+        });
     }
 }

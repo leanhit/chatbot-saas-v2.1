@@ -5,16 +5,25 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import com.google.zxing.BarcodeFormat;
+import com.google.zxing.client.j2se.MatrixToImageWriter;
+import com.google.zxing.common.BitMatrix;
+import com.google.zxing.qrcode.QRCodeWriter;
+import java.io.ByteArrayOutputStream;
+import java.awt.image.BufferedImage;
+import javax.imageio.ImageIO;
+import com.chatbot.core.payment.gateway.config.PaymentBankConfig;
+import org.springframework.beans.factory.annotation.Autowired;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class QRCodeService {
 
-    // private final SimplePaymentBankConfig bankConfig;
+    @Autowired
+    private PaymentBankConfig bankConfig;
 
     /**
      * Generate QR code content for bank transfer
@@ -23,25 +32,26 @@ public class QRCodeService {
     public String generateQRCode(BigDecimal amount, String referenceCode, String description) {
         log.info("📱 Generating QR code for amount: {}, reference: {}", amount, referenceCode);
 
-        // VietQR format: 000201|010212|5303704|5802VN|5910CHATBOT SaaS|6007VIETCOMBANK|62071234567890|6304{CRC}
-        
         StringBuilder qrBuilder = new StringBuilder();
-        qrBuilder.append("000201"); // Payload Format Indicator
-        qrBuilder.append("010212"); // Merchant Account Information
-        qrBuilder.append("5303704"); // Transaction Currency (VND)
-        qrBuilder.append("5407").append(formatAmount(amount)); // Transaction Amount
-        qrBuilder.append("5802VN"); // Country Code
-        qrBuilder.append("5910CHATBOT SaaS"); // Merchant Name
-        qrBuilder.append("6007VIETCOMBANK"); // Merchant City
-        qrBuilder.append("62071234567890"); // Account Number
-        qrBuilder.append("6304"); // CRC placeholder
-
-        // Calculate and append CRC
-        String crc = calculateCRC(qrBuilder.toString());
-        qrBuilder.append(crc);
+        qrBuilder.append(tlv("00", "01"));
+        qrBuilder.append(tlv("01", "12"));
+        qrBuilder.append(tlv("53", "704"));
+        qrBuilder.append(tlv("54", formatAmount(amount)));
+        qrBuilder.append(tlv("58", "VN"));
+        qrBuilder.append(tlv("59", safeMerchantName()));
+        qrBuilder.append(tlv("60", "HO CHI MINH"));
+        String beneficiary = tlv("00", bankBin()) + tlv("01", accountNumber());
+        String merchantAccount = tlv("00", "A000000727")
+            + tlv("01", beneficiary)
+            + tlv("02", "QRIBFTTA");
+        qrBuilder.append(tlv("38", merchantAccount));
+        String additionalData = tlv("08", safeReference(referenceCode));
+        qrBuilder.append(tlv("62", additionalData));
+        String crc = calculateCRC(qrBuilder.toString() + "6304");
+        qrBuilder.append("63").append("04").append(crc);
 
         String qrContent = qrBuilder.toString();
-        log.info("✅ QR code generated: {}", qrContent);
+        log.info("✅ QR code generated for reference: {}", referenceCode);
 
         return qrContent;
     }
@@ -51,31 +61,60 @@ public class QRCodeService {
      */
     public BankInfo getBankInfo() {
         return BankInfo.builder()
-                .bankName("Vietcombank")
-                .accountNumber("1234567890")
-                .accountName("CHATBOT SaaS")
-                .branch("Ho Chi Minh City")
+                .bankName(bankName())
+                .accountNumber(accountNumber())
+                .accountName(accountName())
+                .branch(branch())
                 .build();
+    }
+
+    private String bankName() {
+        return bankConfig == null ? "BIDV" : bankConfig.getBankName();
+    }
+
+    private String accountNumber() {
+        return bankConfig == null ? "8808386879" : bankConfig.getAccountNumber();
+    }
+
+    private String accountName() {
+        return bankConfig == null ? "Le The Anh" : bankConfig.getAccountName();
+    }
+
+    private String branch() {
+        return bankConfig == null ? "Ho Chi Minh City" : bankConfig.getBranch();
+    }
+
+    private String bankBin() {
+        return bankConfig == null ? "970418" : bankConfig.getBankBin();
+    }
+
+    private String safeMerchantName() {
+        String name = accountName();
+        if (name == null || name.isBlank()) return "CHATBOT SaaS";
+        return name.length() <= 25 ? name : name.substring(0, 25);
     }
 
     /**
      * Format amount for QR code (7 digits, no decimal)
      */
     private String formatAmount(BigDecimal amount) {
-        // Convert to integer (no decimal) and pad to 7 digits
-        long amountInCents = amount.multiply(BigDecimal.valueOf(100)).longValue();
-        return String.format("%07d", amountInCents);
+        if (amount == null || amount.signum() <= 0) {
+            throw new IllegalArgumentException("QR amount must be positive");
+        }
+        if (amount.stripTrailingZeros().scale() > 0) {
+            throw new IllegalArgumentException("VND QR amount must be a whole number");
+        }
+        return amount.toBigIntegerExact().toString();
     }
 
     /**
      * Calculate CRC-16 for QR code
      */
     private String calculateCRC(String data) {
-        // Simplified CRC calculation for demo
-        // In production, use proper CRC-16-CCITT implementation
+        // CRC-16/CCITT-FALSE as required by EMVCo payloads.
         int crc = 0xFFFF;
-        for (int i = 0; i < data.length(); i++) {
-            crc ^= (data.charAt(i) << 8);
+        for (byte value : data.getBytes(StandardCharsets.UTF_8)) {
+            crc ^= ((value & 0xFF) << 8);
             for (int j = 0; j < 8; j++) {
                 if ((crc & 0x8000) != 0) {
                     crc = (crc << 1) ^ 0x1021;
@@ -87,17 +126,34 @@ public class QRCodeService {
         return String.format("%04X", crc & 0xFFFF);
     }
 
+    private String tlv(String tag, String value) {
+        if (value == null) value = "";
+        return tag + String.format("%02d", value.getBytes(StandardCharsets.UTF_8).length) + value;
+    }
+
+    private String safeReference(String referenceCode) {
+        if (referenceCode == null) return "";
+        return referenceCode.replaceAll("[^A-Za-z0-9.-]", "");
+    }
+
     /**
      * Generate QR code image (base64 encoded)
      * This would use a QR code library in production
      */
     public String generateQRImage(String qrContent) {
-        log.info("📱 Generating QR image for content: {}", qrContent);
-        
-        // Placeholder - in production, use ZXing or similar library
-        // For now, return a placeholder base64 string
-        String placeholder = "QR_CODE_IMAGE_PLACEHOLDER_" + qrContent.hashCode();
-        return Base64.getEncoder().encodeToString(placeholder.getBytes(StandardCharsets.UTF_8));
+        log.info("📱 Generating QR image");
+        try {
+            BitMatrix matrix = new QRCodeWriter().encode(
+                qrContent, BarcodeFormat.QR_CODE, 512, 512);
+            BufferedImage image = MatrixToImageWriter.toBufferedImage(matrix);
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            if (!ImageIO.write(image, "png", output)) {
+                throw new IllegalStateException("PNG writer is unavailable");
+            }
+            return Base64.getEncoder().encodeToString(output.toByteArray());
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to generate QR image", e);
+        }
     }
 
     @lombok.Data

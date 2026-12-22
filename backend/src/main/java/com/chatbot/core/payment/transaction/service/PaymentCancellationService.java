@@ -7,6 +7,7 @@ import com.chatbot.core.payment.common.metrics.PaymentMetricsService;
 import com.chatbot.core.payment.transaction.model.PaymentStatus;
 import com.chatbot.core.payment.transaction.model.SimplePayment;
 import com.chatbot.core.payment.transaction.repository.SimplePaymentRepository;
+import com.chatbot.core.payment.transaction.exception.PaymentNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -30,11 +31,11 @@ public class PaymentCancellationService {
     public SimplePayment cancelPayment(String referenceCode, String reason) {
         log.info("🚫 Cancelling payment: {}", referenceCode);
 
-        SimplePayment payment = paymentRepository.findByReferenceCode(referenceCode)
-                .orElseThrow(() -> new RuntimeException("Payment not found: " + referenceCode));
+        SimplePayment payment = paymentRepository.findByReferenceCodeWithLock(referenceCode)
+                .orElseThrow(() -> new PaymentNotFoundException(referenceCode));
 
         if (payment.getStatus() != PaymentStatus.PENDING) {
-            throw new RuntimeException("Only pending payments can be cancelled");
+            throw new IllegalStateException("Only pending payments can be cancelled");
         }
 
         payment.setStatus(PaymentStatus.CANCELLED);

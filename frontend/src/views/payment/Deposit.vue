@@ -313,6 +313,7 @@
             </button>
             
             <button
+              v-if="isSystemAdmin"
               @click="paymentStore.simulatePayment()"
               :disabled="!paymentStore.hasPendingPayment"
               class="flex-1 bg-green-500 text-white py-2 px-4 rounded hover:bg-green-600 disabled:opacity-50"
@@ -473,6 +474,7 @@ export default {
     const paymentStore = usePaymentStore()
     const toast = useToast()
     const { t, locale } = useI18n()
+    const isSystemAdmin = JSON.parse(localStorage.getItem('user') || '{}').systemRole === 'SYSTEM_ADMIN'
 
     // SSE connection for automatic payment detection
     let eventSource = null
@@ -616,11 +618,11 @@ export default {
         features.push(isVietnamese ? 'Hỗ trợ cơ bản' : 'Basic Support')
       }
       
-      if (pkg.connectionLimit && pkg.connectionLimit > 0) {
-        if (pkg.connectionLimit >= 2147483647) {
-          features.push(isVietnamese ? 'Kết nối không giới hạn' : 'Unlimited connections')
+      if (pkg.channelLimit && pkg.channelLimit > 0) {
+        if (pkg.channelLimit >= 2147483647) {
+          features.push(isVietnamese ? 'Kết nối không giới hạn mỗi kênh' : 'Unlimited connections per channel')
         } else {
-          features.push(isVietnamese ? `${pkg.connectionLimit} kết nối` : `${pkg.connectionLimit} connections`)
+          features.push(isVietnamese ? `${pkg.channelLimit} kết nối/kênh` : `${pkg.channelLimit} connections per channel`)
         }
       }
       
@@ -710,6 +712,7 @@ export default {
 
     return {
       paymentStore,
+      isSystemAdmin,
       formatCurrency,
       getPriceColorClass,
       getPackageFeatures,

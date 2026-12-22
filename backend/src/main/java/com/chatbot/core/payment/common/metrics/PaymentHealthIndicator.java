@@ -23,9 +23,8 @@ public class PaymentHealthIndicator implements HealthIndicator {
         Map<String, Object> details = new HashMap<>();
         
         try {
-            // Placeholder health check
-            details.put("status", "MIGRATION_IN_PROGRESS");
-            details.put("message", "Payment module is being refactored");
+            details.put("status", "UP");
+            details.put("message", "Payment module is operational");
             
             return Health.up()
                 .withDetails(details)

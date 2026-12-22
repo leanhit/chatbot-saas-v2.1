@@ -48,12 +48,30 @@
               {{ $t('penny.guide') || 'Hướng dẫn' }}
             </button>
 
+            <!-- Connection limit badge -->
+            <span
+              v-if="channelLimitInfo && !channelLimitInfo.isUnlimited"
+              class="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-medium"
+              :class="connectionLimitReached
+                ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200'
+                : 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'"
+              :title="$t('penny.connections.channelLimitHint')"
+            >
+              <Icon icon="mdi:link-variant" class="mr-1" />
+              {{ $t('penny.connections.channelUsage', {
+                used: channelLimitInfo.currentCount,
+                total: channelLimitInfo.totalLimit
+              }) }}
+            </span>
+
             <!-- AutoConnect Button -->
             <button
               id="btn-auto-connect-fb"
               v-if="selectedBot && canManageConnections"
               @click="showAutoConnectModal = true"
-              class="inline-flex items-center px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md hover:bg-green-700 transition-colors"
+              :disabled="connectionLimitReached"
+              :title="connectionLimitReached ? $t('penny.connections.connectionLimitReached') : ''"
+              class="inline-flex items-center px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md hover:bg-green-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Icon icon="mdi:facebook" class="mr-2" />
               {{ $t('penny.connections.autoConnect') }}
@@ -319,6 +337,10 @@
                     >
                       {{ connection.isActive ? $t('penny.connections.active') : $t('penny.connections.inactive') }}
                     </span>
+                    <span class="ml-2 inline-flex items-center px-2 py-1 text-xs font-medium rounded-full bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200">
+                      <Icon :icon="getConnectionIcon(getConnectionPlatform(connection))" class="h-3 w-3 mr-1" />
+                      {{ getPlatformLabel(getConnectionPlatform(connection)) }}
+                    </span>
                   </div>
                   <p class="text-sm text-gray-500 dark:text-gray-400">
                     {{ connection.description || $t('penny.connections.noDescriptionAvailable') }}
@@ -370,6 +392,15 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <!-- Other Channels (Zalo, Instagram, Web Widget) -->
+    <div v-if="selectedBot" class="mt-8">
+      <PennyOtherChannels
+        :bot="selectedBot"
+        :can-manage="canManageConnections"
+        @changed="fetchChannelLimitInfo"
+      />
     </div>
 
     <!-- Connection Modal -->
@@ -424,6 +455,7 @@ import { driver } from 'driver.js'
 import 'driver.js/dist/driver.css'
 import { formatDate, formatDateTime } from '@/utils/dateUtils'
 import { pennyConnectionApi } from '@/api/pennyConnectionApi'
+import { tenantApi } from '@/api/tenantApi'
 import { usePennyConnectionStore } from '@/stores/pennyConnectionStore'
 import { usePennyBotStore } from '@/stores/pennyBotStore'
 import { useAuthStore } from '@/stores/authStore'
@@ -431,13 +463,15 @@ import { useGatewayTenantStore } from '@/stores/tenant/gateway/myTenantStore'
 import { useToast } from '@/composables/useToast'
 import PennyConnectionModal from './components/PennyConnectionModal.vue'
 import PennyAutoConnectModal from './components/PennyAutoConnectModal.vue'
+import PennyOtherChannels from './components/PennyOtherChannels.vue'
 
 export default {
   name: 'PennyConnections',
   components: {
     Icon,
     PennyConnectionModal,
-    PennyAutoConnectModal
+    PennyAutoConnectModal,
+    PennyOtherChannels
   },
   setup() {
     const { t } = useI18n()
@@ -491,7 +525,22 @@ export default {
     const loadingTokenHealth = ref(false)
     const tokenHealthError = ref('')
     const refreshingFacebookPageId = ref(null)
+    const channelLimitInfo = ref(null)
     let tokenHealthRequestId = 0
+
+    const connectionLimitReached = computed(() => {
+      if (!channelLimitInfo.value || channelLimitInfo.value.isUnlimited) return false
+      return (channelLimitInfo.value.remainingSlots ?? 0) <= 0
+    })
+
+    const fetchChannelLimitInfo = async () => {
+      try {
+        channelLimitInfo.value = await tenantApi.getChannelLimitInfo()
+      } catch (error) {
+        console.warn('Failed to load channel limit info:', error)
+        channelLimitInfo.value = null
+      }
+    }
 
     // Methods
     const fetchFacebookTokenHealth = async (page = tokenHealthPage.value) => {
@@ -586,6 +635,7 @@ export default {
       
       try {
         await pennyConnectionStore.fetchConnections(selectedBot.value.id)
+        fetchChannelLimitInfo()
       } catch (error) {
         console.error('Failed to fetch connections:', error)
       }
@@ -682,9 +732,30 @@ export default {
         'facebook': 'mdi:facebook',
         'zalo': 'mdi:message-text',
         'website': 'mdi:web',
+        'web': 'mdi:web',
         'api': 'mdi:api'
       }
       return icons[platform] || 'mdi:link'
+    }
+
+    const getConnectionPlatform = (connection) => {
+      const raw = (connection?.platform || connection?.connectionType || '').toString().toLowerCase()
+      if (raw.includes('facebook') || raw === 'fb') return 'facebook'
+      if (raw.includes('zalo')) return 'zalo'
+      if (raw.includes('web') || raw.includes('website') || raw.includes('widget')) return 'web'
+      if (raw.includes('api')) return 'api'
+      return raw || 'unknown'
+    }
+
+    const getPlatformLabel = (platform) => {
+      const labels = {
+        'facebook': 'Facebook',
+        'zalo': 'Zalo',
+        'web': 'Web',
+        'api': 'API',
+        'unknown': 'Other'
+      }
+      return labels[platform] || platform
     }
 
     const getBotTypeDisplayName = (botType) => {
@@ -794,6 +865,11 @@ export default {
       loadingTokenHealth,
       tokenHealthError,
       refreshingFacebookPageId,
+      channelLimitInfo,
+      connectionLimitReached,
+      fetchChannelLimitInfo,
+      getConnectionPlatform,
+      getPlatformLabel,
 
       // Methods
       fetchConnections,

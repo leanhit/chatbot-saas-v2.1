@@ -16,6 +16,7 @@ public record PackageRequest(
         Integer messageLimit,
         Integer chatbotLimit,
         Integer aiTokenLimit,
+        Integer channelLimit,
         Boolean hasPrioritySupport,
         Boolean hasAnalytics,
         Boolean hasAdvancedAnalytics,

@@ -261,12 +261,12 @@ export const usePaymentStore = defineStore('payment', {
         }
       }
       
-      // Connection limit
-      if (pkg.connectionLimit && pkg.connectionLimit > 0) {
-        if (pkg.connectionLimit >= 2147483647) {
-          features.push('Unlimited connections')
+      // Connection limit (per channel)
+      if (pkg.channelLimit && pkg.channelLimit > 0) {
+        if (pkg.channelLimit >= 2147483647) {
+          features.push('Unlimited connections per channel')
         } else {
-          features.push(`${pkg.connectionLimit} connections`)
+          features.push(`${pkg.channelLimit} connections per channel`)
         }
       }
       
@@ -695,7 +695,9 @@ export const usePaymentStore = defineStore('payment', {
     getStatusClass(status) {
       const statusClasses = {
         PENDING: 'bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-200',
+        REFUND_PENDING: 'bg-yellow-100 dark:bg-yellow-900 text-yellow-800 dark:text-yellow-200',
         COMPLETED: 'bg-green-100 dark:bg-green-900 text-green-800 dark:text-green-200',
+        REFUNDED: 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300',
         EXPIRED: 'bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200',
         FAILED: 'bg-red-100 dark:bg-red-900 text-red-800 dark:text-red-200'
       }
@@ -708,7 +710,9 @@ export const usePaymentStore = defineStore('payment', {
     getStatusText(status) {
       const statusTexts = {
         PENDING: 'Pending Payment',
+        REFUND_PENDING: 'Refund Processing',
         COMPLETED: 'Completed',
+        REFUNDED: 'Refunded',
         EXPIRED: 'Expired',
         FAILED: 'Failed'
       }

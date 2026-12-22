@@ -26,7 +26,7 @@ public class MarketplaceChannelAccountService {
     @Transactional
     public Response create(CreateRequest request) {
         Long tenantId = requireTenant();
-        limitValidationService.validateChannelConnection(tenantId);
+        limitValidationService.validateChannelConnection(tenantId, request.provider().name());
         repository.findByTenantIdAndProviderAndShopIdAndChannelAccountId(
                         tenantId, request.provider(), request.shopId(), request.channelAccountId())
                 .ifPresent(existing -> {

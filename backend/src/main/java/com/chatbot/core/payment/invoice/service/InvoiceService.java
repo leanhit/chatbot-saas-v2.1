@@ -6,9 +6,17 @@ import com.chatbot.core.payment.common.event.PaymentCompletedEvent;
 import com.chatbot.core.payment.invoice.model.Invoice;
 import com.chatbot.core.payment.invoice.model.Invoice.InvoiceStatus;
 import com.chatbot.core.payment.invoice.repository.InvoiceRepository;
+import com.chatbot.core.payment.transaction.repository.SimplePaymentRepository;
+import com.chatbot.core.payment.transaction.model.PaymentStatus;
+import com.chatbot.core.payment.plan.service.PackageService;
+import com.chatbot.core.payment.plan.model.Package;
+import com.chatbot.core.user.repository.UserRepository;
+import com.chatbot.core.user.repository.UserProfileRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -26,13 +34,17 @@ public class InvoiceService {
 
     private final InvoiceRepository invoiceRepository;
     private final PaymentAuditService paymentAuditService;
+    private final SimplePaymentRepository paymentRepository;
+    private final UserRepository userRepository;
+    private final UserProfileRepository userProfileRepository;
+    private final PackageService packageService;
 
     /**
      * Event listener for PaymentCompletedEvent
      * Automatically generates invoice after payment completion
      */
     @Async
-    @EventListener
+    @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT)
     @Transactional(propagation = Propagation.REQUIRES_NEW, transactionManager = "paymentTransactionManager")
     public void handlePaymentCompletedEvent(PaymentCompletedEvent event) {
         log.info("📄 [EVENT] Generating invoice for payment: {}", event.getReferenceCode());
@@ -55,7 +67,7 @@ public class InvoiceService {
                 event.getReferenceCode(),
                 event.getUserId(),
                 event.getTenantId(),
-                AuditAction.PACKAGE_UPGRADED,
+                AuditAction.INVOICE_GENERATED,
                 null,
                 null,
                 event.getAmount(),
@@ -77,23 +89,42 @@ public class InvoiceService {
                                    LocalDateTime paymentDate) {
         log.info("📄 Generating invoice for reference: {}", referenceCode);
 
-        if (tenantId != null
-                && invoiceRepository.existsByPaymentReferenceAndTenantId(referenceCode, tenantId)) {
+        var payment = paymentRepository.findByReferenceCodeWithLock(referenceCode)
+            .orElseThrow(() -> new IllegalStateException(
+                "Cannot generate invoice for unknown payment: " + referenceCode));
+        if (payment.getStatus() != PaymentStatus.COMPLETED
+                && payment.getStatus() != PaymentStatus.REFUNDED) {
+            throw new IllegalStateException("Cannot invoice payment in status " + payment.getStatus());
+        }
+        if (!payment.getUserId().equals(userId)
+                || !payment.getTenantId().equals(tenantId)
+                || payment.getAmount().compareTo(amount) != 0) {
+            throw new IllegalStateException("Invoice details do not match the payment");
+        }
+        if (invoiceRepository.existsByPaymentReferenceAndTenantId(referenceCode, tenantId)) {
             return invoiceRepository.findByPaymentReferenceAndTenantId(referenceCode, tenantId)
                     .orElseThrow(() -> new IllegalStateException("Invoice idempotency lookup failed"));
         }
+        var user = userRepository.findById(userId)
+            .orElseThrow(() -> new IllegalStateException("Cannot invoice unknown user: " + userId));
+        String userEmail = user.getEmail();
+        String userName = userProfileRepository.findByUserId(userId)
+            .map(profile -> profile.getFullName())
+            .filter(name -> name != null && !name.isBlank())
+            .orElse(userEmail);
+        String packageName = packageId == null
+            ? "Balance Credit"
+            : packageService.getPackageByPackageId(packageId)
+                .map(Package::getName)
+                .orElse(packageId);
+        LocalDateTime paidAt = paymentDate == null ? DateUtils.nowUtcLocalDateTime() : paymentDate;
 
         // Generate invoice number
         String invoiceNumber = generateInvoiceNumber();
 
-        // Placeholder user info - will be fetched from user service
-        String userEmail = "user@example.com";
-        String userName = "User Name";
-        String packageName = packageId != null ? "Package: " + packageId : "Balance Credit";
-
         Invoice invoice = Invoice.builder()
                 .invoiceNumber(invoiceNumber)
-                .paymentId(null) // Will be set after payment ID is available
+                .paymentId(payment.getId())
                 .userId(userId)
                 .tenantId(tenantId)
                 .userEmail(userEmail)
@@ -105,11 +136,13 @@ public class InvoiceService {
                 .currency(currency)
                 .packageId(packageId)
                 .packageName(packageName)
-                .status(InvoiceStatus.PAID)
+                .status(payment.getStatus() == PaymentStatus.REFUNDED
+                    ? InvoiceStatus.REFUNDED
+                    : InvoiceStatus.PAID)
                 .paymentMethod("BANK_TRANSFER")
                 .paymentReference(referenceCode)
-                .paidAt(paymentDate)
-                .dueDate(paymentDate.plusDays(30))
+                .paidAt(paidAt)
+                .dueDate(paidAt.plusDays(30))
                 .build();
 
         return invoiceRepository.save(invoice);

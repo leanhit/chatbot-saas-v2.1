@@ -26,8 +26,16 @@ public class WebhookSignatureService {
     public String generateSignature(Map<String, Object> payload, String secret) {
         try {
             String payloadJson = objectMapper.writeValueAsString(payload);
-            String signature = hmacSha256(payloadJson, secret);
-            return signature;
+            return generateSignature(payloadJson, secret);
+        } catch (Exception e) {
+            log.error("❌ Failed to generate signature", e);
+            throw new RuntimeException("Failed to generate signature", e);
+        }
+    }
+
+    public String generateSignature(String payloadJson, String secret) {
+        try {
+            return hmacSha256(payloadJson, secret);
         } catch (Exception e) {
             log.error("❌ Failed to generate signature", e);
             throw new RuntimeException("Failed to generate signature", e);

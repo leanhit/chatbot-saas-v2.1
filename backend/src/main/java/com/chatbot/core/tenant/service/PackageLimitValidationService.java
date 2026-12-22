@@ -5,8 +5,11 @@ import com.chatbot.core.payment.plan.service.PackageService;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.tenant.exception.BusinessLogicException;
 import com.chatbot.core.tenant.repository.TenantRepository;
+import com.chatbot.core.webchat.repository.WebWidgetConnectionRepository;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
+import com.chatbot.spokes.marketplace.model.MarketplaceChannelAccount;
 import com.chatbot.spokes.marketplace.repository.MarketplaceChannelAccountRepository;
+import com.chatbot.spokes.social.model.SocialChannelAccount;
 import com.chatbot.spokes.social.repository.SocialChannelAccountRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +28,7 @@ public class PackageLimitValidationService {
     private final FacebookConnectionRepository facebookConnectionRepository;
     private final SocialChannelAccountRepository socialChannelAccountRepository;
     private final MarketplaceChannelAccountRepository marketplaceChannelAccountRepository;
+    private final WebWidgetConnectionRepository webWidgetConnectionRepository;
     
     /**
      * Check if tenant can create more chatbots based on their Simple Payment package
@@ -185,22 +189,49 @@ public class PackageLimitValidationService {
     }
     
     /**
-     * Count all active channel connections (Facebook pages, social accounts, marketplace accounts)
-     * for a tenant across the spokes databases.
+     * Channel keys supported by the per-channel connection limit.
+     */
+    public static final java.util.List<String> LIMIT_CHANNELS = java.util.List.of(
+            "FACEBOOK", "ZALO", "INSTAGRAM", "WEB", "SHOPEE", "LAZADA", "TIKTOK", "OTHER");
+
+    /**
+     * Count active connections for a single channel of a tenant.
+     * Channel keys: FACEBOOK, ZALO, INSTAGRAM (social), WEB (widget),
+     * SHOPEE/LAZADA/TIKTOK/OTHER (marketplace providers).
      */
     @Transactional(value = "tenantTransactionManager", readOnly = true, rollbackFor = Exception.class)
-    public long countActiveChannelConnections(Long tenantId) {
-        long facebook = facebookConnectionRepository.countByTenantIdAndIsActiveTrue(tenantId);
-        long social = socialChannelAccountRepository.countByTenantIdAndActiveTrue(tenantId);
-        long marketplace = marketplaceChannelAccountRepository.countByTenantIdAndActiveTrue(tenantId);
-        return facebook + social + marketplace;
+    public long countActiveChannelConnections(Long tenantId, String channel) {
+        if (channel == null) {
+            return 0;
+        }
+        return switch (channel.toUpperCase()) {
+            case "FACEBOOK" -> facebookConnectionRepository.countByTenantIdAndIsActiveTrue(tenantId);
+            case "ZALO", "INSTAGRAM" -> {
+                try {
+                    yield socialChannelAccountRepository.countByTenantIdAndChannelAndActiveTrue(
+                            tenantId, SocialChannelAccount.Channel.valueOf(channel.toUpperCase()));
+                } catch (IllegalArgumentException e) {
+                    yield 0;
+                }
+            }
+            case "WEB" -> webWidgetConnectionRepository.countByTenantIdAndIsActiveTrue(tenantId);
+            case "SHOPEE", "LAZADA", "TIKTOK", "OTHER" -> {
+                try {
+                    yield marketplaceChannelAccountRepository.countByTenantIdAndProviderAndActiveTrue(
+                            tenantId, MarketplaceChannelAccount.Provider.valueOf(channel.toUpperCase()));
+                } catch (IllegalArgumentException e) {
+                    yield 0;
+                }
+            }
+            default -> 0;
+        };
     }
 
     /**
-     * Remaining channel connection slots for tenant. Integer.MAX_VALUE when unlimited.
+     * Remaining connection slots for a single channel. Integer.MAX_VALUE when unlimited.
      */
     @Transactional(value = "tenantTransactionManager", readOnly = true, rollbackFor = Exception.class)
-    public int getRemainingChannelConnectionSlots(Long tenantId) {
+    public int getRemainingChannelConnectionSlots(Long tenantId, String channel) {
         Package currentPackage = tenantPackageService.getCurrentTenantPackage(tenantId);
         if (currentPackage == null) {
             return 0;
@@ -208,16 +239,17 @@ public class PackageLimitValidationService {
         if (isUnlimited(currentPackage.getChannelLimit())) {
             return Integer.MAX_VALUE;
         }
-        long current = countActiveChannelConnections(tenantId);
+        long current = countActiveChannelConnections(tenantId, channel);
         return (int) Math.max(0, currentPackage.getChannelLimit() - current);
     }
 
     /**
-     * Validate that tenant can create one more channel connection.
-     * Throws BusinessLogicException when the package channel limit is reached.
+     * Validate that tenant can create one more connection on the given channel.
+     * The package channel_limit applies PER CHANNEL (e.g. free = 1 Facebook + 1 Zalo + 1 Web).
+     * Throws BusinessLogicException when the limit for that channel is reached.
      */
     @Transactional(value = "tenantTransactionManager", rollbackFor = Exception.class)
-    public void validateChannelConnection(Long tenantId) {
+    public void validateChannelConnection(Long tenantId, String channel) {
         Package currentPackage = tenantPackageService.getCurrentTenantPackage(tenantId);
         if (currentPackage == null) {
             throw new BusinessLogicException("No package assigned to tenant. Please contact support.");
@@ -228,22 +260,24 @@ public class PackageLimitValidationService {
             return;
         }
 
-        long currentCount = countActiveChannelConnections(tenantId);
+        long currentCount = countActiveChannelConnections(tenantId, channel);
         if (currentCount >= channelLimit) {
             String message = String.format(
-                "Connection limit exceeded! Your %s package allows %d channel connections. You currently have %d active connections.",
-                currentPackage.getName(), channelLimit, currentCount);
-            log.warn("[CHANNEL LIMIT EXCEEDED] Tenant {} - Package: {}, Limit: {}, Current: {}",
-                    tenantId, currentPackage.getName(), channelLimit, currentCount);
+                "Connection limit exceeded! Your %s package allows %d %s connection(s). You currently have %d active %s connection(s).",
+                currentPackage.getName(), channelLimit, channel, currentCount, channel);
+            log.warn("[CHANNEL LIMIT EXCEEDED] Tenant {} channel {} - Package: {}, Limit: {}, Current: {}",
+                    tenantId, channel, currentPackage.getName(), channelLimit, currentCount);
             throw new BusinessLogicException(message);
         }
 
-        log.info("[CHANNEL VALIDATION PASSED] Tenant {} can create connection. Current: {}, Limit: {}",
-                tenantId, currentCount, channelLimit);
+        log.info("[CHANNEL VALIDATION PASSED] Tenant {} channel {} can create connection. Current: {}, Limit: {}",
+                tenantId, channel, currentCount, channelLimit);
     }
 
     /**
-     * Get channel connection limit information for tenant
+     * Get channel connection limit information for tenant.
+     * Top-level fields describe the FACEBOOK channel (primary); `channels` map
+     * contains per-channel usage for every supported channel.
      */
     @Transactional(value = "tenantTransactionManager", readOnly = true, rollbackFor = Exception.class)
     public ChannelConnectionLimitInfo getChannelConnectionLimitInfo(Long tenantId) {
@@ -258,23 +292,38 @@ public class PackageLimitValidationService {
                     .remainingSlots(0)
                     .canCreateMore(false)
                     .isUnlimited(false)
+                    .channels(java.util.Map.of())
                     .build();
         }
 
-        long currentCount = countActiveChannelConnections(tenantId);
         Integer limit = currentPackage.getChannelLimit();
         boolean unlimited = isUnlimited(limit);
-        int remaining = unlimited ? Integer.MAX_VALUE : (int) Math.max(0, limit - currentCount);
 
+        java.util.Map<String, ChannelSlotInfo> channels = new java.util.LinkedHashMap<>();
+        for (String channel : LIMIT_CHANNELS) {
+            long current = countActiveChannelConnections(tenantId, channel);
+            int remaining = unlimited ? Integer.MAX_VALUE : (int) Math.max(0, limit - current);
+            channels.put(channel, ChannelSlotInfo.builder()
+                    .channel(channel)
+                    .currentCount((int) current)
+                    .totalLimit(unlimited ? -1 : limit)
+                    .remainingSlots(remaining)
+                    .canCreateMore(unlimited || remaining > 0)
+                    .isUnlimited(unlimited)
+                    .build());
+        }
+
+        ChannelSlotInfo facebook = channels.get("FACEBOOK");
         return ChannelConnectionLimitInfo.builder()
                 .tenantId(tenantId)
                 .packageName(currentPackage.getName())
                 .packageId(currentPackage.getPackageId())
                 .totalLimit(unlimited ? -1 : limit)
-                .currentCount((int) currentCount)
-                .remainingSlots(remaining)
-                .canCreateMore(unlimited || remaining > 0)
+                .currentCount(facebook.getCurrentCount())
+                .remainingSlots(facebook.getRemainingSlots())
+                .canCreateMore(facebook.getCanCreateMore())
                 .isUnlimited(unlimited)
+                .channels(channels)
                 .build();
     }
 
@@ -309,6 +358,21 @@ public class PackageLimitValidationService {
         private String packageId;
         private Integer totalLimit;
         private Integer currentCount;
+        private Integer remainingSlots;
+        private Boolean canCreateMore;
+        private Boolean isUnlimited;
+        private java.util.Map<String, ChannelSlotInfo> channels;
+    }
+
+    /**
+     * Per-channel connection slot information
+     */
+    @lombok.Data
+    @lombok.Builder
+    public static class ChannelSlotInfo {
+        private String channel;
+        private Integer currentCount;
+        private Integer totalLimit;
         private Integer remainingSlots;
         private Boolean canCreateMore;
         private Boolean isUnlimited;

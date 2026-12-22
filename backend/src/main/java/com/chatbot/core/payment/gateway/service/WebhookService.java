@@ -4,27 +4,33 @@ import com.chatbot.core.payment.common.audit.PaymentAuditLog.AuditAction;
 import com.chatbot.core.payment.common.audit.PaymentAuditService;
 import com.chatbot.core.payment.common.event.PaymentCompletedEvent;
 import com.chatbot.core.payment.common.event.PaymentFailedEvent;
+import com.chatbot.core.payment.common.event.PaymentRefundedEvent;
 import com.chatbot.core.payment.common.metrics.PaymentMetricsService;
 import com.chatbot.core.payment.gateway.model.Webhook;
 import com.chatbot.core.payment.gateway.model.Webhook.WebhookEventType;
 import com.chatbot.core.payment.gateway.model.WebhookDeadLetter;
+import com.chatbot.core.payment.gateway.model.WebhookDeliveryOutbox;
 import com.chatbot.core.payment.gateway.repository.WebhookDeadLetterRepository;
+import com.chatbot.core.payment.gateway.repository.WebhookDeliveryOutboxRepository;
 import com.chatbot.core.payment.gateway.repository.WebhookRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.context.event.EventListener;
-import org.springframework.scheduling.annotation.Async;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
+import org.springframework.transaction.event.TransactionalEventListener;
+import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.reactive.function.client.WebClient;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import com.chatbot.shared.utils.DateUtils;
 
 @Service
@@ -34,173 +40,205 @@ public class WebhookService {
 
     private final WebhookRepository webhookRepository;
     private final WebhookDeadLetterRepository deadLetterRepository;
+    private final WebhookDeliveryOutboxRepository outboxRepository;
     private final WebhookSignatureService webhookSignatureService;
     private final PaymentAuditService paymentAuditService;
     private final PaymentMetricsService paymentMetricsService;
     private final ObjectMapper objectMapper;
     private final WebClient webClient;
+    @Value("${simplepayment.webhook.retry-delay:1000}")
+    private long webhookRetryDelayMs = 1000;
 
-    /**
-     * Event listener for PaymentCompletedEvent
-     * Triggers webhooks for payment completion
-     */
-    @Async
-    @EventListener
-    @Transactional(propagation = Propagation.REQUIRES_NEW, transactionManager = "paymentTransactionManager")
+    /** Persists webhook deliveries in the payment transaction. */
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void handlePaymentCompletedEvent(PaymentCompletedEvent event) {
-        log.info("🔔 [EVENT] Handling PaymentCompletedEvent for reference: {}", event.getReferenceCode());
-
-        List<Webhook> webhooks = webhookRepository.findActiveWebhooksForEvent(WebhookEventType.PAYMENT_COMPLETED);
-        
-        for (Webhook webhook : webhooks) {
-            try {
-                triggerWebhook(webhook, WebhookEventType.PAYMENT_COMPLETED, buildPaymentPayload(event));
-            } catch (Exception e) {
-                log.error("❌ Failed to trigger webhook for payment: {}", event.getReferenceCode(), e);
-            }
-        }
+        enqueue(WebhookEventType.PAYMENT_COMPLETED, buildPaymentPayload(event));
     }
 
-    /**
-     * Event listener for PaymentFailedEvent
-     * Triggers webhooks for payment failure
-     */
-    @Async
-    @EventListener
-    @Transactional(propagation = Propagation.REQUIRES_NEW, transactionManager = "paymentTransactionManager")
+    /** Persists webhook deliveries in the payment transaction. */
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     public void handlePaymentFailedEvent(PaymentFailedEvent event) {
-        log.info("🔔 [EVENT] Handling PaymentFailedEvent for reference: {}", event.getReferenceCode());
+        enqueue(WebhookEventType.PAYMENT_FAILED, buildPaymentFailedPayload(event));
+    }
 
-        List<Webhook> webhooks = webhookRepository.findActiveWebhooksForEvent(WebhookEventType.PAYMENT_FAILED);
-        
+    @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
+    public void handlePaymentRefundedEvent(PaymentRefundedEvent event) {
+        enqueue(WebhookEventType.PAYMENT_REFUNDED, buildPaymentRefundedPayload(event));
+    }
+
+    private void enqueue(WebhookEventType eventType, Map<String, Object> payload) {
+        Object reference = payload.get("referenceCode");
+        if (!(reference instanceof String referenceCode) || referenceCode.isBlank()) {
+            throw new IllegalArgumentException("Webhook payload requires a reference code");
+        }
+
+        List<Webhook> webhooks = webhookRepository.findActiveWebhooksForEvent(eventType);
+        if (webhooks.isEmpty()) {
+            return;
+        }
+
+        String payloadJson;
+        try {
+            payloadJson = objectMapper.writeValueAsString(payload);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to serialize webhook outbox payload", e);
+        }
+
+        LocalDateTime now = DateUtils.nowUtcLocalDateTime();
         for (Webhook webhook : webhooks) {
-            try {
-                triggerWebhook(webhook, WebhookEventType.PAYMENT_FAILED, buildPaymentFailedPayload(event));
-            } catch (Exception e) {
-                log.error("❌ Failed to trigger webhook for failed payment: {}", event.getReferenceCode(), e);
+            if (outboxRepository.existsByWebhookIdAndEventTypeAndPaymentReferenceCode(
+                    webhook.getId(), eventType.name(), referenceCode)) {
+                continue;
             }
+            outboxRepository.save(WebhookDeliveryOutbox.builder()
+                .id(UUID.randomUUID())
+                .webhookId(webhook.getId())
+                .webhookName(webhook.getName())
+                .webhookUrl(webhook.getUrl())
+                .eventType(eventType.name())
+                .paymentReferenceCode(referenceCode)
+                .payload(payloadJson)
+                .maxAttempts(Math.max(1, webhook.getRetryCount() == null ? 1 : webhook.getRetryCount()))
+                .timeoutSeconds(Math.min(60,
+                    Math.max(1, webhook.getTimeoutSeconds() == null ? 10 : webhook.getTimeoutSeconds())))
+                .retryDelayMs(Math.max(0, Math.min(60_000, webhookRetryDelayMs)))
+                .nextAttemptAt(now)
+                .status("PENDING")
+                .build());
         }
     }
 
-    /**
-     * Trigger webhook with retry logic
-     */
+    @Scheduled(fixedDelayString = "${simplepayment.webhook.outbox-poll-ms:5000}")
+    @SchedulerLock(name = "PaymentWebhookOutbox_dispatch", lockAtMostFor = "10m", lockAtLeastFor = "1s")
     @Transactional(transactionManager = "paymentTransactionManager")
-    public void triggerWebhook(Webhook webhook, WebhookEventType eventType, Map<String, Object> payload) {
-        log.info("🔔 Triggering webhook: {} for event: {}", webhook.getName(), eventType);
+    public void dispatchPendingWebhookDeliveries() {
+        List<WebhookDeliveryOutbox> deliveries =
+            outboxRepository.findTop5ByStatusAndNextAttemptAtLessThanEqualOrderByNextAttemptAtAsc(
+                "PENDING", DateUtils.nowUtcLocalDateTime());
 
-        try {
-            // Generate signature
-            String signature = webhookSignatureService.generateSignature(payload, webhook.getSecret());
+        for (WebhookDeliveryOutbox delivery : deliveries) {
+            Webhook webhook = webhookRepository.findById(delivery.getWebhookId()).orElse(null);
+            if (webhook == null) {
+                failPermanently(delivery, "Webhook configuration no longer exists");
+                continue;
+            }
+            if (!Boolean.TRUE.equals(webhook.getIsActive())) {
+                delivery.setStatus("CANCELLED");
+                delivery.setLastError("Webhook is inactive");
+                delivery.setProcessedAt(DateUtils.nowUtcLocalDateTime());
+                outboxRepository.save(delivery);
+                continue;
+            }
 
-            // Send webhook
-            String response = webClient.post()
+            try {
+                String signature = webhookSignatureService.generateSignature(
+                    delivery.getPayload(), webhook.getSecret());
+                webClient.post()
                     .uri(webhook.getUrl())
                     .header("Content-Type", "application/json")
                     .header("X-Webhook-Signature", signature)
-                    .header("X-Webhook-Event", eventType.name())
-                    .bodyValue(payload)
+                    .header("X-Webhook-Event", delivery.getEventType())
+                    .header("X-Webhook-Delivery-Id", delivery.getId().toString())
+                    .bodyValue(delivery.getPayload())
                     .retrieve()
                     .bodyToMono(String.class)
-                    .block();
+                    .block(Duration.ofSeconds(delivery.getTimeoutSeconds()));
+            } catch (Exception e) {
+                String error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                failDelivery(delivery, webhook, error);
+                continue;
+            }
 
-            log.info("✅ Webhook triggered successfully: {}", webhook.getName());
-
-            // Record success
+            delivery.setStatus("SENT");
+            delivery.setProcessedAt(DateUtils.nowUtcLocalDateTime());
+            delivery.setLastError(null);
+            outboxRepository.save(delivery);
             webhook.recordSuccess();
             webhookRepository.save(webhook);
-
-            // Track metrics
             paymentMetricsService.incrementWebhookSent();
-
-            // Log audit
+            log.info("Webhook delivery {} sent to {}", delivery.getId(), delivery.getWebhookName());
             paymentAuditService.logPaymentAction(
-                (String) payload.get("referenceCode"),
+                delivery.getPaymentReferenceCode(),
                 null,
                 null,
                 AuditAction.WEBHOOK_SENT,
                 null,
                 null,
                 null,
-                "Webhook sent to: " + webhook.getName(),
-                null
-            );
-
-        } catch (Exception e) {
-            log.error("❌ Webhook failed: {} - {}", webhook.getName(), e.getMessage());
-
-            // Record failure
-            webhook.recordFailure(e.getMessage());
-            webhookRepository.save(webhook);
-
-            // Track metrics
-            paymentMetricsService.incrementWebhookFailed();
-
-            // Move to dead letter if max retries exceeded
-            if (!webhook.canRetry()) {
-                moveToDeadLetter(webhook, eventType, payload, e.getMessage());
-            }
+                "Webhook sent to: " + delivery.getWebhookName(),
+                null);
         }
     }
 
-    /**
-     * Move failed webhook to dead letter queue
-     */
-    @Transactional(transactionManager = "paymentTransactionManager")
-    public void moveToDeadLetter(Webhook webhook, WebhookEventType eventType, Map<String, Object> payload, String error) {
-        log.warn("⚠️ Moving webhook to dead letter: {}", webhook.getName());
+    private void failDelivery(WebhookDeliveryOutbox delivery, Webhook webhook, String error) {
+        int attempts = (delivery.getAttempts() == null ? 0 : delivery.getAttempts()) + 1;
+        delivery.setAttempts(attempts);
+        delivery.setLastError(error);
+        paymentMetricsService.incrementWebhookFailed();
+        log.warn("Webhook delivery {} failed on attempt {}/{}: {}",
+            delivery.getId(), attempts, delivery.getMaxAttempts(), error);
 
-        try {
-            String payloadJson = objectMapper.writeValueAsString(payload);
-
-            WebhookDeadLetter deadLetter = WebhookDeadLetter.builder()
-                    .webhookId(webhook.getId())
-                    .webhookName(webhook.getName())
-                    .webhookUrl(webhook.getUrl())
-                    .eventType(eventType.name())
-                    .paymentReferenceCode((String) payload.get("referenceCode"))
-                    .retryAttempts(webhook.getCurrentRetryAttempt())
-                    .payload(payloadJson)
-                    .lastError(error)
-                    .status("PENDING")
-                    .build();
-
-            deadLetterRepository.save(deadLetter);
-            log.info("✅ Webhook moved to dead letter: {}", webhook.getName());
-
-        } catch (Exception e) {
-            log.error("❌ Failed to move webhook to dead letter: {}", e.getMessage());
+        if (webhook != null) {
+            webhook.setCurrentRetryAttempt(attempts - 1);
+            webhook.recordFailure(error);
         }
-    }
 
-    /**
-     * Scheduled job to retry failed webhooks
-     * Runs every minute
-     */
-    @Scheduled(cron = "0 * * * * ?")
-    @Transactional(transactionManager = "paymentTransactionManager")
-    public void retryFailedWebhooks() {
-        log.info("🔄 Retrying failed webhooks...");
-
-        List<Webhook> webhooksToRetry = webhookRepository.findWebhooksReadyForRetry(DateUtils.nowUtcLocalDateTime());
-
-        for (Webhook webhook : webhooksToRetry) {
-            try {
-                log.info("🔄 Retrying webhook: {}", webhook.getName());
-                // Re-trigger webhook with original payload
-                // This would need to store the original payload
-                // For now, just reset the status
-                webhook.setStatus("ACTIVE");
-                webhook.setCurrentRetryAttempt(0);
+        if (attempts >= delivery.getMaxAttempts()) {
+            delivery.setStatus("FAILED");
+            delivery.setProcessedAt(DateUtils.nowUtcLocalDateTime());
+            delivery.setNextAttemptAt(null);
+            if (webhook != null) {
+                webhook.setCurrentRetryAttempt(attempts);
+                webhook.setStatus("FAILED");
                 webhook.setNextRetryAt(null);
-                webhookRepository.save(webhook);
-
-            } catch (Exception e) {
-                log.error("❌ Failed to retry webhook: {}", webhook.getName(), e);
+            }
+            saveDeadLetter(delivery, attempts, error);
+        } else {
+            delivery.setStatus("PENDING");
+            delivery.setNextAttemptAt(DateUtils.nowUtcLocalDateTime()
+                .plus(Duration.ofMillis(retryDelayForAttempt(delivery.getRetryDelayMs(), attempts))));
+            if (webhook != null) {
+                webhook.setStatus("ACTIVE");
+                webhook.setNextRetryAt(delivery.getNextAttemptAt());
             }
         }
+        outboxRepository.save(delivery);
+        if (webhook != null) {
+            webhookRepository.save(webhook);
+        }
+    }
 
-        log.info("✅ Retried {} webhooks", webhooksToRetry.size());
+    private void failPermanently(WebhookDeliveryOutbox delivery, String error) {
+        delivery.setStatus("FAILED");
+        delivery.setLastError(error);
+        delivery.setProcessedAt(DateUtils.nowUtcLocalDateTime());
+        delivery.setNextAttemptAt(null);
+        paymentMetricsService.incrementWebhookFailed();
+        log.error("Webhook delivery {} cannot be dispatched: {}", delivery.getId(), error);
+        saveDeadLetter(delivery, delivery.getAttempts(), error);
+        outboxRepository.save(delivery);
+    }
+
+    private void saveDeadLetter(WebhookDeliveryOutbox delivery, int attempts, String error) {
+        deadLetterRepository.save(WebhookDeadLetter.builder()
+            .webhookId(delivery.getWebhookId())
+            .webhookName(delivery.getWebhookName())
+            .webhookUrl(delivery.getWebhookUrl())
+            .eventType(delivery.getEventType())
+            .paymentReferenceCode(delivery.getPaymentReferenceCode())
+            .retryAttempts(attempts)
+            .payload(delivery.getPayload())
+            .lastError(error)
+            .status("PENDING")
+            .build());
+    }
+
+    private long retryDelayForAttempt(Long baseDelayMs, int attempt) {
+        long delayMs = Math.max(0, Math.min(60_000, baseDelayMs == null ? 1000 : baseDelayMs));
+        for (int i = 1; i < attempt && delayMs < 60_000; i++) {
+            delayMs = Math.min(60_000, delayMs * 2);
+        }
+        return delayMs;
     }
 
     /**
@@ -236,6 +274,20 @@ public class WebhookService {
         payload.put("failureReason", event.getFailureReason());
         payload.put("targetPackageId", event.getTargetPackageId());
         payload.put("failedAt", event.getFailedAt());
+        payload.put("timestamp", DateUtils.nowUtcLocalDateTime());
+        return payload;
+    }
+
+    private Map<String, Object> buildPaymentRefundedPayload(PaymentRefundedEvent event) {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("event", "payment.refunded");
+        payload.put("referenceCode", event.getReferenceCode());
+        payload.put("userId", event.getUserId());
+        payload.put("tenantId", event.getTenantId());
+        payload.put("amount", event.getAmount());
+        payload.put("currency", event.getCurrency());
+        payload.put("reason", event.getReason());
+        payload.put("refundedAt", event.getRefundedAt());
         payload.put("timestamp", DateUtils.nowUtcLocalDateTime());
         return payload;
     }

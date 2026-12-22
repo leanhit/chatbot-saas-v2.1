@@ -20,4 +20,6 @@ public interface SocialChannelAccountRepository
     List<SocialChannelAccount> findByTenantIdAndActiveTrueOrderByUpdatedAtDesc(Long tenantId);
 
     long countByTenantIdAndActiveTrue(Long tenantId);
+
+    long countByTenantIdAndChannelAndActiveTrue(Long tenantId, SocialChannelAccount.Channel channel);
 }

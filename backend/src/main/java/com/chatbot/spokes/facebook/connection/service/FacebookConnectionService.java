@@ -70,7 +70,7 @@ public class FacebookConnectionService {
         if (tenantId == null) {
             throw new IllegalStateException("Không tìm thấy tenant ID trong context");
         }
-        limitValidationService.validateChannelConnection(tenantId);
+        limitValidationService.validateChannelConnection(tenantId, "FACEBOOK");
         
         // 1. AUTO-CREATE PENNY BOT nếu chưa có botId
         String botId = request.botId();
