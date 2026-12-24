@@ -15,7 +15,10 @@ import com.chatbot.shared.utils.DateUtils;
 import com.chatbot.shared.model.BaseEntity;
 
 @Entity
-@Table(name = "merchant_payment_sessions")
+@Table(name = "merchant_payment_sessions",
+    uniqueConstraints = @UniqueConstraint(
+        name = "uk_merchant_order",
+        columnNames = {"merchant_id", "merchant_order_id"}))
 @Getter
 @Setter
 @Builder
@@ -112,9 +115,7 @@ public class MerchantPaymentSession extends BaseEntity {
      * Format: sess_xxxxxxxxxxxxxxxx
      */
     private String generateSessionId() {
-        String prefix = "sess_";
-        String random = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 24);
-        return prefix + random;
+        return "sess_" + com.chatbot.shared.utils.EncryptionUtils.generateSecureToken();
     }
     
     /**

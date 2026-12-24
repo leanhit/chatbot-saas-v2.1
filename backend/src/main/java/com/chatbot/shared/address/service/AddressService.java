@@ -14,6 +14,9 @@ import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.repository.TenantRepository;
 
 import java.util.Optional;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -97,6 +100,18 @@ public class AddressService {
         Optional<Address> address = addressRepository.findByTenantIdAndOwnerTypeAndOwnerId(tenantId, type, ownerId);
         return address.map(addressMapper::toDetailDto)
                 .orElseThrow(() -> new RuntimeException("Address not found for owner"));
+    }
+
+    public Map<Long, AddressDetailResponse> getAddressesByTenantIds(List<Long> tenantIds) {
+        if (tenantIds == null || tenantIds.isEmpty()) {
+            return Map.of();
+        }
+        return addressRepository.findByTenantIdInAndOwnerType(tenantIds, OwnerType.TENANT)
+                .stream()
+                .collect(Collectors.toMap(
+                        Address::getTenantId,
+                        addressMapper::toDetailDto,
+                        (existing, replacement) -> existing));
     }
 
     public AddressDetailResponse getAddressDetail(Long tenantId, Long id) {
@@ -229,12 +244,6 @@ public class AddressService {
             log.info("📋 [ADDRESS UPDATE] Request data: houseNumber={}, street={}, ward={}, district={}, province={}, country={}", 
                     dto.houseNumber(), dto.street(), dto.ward(), dto.district(), dto.province(), dto.country());
             log.info("👤 [ADDRESS UPDATE] Owner info - type: {}, ownerId: {}", dto.ownerType(), dto.ownerId());
-            
-            // Validate suspicious content
-            if (dto.street() != null && dto.street().contains("gradlew")) {
-                log.error("🚨 [SECURITY] Suspicious content detected in street field: {}", dto.street());
-                throw new RuntimeException("Invalid content in street field");
-            }
             
             Address address = addressRepository.findByIdAndTenantId(id, tenantId)
                     .orElseThrow(() -> {

@@ -24,7 +24,7 @@ public class RuntimeConfig extends BaseTenantEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "config_key", unique = true, nullable = false, length = 200)
+    @Column(name = "config_key", nullable = false, length = 200)
     private String configKey;
 
     @Column(name = "config_value", columnDefinition = "TEXT")
@@ -89,5 +89,10 @@ public class RuntimeConfig extends BaseTenantEntity {
     protected void onUpdate() {
         super.onUpdate();
         version++;
+    }
+
+    @Override
+    protected boolean allowsNullTenantScope() {
+        return true;
     }
 }

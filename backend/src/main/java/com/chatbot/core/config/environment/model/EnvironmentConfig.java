@@ -67,4 +67,9 @@ public class EnvironmentConfig extends BaseTenantEntity {
             isActive = true;
         }
     }
+
+    @Override
+    protected boolean allowsNullTenantScope() {
+        return true;
+    }
 }

@@ -272,12 +272,25 @@ public class PennyBotCrudService {
      */
     public PennyBot getBot(UUID botId) {
         Long tenantId = TenantContext.getTenantId();
-        if (tenantId != null) {
-            return pennyBotRepository.findByIdAndTenantId(botId, tenantId)
-                .orElseThrow(() -> new IllegalArgumentException("Bot not found for tenant " + tenantId + ": " + botId));
+        if (tenantId == null) {
+            throw new IllegalStateException("Tenant context not found");
         }
-        return pennyBotRepository.findById(botId)
+        return pennyBotRepository.findByIdAndTenantId(botId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Bot not found for tenant " + tenantId + ": " + botId));
+    }
+
+    /**
+     * Resolve a bot for public chat, then establish its tenant context.
+     * The public API key is validated separately before processing.
+     */
+    public PennyBot getBotForPublic(UUID botId) {
+        PennyBot bot = pennyBotRepository.findById(botId)
             .orElseThrow(() -> new IllegalArgumentException("Bot not found: " + botId));
+        if (bot.getTenantId() == null) {
+            throw new IllegalStateException("Bot tenant context is missing");
+        }
+        TenantContext.setTenantId(bot.getTenantId());
+        return bot;
     }
 
     /**

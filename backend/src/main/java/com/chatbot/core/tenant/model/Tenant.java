@@ -7,11 +7,13 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.SQLRestriction;
 import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity
 @Table(name = "tenants")
+@SQLRestriction("is_deleted = false")
 @AttributeOverrides({
     @AttributeOverride(name = "createdAt", column = @Column(name = "created_at", nullable = false)),
     @AttributeOverride(name = "updatedAt", column = @Column(name = "updated_at", nullable = false))
@@ -64,6 +66,10 @@ public class Tenant extends com.chatbot.shared.model.BaseEntity {
     @Column(name = "is_deleted", nullable = false)
     @Builder.Default
     private Boolean isDeleted = false;
+
+    @Column(name = "purged_at")
+    @JsonFormat(pattern = DateUtils.API_DATETIME_FORMAT, timezone = DateUtils.API_TIMEZONE)
+    private LocalDateTime purgedAt;
 
     @PrePersist
     void prePersist() {

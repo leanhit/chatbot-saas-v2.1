@@ -78,6 +78,10 @@ public class KafkaConfig {
                 new DeadLetterPublishingRecoverer(kafkaTemplate()),
                 new FixedBackOff(2000L, 3)
         );
+        errorHandler.addNotRetryableExceptions(
+                IllegalArgumentException.class,
+                org.springframework.messaging.converter.MessageConversionException.class,
+                org.springframework.kafka.support.serializer.DeserializationException.class);
         factory.setCommonErrorHandler(errorHandler);
         
         return factory;

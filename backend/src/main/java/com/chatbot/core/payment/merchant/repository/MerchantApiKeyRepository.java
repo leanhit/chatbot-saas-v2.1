@@ -5,6 +5,7 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.data.jpa.repository.Modifying;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -24,6 +25,11 @@ public interface MerchantApiKeyRepository extends JpaRepository<MerchantApiKey, 
     Optional<MerchantApiKey> findActiveApiKeyByTenantId(@Param("tenantId") Long tenantId, @Param("now") LocalDateTime now);
 
     boolean existsByApiKey(String apiKey);
+
+    @Modifying
+    @org.springframework.transaction.annotation.Transactional(value = "sharedTransactionManager", rollbackFor = Exception.class)
+    @Query("UPDATE MerchantApiKey m SET m.usageCount = COALESCE(m.usageCount, 0) + 1, m.lastUsedAt = :now WHERE m.id = :id")
+    int incrementUsage(@Param("id") Long id, @Param("now") java.time.LocalDateTime now);
 
     @org.springframework.data.jpa.repository.Modifying
     @org.springframework.transaction.annotation.Transactional(value = "sharedTransactionManager", rollbackFor = Exception.class)

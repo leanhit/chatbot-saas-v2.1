@@ -56,7 +56,7 @@ public class JacksonConfig {
                 if (text == null || text.isBlank()) return null;
                 text = text.trim();
                 try {
-                    if (text.endsWith("Z") || text.contains("+") || (text.length() > 10 && text.charAt(10) == 'T' && text.matches(".*[+-]\\d{2}:?\\d{2}$"))) {
+                    if (text.endsWith("Z") || text.matches(".*[+-]\\d{2}:\\d{2}$") || text.matches(".*[+-]\\d{4}$")) {
                         return DateUtils.parseUtcLocalDateTime(text);
                     }
                 } catch (Exception ignored) {

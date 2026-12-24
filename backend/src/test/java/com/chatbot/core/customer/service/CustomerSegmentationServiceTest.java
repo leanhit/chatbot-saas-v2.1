@@ -74,7 +74,7 @@ class CustomerSegmentationServiceTest {
     @Test
     void recalculateUpgradesTier() {
         CustomerProfile p = profile(1L, 1L, 12, 4.8, CustomerProfile.CustomerTier.FREE);
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
         when(customerProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         CustomerProfile result = service.recalculateTier(1L, 1L, false);
@@ -85,7 +85,7 @@ class CustomerSegmentationServiceTest {
     @Test
     void recalculateNeverDowngradesWithoutForce() {
         CustomerProfile p = profile(1L, 1L, 1, null, CustomerProfile.CustomerTier.ENTERPRISE);
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
 
         CustomerProfile result = service.recalculateTier(1L, 1L, false);
 
@@ -96,7 +96,7 @@ class CustomerSegmentationServiceTest {
     @Test
     void forceRecalculateAppliesComputedTier() {
         CustomerProfile p = profile(1L, 1L, 1, null, CustomerProfile.CustomerTier.ENTERPRISE);
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
         when(customerProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         CustomerProfile result = service.recalculateTier(1L, 1L, true);
@@ -107,9 +107,9 @@ class CustomerSegmentationServiceTest {
     @Test
     void otherTenantProfileRejected() {
         CustomerProfile p = profile(1L, 2L, 100, 5.0, CustomerProfile.CustomerTier.FREE);
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.empty());
 
-        assertThrows(SecurityException.class, () -> service.recalculateTier(1L, 1L, false));
+        assertThrows(IllegalArgumentException.class, () -> service.recalculateTier(1L, 1L, false));
     }
 
     // ---------- VipConfig thresholds ----------
@@ -159,7 +159,7 @@ class CustomerSegmentationServiceTest {
             .enterpriseMinConversations(300)
             .build();
         CustomerProfile p = profile(1L, 1L, 60, 5.0, CustomerProfile.CustomerTier.FREE);
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
         when(vipConfigRepository.findByTenantIdAndIsDeletedFalse(1L)).thenReturn(Optional.of(config));
 
         CustomerProfile result = service.recalculateTier(1L, 1L, true);
@@ -171,7 +171,7 @@ class CustomerSegmentationServiceTest {
     @Test
     void recalculateTierFallsBackWhenNoVipConfig() {
         CustomerProfile p = profile(1L, 1L, 60, 5.0, CustomerProfile.CustomerTier.FREE);
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
         when(vipConfigRepository.findByTenantIdAndIsDeletedFalse(1L)).thenReturn(Optional.empty());
         when(customerProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 

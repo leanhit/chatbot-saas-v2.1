@@ -4,6 +4,7 @@ import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.model.TenantWebhook;
 import com.chatbot.core.tenant.repository.TenantWebhookDeliveryRepository;
 import com.chatbot.core.tenant.repository.TenantWebhookRepository;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
@@ -26,7 +27,8 @@ class TenantWebhookServiceTest {
                 webhookRepository,
                 mock(TenantWebhookDeliveryRepository.class),
                 mock(TenantAuditLogService.class),
-                mock(TenantPermissionValidator.class));
+                mock(TenantPermissionValidator.class),
+                mock(TenantAccessGuard.class));
 
         TenantContext.setTenantId(7L);
         try {
@@ -59,7 +61,8 @@ class TenantWebhookServiceTest {
                 webhookRepository,
                 mock(TenantWebhookDeliveryRepository.class),
                 mock(TenantAuditLogService.class),
-                mock(TenantPermissionValidator.class));
+                mock(TenantPermissionValidator.class),
+                mock(TenantAccessGuard.class));
 
         TenantContext.setTenantId(7L);
         try {

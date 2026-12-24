@@ -5,6 +5,7 @@ import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.model.ConversationStatus;
 import com.chatbot.core.message.store.repository.AgentRepository;
 import com.chatbot.core.message.store.repository.ConversationRepository;
+import com.chatbot.core.tenant.infra.TenantContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -48,6 +49,7 @@ class AgentAssignmentServiceTest {
 
     @BeforeEach
     void setUp() {
+        TenantContext.setTenantId(testTenantId);
         agentAssignmentService = new AgentAssignmentService(
                 agentRepository,
                 conversationRepository,
@@ -201,8 +203,8 @@ class AgentAssignmentServiceTest {
 
         Agent newAgent = createAgent(newAgentId, Agent.AgentStatus.ONLINE, 3);
 
-        when(conversationRepository.findById(conversationId)).thenReturn(Optional.of(conversation));
-        when(agentRepository.findById(newAgentId)).thenReturn(Optional.of(newAgent));
+        when(conversationRepository.findByIdAndTenantId(conversationId, testTenantId)).thenReturn(Optional.of(conversation));
+        when(agentRepository.findByIdAndTenantId(newAgentId, testTenantId)).thenReturn(Optional.of(newAgent));
         when(conversationRepository.save(any(Conversation.class))).thenReturn(conversation);
 
         // Act
@@ -229,8 +231,8 @@ class AgentAssignmentServiceTest {
         Agent newAgent = createAgent(newAgentId, Agent.AgentStatus.ONLINE, 10);
         newAgent.setMaxConcurrentConversations(10); // At capacity
 
-        when(conversationRepository.findById(conversationId)).thenReturn(Optional.of(conversation));
-        when(agentRepository.findById(newAgentId)).thenReturn(Optional.of(newAgent));
+        when(conversationRepository.findByIdAndTenantId(conversationId, testTenantId)).thenReturn(Optional.of(conversation));
+        when(agentRepository.findByIdAndTenantId(newAgentId, testTenantId)).thenReturn(Optional.of(newAgent));
 
         // Act
         boolean result = agentAssignmentService.reassignConversation(conversationId, newAgentId);

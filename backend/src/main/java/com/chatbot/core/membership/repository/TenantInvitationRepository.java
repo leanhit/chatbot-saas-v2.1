@@ -4,6 +4,8 @@ import com.chatbot.core.membership.model.TenantInvitation;
 import com.chatbot.core.membership.model.InvitationStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 
 import java.util.List;
 import java.util.Optional;
@@ -13,6 +15,16 @@ public interface TenantInvitationRepository extends JpaRepository<TenantInvitati
     
     // Tìm lời mời theo token duy nhất
     Optional<TenantInvitation> findByToken(String token);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("SELECT i FROM TenantInvitation i WHERE i.token = :token")
+    Optional<TenantInvitation> findByTokenWithLock(@org.springframework.data.repository.query.Param("token") String token);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @org.springframework.data.jpa.repository.Query("SELECT i FROM TenantInvitation i WHERE i.id = :id AND i.tenant.id = :tenantId")
+    Optional<TenantInvitation> findByIdAndTenantIdWithLock(
+            @org.springframework.data.repository.query.Param("id") Long id,
+            @org.springframework.data.repository.query.Param("tenantId") Long tenantId);
     
     // Kiểm tra tồn tại lời mời để tránh gửi trùng
     boolean existsByTenantIdAndEmailAndStatus(Long tenantId, String email, InvitationStatus status);

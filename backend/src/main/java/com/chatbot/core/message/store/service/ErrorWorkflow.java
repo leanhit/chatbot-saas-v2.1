@@ -2,6 +2,7 @@ package com.chatbot.core.message.store.service;
 
 import com.chatbot.core.message.decision.exception.ConversationNotFoundException;
 import com.chatbot.core.message.store.model.Conversation;
+import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.message.store.model.ConversationStatus;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.notification.websocket.NotificationWebSocketHandler;
@@ -38,7 +39,11 @@ public class ErrorWorkflow {
     public void handleError(Long conversationId, String errorType, String errorMessage, String severity) {
         log.error("Error in conversation {}: {} - {}", conversationId, errorType, errorMessage);
 
-        Conversation conversation = conversationRepository.findById(conversationId)
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new ConversationNotFoundException("Tenant context missing");
+        }
+        Conversation conversation = conversationRepository.findByIdAndTenantId(conversationId, tenantId)
             .orElseThrow(() -> new ConversationNotFoundException("Conversation not found for error handling: " + conversationId));
 
         // Log error details
@@ -182,7 +187,11 @@ public class ErrorWorkflow {
     public void recoverFromError(Long conversationId) {
         log.info("Attempting to recover from error in conversation {}", conversationId);
 
-        Conversation conversation = conversationRepository.findById(conversationId)
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new ConversationNotFoundException("Tenant context missing");
+        }
+        Conversation conversation = conversationRepository.findByIdAndTenantId(conversationId, tenantId)
             .orElseThrow(() -> new ConversationNotFoundException("Conversation not found: " + conversationId));
 
         // Check if conversation can be resumed

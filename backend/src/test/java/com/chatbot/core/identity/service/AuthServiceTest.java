@@ -287,6 +287,7 @@ class AuthServiceTest {
 
         assertEquals("new-jwt", resp.token());
         assertNull(resp.refreshToken()); // changePassword returns UserResponse(token, userDto)
+        verify(refreshTokenService).deleteByUserId(1L);
         verify(jwtService).revokeAllUserTokens("u@t.com");
         verify(auditService).logPasswordChange("u@t.com");
     }
@@ -320,6 +321,7 @@ class AuthServiceTest {
         when(authRepository.findByEmail("u@t.com")).thenReturn(Optional.of(user(1L, "u@t.com", "hash")));
         service.logout("u@t.com");
         verify(refreshTokenService).deleteByUserId(1L);
+        verify(jwtService).revokeAllUserTokens("u@t.com");
         verify(auditService).logSecurityEvent(eq("USER_LOGOUT"), eq("u@t.com"), anyString());
     }
 
@@ -347,9 +349,8 @@ class AuthServiceTest {
 
     @Test
     void refreshTokenRotatesTokens() {
-        when(refreshTokenService.refreshAccessToken("old-refresh")).thenReturn("new-access");
-        when(refreshTokenService.findByToken("old-refresh")).thenReturn(Optional.of(refreshToken(1L, "old-refresh")));
-        when(refreshTokenService.createRefreshToken(1L)).thenReturn(refreshToken(1L, "new-refresh"));
+        when(refreshTokenService.rotateRefreshToken("old-refresh"))
+                .thenReturn(new RefreshTokenService.RotationResult("new-access", "new-refresh"));
 
         var resp = service.refreshToken("old-refresh");
 

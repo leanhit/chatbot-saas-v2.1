@@ -4,6 +4,7 @@ import com.chatbot.core.tenant.professional.dto.TenantProfessionalRequest;
 import com.chatbot.core.tenant.professional.service.TenantProfessionalService;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -22,8 +23,9 @@ class TenantProfessionalRequestValidationTest {
         TenantProfessionalService service = mock(TenantProfessionalService.class);
         TenantRepository tenantRepository = mock(TenantRepository.class);
         TenantPermissionValidator permissionValidator = mock(TenantPermissionValidator.class);
+        TenantAccessGuard tenantAccessGuard = mock(TenantAccessGuard.class);
         TenantProfessionalController controller = new TenantProfessionalController(
-                service, tenantRepository, permissionValidator);
+                service, tenantRepository, permissionValidator, tenantAccessGuard);
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)

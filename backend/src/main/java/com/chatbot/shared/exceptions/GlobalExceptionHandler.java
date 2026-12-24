@@ -20,6 +20,9 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import lombok.extern.slf4j.Slf4j;
 import com.chatbot.shared.utils.DateUtils;
+import com.chatbot.core.tenant.infra.TenantContext;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 /**
  * Global exception handler that handles all exceptions in the application.
@@ -142,14 +145,7 @@ public class GlobalExceptionHandler {
             Exception ex, WebRequest request) {
         
         String path = getCleanPath(request);
-        String message = "Invalid parameter format or type mismatch in request URL";
-        if (ex instanceof org.springframework.web.method.annotation.MethodArgumentTypeMismatchException mismatchEx) {
-            message = String.format("Invalid parameter format for '%s': '%s'", mismatchEx.getName(), mismatchEx.getValue());
-        } else if (ex.getCause() != null && ex.getCause().getMessage() != null) {
-            message = ex.getCause().getMessage();
-        } else if (ex.getMessage() != null) {
-            message = ex.getMessage();
-        }
+        String message = "Invalid parameter format or type mismatch";
         
         ErrorResponse errorResponse = new ErrorResponse(ErrorCode.BAD_REQUEST.getCode(), message)
                 .withPath(path)
@@ -279,7 +275,6 @@ public class GlobalExceptionHandler {
         
         String path = getCleanPath(request);
         ErrorResponse errorResponse = new ErrorResponse(ErrorCode.AUTHENTICATION_FAILED.getCode(), "Authentication failed")
-                .withDescription(ex.getMessage())
                 .withPath(path)
                 .withTimestamp(com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime());
         
@@ -442,20 +437,32 @@ public class GlobalExceptionHandler {
         }
         String correlationId = request.getHeader("X-Correlation-ID");
         String requestId = request.getHeader("X-Request-ID");
-        String userId = request.getHeader("X-User-ID");
-        String tenantId = request.getHeader("X-Tenant-ID");
-
         if (correlationId != null) {
-            errorResponse.withCorrelationId(correlationId);
+            errorResponse.withCorrelationId(sanitizeContextId(correlationId));
         }
         if (requestId != null) {
-            errorResponse.withRequestId(requestId);
+            errorResponse.withRequestId(sanitizeContextId(requestId));
         }
-        if (userId != null) {
-            errorResponse.withUserId(userId);
+
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.isAuthenticated()
+                && !"anonymousUser".equals(authentication.getName())) {
+            errorResponse.withUserId(sanitizeContextId(authentication.getName()));
         }
+        Long tenantId = TenantContext.getTenantId();
         if (tenantId != null) {
-            errorResponse.withTenantId(tenantId);
+            errorResponse.withTenantId(String.valueOf(tenantId));
         }
+    }
+
+    private String sanitizeContextId(String value) {
+        if (value == null) {
+            return null;
+        }
+        String trimmed = value.trim();
+        if (trimmed.isEmpty()) {
+            return null;
+        }
+        return trimmed.length() <= 128 ? trimmed : trimmed.substring(0, 128);
     }
 }

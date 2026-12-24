@@ -89,6 +89,15 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
         @Param("conversationId") Long conversationId, 
         @Param("tenantId") Long tenantId
     );
+
+    @Query("""
+        SELECT m FROM Message m
+        WHERE m.conversationId IN :conversationIds AND m.tenantId = :tenantId
+        ORDER BY m.conversationId ASC, m.createdAt ASC
+        """)
+    List<Message> findByConversationIdInAndTenantIdOrderByConversationIdAscCreatedAtAsc(
+        @Param("conversationIds") List<Long> conversationIds,
+        @Param("tenantId") Long tenantId);
     
     // Xóa tất cả tin nhắn thuộc các conversation được chỉ định và tenantId
     @Modifying
@@ -111,6 +120,11 @@ public interface MessageRepository extends JpaRepository<Message, Long> {
     
     // Find message by ID and tenantId
     Optional<Message> findByIdAndTenantId(Long messageId, Long tenantId);
+
+    @Modifying
+    @Transactional(value = "messageTransactionManager", rollbackFor = Exception.class)
+    @Query("DELETE FROM Message m WHERE m.id = :messageId AND m.tenantId = :tenantId")
+    int deleteByIdAndTenantId(@Param("messageId") Long messageId, @Param("tenantId") Long tenantId);
     
     // Find message by external message ID and tenantId (for idempotency)
     Optional<Message> findByExternalMessageIdAndTenantId(String externalMessageId, Long tenantId);

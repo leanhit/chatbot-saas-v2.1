@@ -5,6 +5,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 
 import java.time.LocalDateTime;
 import java.util.List;
@@ -14,6 +16,10 @@ import java.util.Optional;
 public interface DiscountRepository extends JpaRepository<Discount, Long> {
 
     Optional<Discount> findByCode(String code);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT d FROM Discount d WHERE d.code = :code")
+    Optional<Discount> findByCodeWithLock(@Param("code") String code);
 
     List<Discount> findByIsActiveTrueOrderByCreatedAtDesc();
 

@@ -9,12 +9,9 @@ import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.message.store.repository.RoutingRuleRepository;
 import com.chatbot.core.message.store.repository.SLAConfigurationRepository;
-import com.chatbot.core.payment.invoice.repository.InvoiceRepository;
-import com.chatbot.core.payment.transaction.repository.SimplePaymentRepository;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.profile.repository.TenantProfileRepository;
 import com.chatbot.core.tenant.professional.repository.TenantProfessionalRepository;
-import com.chatbot.core.tenant.repository.TenantAuditLogRepository;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -36,7 +33,6 @@ class TenantCleanupServiceTest {
     @Mock private TenantProfessionalRepository tenantProfessionalRepository;
     @Mock private TenantInvitationRepository tenantInvitationRepository;
     @Mock private TenantJoinRequestRepository tenantJoinRequestRepository;
-    @Mock private TenantAuditLogRepository tenantAuditLogRepository;
     @Mock private TenantRepository tenantRepository;
     @Mock private ConversationRepository conversationRepository;
     @Mock private MessageRepository messageRepository;
@@ -44,14 +40,12 @@ class TenantCleanupServiceTest {
     @Mock private RoutingRuleRepository routingRuleRepository;
     @Mock private SLAConfigurationRepository slaConfigurationRepository;
     @Mock private AutoAssignConfigRepository autoAssignConfigRepository;
-    @Mock private SimplePaymentRepository simplePaymentRepository;
-    @Mock private InvoiceRepository invoiceRepository;
 
     @InjectMocks
     private TenantCleanupService service;
 
     @Test
-    void cleanupTenantDataDeletesFromAllRepositories() {
+    void cleanupTenantDataDeletesOperationalRepositoriesOnly() {
         service.cleanupTenantData(1L);
 
         verify(messageRepository).deleteByTenantId(1L);
@@ -60,26 +54,19 @@ class TenantCleanupServiceTest {
         verify(routingRuleRepository).deleteByTenantId(1L);
         verify(slaConfigurationRepository).deleteByTenantId(1L);
         verify(autoAssignConfigRepository).deleteByTenantId(1L);
-        verify(simplePaymentRepository).deleteByTenantId(1L);
-        verify(invoiceRepository).deleteByTenantId(1L);
         verify(tenantMemberRepository).deleteByTenantId(1L);
         verify(tenantInvitationRepository).deleteByTenantId(1L);
         verify(tenantJoinRequestRepository).deleteByTenantId(1L);
         verify(tenantProfileRepository).deleteByTenantId(1L);
         verify(tenantProfessionalRepository).deleteByTenantId(1L);
-        verify(tenantAuditLogRepository).deleteByTenantId(1L);
     }
 
     @Test
-    void cleanupContinuesWhenOneRepositoryFails() {
+    void cleanupPropagatesWhenOneRepositoryFails() {
         doThrow(new RuntimeException("db error")).when(messageRepository).deleteByTenantId(1L);
 
-        // must not throw — each cleanup step swallows its own errors
-        assertDoesNotThrow(() -> service.cleanupTenantData(1L));
-
-        // subsequent cleanups still ran
-        verify(conversationRepository).deleteByTenantId(1L);
-        verify(tenantAuditLogRepository).deleteByTenantId(1L);
+        assertThrows(RuntimeException.class, () -> service.cleanupTenantData(1L));
+        verify(conversationRepository, never()).deleteByTenantId(1L);
     }
 
     @Test
@@ -102,8 +89,8 @@ class TenantCleanupServiceTest {
 
         verify(messageRepository).deleteByTenantId(10L);
         verify(messageRepository).deleteByTenantId(20L);
-        verify(tenantAuditLogRepository).deleteByTenantId(10L);
-        verify(tenantAuditLogRepository).deleteByTenantId(20L);
+        verify(tenantRepository).save(t1);
+        verify(tenantRepository).save(t2);
     }
 
     @Test

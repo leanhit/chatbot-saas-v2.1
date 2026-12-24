@@ -81,7 +81,10 @@ public class TransferService {
 
     private ConversationTransfer findTransferForTenant(Long transferId) {
         Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
-        return transferRepository.findByIdAndTenantId(transferId, tenantId)
+        if (tenantId == null) {
+            throw new RuntimeException("Tenant context not set");
+        }
+        return transferRepository.findByIdAndTenantIdWithLock(transferId, tenantId)
                 .orElseThrow(() -> new RuntimeException("Transfer not found"));
     }
 
@@ -289,7 +292,7 @@ public class TransferService {
     private void updateAgentWorkload(Long agentId, int delta) {
         try {
             Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
-            AgentWorkload workload = agentWorkloadRepository.findByTenantIdAndAgentId(tenantId, agentId)
+            AgentWorkload workload = agentWorkloadRepository.findByTenantIdAndAgentIdWithLock(tenantId, agentId)
                     .orElse(null);
             if (workload != null) {
                 workload.setActiveConversations(Math.max(0, workload.getActiveConversations() + delta));

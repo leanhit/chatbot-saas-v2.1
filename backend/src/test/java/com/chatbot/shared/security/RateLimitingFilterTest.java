@@ -35,6 +35,10 @@ class RateLimitingFilterTest {
                 new ObjectMapper().registerModule(new com.fasterxml.jackson.datatype.jsr310.JavaTimeModule()));
         ReflectionTestUtils.setField(filter, "defaultRequestLimit", 2);
         ReflectionTestUtils.setField(filter, "defaultWindowSeconds", 60);
+        ReflectionTestUtils.setField(filter, "publicRequestLimit", 1000);
+        ReflectionTestUtils.setField(filter, "publicWindowSeconds", 60);
+        ReflectionTestUtils.setField(filter, "webhookRequestLimit", 5000);
+        ReflectionTestUtils.setField(filter, "webhookWindowSeconds", 60);
         ReflectionTestUtils.setField(filter, "trustProxyHeaders", true);
     }
 
@@ -134,5 +138,30 @@ class RateLimitingFilterTest {
 
         verify(redisTemplate).execute(any(), eq(List.of("rate_limit:default:1.1.1.1")), any());
         verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    void skipsApiActuatorPathsAfterRemovingContextPath() throws Exception {
+        when(request.getRequestURI()).thenReturn("/service/api/actuator/health");
+        when(request.getContextPath()).thenReturn("/service");
+
+        filter.doFilter(request, response, filterChain);
+
+        verifyNoInteractions(redisTemplate);
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    void classifiesApiPublicAndWebhookRoutesWithTheirDedicatedLimits() throws Exception {
+        when(request.getRequestURI()).thenReturn("/api/public/payment/status");
+        when(request.getRemoteAddr()).thenReturn("1.2.3.4");
+        when(redisTemplate.execute(any(), anyList(), any())).thenReturn(1L);
+        filter.doFilter(request, response, filterChain);
+        verify(redisTemplate).execute(any(), eq(List.of("rate_limit:public:1.2.3.4")), any());
+
+        clearInvocations(redisTemplate, filterChain);
+        when(request.getRequestURI()).thenReturn("/api/webhooks/provider");
+        filter.doFilter(request, response, filterChain);
+        verify(redisTemplate).execute(any(), eq(List.of("rate_limit:webhook:1.2.3.4")), any());
     }
 }

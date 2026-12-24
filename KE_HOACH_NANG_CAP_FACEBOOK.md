@@ -2,7 +2,11 @@
 
 Tài liệu này dành riêng cho Facebook Messenger và bám theo implementation hiện có trong repository.
 
-## 1. Mục tiêu
+> Phạm vi: `backend/src/main/java/com/chatbot/spokes/facebook/**` (91 file).
+> Ngày lập: `2026-12-24` (chuẩn hóa tài liệu; nội dung kế hoạch ban đầu được giữ).
+> Điểm chạm chéo: `core/penny`, `core/message`, `config`, Kafka, Redis, OAuth và deployment secrets.
+
+## 1. Tóm tắt điều hành
 
 - Tiếp nhận và xử lý webhook Facebook an toàn.
 - Đảm bảo tenant/page/MID không bị cross-tenant hoặc replay.
@@ -11,7 +15,7 @@ Tài liệu này dành riêng cho Facebook Messenger và bám theo implementatio
 - Có retry/DLQ, metric, alert và test end-to-end.
 - Giữ canonical channel DTO thống nhất để phục vụ Unified Inbox.
 
-## Trạng thái triển khai
+### Implementation record
 
 - [x] Sprint F1 — webhook fail-closed đã implement ở mức service.
 - [x] Ambiguous page mapping đã reject thay vì route tenant đầu tiên.
@@ -34,7 +38,9 @@ Tài liệu này dành riêng cho Facebook Messenger và bám theo implementatio
 - [x] Sprint F4 — observability và E2E composed (Kafka integration, dashboard token, incident runbook, per-page drilldown, persistence smoke và processor/bot/Graph regression đều đã có).
 - [x] Backend và UI per-page token health drilldown được tenant-scope; tenant OWNER/system ADMIN được xem, force-refresh chỉ dành cho system ADMIN.
 
-## 2. Trạng thái hiện tại
+Các checkbox trên là trạng thái triển khai được ghi nhận trước đây, không thay thế việc xác minh từng acceptance criterion. Các phần P0/P1/P2 bên dưới giữ lại phát hiện ban đầu; nơi mô tả “hiện tại thiếu” cần đối chiếu với implementation/test hiện hành trước khi kết luận.
+
+## 2. Danh sách lỗi chi tiết và trạng thái
 
 Đã có:
 
@@ -62,7 +68,7 @@ Tài liệu này dành riêng cho Facebook Messenger và bám theo implementatio
 - Tenant isolation cho phần lớn connection/event lookup.
 - Page access token được mask trong [FacebookConnectionResponseMapper.java](/home/ubuntu/ltanh/chatbot-saas/chatbot-saas-v2.1/backend/src/main/java/com/chatbot/spokes/facebook/connection/mapper/FacebookConnectionResponseMapper.java).
 
-## 3. Phần thiếu P0
+### 2.1 Critical (P0) cần đối chiếu
 
 ### 3.1 Webhook security fail-open
 
@@ -137,7 +143,7 @@ Cấu hình bắt buộc cho môi trường triển khai:
 
 Ghi chú: callback hiện trả kết quả API JSON trên trình duyệt; frontend cần khởi tạo flow bằng endpoint start và điều hướng browser tới `authorizationUrl`.
 
-## 4. Phần thiếu P1
+### 2.2 High (P1) cần đối chiếu
 
 ### 4.1 Dedup bền vững
 
@@ -200,7 +206,7 @@ Outbound service cần nhận:
 - Atomic claim tránh nhiều worker gửi cùng message; processing quá hạn hoặc lỗi có kết quả không xác định chuyển DLQ, không tự retry.
 - Không retry token/permission error vô hạn.
 
-## 5. Phần thiếu P2
+### 2.3 Medium (P2) cần đối chiếu
 
 - [x] Rate limit webhook theo tenant/page bằng Redis counter, với fail-open khi Redis lỗi; unresolved/ambiguous page dùng key page-only.
 - Metric:
@@ -223,7 +229,7 @@ Outbound service cần nhận:
 - [x] Backend per-page token health API được tenant-scope; UI drilldown có phân quyền OWNER/system ADMIN, force-refresh chỉ dành cho system ADMIN. Metrics không gắn tenant/page label.
 - [x] Webhook replay tool chỉ OWNER/system ADMIN, reset dedup tenant/page/MID và để redelivery reclaim; không phát lại payload.
 
-## 6. Migration đề xuất
+## 3. Đánh giá ảnh hưởng runtime & Thứ tự vá an toàn
 
 Migration nằm `spokes` hoặc `message` tùy ownership:
 
@@ -246,7 +252,7 @@ Migration nằm `spokes` hoặc `message` tùy ownership:
 
 Không dùng `ddl-auto` production.
 
-## 7. Sprint đề xuất
+## 4. Kế hoạch hoàn thiện theo đợt
 
 ### Sprint F1: Security và tenant isolation
 
@@ -320,7 +326,9 @@ Exit criteria:
 - Trước khi deploy, chạy `docker compose -f backend/docker-compose.monitoring.yml config`, `docker compose -f backend/docker-compose.monitoring.yml run --rm --entrypoint=/bin/amtool alertmanager check-config /etc/alertmanager/alertmanager.yml` và `docker compose -f backend/docker-compose.monitoring.yml run --rm --entrypoint=/bin/promtool prometheus check rules /etc/prometheus/rules/alerts.yml`; sau đó xác nhận target `spring-boot` ở trạng thái UP và Facebook rules xuất hiện trong Prometheus.
 - Cấu hình trong repository có placeholder để tránh lưu secret; các bước trên là bắt buộc để tránh Alertmanager không khởi động hoặc không gửi được thông báo.
 
-## 8. Test matrix
+## 5. Kế hoạch kiểm thử & lệnh xác minh
+
+Rerun hiện tại: `cd backend && ./gradlew test --tests 'com.chatbot.spokes.facebook.*'` — pass. Kết quả suite không xác nhận riêng mọi acceptance item bên dưới.
 
 ### Unit
 
@@ -351,15 +359,7 @@ Exit criteria:
 - [x] Read/delivery persistence smoke verifies deliveredAt/readAt are restored on tenant-scoped outbound messages; processor-level regression tests cover watermark filtering (full DB E2E vẫn pending).
 - [x] Token expired → refresh → one outbound retry (Facebook token API/Graph API stubbed; persistence is not covered by this test).
 
-## 9. Không làm trong sprint đầu
-
-- Instagram DM.
-- Zalo OA.
-- Marketplace chat.
-- Persistent menu phức tạp trước khi outbound contract ổn định.
-- AI auto-send mặc định.
-
-## 10. Kết thúc
+## 6. Tiêu chí hoàn thành (Definition of Done)
 
 Facebook được xem production-ready khi:
 
@@ -371,4 +371,12 @@ Facebook được xem production-ready khi:
 - Outbound idempotency và DLQ.
 - Read/delivery/referral được xử lý.
 - Metric/alert và E2E test pass.
+
+### Ngoài phạm vi đợt đầu
+
+- Instagram DM.
+- Zalo OA.
+- Marketplace chat.
+- Persistent menu phức tạp trước khi outbound contract ổn định.
+- AI auto-send mặc định.
 

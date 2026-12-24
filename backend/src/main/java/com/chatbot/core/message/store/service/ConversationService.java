@@ -193,14 +193,15 @@ public class ConversationService {
      */
     @Transactional(transactionManager = "messageTransactionManager", rollbackFor = Exception.class)
     public Conversation closeConversation(Long conversationId) {
-        Conversation conversation = conversationRepo.findById(conversationId)
+        Long tenantId = requireTenantId();
+        Conversation conversation = conversationRepo.findByIdAndTenantId(conversationId, tenantId)
             .orElseThrow(() -> new ConversationNotFoundException("Conversation not found"));
         
         conversationEndWorkflow.handleConversationEnd(conversationId, "agent_closed");
         conversationEventService.record(conversationId, ConversationEventService.CONVERSATION_CLOSED,
                 ConversationEventService.ACTOR_SYSTEM, null, null, ConversationStatus.CLOSED.getValue(), null);
         
-        return conversationRepo.findById(conversationId).orElse(conversation);
+        return conversationRepo.findByIdAndTenantId(conversationId, tenantId).orElse(conversation);
     }
 
     // =========================================================================

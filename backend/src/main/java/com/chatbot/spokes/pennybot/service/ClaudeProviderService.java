@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import java.util.*;
+import java.time.Duration;
 
 /**
  * Claude Provider Service — Tích hợp Anthropic Claude làm fallback AI provider
@@ -95,7 +96,7 @@ public class ClaudeProviderService implements ChatbotProviderService {
                 .bodyValue(requestBody)
                 .retrieve()
                 .bodyToMono(Map.class)
-                .block();
+                .block(Duration.ofSeconds(10));
 
             String responseText = extractClaudeText(apiResponse);
 
@@ -151,7 +152,7 @@ public class ClaudeProviderService implements ChatbotProviderService {
                 .bodyValue(pingBody)
                 .retrieve()
                 .bodyToMono(Map.class)
-                .block();
+                .block(Duration.ofSeconds(10));
             log.debug("✅ [Claude] Health check passed");
             return true;
         } catch (Exception e) {

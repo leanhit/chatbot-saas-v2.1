@@ -170,7 +170,8 @@ public class TenantProfileService {
         }
     }
 
-    @Cacheable(value = "tenant-profiles-batch", key = "#tenantIds.hashCode()", unless = "#result == null || #result.isEmpty()")
+    @Cacheable(value = "tenant-profiles-batch", key = "#tenantIds.toString()",
+            unless = "#result == null || #result.isEmpty()")
     public Map<Long, TenantProfileResponse> getProfilesByTenantIds(List<Long> tenantIds) {
         if (tenantIds == null || tenantIds.isEmpty()) return Collections.emptyMap();
         

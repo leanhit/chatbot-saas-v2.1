@@ -14,6 +14,7 @@ import com.chatbot.shared.address.service.AddressService;
 import com.chatbot.shared.address.dto.AddressDetailResponse;
 import com.chatbot.shared.address.model.OwnerType;
 import com.chatbot.shared.storage.StorageService;
+import com.chatbot.shared.storage.UploadSafetyValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -43,6 +44,7 @@ public class UserService {
     private final TenantJoinRequestRepository joinRequestRepository;
     private final AddressService addressService;
     private final StorageService storageService;
+    private final UploadSafetyValidator uploadSafetyValidator;
     private final UserMapper userMapper;
     
     // Expose repository for direct access
@@ -122,10 +124,9 @@ public class UserService {
         UserProfile profile = userProfileRepository.findByUserId(userId)
                 .orElseGet(() -> {
                     log.info("Auto-creating UserProfile for user ID: {}", userId);
-                    // Insert directly using native query to avoid detached entity issues
-                    userProfileRepository.insertProfile(userId);
-                    // Now fetch the newly created profile
-                    return userProfileRepository.findByUserId(userId).orElseThrow();
+                    User profileUser = userRepository.findById(userId)
+                            .orElseThrow(() -> new UserNotFoundException("User not found with ID: " + userId));
+                    return userProfileRepository.save(UserProfile.builder().user(profileUser).build());
                 });
         
         // Update basic info
@@ -167,23 +168,7 @@ public class UserService {
             log.info("🔄 [AVATAR UPDATE] Starting avatar update for userId: {}, fileName: {}, fileSize: {}", 
                     userId, file.getOriginalFilename(), file.getSize());
             
-            // Validate file size
-            if (file.getSize() == 0) {
-                log.error("❌ [AVATAR UPDATE] File is empty (size: 0) for userId: {}", userId);
-                throw new IllegalArgumentException("File cannot be empty");
-            }
-            
-            // Validate file type
-            if (file.getContentType() == null || !file.getContentType().startsWith("image/")) {
-                log.error("❌ [AVATAR UPDATE] Invalid file type: {} for userId: {}", file.getContentType(), userId);
-                throw new IllegalArgumentException("Only image files are allowed");
-            }
-            
-            // Validate file size (max 10MB)
-            if (file.getSize() > 10 * 1024 * 1024) {
-                log.error("❌ [AVATAR UPDATE] File too large: {} bytes for userId: {}", file.getSize(), userId);
-                throw new IllegalArgumentException("File size cannot exceed 10MB");
-            }
+            uploadSafetyValidator.validateImage(file, 10L * 1024 * 1024);
             
             log.info("✅ [AVATAR UPDATE] File validation passed for userId: {}", userId);
             
@@ -191,10 +176,9 @@ public class UserService {
             UserProfile profile = userProfileRepository.findByUserId(userId)
                     .orElseGet(() -> {
                         log.info("🆕 [AVATAR UPDATE] Auto-creating UserProfile for user ID: {}", userId);
-                        // Insert directly using native query to avoid detached entity issues
-                        userProfileRepository.insertProfile(userId);
-                        // Now fetch the newly created profile
-                        return userProfileRepository.findByUserId(userId).orElseThrow();
+                        User profileUser = userRepository.findById(userId)
+                                .orElseThrow(() -> new UserNotFoundException("User not found with ID: " + userId));
+                        return userProfileRepository.save(UserProfile.builder().user(profileUser).build());
                     });
 
             log.info("👤 [AVATAR UPDATE] Found/created profile for userId: {}", userId);
@@ -225,8 +209,9 @@ public class UserService {
      */
     @Transactional(transactionManager = "userTransactionManager", rollbackFor = Exception.class)
     public void createEmptyProfile(User user) {
-        // Insert directly using native query to avoid detached entity issues
-        userProfileRepository.insertProfile(user.getId());
+        if (userProfileRepository.findByUserId(user.getId()).isEmpty()) {
+            userProfileRepository.save(UserProfile.builder().user(user).build());
+        }
         log.info("Created empty profile for user ID: {}", user.getId());
     }
 
@@ -283,10 +268,9 @@ public class UserService {
         UserProfile profile = userProfileRepository.findByUserId(userId)
                 .orElseGet(() -> {
                     log.info("Auto-creating UserProfile for user ID: {}", userId);
-                    // Insert directly using native query to avoid detached entity issues
-                    userProfileRepository.insertProfile(userId);
-                    // Now fetch the newly created profile
-                    return userProfileRepository.findByUserId(userId).orElseThrow();
+                    User profileUser = userRepository.findById(userId)
+                            .orElseThrow(() -> new UserNotFoundException("User not found with ID: " + userId));
+                    return userProfileRepository.save(UserProfile.builder().user(profileUser).build());
                 });
         
         // Get user address (single address) - không cần tenant
@@ -333,10 +317,9 @@ public class UserService {
         return userProfileRepository.findByUserId(userId)
                 .orElseGet(() -> {
                     log.info("Auto-creating UserProfile for user ID: {}", userId);
-                    // Insert directly using native query to avoid detached entity issues
-                    userProfileRepository.insertProfile(userId);
-                    // Now fetch the newly created profile
-                    return userProfileRepository.findByUserId(userId).orElseThrow();
+                    User user = userRepository.findById(userId)
+                            .orElseThrow(() -> new UserNotFoundException("User not found with ID: " + userId));
+                    return userProfileRepository.save(UserProfile.builder().user(user).build());
                 });
     }
 
@@ -350,10 +333,9 @@ public class UserService {
         UserProfile profile = userProfileRepository.findByUserId(userId)
                 .orElseGet(() -> {
                     log.info("Auto-creating UserProfile for user ID: {}", userId);
-                    // Insert directly using native query to avoid detached entity issues
-                    userProfileRepository.insertProfile(userId);
-                    // Now fetch the newly created profile
-                    return userProfileRepository.findByUserId(userId).orElseThrow();
+                    User user = userRepository.findById(userId)
+                            .orElseThrow(() -> new UserNotFoundException("User not found with ID: " + userId));
+                    return userProfileRepository.save(UserProfile.builder().user(user).build());
                 });
         
         // Update professional info only
@@ -390,13 +372,8 @@ public class UserService {
      * Get current user email (for file upload)
      */
     private String getCurrentUserEmail(Long userId) {
-        try {
-            User user = userRepository.findById(userId)
-                    .orElseThrow(() -> new UserNotFoundException("User not found with ID: " + userId));
-            return user.getEmail();
-        } catch (Exception e) {
-            log.error("Failed to get user email for ID: {}", userId, e);
-            return "system@chatbot.com"; // fallback
-        }
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new UserNotFoundException("User not found with ID: " + userId));
+        return user.getEmail();
     }
 }

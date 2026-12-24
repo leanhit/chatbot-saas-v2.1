@@ -6,6 +6,7 @@ import com.chatbot.core.identity.service.JwtService;
 import com.chatbot.core.license.controller.ActivationController;
 import com.chatbot.core.license.controller.LicenseController;
 import com.chatbot.core.license.dto.LicenseResponse;
+import com.chatbot.core.license.dto.GenerateActivationTokenRequest;
 import com.chatbot.core.license.service.LicenseService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -121,5 +122,33 @@ public class ActivationCallbackContractTest {
 
         assertEquals("eyJhbGciOiJSUzI1NiJ9.MOCK_PAYLOAD.MOCK_SIGNATURE", returnedToken);
         assertEquals(state, returnedState, "State/nonce MUST be preserved without modification!");
+    }
+
+    @Test
+    void activationConfigUsesServerControlledFreePlanValues() {
+        User mockUser = new User();
+        mockUser.setId(100L);
+        mockUser.setEmail("testuser@startai.vn");
+        CustomUserDetails userDetails = new CustomUserDetails(mockUser);
+
+        GenerateActivationTokenRequest custom = new GenerateActivationTokenRequest();
+        custom.setFeatures(List.of("premium"));
+        custom.setModules(List.of("enterprise"));
+        custom.setLimits(Map.of("bots", 999999));
+
+        when(jwtService.generateLicenseToken(
+                eq("testuser@startai.vn"),
+                eq(100L),
+                anyLong(),
+                eq(List.of("facebook", "zalo")),
+                eq(List.of("reengage", "ai-reply")),
+                eq(Map.of("bots", 2, "storage", 1000))
+        )).thenReturn("fixed-license-token");
+
+        ResponseEntity<com.chatbot.shared.dto.ApiResponse<Map<String, Object>>> response =
+                licenseController.generateActivationToken(userDetails, custom);
+
+        assertEquals(HttpStatus.OK, response.getStatusCode());
+        assertNotNull(response.getBody());
     }
 }

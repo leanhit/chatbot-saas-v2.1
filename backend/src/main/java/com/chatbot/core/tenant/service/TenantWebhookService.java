@@ -5,6 +5,8 @@ import com.chatbot.core.tenant.model.TenantWebhook;
 import com.chatbot.core.tenant.model.TenantWebhookDelivery;
 import com.chatbot.core.tenant.repository.TenantWebhookDeliveryRepository;
 import com.chatbot.core.tenant.repository.TenantWebhookRepository;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -24,31 +26,35 @@ public class TenantWebhookService {
     private final TenantWebhookDeliveryRepository deliveryRepository;
     private final TenantAuditLogService auditLogService;
     private final TenantPermissionValidator permissionValidator;
+    private final TenantAccessGuard tenantAccessGuard;
 
     private String currentUserEmail() {
-        try {
-            return permissionValidator.getCurrentUserEmail();
-        } catch (Exception e) {
-            return "system";
-        }
+        return permissionValidator.getCurrentUserEmail();
     }
 
-    private Long requireTenantId() {
+    private Long requireTenantId(boolean ownerOrEditor, String action) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
+        }
+        String email = currentUserEmail();
+        if (ownerOrEditor) {
+            tenantAccessGuard.requireOwnerOrEditor(tenantId, email, action);
+        } else {
+            tenantAccessGuard.requireActiveMember(tenantId, email, action);
         }
         return tenantId;
     }
 
     @Transactional(value = "tenantTransactionManager", readOnly = true)
     public List<TenantWebhook> listWebhooks() {
-        return webhookRepository.findByTenantIdAndIsActiveTrue(requireTenantId());
+        return webhookRepository.findByTenantIdAndIsActiveTrue(
+                requireTenantId(false, "TENANT_WEBHOOK_LIST"));
     }
 
     @Transactional(value = "tenantTransactionManager")
     public TenantWebhook createWebhook(TenantWebhook webhook) {
-        Long tenantId = requireTenantId();
+        Long tenantId = requireTenantId(true, "TENANT_WEBHOOK_CREATE");
         webhook.setId(null);
         webhook.setTenantId(tenantId);
         if (webhook.getIsActive() == null) {
@@ -62,9 +68,9 @@ public class TenantWebhookService {
 
     @Transactional(value = "tenantTransactionManager")
     public TenantWebhook updateWebhook(Long id, TenantWebhook updated) {
-        Long tenantId = requireTenantId();
+        Long tenantId = requireTenantId(true, "TENANT_WEBHOOK_UPDATE");
         TenantWebhook existing = webhookRepository.findByIdAndTenantId(id, tenantId)
-                .orElseThrow(() -> new RuntimeException("Webhook not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Webhook not found: " + id));
         existing.setUrl(updated.getUrl());
         if (updated.getSecret() != null) {
             existing.setSecret(updated.getSecret());
@@ -83,9 +89,9 @@ public class TenantWebhookService {
 
     @Transactional(value = "tenantTransactionManager")
     public void deleteWebhook(Long id) {
-        Long tenantId = requireTenantId();
+        Long tenantId = requireTenantId(true, "TENANT_WEBHOOK_DELETE");
         TenantWebhook webhook = webhookRepository.findByIdAndTenantId(id, tenantId)
-                .orElseThrow(() -> new RuntimeException("Webhook not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("Webhook not found: " + id));
         webhookRepository.delete(webhook);
         auditLogService.logActionAsync(tenantId, currentUserEmail(),
                 "TENANT_WEBHOOK_DELETED", "webhookId=" + id + ", url=" + webhook.getUrl());
@@ -95,7 +101,7 @@ public class TenantWebhookService {
 
     @Transactional(value = "tenantTransactionManager", readOnly = true)
     public List<TenantWebhookDelivery> listDeliveries(TenantWebhookDelivery.Status status, int limit) {
-        Long tenantId = requireTenantId();
+        Long tenantId = requireTenantId(false, "TENANT_WEBHOOK_DELIVERY_LIST");
         int safeLimit = Math.min(Math.max(limit, 1), 200);
         List<TenantWebhookDelivery> deliveries = status == null
                 ? deliveryRepository.findByTenantIdOrderByCreatedAtDesc(tenantId)
@@ -105,7 +111,7 @@ public class TenantWebhookService {
 
     @Transactional(value = "tenantTransactionManager", readOnly = true)
     public java.util.Map<String, Long> deliveryStats() {
-        Long tenantId = requireTenantId();
+        Long tenantId = requireTenantId(false, "TENANT_WEBHOOK_DELIVERY_STATS");
         java.util.Map<String, Long> stats = new java.util.LinkedHashMap<>();
         for (TenantWebhookDelivery.Status s : TenantWebhookDelivery.Status.values()) {
             stats.put(s.name(), deliveryRepository.countByTenantIdAndStatus(tenantId, s));

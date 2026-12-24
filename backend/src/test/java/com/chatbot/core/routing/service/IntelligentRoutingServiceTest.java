@@ -75,7 +75,7 @@ class IntelligentRoutingServiceTest {
                     .thenReturn(List.of(agent));
             when(agentSkillRepository.findByAgentId(TEST_AGENT_ID)).thenReturn(List.of(skill));
             when(conversationRepository.findByIdAndTenantId(TEST_CONVERSATION_ID, TEST_TENANT_ID)).thenReturn(Optional.of(new Conversation()));
-            when(agentWorkloadRepository.findByTenantIdAndAgentId(TEST_TENANT_ID, TEST_AGENT_ID))
+            when(agentWorkloadRepository.findByTenantIdAndAgentIdWithLock(TEST_TENANT_ID, TEST_AGENT_ID))
                     .thenReturn(Optional.of(agent));
             when(agentWorkloadRepository.save(any(AgentWorkload.class))).thenReturn(agent);
 

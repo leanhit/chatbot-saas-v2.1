@@ -7,6 +7,10 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+import jakarta.persistence.LockModeType;
 
 @Repository
 public interface ConversationTransferRepository extends JpaRepository<ConversationTransfer, Long> {
@@ -26,6 +30,12 @@ public interface ConversationTransferRepository extends JpaRepository<Conversati
     Optional<ConversationTransfer> findByTenantIdAndConversationIdAndStatus(Long tenantId, Long conversationId, String status);
 
     Optional<ConversationTransfer> findByIdAndTenantId(Long id, Long tenantId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT t FROM ConversationTransfer t WHERE t.id = :id AND t.tenantId = :tenantId")
+    Optional<ConversationTransfer> findByIdAndTenantIdWithLock(
+            @Param("id") Long id,
+            @Param("tenantId") Long tenantId);
 
     long countByTenantIdAndStatus(Long tenantId, String status);
 }

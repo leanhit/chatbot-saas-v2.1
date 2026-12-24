@@ -2,7 +2,9 @@ package com.chatbot.core.tenant.guard;
 
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.model.TenantApiKey;
+import com.chatbot.core.tenant.model.TenantStatus;
 import com.chatbot.core.tenant.repository.TenantApiKeyRepository;
+import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.service.TenantApiKeyService;
 import com.chatbot.shared.dto.ErrorResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -29,6 +31,7 @@ import java.io.IOException;
 public class TenantApiKeyAuthFilter extends OncePerRequestFilter {
 
     private final TenantApiKeyRepository apiKeyRepository;
+    private final TenantRepository tenantRepository;
     private final ObjectMapper objectMapper;
 
     @Override
@@ -51,20 +54,37 @@ public class TenantApiKeyAuthFilter extends OncePerRequestFilter {
             sendUnauthorized(request, response, "Invalid or expired API key");
             return;
         }
+        boolean tenantActive = tenantRepository.findById(key.getTenantId())
+                .filter(tenant -> tenant.getStatus() == TenantStatus.ACTIVE && !tenant.isDeleted())
+                .isPresent();
+        if (!tenantActive) {
+            sendUnauthorized(request, response, "Tenant is not active");
+            return;
+        }
 
+        String previousTenantKey = TenantContext.getCurrentTenant();
+        Long previousTenantId = TenantContext.getTenantId();
         TenantContext.setTenantId(key.getTenantId());
         request.setAttribute("tenantApiKeyId", key.getId());
         request.setAttribute("tenantApiKeyRole", key.getRole());
 
-        // Best-effort usage tracking (async-safe: save in new thread is overkill; direct save ok)
         try {
-            key.recordUsage();
-            apiKeyRepository.save(key);
+            apiKeyRepository.incrementUsage(key.getId());
         } catch (Exception e) {
-            log.debug("Failed to record API key usage: {}", e.getMessage());
+            log.warn("Failed to record API key usage for key id {}: {}", key.getId(), e.getMessage());
         }
 
-        filterChain.doFilter(request, response);
+        try {
+            filterChain.doFilter(request, response);
+        } finally {
+            TenantContext.clear();
+            if (previousTenantKey != null) {
+                TenantContext.setCurrentTenant(previousTenantKey);
+            }
+            if (previousTenantId != null) {
+                TenantContext.setTenantId(previousTenantId);
+            }
+        }
     }
 
     private void sendUnauthorized(HttpServletRequest request, HttpServletResponse response, String message) throws IOException {

@@ -73,8 +73,7 @@ public class GrpcResilienceConfig {
                     // Retry on UNAVAILABLE, DEADLINE_EXCEEDED, ABORTED
                     return code == io.grpc.Status.Code.UNAVAILABLE 
                         || code == io.grpc.Status.Code.DEADLINE_EXCEEDED
-                        || code == io.grpc.Status.Code.ABORTED
-                        || code == io.grpc.Status.Code.INTERNAL;
+                        || code == io.grpc.Status.Code.ABORTED;
                 }
                 // Also retry on network exceptions
                 return e instanceof java.io.IOException 
@@ -82,7 +81,6 @@ public class GrpcResilienceConfig {
                     || e instanceof TimeoutException;
             })
             .ignoreExceptions(IllegalArgumentException.class) // Don't retry on bad requests
-            .ignoreExceptions(io.grpc.StatusRuntimeException.class) // Will be handled by retryOnException
             .build();
 
         RetryRegistry registry = RetryRegistry.of(config);

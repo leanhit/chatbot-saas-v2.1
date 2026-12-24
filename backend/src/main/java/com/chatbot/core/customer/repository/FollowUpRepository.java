@@ -22,7 +22,7 @@ public interface FollowUpRepository extends JpaRepository<FollowUp, Long> {
     Optional<FollowUp> findByIdAndTenantId(Long id, Long tenantId);
 
     /** Follow-up OPEN đã đến hạn mà chưa gửi reminder. */
-    @Query("SELECT f FROM FollowUp f WHERE f.status = 'OPEN' AND f.dueAt <= :now AND f.reminderSentAt IS NULL")
+    @Query("SELECT f FROM FollowUp f WHERE f.status = 'OPEN' AND f.dueAt <= :now AND f.reminderSentAt IS NULL AND f.isDeleted = false")
     List<FollowUp> findDueForReminder(@Param("now") LocalDateTime now);
 
     /**

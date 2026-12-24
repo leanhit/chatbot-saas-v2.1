@@ -4,6 +4,8 @@ import com.chatbot.core.identity.service.AuthService;
 import com.chatbot.core.identity.service.JwtService;
 import com.chatbot.core.identity.security.CustomUserDetails;
 import io.grpc.Metadata;
+import io.grpc.Context;
+import io.grpc.Contexts;
 import io.grpc.ServerCall;
 import io.grpc.ServerCallHandler;
 import io.grpc.ServerInterceptor;
@@ -11,6 +13,10 @@ import io.grpc.Status;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
+import org.springframework.beans.factory.annotation.Value;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 
 /**
  * gRPC Authentication Interceptor
@@ -27,8 +33,18 @@ public class GrpcAuthInterceptor implements ServerInterceptor {
     private final JwtService jwtService;
     private final AuthService authService;
 
+    public static final Context.Key<CustomUserDetails> USER_DETAILS =
+            Context.key("grpc-user-details");
+    public static final Context.Key<Boolean> INTERNAL_SERVICE =
+            Context.key("grpc-internal-service");
+
     private static final Metadata.Key<String> AUTHORIZATION_KEY = 
         Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
+    private static final Metadata.Key<String> INTERNAL_TOKEN_KEY =
+            Metadata.Key.of("x-internal-service-token", Metadata.ASCII_STRING_MARSHALLER);
+
+    @Value("${app.internal.api-key}")
+    private String internalApiKey;
 
     @Override
     public <ReqT, RespT> ServerCall.Listener<ReqT> interceptCall(
@@ -37,17 +53,22 @@ public class GrpcAuthInterceptor implements ServerInterceptor {
             ServerCallHandler<ReqT, RespT> next) {
 
         String token = extractToken(headers);
+        String internalToken = headers.get(INTERNAL_TOKEN_KEY);
+
+        if (internalApiKey != null
+                && !internalApiKey.isBlank()
+                && internalToken != null
+                && !internalToken.isBlank()
+                && MessageDigest.isEqual(internalToken.getBytes(StandardCharsets.UTF_8),
+                        internalApiKey.getBytes(StandardCharsets.UTF_8))) {
+            Context context = Context.current().withValue(INTERNAL_SERVICE, true);
+            return Contexts.interceptCall(context, call, headers, next);
+        }
 
         if (token == null || token.trim().isEmpty()) {
             log.warn("❌ [gRPC Auth] Missing authorization token");
             call.close(Status.UNAUTHENTICATED.withDescription("Missing authorization token"), headers);
             return new ServerCall.Listener<ReqT>() {};
-        }
-
-        // Allow special health check token for internal health checks
-        if ("health-check-token".equals(token)) {
-            log.info("✅ [gRPC Auth] Health check token accepted for method: {}", call.getMethodDescriptor().getFullMethodName());
-            return next.startCall(call, headers);
         }
 
         try {
@@ -56,7 +77,8 @@ public class GrpcAuthInterceptor implements ServerInterceptor {
                 CustomUserDetails userDetails = (CustomUserDetails) authService.loadUserByUsername(email);
                 if (jwtService.validateToken(token, userDetails)) {
                     log.info("✅ [gRPC Auth] Authenticated user: {} for method: {}", email, call.getMethodDescriptor().getFullMethodName());
-                    return next.startCall(call, headers);
+                    Context context = Context.current().withValue(USER_DETAILS, userDetails);
+                    return Contexts.interceptCall(context, call, headers, next);
                 }
             }
         } catch (Exception e) {

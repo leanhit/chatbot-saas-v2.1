@@ -5,6 +5,8 @@ import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.mapper.DataDeletionRequestMapper;
 import com.chatbot.core.tenant.model.DataDeletionRequest;
 import com.chatbot.core.tenant.service.DataDeletionService;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -18,7 +20,8 @@ class DataDeletionControllerRequestTest {
     void createUsesTypedReasonAndDefaultsNullToEmpty() {
         DataDeletionService service = mock(DataDeletionService.class);
         DataDeletionController controller = new DataDeletionController(
-                service, mock(DataDeletionRequestMapper.class));
+                service, mock(DataDeletionRequestMapper.class),
+                mock(TenantAccessGuard.class), mock(TenantPermissionValidator.class));
         UserDetails user = User.withUsername("admin@example.test").password("unused").roles("ADMIN").build();
 
         TenantContext.setTenantId(7L);

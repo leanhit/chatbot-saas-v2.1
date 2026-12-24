@@ -26,4 +26,6 @@ public interface AddressRepository extends JpaRepository<Address, Long> {
 
     // Lấy tất cả địa chỉ của danh sách tenant (Thường mỗi tenant có 1 địa chỉ chính)
     List<Address> findByTenantIdIn(List<Long> tenantIds);
+
+    List<Address> findByTenantIdInAndOwnerType(List<Long> tenantIds, OwnerType ownerType);
 }

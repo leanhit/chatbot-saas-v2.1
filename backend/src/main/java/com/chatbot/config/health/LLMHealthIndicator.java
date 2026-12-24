@@ -10,6 +10,8 @@ import org.springframework.stereotype.Component;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicReference;
+import java.time.Instant;
 
 /**
  * LLM Health Indicator - Checks connectivity to OpenAI and Claude providers
@@ -20,6 +22,9 @@ import java.util.Map;
 @Slf4j
 public class LLMHealthIndicator implements HealthIndicator {
 
+    private final AtomicReference<CachedHealth> cache = new AtomicReference<>();
+    private static final long CACHE_TTL_MILLIS = 120_000L;
+
     @Autowired(required = false)
     private GptProviderService gptProviderService;
 
@@ -28,6 +33,10 @@ public class LLMHealthIndicator implements HealthIndicator {
 
     @Override
     public Health health() {
+        CachedHealth cached = cache.get();
+        if (cached != null && Instant.now().toEpochMilli() - cached.checkedAtMillis < CACHE_TTL_MILLIS) {
+            return cached.health();
+        }
         Map<String, Object> details = new HashMap<>();
         
         try {
@@ -39,30 +48,38 @@ public class LLMHealthIndicator implements HealthIndicator {
                 "NOT_CONFIGURED".equals(details.get("openai")) && 
                 "NOT_CONFIGURED".equals(details.get("claude"))) {
                 details.put("status", "NO_LLM_PROVIDERS_CONFIGURED");
-                return Health.up()
+                Health result = Health.up()
                     .withDetails(details)
                     .build();
+                cache.set(new CachedHealth(result, Instant.now().toEpochMilli()));
+                return result;
             }
             
             boolean overallHealthy = openaiHealthy || claudeHealthy;
             
             if (overallHealthy) {
-                return Health.up()
+                Health result = Health.up()
                     .withDetails(details)
                     .build();
+                cache.set(new CachedHealth(result, Instant.now().toEpochMilli()));
+                return result;
             } else {
-                return Health.down()
+                Health result = Health.down()
                     .withDetails(details)
                     .build();
+                cache.set(new CachedHealth(result, Instant.now().toEpochMilli()));
+                return result;
             }
         } catch (Exception e) {
             log.error("❌ LLM health check unexpected error: {}", e.getMessage());
             details.put("status", "ERROR");
-            details.put("error", e.getMessage());
+            details.put("error", "LLM health probe failed");
             // Return UP to avoid bringing down the entire health check
-            return Health.up()
+            Health result = Health.up()
                 .withDetails(details)
                 .build();
+            cache.set(new CachedHealth(result, Instant.now().toEpochMilli()));
+            return result;
         }
     }
 
@@ -87,7 +104,7 @@ public class LLMHealthIndicator implements HealthIndicator {
         } catch (Exception e) {
             log.error("❌ OpenAI health check error: {}", e.getMessage());
             details.put("openai", "ERROR");
-            details.put("openaiError", e.getMessage());
+            details.put("openaiError", "Provider health probe failed");
             return false;
         }
     }
@@ -113,8 +130,11 @@ public class LLMHealthIndicator implements HealthIndicator {
         } catch (Exception e) {
             log.error("❌ Claude health check error: {}", e.getMessage());
             details.put("claude", "ERROR");
-            details.put("claudeError", e.getMessage());
+            details.put("claudeError", "Provider health probe failed");
             return false;
         }
+    }
+
+    private record CachedHealth(Health health, long checkedAtMillis) {
     }
 }

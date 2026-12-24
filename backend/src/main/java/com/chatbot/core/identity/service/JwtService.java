@@ -16,6 +16,7 @@ import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.security.spec.X509EncodedKeySpec;
+import javax.crypto.SecretKey;
 import java.util.Base64;
 import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -111,12 +112,21 @@ public class JwtService {
                         .signWith(privateKey, SignatureAlgorithm.RS256)
                         .compact();
             } else {
-                return Jwts.builder()
+                io.jsonwebtoken.JwtBuilder builder = Jwts.builder()
                         .setSubject(email)
                         .setIssuedAt(new Date())
-                        .setExpiration(new Date(System.currentTimeMillis() + expirationTime))
-                        .signWith(hmacKey, SignatureAlgorithm.HS256)
-                        .compact();
+                        .setExpiration(new Date(System.currentTimeMillis() + expirationTime));
+                if (jwtKeyManagementService != null) {
+                    SecretKey currentKey = jwtKeyManagementService.getCurrentSigningKey();
+                    String currentKeyId = jwtKeyManagementService.getCurrentKeyId();
+                    if (currentKey != null) {
+                        if (currentKeyId != null && !currentKeyId.isBlank()) {
+                            builder.setHeaderParam("kid", currentKeyId);
+                        }
+                        return builder.signWith(currentKey, SignatureAlgorithm.HS256).compact();
+                    }
+                }
+                return builder.signWith(hmacKey, SignatureAlgorithm.HS256).compact();
             }
         } catch (Exception e) {
             log.error("Token generation failed: {}", e.getMessage(), e);

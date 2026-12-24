@@ -1,0 +1,57 @@
+package com.chatbot.core.tenant.security;
+
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.tenant.service.TenantAuditLogService;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.shared.exceptions.ErrorCode;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+@Component
+@RequiredArgsConstructor
+public class TenantAccessGuard {
+
+    private final TenantPermissionValidator permissionValidator;
+    private final TenantAuditLogService auditLogService;
+
+    public void requireActiveMember(Long tenantId, String userEmail, String action) {
+        if (allowSystemAdmin(tenantId, userEmail, action)) {
+            return;
+        }
+        if (!permissionValidator.isActiveMember(tenantId, userEmail)) {
+            throw denied();
+        }
+    }
+
+    public void requireOwnerOrEditor(Long tenantId, String userEmail, String action) {
+        if (allowSystemAdmin(tenantId, userEmail, action)) {
+            return;
+        }
+        if (!permissionValidator.isOwnerOrEditor(tenantId, userEmail)) {
+            throw denied();
+        }
+    }
+
+    public void requireOwner(Long tenantId, String userEmail, String action) {
+        if (allowSystemAdmin(tenantId, userEmail, action)) {
+            return;
+        }
+        if (!permissionValidator.isOwner(tenantId, userEmail)) {
+            throw denied();
+        }
+    }
+
+    private boolean allowSystemAdmin(Long tenantId, String userEmail, String action) {
+        if (!permissionValidator.isAdmin(userEmail)) {
+            return false;
+        }
+        auditLogService.logAction(tenantId, userEmail, "SYSTEM_ADMIN_TENANT_ACCESS", action);
+        return true;
+    }
+
+    private InsufficientPermissionException denied() {
+        return new InsufficientPermissionException(
+                ErrorCode.CANNOT_ACCESS_TENANT,
+                "You do not have permission to access this tenant");
+    }
+}

@@ -48,14 +48,7 @@ public class KnowledgeBaseController {
 
     private Long resolveTenantId(UUID botId) {
         return SecurityUtils.getCurrentTenantId()
-            .orElseGet(() -> {
-                if (botId != null && pennyBotRepository != null) {
-                    return pennyBotRepository.findById(botId)
-                        .map(PennyBot::getTenantId)
-                        .orElseThrow(() -> new IllegalStateException("Tenant ID not found in security context or bot ID"));
-                }
-                throw new IllegalStateException("Tenant ID not found in security context");
-            });
+            .orElseThrow(() -> new IllegalStateException("Tenant ID not found in security context"));
     }
 
     /**
@@ -136,8 +129,8 @@ public class KnowledgeBaseController {
         
         log.debug("📖 Fetching knowledge article: {} for bot: {}", id, botId);
         
-        return knowledgeArticleRepository.findById(id)
-            .filter(article -> article.getBotId().equals(botId))
+        Long tenantId = resolveTenantId(botId);
+        return knowledgeArticleRepository.findByIdAndBotIdAndTenantId(id, botId, tenantId)
             .map(article -> ResponseEntity.ok(ApiResponse.success(knowledgeArticleMapper.toResponse(article))))
             .orElse(ResponseEntity.notFound().build());
     }
@@ -154,8 +147,8 @@ public class KnowledgeBaseController {
         
         log.info("✏️ Updating knowledge article: {} for bot: {}", id, botId);
         
-        return knowledgeArticleRepository.findById(id)
-            .filter(article -> article.getBotId().equals(botId))
+        Long tenantId = resolveTenantId(botId);
+        return knowledgeArticleRepository.findByIdAndBotIdAndTenantId(id, botId, tenantId)
             .map(existingArticle -> {
                 // Update fields
                 existingArticle.setTitle(request.title());
@@ -201,8 +194,8 @@ public class KnowledgeBaseController {
         
         log.info("🗑️ Deleting knowledge article: {} for bot: {}", id, botId);
         
-        return knowledgeArticleRepository.findById(id)
-            .filter(article -> article.getBotId().equals(botId))
+        Long tenantId = resolveTenantId(botId);
+        return knowledgeArticleRepository.findByIdAndBotIdAndTenantId(id, botId, tenantId)
             .map(article -> {
                 knowledgeArticleRepository.deleteById(id);
                 log.info("✅ Deleted knowledge article: {}", id);
@@ -275,8 +268,8 @@ public class KnowledgeBaseController {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
         }
         
-        return knowledgeArticleRepository.findById(id)
-            .filter(article -> article.getBotId().equals(botId))
+        Long tenantId = resolveTenantId(botId);
+        return knowledgeArticleRepository.findByIdAndBotIdAndTenantId(id, botId, tenantId)
             .map(article -> {
                 try {
                     String textToEmbed = article.getTitle() + " " + article.getContent();

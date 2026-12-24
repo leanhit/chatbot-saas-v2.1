@@ -72,9 +72,9 @@ public class MerchantAuthFilter extends OncePerRequestFilter {
             log.debug("Rate limit check for merchant: {}", merchantKey.getName());
         }
 
-        // Record usage
-        merchantKey.recordUsage();
-        merchantApiKeyRepository.save(merchantKey);
+        // Record usage atomically
+        merchantApiKeyRepository.incrementUsage(
+                merchantKey.getId(), java.time.LocalDateTime.now());
 
         // Add merchant context to request
         request.setAttribute("merchantId", merchantKey.getId());
@@ -86,7 +86,11 @@ public class MerchantAuthFilter extends OncePerRequestFilter {
 
         log.info("🔑 Merchant authenticated: {} (ID: {}, Tenant: {})", merchantKey.getName(), merchantKey.getId(), merchantKey.getTenantId());
 
-        filterChain.doFilter(request, response);
+        try {
+            filterChain.doFilter(request, response);
+        } finally {
+            TenantContext.clear();
+        }
     }
 
     private void sendUnauthorizedResponse(HttpServletRequest request, HttpServletResponse response, String message) throws IOException {

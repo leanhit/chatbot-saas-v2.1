@@ -41,7 +41,8 @@ public class MerchantPaymentService {
                 .orElseThrow(() -> new RuntimeException("Merchant not found: " + merchantId));
 
         // Check if order ID already exists for this merchant
-        if (sessionRepository.existsByMerchantOrderId(request.merchantOrderId())) {
+        if (sessionRepository.existsByMerchantIdAndMerchantOrderId(
+                merchantId, request.merchantOrderId())) {
             throw new RuntimeException("Order ID already exists: " + request.merchantOrderId());
         }
 

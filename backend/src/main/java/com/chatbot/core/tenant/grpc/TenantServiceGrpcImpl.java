@@ -1,23 +1,30 @@
 package com.chatbot.core.tenant.grpc;
 
-import lombok.RequiredArgsConstructor;
 import com.chatbot.core.tenant.exception.TenantNotFoundException;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.service.TenantService;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.identity.security.CustomUserDetails;
+import io.grpc.StatusRuntimeException;
 import com.chatbot.core.tenant.grpc.TenantServiceProto.*;
 import com.chatbot.core.tenant.dto.CreateTenantRequest;
+import com.chatbot.core.tenant.dto.TenantBasicInfoRequest;
 import io.grpc.stub.StreamObserver;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.stream.Collectors;
+import java.util.function.Supplier;
 import com.chatbot.shared.utils.DateUtils;
 
 /**
@@ -28,8 +35,7 @@ import com.chatbot.shared.utils.DateUtils;
  */
 @Service
 @Slf4j
-public @RequiredArgsConstructor
-class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
+public class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
 
 
     private final TenantRepository tenantRepository;
@@ -39,6 +45,17 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
 
 
     private final com.chatbot.core.tenant.profile.repository.TenantProfileRepository tenantProfileRepository;
+    private final TenantPermissionValidator permissionValidator;
+
+    public TenantServiceGrpcImpl(TenantRepository tenantRepository,
+                                 TenantService tenantService,
+                                 com.chatbot.core.tenant.profile.repository.TenantProfileRepository tenantProfileRepository,
+                                 TenantPermissionValidator permissionValidator) {
+        this.tenantRepository = tenantRepository;
+        this.tenantService = tenantService;
+        this.tenantProfileRepository = tenantProfileRepository;
+        this.permissionValidator = permissionValidator;
+    }
 
     // =========================================================================
     // HELPERS
@@ -75,6 +92,11 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
             log.debug("[gRPC] validateTenant: key={}", request.getTenantKey());
             Tenant tenant = tenantRepository.findByTenantKey(request.getTenantKey()).orElse(null);
             boolean valid = tenant != null;
+            if (tenant != null) {
+                requireTenantAccess(tenant.getId());
+            } else {
+                requireSystemAdmin();
+            }
 
             responseObserver.onNext(ValidateTenantResponse.newBuilder()
                     .setValid(valid)
@@ -83,6 +105,8 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
                     .setMessage(valid ? "Tenant hợp lệ" : "Không tìm thấy tenant")
                     .build());
             responseObserver.onCompleted();
+        } catch (StatusRuntimeException e) {
+            responseObserver.onError(e);
         } catch (Exception e) {
             log.error("[gRPC] validateTenant error", e);
             responseObserver.onError(io.grpc.Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
@@ -93,9 +117,16 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
     public void checkTenantExists(CheckTenantExistsRequest request, StreamObserver<CheckTenantExistsResponse> responseObserver) {
         try {
             boolean exists = tenantRepository.findByTenantKey(request.getTenantKey()).isPresent();
+            if (exists) {
+                requireTenantAccess(tenantRepository.findByTenantKey(request.getTenantKey()).orElseThrow().getId());
+            } else {
+                requireSystemAdmin();
+            }
             responseObserver.onNext(CheckTenantExistsResponse.newBuilder()
                     .setExists(exists).setTenantKey(request.getTenantKey()).build());
             responseObserver.onCompleted();
+        } catch (StatusRuntimeException e) {
+            responseObserver.onError(e);
         } catch (Exception e) {
             log.error("[gRPC] checkTenantExists error", e);
             responseObserver.onError(io.grpc.Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
@@ -107,6 +138,7 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
         try {
             Tenant tenant = tenantRepository.findByTenantKey(request.getTenantKey())
                     .orElseThrow(() -> new TenantNotFoundException("Không tìm thấy tenant: " + request.getTenantKey()));
+            requireTenantAccess(tenant.getId());
             responseObserver.onNext(TenantStatusResponse.newBuilder()
                     .setTenantKey(request.getTenantKey())
                     .setStatus(tenant.getStatus().name())
@@ -116,6 +148,8 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
         } catch (TenantNotFoundException e) {
             log.error("[gRPC] getTenantStatus error", e);
             responseObserver.onError(io.grpc.Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+        } catch (StatusRuntimeException e) {
+            responseObserver.onError(e);
         } catch (Exception e) {
             log.error("[gRPC] getTenantStatus error", e);
             responseObserver.onError(io.grpc.Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
@@ -127,6 +161,7 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
         try {
             Tenant tenant = tenantRepository.findByTenantKey(request.getTenantKey())
                     .orElseThrow(() -> new TenantNotFoundException("Không tìm thấy tenant: " + request.getTenantKey()));
+            requireTenantAccess(tenant.getId());
 
             String description = tenantProfileRepository.findById(tenant.getId())
                     .map(p -> p.getDescription() != null ? p.getDescription() : "")
@@ -148,6 +183,8 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
         } catch (TenantNotFoundException e) {
             log.error("[gRPC] getTenant error", e);
             responseObserver.onError(io.grpc.Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+        } catch (StatusRuntimeException e) {
+            responseObserver.onError(e);
         } catch (Exception e) {
             log.error("[gRPC] getTenant error", e);
             responseObserver.onError(io.grpc.Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
@@ -161,8 +198,9 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
     @Override
     public void listTenants(ListTenantsRequest request, StreamObserver<ListTenantsResponse> responseObserver) {
         try {
+            requireSystemAdmin();
             int page = Math.max(request.getPage(), 0);
-            int size = request.getSize() > 0 ? request.getSize() : 20;
+            int size = request.getSize() > 0 ? Math.min(request.getSize(), 100) : 20;
 
             // Dùng Spring Data pagination — không load toàn bộ bảng vào heap
             Page<Tenant> tenantPage = tenantRepository.findAll(PageRequest.of(page, size));
@@ -178,6 +216,8 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
                     .setCurrentPage(page)
                     .build());
             responseObserver.onCompleted();
+        } catch (StatusRuntimeException e) {
+            responseObserver.onError(e);
         } catch (Exception e) {
             log.error("[gRPC] listTenants error", e);
             responseObserver.onError(io.grpc.Status.INTERNAL.withDescription("Lỗi khi liệt kê tenants: " + e.getMessage()).asRuntimeException());
@@ -187,8 +227,9 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
     @Override
     public void searchTenants(SearchTenantsRequest request, StreamObserver<SearchTenantsResponse> responseObserver) {
         try {
+            requireSystemAdmin();
             int page = Math.max(request.getPage(), 0);
-            int size = request.getSize() > 0 ? request.getSize() : 20;
+            int size = request.getSize() > 0 ? Math.min(request.getSize(), 100) : 20;
             String keyword = request.getQuery() != null ? request.getQuery().trim() : "";
 
             // Dùng DB-level search query thay vì in-memory filter
@@ -205,6 +246,8 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
                     .setCurrentPage(page)
                     .build());
             responseObserver.onCompleted();
+        } catch (StatusRuntimeException e) {
+            responseObserver.onError(e);
         } catch (Exception e) {
             log.error("[gRPC] searchTenants error", e);
             responseObserver.onError(io.grpc.Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
@@ -219,6 +262,7 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
     public void createTenant(TenantServiceProto.CreateTenantRequest request,
                              StreamObserver<TenantServiceProto.TenantResponse> responseObserver) {
         try {
+            requireSystemAdmin();
             if (request.getName().isBlank()) {
                 throw new IllegalArgumentException("Tenant name is required");
             }
@@ -226,7 +270,13 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
                     request.getName(),
                     parseTenantVisibility(request.getVisibility()));
 
-            com.chatbot.core.tenant.dto.TenantResponse response = tenantService.createTenant(dtoRequest);
+            com.chatbot.core.tenant.dto.TenantResponse response;
+            if (isInternalService()) {
+                response = tenantService.createTenant(dtoRequest);
+            } else {
+                response = runWithGrpcIdentity(() ->
+                        tenantService.createTenant(dtoRequest));
+            }
 
             responseObserver.onNext(TenantServiceProto.TenantResponse.newBuilder()
                     .setId(response.id().toString())
@@ -243,6 +293,8 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
         } catch (IllegalArgumentException e) {
             log.warn("[gRPC] Invalid createTenant request: {}", e.getMessage());
             responseObserver.onError(io.grpc.Status.INVALID_ARGUMENT.withDescription(e.getMessage()).asRuntimeException());
+        } catch (StatusRuntimeException e) {
+            responseObserver.onError(e);
         } catch (Exception e) {
             log.error("[gRPC] createTenant error", e);
             responseObserver.onError(io.grpc.Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
@@ -255,22 +307,34 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
         try {
             Tenant tenant = tenantRepository.findByTenantKey(request.getTenantKey())
                     .orElseThrow(() -> new TenantNotFoundException("Không tìm thấy tenant: " + request.getTenantKey()));
+            requireTenantAccess(tenant.getId());
 
-            if (request.getName() != null && !request.getName().isEmpty()) {
-                tenant.setName(request.getName());
+            TenantBasicInfoRequest dtoRequest = new TenantBasicInfoRequest();
+            dtoRequest.setName(request.getName());
+            if (!request.getVisibility().isEmpty()) {
+                dtoRequest.setVisibility(
+                        com.chatbot.core.tenant.model.TenantVisibility.valueOf(
+                                request.getVisibility()));
             }
+
+            if (isInternalService()) {
+                tenantService.updateBasicInfoAsInternal(request.getTenantKey(), dtoRequest);
+            } else {
+                runWithGrpcIdentity(() ->
+                        tenantService.updateBasicInfo(request.getTenantKey(), dtoRequest));
+            }
+
             if (request.getDescription() != null && !request.getDescription().isEmpty()) {
                 tenantProfileRepository.findById(tenant.getId()).ifPresent(profile -> {
                     profile.setDescription(request.getDescription());
                     tenantProfileRepository.save(profile);
                 });
             }
-            if (request.getVisibility() != null && !request.getVisibility().isEmpty()) {
-                tenant.setVisibility(com.chatbot.core.tenant.model.TenantVisibility.valueOf(request.getVisibility()));
-            }
-            tenant.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
 
-            responseObserver.onNext(toGrpcTenantResponse(tenantRepository.save(tenant)));
+            Tenant updatedTenant = tenantRepository.findByTenantKey(request.getTenantKey())
+                    .orElseThrow(() -> new TenantNotFoundException(
+                            "Không tìm thấy tenant: " + request.getTenantKey()));
+            responseObserver.onNext(toGrpcTenantResponse(updatedTenant));
             responseObserver.onCompleted();
         } catch (TenantNotFoundException e) {
             log.error("[gRPC] updateTenant error", e);
@@ -278,6 +342,8 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
         } catch (IllegalArgumentException e) {
             log.warn("[gRPC] Invalid updateTenant request: {}", e.getMessage());
             responseObserver.onError(io.grpc.Status.INVALID_ARGUMENT.withDescription(e.getMessage()).asRuntimeException());
+        } catch (StatusRuntimeException e) {
+            responseObserver.onError(e);
         } catch (Exception e) {
             log.error("[gRPC] updateTenant error", e);
             responseObserver.onError(io.grpc.Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
@@ -289,11 +355,16 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
         try {
             Tenant tenant = tenantRepository.findByTenantKey(request.getTenantKey())
                     .orElseThrow(() -> new TenantNotFoundException("Không tìm thấy tenant: " + request.getTenantKey()));
+            requireTenantAccess(tenant.getId());
 
-            // Soft-delete: set DELETED thay vì INACTIVE
-            tenant.setStatus(com.chatbot.core.tenant.model.TenantStatus.DELETED);
-            tenant.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
-            tenantRepository.save(tenant);
+            if (isInternalService()) {
+                tenantService.deleteTenantAsInternal(tenant.getId());
+            } else {
+                runWithGrpcIdentity(() -> {
+                    tenantService.deleteTenant(tenant.getId());
+                    return null;
+                });
+            }
 
             responseObserver.onNext(DeleteTenantResponse.newBuilder()
                     .setSuccess(true).setMessage("Tenant đã được xóa thành công").build());
@@ -301,6 +372,8 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
         } catch (TenantNotFoundException e) {
             log.error("[gRPC] deleteTenant error", e);
             responseObserver.onError(io.grpc.Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+        } catch (StatusRuntimeException e) {
+            responseObserver.onError(e);
         } catch (Exception e) {
             log.error("[gRPC] deleteTenant error", e);
             responseObserver.onError(io.grpc.Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
@@ -311,15 +384,27 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
     public void activateTenant(ActivateTenantRequest request,
                                StreamObserver<TenantServiceProto.TenantResponse> responseObserver) {
         try {
+            requireSystemAdmin();
             Tenant tenant = tenantRepository.findByTenantKey(request.getTenantKey())
                     .orElseThrow(() -> new TenantNotFoundException("Không tìm thấy tenant: " + request.getTenantKey()));
-            tenant.setStatus(com.chatbot.core.tenant.model.TenantStatus.ACTIVE);
-            tenant.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
-            responseObserver.onNext(toGrpcTenantResponse(tenantRepository.save(tenant)));
+            if (isInternalService()) {
+                tenantService.activateTenantAsInternal(tenant.getId());
+            } else {
+                runWithGrpcIdentity(() -> {
+                    tenantService.activateTenant(tenant.getId());
+                    return null;
+                });
+            }
+            Tenant updatedTenant = tenantRepository.findByTenantKey(request.getTenantKey())
+                    .orElseThrow(() -> new TenantNotFoundException(
+                            "Không tìm thấy tenant: " + request.getTenantKey()));
+            responseObserver.onNext(toGrpcTenantResponse(updatedTenant));
             responseObserver.onCompleted();
         } catch (TenantNotFoundException e) {
             log.error("[gRPC] activateTenant error", e);
             responseObserver.onError(io.grpc.Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+        } catch (StatusRuntimeException e) {
+            responseObserver.onError(e);
         } catch (Exception e) {
             log.error("[gRPC] activateTenant error", e);
             responseObserver.onError(io.grpc.Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
@@ -330,18 +415,84 @@ class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBase {
     public void suspendTenant(SuspendTenantRequest request,
                               StreamObserver<TenantServiceProto.TenantResponse> responseObserver) {
         try {
+            requireSystemAdmin();
             Tenant tenant = tenantRepository.findByTenantKey(request.getTenantKey())
                     .orElseThrow(() -> new TenantNotFoundException("Không tìm thấy tenant: " + request.getTenantKey()));
-            tenant.setStatus(com.chatbot.core.tenant.model.TenantStatus.SUSPENDED);
-            tenant.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
-            responseObserver.onNext(toGrpcTenantResponse(tenantRepository.save(tenant)));
+            if (isInternalService()) {
+                tenantService.suspendTenantAsInternal(tenant.getId());
+            } else {
+                runWithGrpcIdentity(() -> {
+                    tenantService.suspendTenant(tenant.getId());
+                    return null;
+                });
+            }
+            Tenant updatedTenant = tenantRepository.findByTenantKey(request.getTenantKey())
+                    .orElseThrow(() -> new TenantNotFoundException(
+                            "Không tìm thấy tenant: " + request.getTenantKey()));
+            responseObserver.onNext(toGrpcTenantResponse(updatedTenant));
             responseObserver.onCompleted();
         } catch (TenantNotFoundException e) {
             log.error("[gRPC] suspendTenant error", e);
             responseObserver.onError(io.grpc.Status.NOT_FOUND.withDescription(e.getMessage()).asRuntimeException());
+        } catch (StatusRuntimeException e) {
+            responseObserver.onError(e);
         } catch (Exception e) {
             log.error("[gRPC] suspendTenant error", e);
             responseObserver.onError(io.grpc.Status.INTERNAL.withDescription(e.getMessage()).asRuntimeException());
+        }
+    }
+
+    private void requireSystemAdmin() {
+        if (Boolean.TRUE.equals(GrpcAuthInterceptor.INTERNAL_SERVICE.get())) {
+            return;
+        }
+        CustomUserDetails userDetails = GrpcAuthInterceptor.USER_DETAILS.get();
+        if (userDetails == null
+                || !permissionValidator.isAdmin(userDetails.getUsername())) {
+            throw io.grpc.Status.PERMISSION_DENIED
+                    .withDescription("System administrator access required")
+                    .asRuntimeException();
+        }
+    }
+
+    private boolean isInternalService() {
+        return Boolean.TRUE.equals(GrpcAuthInterceptor.INTERNAL_SERVICE.get());
+    }
+
+    private <T> T runWithGrpcIdentity(Supplier<T> action) {
+        CustomUserDetails userDetails = GrpcAuthInterceptor.USER_DETAILS.get();
+        Authentication previousAuthentication =
+                SecurityContextHolder.getContext().getAuthentication();
+        try {
+            SecurityContextHolder.getContext().setAuthentication(
+                    new UsernamePasswordAuthenticationToken(
+                            userDetails.getUsername(), null, userDetails.getAuthorities()));
+            return action.get();
+        } finally {
+            if (previousAuthentication == null) {
+                SecurityContextHolder.clearContext();
+            } else {
+                SecurityContextHolder.getContext().setAuthentication(previousAuthentication);
+            }
+        }
+    }
+
+    private void requireTenantAccess(Long tenantId) {
+        if (Boolean.TRUE.equals(GrpcAuthInterceptor.INTERNAL_SERVICE.get())) {
+            return;
+        }
+        CustomUserDetails userDetails = GrpcAuthInterceptor.USER_DETAILS.get();
+        if (userDetails == null) {
+            throw io.grpc.Status.PERMISSION_DENIED
+                    .withDescription("Authenticated access required")
+                    .asRuntimeException();
+        }
+        String email = userDetails.getUsername();
+        if (!permissionValidator.isAdmin(email)
+                && !permissionValidator.isOwner(tenantId, email)) {
+            throw io.grpc.Status.PERMISSION_DENIED
+                    .withDescription("Tenant access denied")
+                    .asRuntimeException();
         }
     }
 

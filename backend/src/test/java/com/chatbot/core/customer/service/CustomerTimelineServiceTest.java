@@ -63,20 +63,20 @@ class CustomerTimelineServiceTest {
 
     @Test
     void throwsWhenProfileNotFound() {
-        when(customerProfileRepository.findById(99L)).thenReturn(Optional.empty());
+        when(customerProfileRepository.findByIdAndTenantId(99L, 1L)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class, () -> service.getTimeline(99L, 1L));
     }
 
     @Test
-    void throwsSecurityExceptionForOtherTenant() {
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(profile(1L, 2L, "ext-1")));
-        assertThrows(SecurityException.class, () -> service.getTimeline(1L, 1L));
+    void rejectsProfileOutsideTenant() {
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.empty());
+        assertThrows(IllegalArgumentException.class, () -> service.getTimeline(1L, 1L));
     }
 
     @Test
     void buildsFullTimelineSortedDescending() {
         CustomerProfile p = profile(1L, 1L, "ext-1");
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
 
         Conversation c = new Conversation();
         c.setId(10L);
@@ -140,7 +140,7 @@ class CustomerTimelineServiceTest {
     @Test
     void skipsConversationsWhenExternalIdNull() {
         CustomerProfile p = profile(1L, 1L, null);
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
         stubEmptySources(1L, 1L, null);
 
         List<TimelineEventResponse> events = service.getTimeline(1L, 1L);
@@ -154,7 +154,7 @@ class CustomerTimelineServiceTest {
     @Test
     void truncatesLongMessageContent() {
         CustomerProfile p = profile(1L, 1L, "ext-1");
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
 
         Conversation c = new Conversation();
         c.setId(10L);
@@ -184,7 +184,7 @@ class CustomerTimelineServiceTest {
     @Test
     void onlyIncludesLast50MessagesPerConversation() {
         CustomerProfile p = profile(1L, 1L, "ext-1");
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
 
         Conversation c = new Conversation();
         c.setId(10L);
@@ -219,7 +219,7 @@ class CustomerTimelineServiceTest {
     void nullTimestampsSortLast() {
         CustomerProfile p = profile(1L, 1L, null);
         p.setFirstContactAt(null); // no first-contact marker
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
 
         Feedback fb = new Feedback();
         fb.setId(50L);

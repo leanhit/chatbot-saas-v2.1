@@ -6,6 +6,7 @@ import io.grpc.Server;
 import io.grpc.ServerBuilder;
 import lombok.extern.slf4j.Slf4j;
 import com.chatbot.shared.grpc.GrpcFailureInterceptor;
+import com.chatbot.config.GrpcTracingInterceptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -33,6 +34,7 @@ class AppGrpcServerConfig {
 
     private final AppServiceGrpcImpl appServiceGrpcImpl;
     private final GrpcFailureInterceptor grpcFailureInterceptor;
+    private final GrpcTracingInterceptor tracingInterceptor;
 
     private Server grpcServer;
 
@@ -43,6 +45,7 @@ class AppGrpcServerConfig {
         io.grpc.ServerBuilder<?> serverBuilder = ServerBuilder.forPort(grpcPort)
                 .addService(appServiceGrpcImpl)
                 .intercept(grpcFailureInterceptor)
+                .intercept(tracingInterceptor)
                 .maxInboundMessageSize(10 * 1024 * 1024) // 10MB
                 .maxInboundMetadataSize(10 * 1024 * 1024); // 10MB
 

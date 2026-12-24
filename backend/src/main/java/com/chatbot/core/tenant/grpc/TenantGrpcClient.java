@@ -4,6 +4,8 @@ import com.chatbot.core.grpc.resilience.GrpcResilienceConfig;
 import com.chatbot.core.tenant.exception.GrpcIntegrationException;
 import com.chatbot.core.tenant.grpc.TenantServiceProto.*;
 import com.chatbot.core.tenant.grpc.TenantServiceGrpc;
+import com.chatbot.config.GrpcTracingInterceptor;
+import com.chatbot.core.grpc.metrics.GrpcMetricsInterceptor;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.retry.Retry;
 import io.grpc.ManagedChannel;
@@ -29,20 +31,30 @@ public class TenantGrpcClient {
 
     private final CircuitBreaker circuitBreaker;
     private final Retry retry;
+    private final GrpcTracingInterceptor tracingInterceptor;
+    private final GrpcMetricsInterceptor metricsInterceptor;
 
-    public TenantGrpcClient(CircuitBreaker tenantGrpcCircuitBreaker, Retry tenantGrpcRetry) {
+    public TenantGrpcClient(CircuitBreaker tenantGrpcCircuitBreaker,
+                            Retry tenantGrpcRetry,
+                            GrpcTracingInterceptor tracingInterceptor,
+                            GrpcMetricsInterceptor metricsInterceptor) {
         this.circuitBreaker = tenantGrpcCircuitBreaker;
         this.retry = tenantGrpcRetry;
+        this.tracingInterceptor = tracingInterceptor;
+        this.metricsInterceptor = metricsInterceptor;
     }
 
     @Value("${grpc.server.identity.host:localhost}")
     private String grpcHost;
 
-    @Value("${tenant.grpc.server.port:50057}")
+    @Value("${tenant.grpc.server.port:50053}")
     private int grpcPort;
 
     @Value("${grpc.security.tls.enabled:false}")
     private boolean tlsEnabled;
+
+    @Value("${app.internal.api-key}")
+    private String internalApiKey;
 
     @PostConstruct
     public void init() {
@@ -57,9 +69,14 @@ public class TenantGrpcClient {
             } else {
                 builder.usePlaintext();
             }
-            channel = builder.build();
+            channel = builder.intercept(tracingInterceptor, metricsInterceptor).build();
             
-            blockingStub = TenantServiceGrpc.newBlockingStub(channel);
+            Metadata headers = new Metadata();
+            Metadata.Key<String> internalTokenKey =
+                    Metadata.Key.of("x-internal-service-token", Metadata.ASCII_STRING_MARSHALLER);
+            headers.put(internalTokenKey, internalApiKey);
+            blockingStub = TenantServiceGrpc.newBlockingStub(channel)
+                    .withInterceptors(MetadataUtils.newAttachHeadersInterceptor(headers));
             
             log.info("gRPC Client đã khởi tạo thành công và kết nối đến {}:{}", grpcHost, grpcPort);
             
@@ -75,13 +92,7 @@ public class TenantGrpcClient {
         int maxRetries = 5;
         int retryDelay = 2000; // 2 seconds
         
-        // Add health check token for connection test
-        Metadata headers = new Metadata();
-        Metadata.Key<String> authorizationKey = Metadata.Key.of("authorization", Metadata.ASCII_STRING_MARSHALLER);
-        headers.put(authorizationKey, "Bearer health-check-token");
-        
-        TenantServiceGrpc.TenantServiceBlockingStub testStub = blockingStub.withInterceptors(
-                MetadataUtils.newAttachHeadersInterceptor(headers));
+        TenantServiceGrpc.TenantServiceBlockingStub testStub = blockingStub;
         
         for (int i = 0; i < maxRetries; i++) {
             try {

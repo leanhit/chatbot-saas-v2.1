@@ -4,6 +4,7 @@ import com.chatbot.core.identity.security.CustomUserDetails;
 import com.chatbot.core.identity.service.AuthService;
 import com.chatbot.core.identity.service.JwtService;
 import com.chatbot.core.tenant.service.TenantService;
+import com.chatbot.config.WebSocketOriginPolicy;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -11,7 +12,6 @@ import org.springframework.http.server.ServerHttpRequest;
 import org.springframework.http.server.ServerHttpResponse;
 import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.stereotype.Component;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
 
@@ -28,25 +28,7 @@ public class WebSocketAuthInterceptor implements HandshakeInterceptor {
     private final JwtService jwtService;
     private final AuthService authService;
     private final TenantService tenantService;
-    @Value("${websocket.allowed-origin-patterns:http://localhost:3000,http://localhost:8080}")
-    private String allowedOriginPatterns;
-
-    private boolean isOriginAllowed(String origin) {
-        if (origin == null || origin.isBlank()) return false;
-        for (String pattern : allowedOriginPatterns.split(",")) {
-            String trimmed = pattern.trim();
-            if (trimmed.equals("*") || trimmed.equals(origin)) return true;
-            if (trimmed.startsWith("*.")) {
-                String suffix = trimmed.substring(1);
-                try {
-                    java.net.URI uri = java.net.URI.create(origin);
-                    if (uri.getHost() != null && (uri.getHost().equals(suffix.substring(1))
-                            || uri.getHost().endsWith(suffix))) return true;
-                } catch (Exception ignored) {}
-            }
-        }
-        return false;
-    }
+    private final WebSocketOriginPolicy originPolicy;
 
     @Override
     public boolean beforeHandshake(ServerHttpRequest request, ServerHttpResponse response,
@@ -56,7 +38,7 @@ public class WebSocketAuthInterceptor implements HandshakeInterceptor {
             HttpServletRequest httpServletRequest = servletRequest.getServletRequest();
 
             String origin = httpServletRequest.getHeader("Origin");
-            if (!isOriginAllowed(origin)) {
+            if (!originPolicy.allows(origin)) {
                 log.warn("❌ [WebSocket Handshake] Origin not allowed: {}", origin);
                 return false;
             }

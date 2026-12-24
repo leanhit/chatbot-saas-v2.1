@@ -18,6 +18,7 @@ import java.util.Map;
 import com.chatbot.shared.utils.DateUtils;
 import jakarta.validation.Valid;
 import com.chatbot.shared.dto.ApiResponse;
+import com.chatbot.shared.utils.EncryptionUtils;
 
 @RestController
 @RequestMapping("/api/admin/merchant/keys")
@@ -90,13 +91,13 @@ public class MerchantApiKeyController {
             apiKey.setExpiresAt(request.expiresAt());
             // Auto-generate keys if not provided
             if (apiKey.getApiKey() == null) {
-                apiKey.setApiKey("pk_live_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 24));
+                apiKey.setApiKey("pk_live_" + EncryptionUtils.generateSecureToken());
             }
             if (apiKey.getApiSecret() == null) {
-                apiKey.setApiSecret("sk_live_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 24));
+                apiKey.setApiSecret("sk_live_" + EncryptionUtils.generateSecureToken());
             }
             if (apiKey.getWebhookSecret() == null) {
-                apiKey.setWebhookSecret(java.util.UUID.randomUUID().toString().replace("-", ""));
+                apiKey.setWebhookSecret(EncryptionUtils.generateSecureToken());
             }
             
             MerchantApiKey created = merchantApiKeyRepository.save(apiKey);
@@ -182,7 +183,7 @@ public class MerchantApiKeyController {
             MerchantApiKey existing = merchantApiKeyRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("API key not found"));
             
-            String newSecret = "sk_live_" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 24);
+            String newSecret = "sk_live_" + EncryptionUtils.generateSecureToken();
             existing.setApiSecret(newSecret);
             
             merchantApiKeyRepository.save(existing);
@@ -214,7 +215,7 @@ public class MerchantApiKeyController {
             MerchantApiKey existing = merchantApiKeyRepository.findById(id)
                     .orElseThrow(() -> new RuntimeException("API key not found"));
             
-            String newSecret = java.util.UUID.randomUUID().toString().replace("-", "");
+            String newSecret = EncryptionUtils.generateSecureToken();
             existing.setWebhookSecret(newSecret);
             
             merchantApiKeyRepository.save(existing);

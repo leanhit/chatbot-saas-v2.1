@@ -88,6 +88,7 @@ class DataDeletionServiceTest {
     void processRequestAnonymizesAndDeletes() {
         DataDeletionRequest pending = request(1L, DataDeletionRequest.Status.PENDING);
         when(requestRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(pending));
+        when(requestRepository.claimForProcessing(1L)).thenReturn(1);
         when(requestRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         CustomerProfile p = new CustomerProfile();
@@ -138,6 +139,7 @@ class DataDeletionServiceTest {
     void processRequestMarksFailedOnError() {
         DataDeletionRequest pending = request(1L, DataDeletionRequest.Status.PENDING);
         when(requestRepository.findById(1L)).thenReturn(Optional.of(pending));
+        when(requestRepository.claimForProcessing(1L)).thenReturn(1);
         when(requestRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(customerProfileRepository.findByTenantId(1L)).thenThrow(new RuntimeException("db down"));
 

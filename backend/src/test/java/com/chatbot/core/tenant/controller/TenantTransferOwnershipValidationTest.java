@@ -6,6 +6,7 @@ import com.chatbot.core.tenant.mapper.TenantMapper;
 import com.chatbot.core.tenant.profile.service.TenantProfileService;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.shared.storage.UploadSafetyValidator;
 import com.chatbot.core.tenant.service.TenantService;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
@@ -30,7 +31,8 @@ class TenantTransferOwnershipValidationTest {
                 membershipFacade,
                 mock(TenantPermissionValidator.class),
                 mock(TenantMapper.class),
-                memberService);
+                memberService,
+                mock(UploadSafetyValidator.class));
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)

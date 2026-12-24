@@ -26,6 +26,8 @@ spring:
       port: ${SPRING_REDIS_PORT:16379}
 
 app:
+  internal:
+    api-key: test-internal-api-key
   flyway:
     enabled: false
   hibernate:

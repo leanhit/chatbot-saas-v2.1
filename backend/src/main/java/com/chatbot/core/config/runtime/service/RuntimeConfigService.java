@@ -29,15 +29,22 @@ public class RuntimeConfigService {
     public ConfigResponse createConfig(ConfigRequest request) {
         log.info("Creating runtime config: {} with scope: {}", request.configKey(), request.configScope());
 
-        // Check if config already exists for the same scope
-        if (request.tenantId() != null) {
-            runtimeConfigRepository.findByConfigKeyAndTenantId(request.configKey(), request.tenantId())
+        validateScope(request);
+        if (Boolean.TRUE.equals(request.isEncrypted())) {
+            throw new ConfigException(
+                    ErrorCode.BAD_REQUEST,
+                    "Encrypted runtime config is not supported until server-side encryption is configured");
+        }
+
+        if (request.configScope() == ConfigScope.TENANT) {
+            runtimeConfigRepository.findByConfigKeyAndConfigScopeAndTenantId(
+                    request.configKey(), ConfigScope.TENANT, request.tenantId())
                     .ifPresent(config -> {
                         throw new ConfigException(ErrorCode.CONFIG_ALREADY_EXISTS, "Config already exists for this tenant");
                     });
-        } else if (request.userId() != null) {
-            runtimeConfigRepository.findByConfigKeyAndTenantIdAndUserId(
-                    request.configKey(), request.tenantId(), request.userId())
+        } else if (request.configScope() == ConfigScope.USER) {
+            runtimeConfigRepository.findByConfigKeyAndConfigScopeAndUserId(
+                    request.configKey(), ConfigScope.USER, request.userId())
                     .ifPresent(config -> {
                         throw new ConfigException(ErrorCode.CONFIG_ALREADY_EXISTS, "Config already exists for this user");
                     });
@@ -66,6 +73,32 @@ public class RuntimeConfigService {
         log.info("Created runtime config with ID: {}", savedConfig.getId());
         
         return runtimeConfigMapper.toResponse(savedConfig);
+    }
+
+    private void validateScope(ConfigRequest request) {
+        if (request.configKey() == null || request.configKey().isBlank()) {
+            throw new ConfigException(ErrorCode.BAD_REQUEST, "Config key is required");
+        }
+        if (request.configScope() == null) {
+            throw new ConfigException(ErrorCode.BAD_REQUEST, "Config scope is required");
+        }
+        switch (request.configScope()) {
+            case GLOBAL, APPLICATION -> {
+                if (request.tenantId() != null || request.userId() != null) {
+                    throw new ConfigException(ErrorCode.BAD_REQUEST, "Global/Application config cannot have tenant or user scope");
+                }
+            }
+            case TENANT -> {
+                if (request.tenantId() == null || request.userId() != null) {
+                    throw new ConfigException(ErrorCode.BAD_REQUEST, "Tenant config requires tenantId only");
+                }
+            }
+            case USER -> {
+                if (request.userId() == null) {
+                    throw new ConfigException(ErrorCode.BAD_REQUEST, "User config requires userId");
+                }
+            }
+        }
     }
 
     @Transactional(readOnly = true)
@@ -99,12 +132,23 @@ public class RuntimeConfigService {
 
         config.setConfigValue(request.configValue());
         config.setDescription(request.description());
-        config.setIsEncrypted(request.isEncrypted());
+        if (Boolean.TRUE.equals(request.isEncrypted())) {
+            throw new ConfigException(
+                    ErrorCode.BAD_REQUEST,
+                    "Encrypted runtime config is not supported until server-side encryption is configured");
+        }
+        config.setIsEncrypted(false);
 
         RuntimeConfig updatedConfig = runtimeConfigRepository.save(config);
         log.info("Updated runtime config: {}", updatedConfig.getConfigKey());
         
         return runtimeConfigMapper.toResponse(updatedConfig);
+    }
+
+    public ConfigResponse getConfigById(Long configId) {
+        RuntimeConfig config = runtimeConfigRepository.findById(configId)
+                .orElseThrow(() -> new ConfigException(ErrorCode.CONFIG_NOT_FOUND, "Config not found"));
+        return runtimeConfigMapper.toResponse(config);
     }
 
     public void deleteConfig(Long configId) {

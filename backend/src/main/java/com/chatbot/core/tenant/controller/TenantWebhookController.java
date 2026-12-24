@@ -27,27 +27,27 @@ public class TenantWebhookController {
     private final com.chatbot.core.tenant.mapper.TenantWebhookMapper tenantWebhookMapper;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'EDITOR')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<List<TenantWebhookResponse>>> listWebhooks() {
         return ResponseEntity.ok(ApiResponse.success(webhookService.listWebhooks().stream()
                 .map(tenantWebhookMapper::toResponse).toList()));
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'EDITOR')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<TenantWebhookResponse>> createWebhook(@Valid @RequestBody TenantWebhookRequest request) {
         return ResponseEntity.ok(ApiResponse.success(tenantWebhookMapper.toResponse(webhookService.createWebhook(toEntity(request)))));
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'EDITOR')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<TenantWebhookResponse>> updateWebhook(@PathVariable Long id,
                                                        @Valid @RequestBody TenantWebhookRequest request) {
         return ResponseEntity.ok(ApiResponse.success(tenantWebhookMapper.toResponse(webhookService.updateWebhook(id, toEntity(request)))));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<Void> deleteWebhook(@PathVariable Long id) {
         webhookService.deleteWebhook(id);
         return ResponseEntity.noContent().build();
@@ -56,7 +56,7 @@ public class TenantWebhookController {
     // ===================== DELIVERY MONITORING (DLQ) =====================
 
     @GetMapping("/deliveries")
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'EDITOR')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<List<TenantWebhookDeliveryResponse>>> listDeliveries(
             @RequestParam(required = false) TenantWebhookDelivery.Status status,
             @RequestParam(defaultValue = "50") int limit) {
@@ -65,7 +65,7 @@ public class TenantWebhookController {
     }
 
     @GetMapping("/deliveries/stats")
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'EDITOR')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<java.util.Map<String, Long>>> deliveryStats() {
         return ResponseEntity.ok(ApiResponse.success(webhookService.deliveryStats()));
     }

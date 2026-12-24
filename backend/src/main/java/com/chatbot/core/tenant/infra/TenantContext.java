@@ -63,8 +63,7 @@ public class TenantContext {
         Long originalTenantId = getTenantId();
         try {
             setCurrentTenant(tenantKey);
-            // Note: tenantId resolution requires repository lookup, which cannot be done here
-            // Caller should use executeWithTenantId if tenantId is needed
+            CURRENT_TENANT_ID.remove();
             return operation.execute();
         } finally {
             if (originalTenant != null) {
@@ -84,11 +83,18 @@ public class TenantContext {
      * Execute operation with tenant ID context
      */
     public static <T> T executeWithTenantId(Long tenantId, TenantIdOperation<T> operation) {
+        String originalTenant = getCurrentTenant();
         Long originalTenantId = getTenantId();
         try {
+            CURRENT_TENANT.remove();
             setTenantId(tenantId);
             return operation.execute();
         } finally {
+            if (originalTenant != null) {
+                setCurrentTenant(originalTenant);
+            } else {
+                CURRENT_TENANT.remove();
+            }
             if (originalTenantId != null) {
                 setTenantId(originalTenantId);
             } else {

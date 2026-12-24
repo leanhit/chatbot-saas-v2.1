@@ -86,12 +86,8 @@ public class CustomerProfileService {
     }
 
     public CustomerProfileResponse getCustomerProfileById(Long id, Long tenantId) {
-        CustomerProfile profile = customerProfileRepository.findById(id)
+        CustomerProfile profile = customerProfileRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Customer profile not found with id: " + id));
-
-        if (!profile.getTenantId().equals(tenantId)) {
-            throw new IllegalArgumentException("Access denied: Customer profile does not belong to tenant");
-        }
 
         return toDto(profile);
     }
@@ -127,12 +123,8 @@ public class CustomerProfileService {
 
     @Transactional
     public CustomerProfileResponse updateCustomerProfile(Long id, UpdateCustomerProfileRequest request, Long tenantId) {
-        CustomerProfile profile = customerProfileRepository.findById(id)
+        CustomerProfile profile = customerProfileRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Customer profile not found with id: " + id));
-
-        if (!profile.getTenantId().equals(tenantId)) {
-            throw new IllegalArgumentException("Access denied: Customer profile does not belong to tenant");
-        }
 
         if (request.name() != null) profile.setName(request.name());
         if (request.email() != null) profile.setEmail(request.email());
@@ -199,12 +191,8 @@ public class CustomerProfileService {
 
     @Transactional
     public void deleteCustomerProfile(Long id, Long tenantId) {
-        CustomerProfile profile = customerProfileRepository.findById(id)
+        CustomerProfile profile = customerProfileRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Customer profile not found with id: " + id));
-
-        if (!profile.getTenantId().equals(tenantId)) {
-            throw new IllegalArgumentException("Access denied: Customer profile does not belong to tenant");
-        }
 
         customerProfileRepository.delete(profile);
         auditLogService.logActionAsync(tenantId, currentUserEmail(),
@@ -218,12 +206,8 @@ public class CustomerProfileService {
      */
     @Transactional
     public CustomerProfileResponse anonymizeCustomerProfile(Long id, Long tenantId) {
-        CustomerProfile profile = customerProfileRepository.findById(id)
+        CustomerProfile profile = customerProfileRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Customer profile not found with id: " + id));
-
-        if (!profile.getTenantId().equals(tenantId)) {
-            throw new IllegalArgumentException("Access denied: Customer profile does not belong to tenant");
-        }
 
         profile.setName("Deleted User");
         profile.setEmail(null);
@@ -286,6 +270,9 @@ public class CustomerProfileService {
 
     private String csv(String v) {
         if (v == null) return "";
+        if (!v.isEmpty() && "=+-@\t\r".indexOf(v.charAt(0)) >= 0) {
+            v = "'" + v;
+        }
         if (v.contains(",") || v.contains("\"") || v.contains("\n")) {
             return '"' + v.replace("\"", "\"\"") + '"';
         }
@@ -297,12 +284,8 @@ public class CustomerProfileService {
      */
     @Transactional(readOnly = true)
     public Map<String, Object> exportCustomerData(Long id, Long tenantId) {
-        CustomerProfile profile = customerProfileRepository.findById(id)
+        CustomerProfile profile = customerProfileRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Customer profile not found with id: " + id));
-
-        if (!profile.getTenantId().equals(tenantId)) {
-            throw new IllegalArgumentException("Access denied: Customer profile does not belong to tenant");
-        }
 
         List<Feedback> feedback = feedbackRepository.findByCustomerProfileIdAndTenantId(id, tenantId);
         List<CustomerNote> notes = customerNoteRepository
@@ -348,12 +331,8 @@ public class CustomerProfileService {
 
     @Transactional
     public void updateConversationStats(Long customerProfileId, Long tenantId, Integer messageCount, Integer responseTimeSeconds) {
-        CustomerProfile profile = customerProfileRepository.findById(customerProfileId)
+        CustomerProfile profile = customerProfileRepository.findByIdAndTenantId(customerProfileId, tenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Customer profile not found with id: " + customerProfileId));
-
-        if (!profile.getTenantId().equals(tenantId)) {
-            throw new IllegalArgumentException("Access denied: Customer profile does not belong to tenant");
-        }
 
         profile.setLastContactAt(DateUtils.nowUtcLocalDateTime());
         profile.setTotalConversations(profile.getTotalConversations() + 1);

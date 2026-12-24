@@ -60,6 +60,13 @@ class WebChatServiceOriginTest {
     }
 
     @Test
+    void malformedOriginIsRejectedWhenDomainAllowlistIsConfigured() {
+        WebWidgetConnection c = connectionWithDomains("example.com");
+        assertFalse(service.isOriginAllowed(c, "not a valid origin", null));
+        assertFalse(service.isOriginAllowed(c, "null", "https://example.com/page"));
+    }
+
+    @Test
     void caseInsensitiveMatch() {
         WebWidgetConnection c = connectionWithDomains("Example.COM");
         assertTrue(service.isOriginAllowed(c, "https://EXAMPLE.com", null));

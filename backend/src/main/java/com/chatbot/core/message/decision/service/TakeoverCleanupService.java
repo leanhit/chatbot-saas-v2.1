@@ -94,7 +94,12 @@ public class TakeoverCleanupService {
             try {
                 log.info("🔧 [TakeoverCleanup] Manual cleanup requested for conversation: {}", conversationId);
                 
-                Conversation conversation = conversationRepository.findById(conversationId)
+                Long tenantId = TenantContext.getTenantId();
+                if (tenantId == null) {
+                    return CleanupResult.builder().conversationId(conversationId)
+                            .success(false).reason("Tenant context missing").build();
+                }
+                Conversation conversation = conversationRepository.findByIdAndTenantId(conversationId, tenantId)
                     .orElseThrow(() -> new ConversationNotFoundException(conversationId));
                 
                 if (!conversation.getIsTakenOverByAgent()) {

@@ -5,6 +5,7 @@ import com.chatbot.core.tenant.service.IdentityGrpcService;
 import com.chatbot.core.tenant.dto.ValidateTokenRequest;
 import com.chatbot.core.tenant.dto.ValidateUserRequest;
 import com.chatbot.core.identity.grpc.IdentityServiceOuterClass.GetUserResponse;
+import com.chatbot.core.tenant.dto.TenantInterHubUserProfileResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -14,15 +15,17 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import jakarta.validation.Valid;
 import java.util.Map;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import com.chatbot.shared.dto.ApiResponse;
 
 @RestController
 @RequestMapping("/api/tenant-inter-hub")
 @Slf4j
-public @RequiredArgsConstructor
-class TenantInterHubController {
+@RequiredArgsConstructor
+public class TenantInterHubController {
 
-    @Value("${app.internal.api-key:default-secret-for-dev}")
+    @Value("${app.internal.api-key}")
     private String internalApiKey;
 
 
@@ -35,7 +38,7 @@ class TenantInterHubController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> validateToken(
             @RequestHeader("X-Internal-Secret") String internalSecret,
             @Valid @RequestBody ValidateTokenRequest request) {
-        if (!internalApiKey.equals(internalSecret)) {
+        if (!isAuthorized(internalSecret)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error("Unauthorized access"));
         }
         try {
@@ -60,7 +63,7 @@ class TenantInterHubController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> validateUser(
             @RequestHeader("X-Internal-Secret") String internalSecret,
             @Valid @RequestBody ValidateUserRequest request) {
-        if (!internalApiKey.equals(internalSecret)) {
+        if (!isAuthorized(internalSecret)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error("Unauthorized access"));
         }
         try {
@@ -86,7 +89,7 @@ class TenantInterHubController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> getUserRole(
             @RequestHeader("X-Internal-Secret") String internalSecret,
             @PathVariable String userId) {
-        if (!internalApiKey.equals(internalSecret)) {
+        if (!isAuthorized(internalSecret)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error("Unauthorized access"));
         }
         try {
@@ -111,7 +114,7 @@ class TenantInterHubController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> isUserActive(
             @RequestHeader("X-Internal-Secret") String internalSecret,
             @PathVariable String userId) {
-        if (!internalApiKey.equals(internalSecret)) {
+        if (!isAuthorized(internalSecret)) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(ApiResponse.error("Unauthorized access"));
         }
         try {
@@ -133,23 +136,42 @@ class TenantInterHubController {
      * Tenant Hub gọi Identity Hub để get user profile
      */
     @GetMapping("/tenant/user-profile/{userId}")
-    public ResponseEntity<ApiResponse<GetUserResponse>> getUserProfile(
+    public ResponseEntity<ApiResponse<TenantInterHubUserProfileResponse>> getUserProfile(
             @RequestHeader("X-Internal-Secret") String internalSecret,
             @PathVariable String userId) {
-        if (!internalApiKey.equals(internalSecret)) {
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
+        if (!isAuthorized(internalSecret)) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Unauthorized access"));
         }
         try {
             GetUserResponse profile = identityGrpcService.getUserProfile(userId);
             
             if (profile != null) {
-                return ResponseEntity.ok(ApiResponse.success(profile));
+                return ResponseEntity.ok(ApiResponse.success(toProfileResponse(profile)));
             } else {
                 return ResponseEntity.notFound().build();
             }
         } catch (Exception e) {
             log.error("Lỗi khi get user profile", e);
-            return ResponseEntity.badRequest().build();
+            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed"));
         }
+    }
+
+    private boolean isAuthorized(String internalSecret) {
+        return internalSecret != null
+                && MessageDigest.isEqual(
+                        internalSecret.getBytes(StandardCharsets.UTF_8),
+                        internalApiKey.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private TenantInterHubUserProfileResponse toProfileResponse(GetUserResponse profile) {
+        return new TenantInterHubUserProfileResponse(
+                profile.getUserId(),
+                profile.getEmail(),
+                profile.getRole(),
+                profile.getIsActive(),
+                profile.getCreatedAt(),
+                profile.getUpdatedAt(),
+                profile.getErrorMessage());
     }
 }

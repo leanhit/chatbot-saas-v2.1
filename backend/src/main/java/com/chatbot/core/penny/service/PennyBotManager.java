@@ -54,6 +54,10 @@ public class PennyBotManager {
     public PennyBot getBot(UUID botId) {
         return pennyBotCrudService.getBot(botId);
     }
+
+    public PennyBot getBotForPublic(UUID botId) {
+        return pennyBotCrudService.getBotForPublic(botId);
+    }
     
     public List<PennyBot> getBotsForOwner(String ownerId) {
         return pennyBotCrudService.getBotsForOwner(ownerId);

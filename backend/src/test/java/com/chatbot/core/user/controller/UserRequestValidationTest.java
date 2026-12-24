@@ -2,6 +2,7 @@ package com.chatbot.core.user.controller;
 
 import com.chatbot.core.tenant.service.TenantPackageService;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.user.dto.UserRequest;
 import com.chatbot.core.user.mapper.UserMapper;
 import com.chatbot.core.user.service.UserService;
@@ -25,7 +26,8 @@ class UserRequestValidationTest {
                 userService,
                 mock(UserMapper.class),
                 mock(TenantPackageService.class),
-                mock(TenantPermissionValidator.class));
+                mock(TenantPermissionValidator.class),
+                mock(TenantMemberRepository.class));
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)

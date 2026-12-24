@@ -32,11 +32,21 @@ class UsageBillingServiceTest {
 
     @Test
     void recordEventIsIdempotentByKey() {
-        when(eventRepository.existsByIdempotencyKey("evt-1")).thenReturn(true);
+        when(eventRepository.existsByTenantIdAndIdempotencyKey(7L, "evt-1")).thenReturn(true);
 
         assertFalse(service.recordEvent(7L, 10L, "MESSAGE", 1,
                 "evt-1", null));
         verify(eventRepository, never()).save(any());
+    }
+
+    @Test
+    void sameIdempotencyKeyCanBeUsedByAnotherTenant() {
+        when(eventRepository.existsByTenantIdAndIdempotencyKey(8L, "evt-1")).thenReturn(false);
+
+        assertTrue(service.recordEvent(8L, 10L, "MESSAGE", 1, "evt-1", null));
+
+        verify(eventRepository).save(argThat(event -> event.getTenantId().equals(8L)
+                && event.getIdempotencyKey().equals("evt-1")));
     }
 
     @Test

@@ -161,7 +161,11 @@ public class PennyBotService {
      */
     @Cacheable(value = "chatbots", key = "#id", unless = "#result == null")
     public PennyBotResponse getBotById(UUID id) {
-        PennyBot bot = pennyBotRepository.findById(id)
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new IllegalStateException("Tenant context not found");
+        }
+        PennyBot bot = pennyBotRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Penny bot not found: " + id));
 
         return PennyBotResponse.builder()
@@ -234,7 +238,11 @@ public class PennyBotService {
     public PennyBotResponse updateBot(UUID id, PennyBotRequest request) {
         log.info("Updating Penny bot: {}", id);
 
-        PennyBot existingBot = pennyBotRepository.findById(id)
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new IllegalStateException("Tenant context not found");
+        }
+        PennyBot existingBot = pennyBotRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Penny bot not found: " + id));
 
         existingBot.setBotName(request.botName());
@@ -268,8 +276,11 @@ public class PennyBotService {
     @Transactional
     public void enableBot(UUID id) {
         log.info("Enabling Penny bot: {}", id);
-        
-        PennyBot bot = pennyBotRepository.findById(id)
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new IllegalStateException("Tenant context not found");
+        }
+        PennyBot bot = pennyBotRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Penny bot not found: " + id));
 
         // Update fields directly since setters don't exist
@@ -285,8 +296,11 @@ public class PennyBotService {
     @Transactional
     public void disableBot(UUID id) {
         log.info("Disabling Penny bot: {}", id);
-        
-        PennyBot bot = pennyBotRepository.findById(id)
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new IllegalStateException("Tenant context not found");
+        }
+        PennyBot bot = pennyBotRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Penny bot not found: " + id));
 
         // Update fields directly since setters don't exist
@@ -302,8 +316,11 @@ public class PennyBotService {
     @Transactional
     public void deleteBot(UUID id) {
         log.info("Deleting Penny bot: {}", id);
-        
-        PennyBot bot = pennyBotRepository.findById(id)
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new IllegalStateException("Tenant context not found");
+        }
+        PennyBot bot = pennyBotRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Penny bot not found: " + id));
 
         pennyBotRepository.delete(bot);

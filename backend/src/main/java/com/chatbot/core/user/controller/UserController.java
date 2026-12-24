@@ -9,6 +9,8 @@ import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.service.TenantPackageService;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.membership.repository.TenantMemberRepository;
+import com.chatbot.core.membership.model.MembershipStatus;
 import com.chatbot.shared.exceptions.ErrorCode;
 import com.chatbot.core.payment.plan.model.Package;
 import lombok.RequiredArgsConstructor;
@@ -46,6 +48,7 @@ public class UserController {
     private final UserMapper userMapper;
     private final TenantPackageService tenantPackageService;
     private final TenantPermissionValidator permissionValidator;
+    private final TenantMemberRepository tenantMemberRepository;
 
     private void requireAdminOrTenantOwner() {
         String email = permissionValidator.getCurrentUserEmail();
@@ -61,10 +64,29 @@ public class UserController {
 
     private void requireSelfOrAdmin(Long targetUserId) {
         User current = permissionValidator.getCurrentUser();
-        if (current != null && current.getId().equals(targetUserId)) {
+        if (current == null) {
+            throw new InsufficientPermissionException(
+                    ErrorCode.USER_NOT_AUTHENTICATED, "User not authenticated");
+        }
+        if (current.getId().equals(targetUserId)) {
             return;
         }
-        requireAdminOrTenantOwner();
+        if (permissionValidator.isAdmin(current.getEmail())) {
+            return;
+        }
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null
+                || !tenantMemberRepository.existsByTenantIdAndUserIdAndStatus(
+                        tenantId, targetUserId, MembershipStatus.ACTIVE)) {
+            throw new InsufficientPermissionException(
+                    ErrorCode.CANNOT_ACCESS_TENANT,
+                    "User is not a member of the current tenant");
+        }
+        if (!permissionValidator.isOwner(tenantId, current.getEmail())) {
+            throw new InsufficientPermissionException(
+                    ErrorCode.INSUFFICIENT_PERMISSION,
+                    "Only tenant owner or system admin can access this user");
+        }
     }
 
     // ===== NEW ENDPOINTS (/api/users) =====
@@ -78,7 +100,10 @@ public class UserController {
             @RequestParam(required = false) com.chatbot.core.identity.model.SystemRole role,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        requireAdminOrTenantOwner();
+        if (!permissionValidator.isAdmin(permissionValidator.getCurrentUserEmail())) {
+            throw new InsufficientPermissionException(
+                    ErrorCode.INSUFFICIENT_PERMISSION, "Only system admin can search users");
+        }
         org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(page, size, org.springframework.data.domain.Sort.by("id").descending());
         return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(userService.searchUsers(search, role, pageable)));
     }
@@ -90,7 +115,10 @@ public class UserController {
     public ResponseEntity<Void> updateUserStatus(
             @PathVariable Long id,
             @RequestBody UpdateUserStatusRequest request) {
-        requireAdminOrTenantOwner();
+        if (!permissionValidator.isAdmin(permissionValidator.getCurrentUserEmail())) {
+            throw new InsufficientPermissionException(
+                    ErrorCode.INSUFFICIENT_PERMISSION, "Only system admin can update user status");
+        }
         Boolean isActive = request.isActive();
         if (isActive != null) {
             userService.updateUserStatus(id, isActive);

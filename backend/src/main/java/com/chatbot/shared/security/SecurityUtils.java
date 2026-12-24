@@ -82,43 +82,11 @@ public class SecurityUtils {
             return Optional.empty();
         }
 
-        // Try to get tenant ID from custom user details if available
         Object principal = authentication.getPrincipal();
-        if (principal instanceof UserDetails) {
-            // Check if UserDetails has tenantId property via reflection or custom interface
-            try {
-                java.lang.reflect.Field tenantIdField = principal.getClass().getDeclaredField("tenantId");
-                tenantIdField.setAccessible(true);
-                Object tenantIdValue = tenantIdField.get(principal);
-                if (tenantIdValue instanceof Long) {
-                    return Optional.of((Long) tenantIdValue);
-                } else if (tenantIdValue instanceof Integer) {
-                    return Optional.of(((Integer) tenantIdValue).longValue());
-                } else if (tenantIdValue instanceof String) {
-                    return Optional.of(Long.parseLong((String) tenantIdValue));
-                }
-            } catch (NoSuchFieldException | IllegalAccessException e) {
-                // Field not found, try alternative methods
-            }
-        }
-
-        // Try to get from authentication details (JWT claims)
-        Object details = authentication.getDetails();
-        if (details != null) {
-            try {
-                // Check for tenantId in details
-                java.lang.reflect.Field tenantIdField = details.getClass().getDeclaredField("tenantId");
-                tenantIdField.setAccessible(true);
-                Object tenantIdValue = tenantIdField.get(details);
-                if (tenantIdValue instanceof Long) {
-                    return Optional.of((Long) tenantIdValue);
-                } else if (tenantIdValue instanceof Integer) {
-                    return Optional.of(((Integer) tenantIdValue).longValue());
-                } else if (tenantIdValue instanceof String) {
-                    return Optional.of(Long.parseLong((String) tenantIdValue));
-                }
-            } catch (NoSuchFieldException | IllegalAccessException e) {
-                // Field not found
+        if (principal instanceof TenantAwarePrincipal tenantAwarePrincipal) {
+            Long tenantId = tenantAwarePrincipal.getTenantId();
+            if (tenantId != null) {
+                return Optional.of(tenantId);
             }
         }
 
@@ -143,6 +111,7 @@ public class SecurityUtils {
      * Get current tenant ID with fallback to default
      * WARNING: Only use this for development/testing. In production, handle missing tenant ID properly.
      */
+    @Deprecated(forRemoval = true)
     public static Long getCurrentTenantIdOrDefault(Long defaultTenantId) {
         return getCurrentTenantId().orElse(defaultTenantId);
     }

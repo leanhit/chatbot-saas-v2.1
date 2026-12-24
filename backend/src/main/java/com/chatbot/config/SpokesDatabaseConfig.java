@@ -1,8 +1,7 @@
 package com.chatbot.config;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.jdbc.DataSourceBuilder;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
@@ -35,16 +34,16 @@ public class SpokesDatabaseConfig {
     private String ddlAuto;
 
     @Bean
-    @ConfigurationProperties(prefix = "app.datasource.user")
-    public DataSource spokesDataSource() {
-        return DataSourceBuilder.create().build();
+    public DataSource spokesDataSource(@Qualifier("userDataSource") DataSource userDataSource) {
+        return userDataSource;
     }
 
     @Bean
-    @DependsOn({"userFlyway", "spokesFlyway"})
-    public LocalContainerEntityManagerFactoryBean spokesEntityManagerFactory() {
+    @DependsOn({"userFlyway", "sharedFlyway", "spokesFlyway"})
+    public LocalContainerEntityManagerFactoryBean spokesEntityManagerFactory(
+            @Qualifier("spokesDataSource") DataSource spokesDataSource) {
         LocalContainerEntityManagerFactoryBean em = new LocalContainerEntityManagerFactoryBean();
-        em.setDataSource(spokesDataSource());
+        em.setDataSource(spokesDataSource);
         em.setPackagesToScan(
             "com.chatbot.spokes.odoo.model",
             "com.chatbot.spokes.marketplace.model",
@@ -73,9 +72,11 @@ public class SpokesDatabaseConfig {
     }
 
     @Bean
-    public PlatformTransactionManager spokesTransactionManager() {
+    public PlatformTransactionManager spokesTransactionManager(
+            @org.springframework.beans.factory.annotation.Qualifier("spokesEntityManagerFactory")
+            LocalContainerEntityManagerFactoryBean spokesEntityManagerFactory) {
         JpaTransactionManager transactionManager = new JpaTransactionManager();
-        transactionManager.setEntityManagerFactory(spokesEntityManagerFactory().getObject());
+        transactionManager.setEntityManagerFactory(spokesEntityManagerFactory.getObject());
         return transactionManager;
     }
 }

@@ -72,6 +72,15 @@ public class TenantPackageService {
      */
     @Transactional(value = "tenantTransactionManager", rollbackFor = Exception.class)
     public void upgradeTenantPackage(Long tenantId, String packageId) {
+        changeTenantPackage(tenantId, packageId, "UPGRADE_PACKAGE");
+    }
+
+    @Transactional(value = "tenantTransactionManager", rollbackFor = Exception.class)
+    public void downgradeExpiredTenantPackage(Long tenantId, String packageId) {
+        changeTenantPackage(tenantId, packageId, "DOWNGRADE_PACKAGE_EXPIRED");
+    }
+
+    private void changeTenantPackage(Long tenantId, String packageId, String auditAction) {
         log.info("[TenantPackageService] Upgrading tenant {} to package: {}", tenantId, packageId);
 
         Tenant tenant = tenantRepository.findById(tenantId)
@@ -116,7 +125,7 @@ public class TenantPackageService {
                 tenantId, tenant.getCurrentPackageId(), tenant.getExpiresAt());
 
         String actor = SecurityUtils.getCurrentUserId().orElse("system");
-        auditLogService.logAction(tenantId, actor, "UPGRADE_PACKAGE",
+        auditLogService.logAction(tenantId, actor, auditAction,
             "Package changed from '" + oldPackageId + "' to '" + packageId +
             "', new expiry=" + tenant.getExpiresAt());
 
@@ -140,6 +149,9 @@ public class TenantPackageService {
 
         try {
             int amount = Integer.parseInt(parts[0]);
+            if (amount <= 0) {
+                throw new BusinessLogicException("Duration amount must be greater than zero");
+            }
             if (lower.contains("month")) return startDate.plusMonths(amount);
             if (lower.contains("year"))  return startDate.plusYears(amount);
         } catch (NumberFormatException e) {
@@ -155,13 +167,11 @@ public class TenantPackageService {
     @Transactional(readOnly = true, transactionManager = "tenantTransactionManager")
     public Long extractTenantIdWithFallback(String tenantKey, String username) {
         if (tenantKey != null && !tenantKey.isBlank()) {
-            try {
-                return tenantRepository.findByTenantKey(tenantKey)
-                        .map(Tenant::getId)
-                        .orElseThrow(() -> new TenantNotFoundException("Tenant not found: " + tenantKey));
-            } catch (Exception e) {
-                log.warn("[TenantPackageService] Cannot resolve tenant from key {}: {}", tenantKey, e.getMessage());
-            }
+            String normalizedTenantKey = tenantKey.trim();
+            return tenantRepository.findByTenantKey(normalizedTenantKey)
+                    .map(Tenant::getId)
+                    .orElseThrow(() -> new TenantNotFoundException(
+                            "Tenant not found: " + normalizedTenantKey));
         }
 
         if (username != null) {

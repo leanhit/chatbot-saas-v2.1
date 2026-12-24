@@ -1,6 +1,7 @@
 package com.chatbot.core.tenant.controller;
 
 import com.chatbot.core.tenant.dto.CreateTenantApiKeyRequest;
+import com.chatbot.core.tenant.dto.TenantApiKeyCreatedResponse;
 import com.chatbot.core.tenant.dto.TenantApiKeyResponse;
 import com.chatbot.core.tenant.service.TenantApiKeyService;
 import jakarta.validation.Valid;
@@ -10,7 +11,6 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import java.util.Map;
 import com.chatbot.shared.dto.ApiResponse;
 
 /**
@@ -25,22 +25,22 @@ public class TenantApiKeyController {
     private final com.chatbot.core.tenant.mapper.TenantApiKeyMapper tenantApiKeyMapper;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER', 'EDITOR')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<List<TenantApiKeyResponse>>> listApiKeys() {
         return ResponseEntity.ok(ApiResponse.success(apiKeyService.listApiKeys().stream()
                 .map(tenantApiKeyMapper::toResponse).toList()));
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER')")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> createApiKey(
+    @PreAuthorize("isAuthenticated()")
+    public ResponseEntity<ApiResponse<TenantApiKeyCreatedResponse>> createApiKey(
             @Valid @RequestBody CreateTenantApiKeyRequest request) {
         return ResponseEntity.ok(ApiResponse.success(apiKeyService.createApiKey(
                 request.name(), request.role(), request.expiresAt())));
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<TenantApiKeyResponse>> revokeApiKey(@PathVariable Long id) {
         return ResponseEntity.ok(ApiResponse.success(tenantApiKeyMapper.toResponse(apiKeyService.revokeApiKey(id))));
     }

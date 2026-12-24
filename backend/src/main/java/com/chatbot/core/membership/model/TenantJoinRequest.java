@@ -8,7 +8,8 @@ import com.chatbot.shared.utils.DateUtils;
 import com.chatbot.shared.model.BaseEntity;
 
 @Entity
-@Table(name = "tenant_join_requests")
+@Table(name = "tenant_join_requests",
+    uniqueConstraints = @UniqueConstraint(columnNames = {"tenant_id", "user_id"}))
 @Getter @Setter
 @NoArgsConstructor
 @AllArgsConstructor

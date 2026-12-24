@@ -37,7 +37,8 @@ public class TenantPublicApiController {
             @RequestParam(defaultValue = "20") int size,
             @RequestParam(required = false) String status) {
         Long tenantId = requireTenant();
-        PageRequest pageable = PageRequest.of(page, Math.min(size, 100),
+        PageRequest pageable = PageRequest.of(
+                Math.max(page, 0), Math.min(Math.max(size, 1), 100),
                 Sort.by(Sort.Direction.DESC, "updatedAt"));
         ConversationStatus statusEnum = null;
         if (status != null && !status.isBlank()) {
@@ -78,7 +79,8 @@ public class TenantPublicApiController {
             return ResponseEntity.notFound().build();
         }
         Page<Message> result = messageRepository.findByConversationIdAndTenantIdOrderByCreatedAtDesc(
-                id, tenantId, PageRequest.of(page, Math.min(size, 200)));
+                id, tenantId, PageRequest.of(
+                        Math.max(page, 0), Math.min(Math.max(size, 1), 200)));
         List<Map<String, Object>> items = result.getContent().stream().map(m -> {
             Map<String, Object> mm = new HashMap<>();
             mm.put("id", m.getId());

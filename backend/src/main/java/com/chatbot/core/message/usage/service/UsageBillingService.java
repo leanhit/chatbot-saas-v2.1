@@ -40,7 +40,7 @@ public class UsageBillingService {
         if (units < 0) {
             throw new IllegalArgumentException("usage units must not be negative");
         }
-        if (eventRepository.existsByIdempotencyKey(idempotencyKey)) {
+        if (eventRepository.existsByTenantIdAndIdempotencyKey(tenantId, idempotencyKey)) {
             return false;
         }
         eventRepository.save(UsageEvent.builder()

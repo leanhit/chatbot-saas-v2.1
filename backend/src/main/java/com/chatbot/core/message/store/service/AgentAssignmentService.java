@@ -3,6 +3,7 @@ package com.chatbot.core.message.store.service;
 import com.chatbot.core.message.decision.exception.ConversationNotFoundException;
 import com.chatbot.core.message.store.model.Agent;
 import com.chatbot.core.message.store.model.Conversation;
+import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.message.store.repository.AgentRepository;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
@@ -184,10 +185,14 @@ public class AgentAssignmentService {
      * Reassign conversation to different agent
      */
     public boolean reassignConversation(Long conversationId, Long newAgentId) {
-        Conversation conversation = conversationRepository.findById(conversationId)
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new ConversationNotFoundException("Tenant context missing");
+        }
+        Conversation conversation = conversationRepository.findByIdAndTenantId(conversationId, tenantId)
             .orElseThrow(() -> new ConversationNotFoundException("Conversation not found for reassignment: " + conversationId));
 
-        Agent newAgent = agentRepository.findById(newAgentId)
+        Agent newAgent = agentRepository.findByIdAndTenantId(newAgentId, tenantId)
             .orElseThrow(() -> new ResourceNotFoundException("Agent not found for reassignment: " + newAgentId));
 
         if (newAgent.getTenantId() == null || !newAgent.getTenantId().equals(conversation.getTenantId())) {

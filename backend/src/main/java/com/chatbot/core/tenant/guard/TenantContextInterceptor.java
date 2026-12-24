@@ -1,6 +1,7 @@
 package com.chatbot.core.tenant.guard;
 
 import com.chatbot.core.tenant.exception.TenantInactiveException;
+import com.chatbot.core.tenant.exception.TenantNotFoundException;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.model.TenantStatus;
 import com.chatbot.core.tenant.repository.TenantRepository;
@@ -42,29 +43,18 @@ public class TenantContextInterceptor implements HandlerInterceptor {
         String tenantKey = request.getHeader("X-Tenant-Key");
         
         if (tenantKey != null && !tenantKey.trim().isEmpty()) {
-            try {
-                // Use cached service method to avoid bypassing cache
-                TenantKeyInfo tenantInfo = tenantService.getTenantInfoByKey(tenantKey);
-                if (tenantInfo != null) {
-                    // Check tenant status (merged from TenantStatusInterceptor)
-                    if (tenantInfo.status() != TenantStatus.ACTIVE) {
-                        throw new TenantInactiveException("Tenant is not active: " + tenantInfo.status());
-                    }
-
-                    // Set both tenant key and tenant ID in context
-                    TenantContext.setCurrentTenant(tenantKey);
-                    TenantContext.setTenantId(tenantInfo.id());
-                    log.debug("[TenantContext] Set tenant context: {} (ID: {}, Status: {})", tenantKey, tenantInfo.id(), tenantInfo.status());
-                } else {
-                    log.warn("[TenantContext] Tenant not found for key: {}", tenantKey);
-                }
-            } catch (TenantInactiveException e) {
-                // Re-throw status check exceptions
-                throw e;
-            } catch (Exception e) {
-                log.error("[TenantContext] Error setting tenant context for key: {}", tenantKey, e);
-                // Don't block the request, just log the error
+            TenantKeyInfo tenantInfo = tenantService.getTenantInfoByKey(tenantKey);
+            if (tenantInfo == null) {
+                throw new TenantNotFoundException("Tenant not found for key: " + tenantKey);
             }
+            if (tenantInfo.status() != TenantStatus.ACTIVE) {
+                throw new TenantInactiveException("Tenant is not active: " + tenantInfo.status());
+            }
+
+            TenantContext.setCurrentTenant(tenantKey);
+            TenantContext.setTenantId(tenantInfo.id());
+            log.debug("[TenantContext] Set tenant context: {} (ID: {}, Status: {})",
+                    tenantKey, tenantInfo.id(), tenantInfo.status());
         } else {
             log.debug("[TenantContext] No X-Tenant-Key header found for path: {}", path);
         }
@@ -82,9 +72,6 @@ public class TenantContextInterceptor implements HandlerInterceptor {
                         .ifPresent(tenant -> {
                             TenantContext.setCurrentTenant(tenant.getTenantKey());
                             TenantContext.setTenantId(tenant.getId());
-                            if (userDetails.getTenantId() == null) {
-                                userDetails.setTenantId(tenant.getId());
-                            }
                             log.debug("[TenantContext] Resolved fallback tenant for user {}: {} (ID: {})",
                                     userId, tenant.getTenantKey(), tenant.getId());
                         });
@@ -104,6 +91,7 @@ public class TenantContextInterceptor implements HandlerInterceptor {
     private boolean isExcludedPath(String path) {
         return path.startsWith("/api/auth/") ||
                path.startsWith("/api/actuator/") ||
+               path.startsWith("/actuator") ||
                path.startsWith("/api/error") ||
                path.equals("/api/health") ||
                path.startsWith("/api/public/health") ||

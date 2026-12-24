@@ -67,6 +67,10 @@ class SagaManager {
 
     private void executeNextStep(SagaInstance sagaInstance) {
         SagaDefinitionData sagaDefinition = sagaOrchestration.getSagaDefinition(sagaInstance.getSagaType());
+        if (sagaInstance.getCurrentStep() >= sagaDefinition.getStepCount()) {
+            completeSaga(sagaInstance);
+            return;
+        }
         SagaStep currentStep = sagaDefinition.getSteps().get(sagaInstance.getCurrentStep());
 
         if (currentStep == null) {

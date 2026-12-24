@@ -5,6 +5,8 @@ import com.chatbot.core.tenant.dto.CreateDataDeletionRequest;
 import com.chatbot.core.tenant.dto.DataDeletionRequestResponse;
 import com.chatbot.core.tenant.model.DataDeletionRequest;
 import com.chatbot.core.tenant.service.DataDeletionService;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.shared.dto.ApiResponse;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,9 +30,11 @@ public class DataDeletionController {
 
     private final DataDeletionService dataDeletionService;
     private final com.chatbot.core.tenant.mapper.DataDeletionRequestMapper dataDeletionRequestMapper;
+    private final TenantAccessGuard tenantAccessGuard;
+    private final TenantPermissionValidator permissionValidator;
 
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<DataDeletionRequestResponse>> create(
             @AuthenticationPrincipal org.springframework.security.core.userdetails.UserDetails user,
             @RequestBody CreateDataDeletionRequest body) {
@@ -38,6 +42,7 @@ public class DataDeletionController {
         if (tenantId == null) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
         }
+        tenantAccessGuard.requireOwner(tenantId, user.getUsername(), "TENANT_DELETION_REQUEST_CREATE");
         String reason = body.reason() != null ? body.reason() : "";
         DataDeletionRequest request = dataDeletionService.createRequest(
             tenantId, TenantContext.getCurrentTenant(), user.getUsername(), reason);
@@ -45,19 +50,22 @@ public class DataDeletionController {
     }
 
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<List<DataDeletionRequestResponse>>> list() {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
         }
+        tenantAccessGuard.requireOwner(
+                tenantId, permissionValidator.getCurrentUserEmail(),
+                "TENANT_DELETION_REQUEST_LIST");
         return ResponseEntity.ok(ApiResponse.success(
             dataDeletionService.listRequests(tenantId).stream()
                 .map(dataDeletionRequestMapper::toResponse).toList()));
     }
 
     @PostMapping("/{id}/cancel")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<DataDeletionRequestResponse>> cancel(
             @PathVariable Long id,
             @AuthenticationPrincipal org.springframework.security.core.userdetails.UserDetails user) {
@@ -65,6 +73,7 @@ public class DataDeletionController {
         if (tenantId == null) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
         }
+        tenantAccessGuard.requireOwner(tenantId, user.getUsername(), "TENANT_DELETION_REQUEST_CANCEL");
         try {
             DataDeletionRequest request = dataDeletionService.cancelRequest(id, tenantId, user.getUsername());
             return ResponseEntity.ok(ApiResponse.success(dataDeletionRequestMapper.toResponse(request), "Deletion request cancelled"));
@@ -74,7 +83,7 @@ public class DataDeletionController {
     }
 
     @PostMapping("/{id}/process")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<DataDeletionRequestResponse>> process(
             @PathVariable Long id,
             @AuthenticationPrincipal org.springframework.security.core.userdetails.UserDetails user) {
@@ -82,6 +91,7 @@ public class DataDeletionController {
         if (tenantId == null) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
         }
+        tenantAccessGuard.requireOwner(tenantId, user.getUsername(), "TENANT_DELETION_REQUEST_PROCESS");
         try {
             DataDeletionRequest request = dataDeletionService.processRequest(id, tenantId, user.getUsername());
             return ResponseEntity.ok(ApiResponse.success(dataDeletionRequestMapper.toResponse(request), "Deletion processed: " + request.getStatus()));

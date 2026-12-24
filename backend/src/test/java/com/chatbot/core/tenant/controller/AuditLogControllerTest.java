@@ -3,6 +3,8 @@ package com.chatbot.core.tenant.controller;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.model.TenantAuditLog;
 import com.chatbot.core.tenant.repository.TenantAuditLogRepository;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,6 +28,8 @@ import static org.mockito.Mockito.*;
 class AuditLogControllerTest {
 
     @Mock private TenantAuditLogRepository auditLogRepository;
+    @Mock private TenantAccessGuard tenantAccessGuard;
+    @Mock private TenantPermissionValidator permissionValidator;
     @org.mockito.Spy private com.chatbot.core.tenant.mapper.TenantAuditLogMapper tenantAuditLogMapper = new com.chatbot.core.tenant.mapper.TenantAuditLogMapper();
 
     @InjectMocks
@@ -57,6 +61,7 @@ class AuditLogControllerTest {
     @SuppressWarnings("unchecked")
     void returnsPagedLogsForTenant() {
         TenantContext.setTenantId(1L);
+        when(permissionValidator.getCurrentUserEmail()).thenReturn("owner@test.com");
         when(auditLogRepository.findByTenantIdOrderByCreatedAtDesc(eq(1L), any(Pageable.class)))
             .thenReturn(new PageImpl<>(List.of(log(1L, "ACTION_A"), log(2L, "ACTION_B"))));
 
@@ -76,6 +81,7 @@ class AuditLogControllerTest {
     @SuppressWarnings("unchecked")
     void appliesActionFilter() {
         TenantContext.setTenantId(1L);
+        when(permissionValidator.getCurrentUserEmail()).thenReturn("owner@test.com");
         when(auditLogRepository.findByTenantIdAndActionContainingIgnoreCaseOrderByCreatedAtDesc(
                 eq(1L), eq("GDPR"), any(Pageable.class)))
             .thenReturn(new PageImpl<>(List.of(log(1L, "GDPR_DELETION_REQUESTED"))));
@@ -92,6 +98,7 @@ class AuditLogControllerTest {
     @SuppressWarnings("unchecked")
     void capsPageSizeAt100() {
         TenantContext.setTenantId(1L);
+        when(permissionValidator.getCurrentUserEmail()).thenReturn("owner@test.com");
         when(auditLogRepository.findByTenantIdOrderByCreatedAtDesc(eq(1L), any(Pageable.class)))
             .thenReturn(new PageImpl<>(List.of()));
 

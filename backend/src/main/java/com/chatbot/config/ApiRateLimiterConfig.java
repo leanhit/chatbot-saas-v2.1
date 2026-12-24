@@ -37,11 +37,11 @@ public class ApiRateLimiterConfig {
         
         // Create specific rate limiters for different endpoint categories
         
-        // Strict rate limiter for authentication endpoints (100 req/sec, 5s timeout for BCrypt)
+        // Authentication endpoints are expensive (BCrypt) and should fail quickly under abuse.
         RateLimiterConfig authConfig = RateLimiterConfig.custom()
-            .limitForPeriod(100)
+            .limitForPeriod(10)
             .limitRefreshPeriod(Duration.ofSeconds(1))
-            .timeoutDuration(Duration.ofSeconds(5))
+            .timeoutDuration(Duration.ofMillis(100))
             .build();
         registry.rateLimiter("authRateLimit", authConfig);
         

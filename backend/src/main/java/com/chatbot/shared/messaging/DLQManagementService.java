@@ -1,16 +1,21 @@
 package com.chatbot.shared.messaging;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.amqp.core.AmqpAdmin;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageBuilder;
+import org.springframework.amqp.core.MessageDeliveryMode;
+import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.core.QueueInformation;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.stereotype.Service;
+import com.rabbitmq.client.GetResponse;
+import com.rabbitmq.client.Channel;
 
+import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -27,11 +32,32 @@ public class DLQManagementService {
     private final Optional<RabbitTemplate> rabbitTemplate;
     private final Optional<AmqpAdmin> amqpAdmin;
     private final ObjectMapper objectMapper;
+    private final Map<String, String> dlqToQueue;
 
-    public DLQManagementService(Optional<RabbitTemplate> rabbitTemplate, Optional<AmqpAdmin> amqpAdmin, ObjectMapper objectMapper) {
+    public DLQManagementService(
+            Optional<RabbitTemplate> rabbitTemplate,
+            Optional<AmqpAdmin> amqpAdmin,
+            ObjectMapper objectMapper,
+            @Value("${rabbitmq.queue.default:chatbot.queue.default}") String defaultQueue,
+            @Value("${rabbitmq.queue.high-priority:chatbot.queue.high-priority}") String highPriorityQueue,
+            @Value("${rabbitmq.queue.low-priority:chatbot.queue.low-priority}") String lowPriorityQueue,
+            @Value("${rabbitmq.queue.email:chatbot.queue.email}") String emailQueue,
+            @Value("${rabbitmq.queue.sms:chatbot.queue.sms}") String smsQueue,
+            @Value("${rabbitmq.queue.notification:chatbot.queue.notification}") String notificationQueue,
+            @Value("${rabbitmq.queue.report:chatbot.queue.report}") String reportQueue,
+            @Value("${rabbitmq.queue.cleanup:chatbot.queue.cleanup}") String cleanupQueue) {
         this.rabbitTemplate = rabbitTemplate;
         this.amqpAdmin = amqpAdmin;
         this.objectMapper = objectMapper;
+        this.dlqToQueue = Map.of(
+                defaultQueue + ".dlq", defaultQueue,
+                highPriorityQueue + ".dlq", highPriorityQueue,
+                lowPriorityQueue + ".dlq", lowPriorityQueue,
+                emailQueue + ".dlq", emailQueue,
+                smsQueue + ".dlq", smsQueue,
+                notificationQueue + ".dlq", notificationQueue,
+                reportQueue + ".dlq", reportQueue,
+                cleanupQueue + ".dlq", cleanupQueue);
     }
 
     /**
@@ -43,18 +69,7 @@ public class DLQManagementService {
             return Map.of("error", "AmqpAdmin is unavailable (RabbitMQ disabled)");
         }
         
-        String[] queueNames = {
-            "chatbot.queue.default.dlq",
-            "chatbot.queue.high-priority.dlq", 
-            "chatbot.queue.low-priority.dlq",
-            "chatbot.queue.email.dlq",
-            "chatbot.queue.sms.dlq",
-            "chatbot.queue.notification.dlq",
-            "chatbot.queue.report.dlq",
-            "chatbot.queue.cleanup.dlq"
-        };
-
-        for (String queueName : queueNames) {
+        for (String queueName : dlqToQueue.keySet()) {
             try {
                 QueueInformation queueInfo = amqpAdmin.get().getQueueInfo(queueName);
                 if (queueInfo != null) {
@@ -65,7 +80,7 @@ public class DLQManagementService {
                 }
             } catch (Exception e) {
                 log.warn("Failed to get stats for queue {}: {}", queueName, e.getMessage());
-                stats.put(queueName, Map.of("error", e.getMessage()));
+                stats.put(queueName, Map.of("error", "Queue statistics unavailable"));
             }
         }
 
@@ -76,56 +91,32 @@ public class DLQManagementService {
      * Inspect messages in a specific DLQ without consuming them
      */
     public Map<String, Object> inspectDLQ(String queueName, int maxMessages) {
-        Map<String, Object> result = new HashMap<>();
+        requireDlqQueue(queueName);
+        if (maxMessages < 1 || maxMessages > 100) {
+            throw new IllegalArgumentException("maxMessages must be between 1 and 100");
+        }
         if (rabbitTemplate.isEmpty()) {
-            result.put("error", "RabbitTemplate is unavailable (RabbitMQ disabled)");
-            return result;
+            throw new IllegalStateException("RabbitMQ is unavailable");
         }
-        
-        try {
-            RabbitTemplate template = rabbitTemplate.get();
-            // Receive messages without auto-ack for inspection
-            Message[] messages = new Message[maxMessages];
-            int count = 0;
-            
-            for (int i = 0; i < maxMessages; i++) {
-                Message message = template.receive(queueName);
-                if (message == null) break;
-                
-                messages[count] = message;
-                count++;
-            }
-            
-            // Re-queue messages for later processing
-            for (int i = 0; i < count; i++) {
-                template.send(queueName, messages[i]);
-            }
-            
-            result.put("queueName", queueName);
-            result.put("messageCount", count);
-            result.put("messages", parseMessages(messages, count));
-            
-        } catch (Exception e) {
-            log.error("Error inspecting DLQ {}: {}", queueName, e.getMessage(), e);
-            result.put("error", e.getMessage());
-        }
-        
-        return result;
+        return rabbitTemplate.get().execute(channel -> inspectWithoutAcknowledging(channel, queueName, maxMessages));
     }
 
     /**
      * Replay a specific message from DLQ to the original queue
      */
     public boolean replayMessage(String dlqName, String originalQueue, String messageId) {
+        requireReplayPair(dlqName, originalQueue);
         if (rabbitTemplate.isEmpty()) {
             log.warn("RabbitTemplate unavailable. Cannot replay message {}", messageId);
             return false;
         }
+        Message message = null;
+        boolean replayed = false;
         try {
             log.info("Replaying message {} from {} to {}", messageId, dlqName, originalQueue);
             
             // Find and remove the specific message from DLQ
-            Message message = findAndRemoveMessage(dlqName, messageId);
+            message = findAndRemoveMessage(dlqName, messageId);
             if (message == null) {
                 log.warn("Message {} not found in {}", messageId, dlqName);
                 return false;
@@ -137,12 +128,20 @@ public class DLQManagementService {
             
             // Send to original queue
             rabbitTemplate.get().send(originalQueue, builder.build());
+            replayed = true;
             
             log.info("Successfully replayed message {} to {}", messageId, originalQueue);
             return true;
             
         } catch (Exception e) {
             log.error("Error replaying message {}: {}", messageId, e.getMessage(), e);
+            if (message != null && !replayed) {
+                try {
+                    rabbitTemplate.get().send(dlqName, message);
+                } catch (Exception restoreException) {
+                    log.error("Failed to restore message {} to {}", messageId, dlqName, restoreException);
+                }
+            }
             return false;
         }
     }
@@ -151,6 +150,7 @@ public class DLQManagementService {
      * Replay all messages from a DLQ to the original queue
      */
     public Map<String, Object> replayAllMessages(String dlqName, String originalQueue) {
+        requireReplayPair(dlqName, originalQueue);
         Map<String, Object> result = new HashMap<>();
         if (rabbitTemplate.isEmpty()) {
             result.put("error", "RabbitTemplate is unavailable (RabbitMQ disabled)");
@@ -193,7 +193,7 @@ public class DLQManagementService {
             
         } catch (Exception e) {
             log.error("Error replaying messages from {}: {}", dlqName, e.getMessage(), e);
-            result.put("error", e.getMessage());
+            result.put("error", "Failed to replay messages");
             result.put("status", "failed");
         }
         
@@ -204,6 +204,7 @@ public class DLQManagementService {
      * Delete a specific message from DLQ
      */
     public boolean deleteMessage(String dlqName, String messageId) {
+        requireDlqQueue(dlqName);
         try {
             Message message = findAndRemoveMessage(dlqName, messageId);
             if (message != null) {
@@ -221,6 +222,7 @@ public class DLQManagementService {
      * Clear all messages from a DLQ
      */
     public boolean clearDLQ(String dlqName) {
+        requireDlqQueue(dlqName);
         if (rabbitTemplate.isEmpty()) {
             return false;
         }
@@ -250,59 +252,120 @@ public class DLQManagementService {
             return null;
         }
         RabbitTemplate template = rabbitTemplate.get();
-
-        Message message = template.receive(queueName);
-        if (message != null) {
-            String msgId = message.getMessageProperties().getMessageId();
-            if (msgId != null && msgId.equals(messageId)) {
-                return message;
-            } else {
-                // Not the message we're looking for, put it back
-                template.send(queueName, message);
-                return null;
+        return template.execute(channel -> {
+            java.util.List<Long> unmatchedDeliveryTags = new java.util.ArrayList<>();
+            Message matched = null;
+            long matchedDeliveryTag = 0;
+            try {
+                for (int i = 0; i < 1000; i++) {
+                    GetResponse response = channel.basicGet(queueName, false);
+                    if (response == null) {
+                        break;
+                    }
+                    long deliveryTag = response.getEnvelope().getDeliveryTag();
+                    String candidateId = response.getProps().getMessageId();
+                    if (matched == null && messageId.equals(candidateId)) {
+                        matched = new Message(response.getBody(), toMessageProperties(response));
+                        matchedDeliveryTag = deliveryTag;
+                        break;
+                    } else {
+                        unmatchedDeliveryTags.add(deliveryTag);
+                    }
+                }
+            } finally {
+                for (Long deliveryTag : unmatchedDeliveryTags) {
+                    channel.basicNack(deliveryTag, false, true);
+                }
             }
-        }
-        return null;
+            if (matchedDeliveryTag != 0) {
+                channel.basicAck(matchedDeliveryTag, false);
+            }
+            return matched;
+        });
     }
 
-    /**
-     * Parse messages for inspection
-     */
-    private Map<String, Object>[] parseMessages(Message[] messages, int count) {
-        @SuppressWarnings("unchecked")
-        Map<String, Object>[] parsed = new Map[count];
-        
-        for (int i = 0; i < count; i++) {
-            Map<String, Object> msgInfo = new HashMap<>();
-            Message message = messages[i];
-            
-            msgInfo.put("messageId", message.getMessageProperties().getMessageId());
-            msgInfo.put("timestamp", message.getMessageProperties().getTimestamp());
-            msgInfo.put("contentType", message.getMessageProperties().getContentType());
-            
-            // Parse death headers for retry information
-            Map<String, Object> headers = message.getMessageProperties().getHeaders();
-            if (headers != null && headers.containsKey("x-death")) {
-                msgInfo.put("deathHeaders", headers.get("x-death"));
-            }
-            
-            try {
-                String body = new String(message.getBody());
-                msgInfo.put("body", body);
-                
-                // Try to parse as JSON
-                if (body.startsWith("{") || body.startsWith("[")) {
-                    Object json = objectMapper.readValue(body, Object.class);
-                    msgInfo.put("parsedBody", json);
-                }
-            } catch (Exception e) {
-                msgInfo.put("body", new String(message.getBody()));
-                msgInfo.put("parseError", e.getMessage());
-            }
-            
-            parsed[i] = msgInfo;
+    private MessageProperties toMessageProperties(GetResponse response) {
+        var source = response.getProps();
+        MessageProperties properties = new MessageProperties();
+        properties.setMessageId(source.getMessageId());
+        properties.setContentType(source.getContentType());
+        properties.setContentEncoding(source.getContentEncoding());
+        properties.setCorrelationId(source.getCorrelationId());
+        properties.setReplyTo(source.getReplyTo());
+        properties.setExpiration(source.getExpiration());
+        properties.setPriority(source.getPriority());
+        properties.setTimestamp(source.getTimestamp());
+        properties.setType(source.getType());
+        properties.setAppId(source.getAppId());
+        properties.setUserId(source.getUserId());
+        properties.setHeaders(source.getHeaders() == null ? new HashMap<>() : source.getHeaders());
+        if (source.getDeliveryMode() != null) {
+            properties.setDeliveryMode(source.getDeliveryMode() == 2
+                    ? MessageDeliveryMode.PERSISTENT
+                    : MessageDeliveryMode.NON_PERSISTENT);
         }
-        
-        return parsed;
+        properties.setReceivedExchange(response.getEnvelope().getExchange());
+        properties.setReceivedRoutingKey(response.getEnvelope().getRoutingKey());
+        properties.setRedelivered(response.getEnvelope().isRedeliver());
+        return properties;
+    }
+
+    private Map<String, Object> inspectWithoutAcknowledging(Channel channel, String queueName, int maxMessages)
+            throws Exception {
+        Map<String, Object> result = new HashMap<>();
+        java.util.List<Map<String, Object>> messages = new java.util.ArrayList<>();
+        long lastDeliveryTag = 0;
+        try {
+            for (int i = 0; i < maxMessages; i++) {
+                GetResponse response = channel.basicGet(queueName, false);
+                if (response == null) {
+                    break;
+                }
+                lastDeliveryTag = response.getEnvelope().getDeliveryTag();
+                messages.add(parseMessage(response));
+            }
+        } finally {
+            if (lastDeliveryTag != 0) {
+                channel.basicNack(lastDeliveryTag, true, true);
+            }
+        }
+        result.put("queueName", queueName);
+        result.put("messageCount", messages.size());
+        result.put("messages", messages);
+        return result;
+    }
+
+    private Map<String, Object> parseMessage(GetResponse response) {
+        Map<String, Object> info = new HashMap<>();
+        info.put("messageId", response.getProps().getMessageId());
+        info.put("timestamp", response.getProps().getTimestamp());
+        info.put("contentType", response.getProps().getContentType());
+        Map<String, Object> headers = response.getProps().getHeaders();
+        if (headers != null && headers.containsKey("x-death")) {
+            info.put("deathHeaders", headers.get("x-death"));
+        }
+        String body = new String(response.getBody(), StandardCharsets.UTF_8);
+        info.put("body", body);
+        if (body.startsWith("{") || body.startsWith("[")) {
+            try {
+                info.put("parsedBody", objectMapper.readValue(body, Object.class));
+            } catch (java.io.IOException e) {
+                info.put("parseError", "Message body is not valid JSON");
+            }
+        }
+        return info;
+    }
+
+    private void requireDlqQueue(String queueName) {
+        if (!dlqToQueue.containsKey(queueName)) {
+            throw new IllegalArgumentException("Unsupported dead-letter queue");
+        }
+    }
+
+    private void requireReplayPair(String dlqName, String originalQueue) {
+        requireDlqQueue(dlqName);
+        if (!dlqToQueue.get(dlqName).equals(originalQueue)) {
+            throw new IllegalArgumentException("DLQ can only replay to its configured source queue");
+        }
     }
 }

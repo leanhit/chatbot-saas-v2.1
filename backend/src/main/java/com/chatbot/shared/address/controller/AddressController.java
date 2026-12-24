@@ -18,6 +18,14 @@ import com.chatbot.shared.address.dto.AddressDetailResponse;
 import com.chatbot.shared.address.model.OwnerType;
 import com.chatbot.shared.address.service.AddressService;
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.model.Tenant;
+import com.chatbot.core.tenant.repository.TenantRepository;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.shared.exceptions.ErrorCode;
+import com.chatbot.core.user.model.User;
+import java.util.Objects;
 
 @RestController
 @RequestMapping("/api/addresses")
@@ -27,6 +35,39 @@ import com.chatbot.core.tenant.infra.TenantContext;
 public class AddressController {
 
     private final AddressService addressService;
+    private final TenantRepository tenantRepository;
+    private final TenantPermissionValidator permissionValidator;
+    private final TenantAccessGuard tenantAccessGuard;
+
+    private void requireTenantRead(Long tenantId) {
+        tenantAccessGuard.requireActiveMember(
+                tenantId, permissionValidator.getCurrentUserEmail(), "ADDRESS_READ");
+    }
+
+    private void requireTenantWrite(Long tenantId) {
+        tenantAccessGuard.requireOwnerOrEditor(
+                tenantId, permissionValidator.getCurrentUserEmail(), "ADDRESS_WRITE");
+    }
+
+    private void requireUserOwner(OwnerType type, Long ownerId) {
+        User user = permissionValidator.getCurrentUser();
+        if (permissionValidator.isAdmin(user.getEmail())) {
+            return;
+        }
+        if (type != OwnerType.USER || !Objects.equals(ownerId, user.getId())) {
+            throw new InsufficientPermissionException(
+                    ErrorCode.CANNOT_ACCESS_TENANT,
+                    "You can only access your own user address");
+        }
+    }
+
+    private Long requireTenantContext() {
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new IllegalStateException("Tenant context missing");
+        }
+        return tenantId;
+    }
 
     @PostMapping
     @Operation(
@@ -41,10 +82,8 @@ public class AddressController {
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AddressResponse>> create(
             @Valid @RequestBody AddressRequest dto) {
         
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().build();
-        }
+        Long tenantId = requireTenantContext();
+        requireTenantWrite(tenantId);
         return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.createAddress(tenantId, dto)));
     }
 
@@ -64,16 +103,10 @@ public class AddressController {
             @PathVariable OwnerType type,
             @PathVariable Long id) {
         
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().build();
-        }
-        
-        try {
-            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.getSingleAddressByOwner(tenantId, type, id)));
-        } catch (RuntimeException e) {
-            return ResponseEntity.notFound().build();
-        }
+        Long tenantId = requireTenantContext();
+        requireTenantRead(tenantId);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(
+                addressService.getSingleAddressByOwner(tenantId, type, id)));
     }
 
     // Lấy hoặc tạo địa chỉ duy nhất cho owner
@@ -91,11 +124,8 @@ public class AddressController {
             @PathVariable OwnerType type,
             @PathVariable Long id) {
         
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().build();
-        }
-        
+        Long tenantId = requireTenantContext();
+        requireTenantWrite(tenantId);
         return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.getOrCreateSingleAddress(tenantId, type, id)));
     }
 
@@ -113,10 +143,8 @@ public class AddressController {
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AddressDetailResponse>> getById(
             @PathVariable Long id) {
         
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().build();
-        }
+        Long tenantId = requireTenantContext();
+        requireTenantRead(tenantId);
         return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.getAddressDetail(tenantId, id)));
     }
 
@@ -137,11 +165,8 @@ public class AddressController {
         
         log.info("🔄 [ADDRESS CONTROLLER] Update address request - ID: {}, tenantKey from context: {}", id, TenantContext.getCurrentTenant());
         
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            log.error("❌ [ADDRESS CONTROLLER] Missing tenant context");
-            return ResponseEntity.badRequest().build();
-        }
+        Long tenantId = requireTenantContext();
+        requireTenantWrite(tenantId);
         
         try {
             log.info("✅ [ADDRESS CONTROLLER] Calling service to update address");
@@ -170,10 +195,8 @@ public class AddressController {
             @PathVariable Long id,
             @Valid @RequestBody AddressUpdateRequest dto) {
         
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().build();
-        }
+        Long tenantId = requireTenantContext();
+        requireTenantWrite(tenantId);
         return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.updateAddressFields(tenantId, id, dto)));
     }
 
@@ -190,10 +213,8 @@ public class AddressController {
     public ResponseEntity<Void> delete(
             @PathVariable Long id) {
         
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().build();
-        }
+        Long tenantId = requireTenantContext();
+        requireTenantWrite(tenantId);
         addressService.deleteAddress(tenantId, id);
         return ResponseEntity.noContent().build();
     }
@@ -204,11 +225,8 @@ public class AddressController {
             @PathVariable OwnerType type,
             @PathVariable Long id) {
         
-        try {
-            return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.getUserAddress(type, id)));
-        } catch (RuntimeException e) {
-            return ResponseEntity.notFound().build();
-        }
+        requireUserOwner(type, id);
+        return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.getUserAddress(type, id)));
     }
 
     @GetMapping("/user/{type}/{id}/ensure")
@@ -216,6 +234,7 @@ public class AddressController {
             @PathVariable OwnerType type,
             @PathVariable Long id) {
         
+        requireUserOwner(type, id);
         return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.getOrCreateUserAddress(type, id)));
     }
 
@@ -225,6 +244,7 @@ public class AddressController {
             @PathVariable Long ownerId,
             @Valid @RequestBody AddressUpdateRequest dto) {
         
+        requireUserOwner(type, ownerId);
         return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.updateUserAddress(type, ownerId, dto)));
     }
 
@@ -234,6 +254,14 @@ public class AddressController {
             @PathVariable String tenantKey,
             @Valid @RequestBody AddressUpdateRequest dto) {
         
+        Tenant tenant = tenantRepository.findByTenantKey(tenantKey)
+                .orElseThrow(() -> new IllegalArgumentException("Tenant not found"));
+        Long tenantId = requireTenantContext();
+        if (!tenantId.equals(tenant.getId())) {
+            throw new InsufficientPermissionException(
+                    ErrorCode.CANNOT_ACCESS_TENANT, "Tenant context does not match the requested tenant");
+        }
+        requireTenantWrite(tenantId);
         return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(addressService.updateTenantAddress(tenantKey, dto)));
     }
 }

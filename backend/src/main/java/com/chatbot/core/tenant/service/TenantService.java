@@ -63,7 +63,6 @@ public class TenantService {
     private final AddressService addressService;
     private final TenantAuditLogService auditLogService;
     private final TenantPermissionValidator permissionValidator;
-    private final TenantCleanupService tenantCleanupService;
     private final TenantValidationService tenantValidationService;
     private final AgentProvisioningService agentProvisioningService;
     private final TenantMapper tenantMapper;
@@ -99,6 +98,7 @@ public class TenantService {
             Tenant tenant = createAndSaveTenant(request);
             createOwnerMembership(tenant, currentUser.getId());
             logAuditAction(tenant.getId(), currentUserEmail, tenant.getTenantKey());
+            tenantPackageService.assignDefaultPackageToTenant(tenant);
             return tenant;
         });
 
@@ -132,15 +132,6 @@ public class TenantService {
                     currentUser.getId(), savedTenant.getId(), e.getMessage(), e);
         }
 
-        // 5. Gán default package trực tiếp (cũng đồng bộ)
-        try {
-            tenantRepository.findById(savedTenant.getId()).ifPresent(tenant ->
-                    tenantPackageService.assignDefaultPackageToTenant(tenant));
-            log.info("[TenantService] Assigned default package to tenant: {}", savedTenant.getId());
-        } catch (Exception e) {
-            log.error("[TenantService] Failed to assign default package to tenant {}: {}", savedTenant.getId(), e.getMessage(), e);
-        }
-
         log.info("[TenantService] Tenant creation complete: key={}", savedTenant.getTenantKey());
         return tenantMapper.toResponse(savedTenant);
     }
@@ -167,26 +158,6 @@ public class TenantService {
                 .build();
         tenantMemberRepository.save(owner);
         log.info("[TenantService] Skipping profile creation for tenant: {}", tenant.getId());
-    }
-
-    private void handleAddressCreation(Long tenantId) {
-        try {
-            createEmptyAddressForTenant(tenantId);
-            log.info("[TenantService] Created empty address for tenant: {}", tenantId);
-        } catch (Exception e) {
-            log.error("[TenantService] [MONITORING] Failed to create address for tenant {}: {} - Tenant created but without address. Manual intervention may be required.", 
-                    tenantId, e.getMessage(), e);
-        }
-    }
-
-    private void assignDefaultPackage(Tenant tenant) {
-        try {
-            tenantPackageService.assignDefaultPackageToTenant(tenant);
-        } catch (Exception e) {
-            log.error("[TenantService] Failed to assign default package to {}: {}", 
-                    tenant.getTenantKey(), e.getMessage(), e);
-            throw new BusinessLogicException("Failed to assign default package. Tenant creation rolled back: " + e.getMessage());
-        }
     }
 
     private void logAuditAction(Long tenantId, String userEmail, String tenantKey) {
@@ -228,15 +199,7 @@ public class TenantService {
             Tenant tenant = found.get();
             return new TenantKeyInfo(tenant.getId(), tenant.getStatus());
         }
-        // Fallback: Check if tenantKey is a numeric string (tenant ID)
-        try {
-            Long tenantId = Long.parseLong(tenantKey.trim());
-            return tenantRepository.findById(tenantId)
-                    .map(tenant -> new TenantKeyInfo(tenant.getId(), tenant.getStatus()))
-                    .orElse(null);
-        } catch (NumberFormatException ignored) {
-            return null;
-        }
+        return null;
     }
 
     /**
@@ -362,6 +325,8 @@ public class TenantService {
         
         List<Long> tenantIds = tenantsPage.getContent().stream()
                 .map(Tenant::getId).collect(Collectors.toList());
+        Map<Long, AddressDetailResponse> addressesByTenant =
+                addressService.getAddressesByTenantIds(tenantIds);
         
         // Fix N+1 query: fetch only memberships for the tenants in the current page
         List<TenantMember> userMemberships = tenantIds.isEmpty()
@@ -404,15 +369,10 @@ public class TenantService {
 
             com.chatbot.core.tenant.profile.dto.TenantProfileResponse profile = profilesMap.get(tenant.getId());
 
-            // Fetch province from address if available
             String province = "";
-            try {
-                AddressDetailResponse address = addressService.getSingleAddressByOwner(tenant.getId(), OwnerType.TENANT, tenant.getId());
-                if (address != null && address.province() != null) {
-                    province = address.province();
-                }
-            } catch (Exception e) {
-                log.debug("ℹ️ Address not available for tenant ID: {}", tenant.getId());
+            AddressDetailResponse address = addressesByTenant.get(tenant.getId());
+            if (address != null && address.province() != null) {
+                province = address.province();
             }
 
             return TenantSearchResponse.builder()
@@ -435,15 +395,26 @@ public class TenantService {
     // =========================================================================
 
     @Caching(evict = {
-        @CacheEvict(value = "tenants", key = "#tenantId"),
-        @CacheEvict(value = "tenant-key-info", allEntries = true)
+        @CacheEvict(value = "tenants", key = "#tenantId")
     })
     @Transactional(transactionManager = "tenantTransactionManager")
     public void suspendTenant(Long tenantId) {
-        Tenant tenant = getTenant(tenantId);
-        String currentUserEmail = permissionValidator.getCurrentUserEmail();
+        suspendTenantInternal(tenantId, permissionValidator.getCurrentUserEmail(), false);
+    }
 
-        if (!permissionValidator.isAdmin(currentUserEmail)) {
+    @Caching(evict = {
+        @CacheEvict(value = "tenants", key = "#tenantId")
+    })
+    @Transactional(transactionManager = "tenantTransactionManager")
+    public void suspendTenantAsInternal(Long tenantId) {
+        suspendTenantInternal(tenantId, "internal-service", true);
+    }
+
+    private void suspendTenantInternal(
+            Long tenantId, String currentUserEmail, boolean internalService) {
+        Tenant tenant = getTenant(tenantId);
+
+        if (!internalService && !permissionValidator.isAdmin(currentUserEmail)) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_SUSPEND_TENANT, "Only admin can suspend tenant");
         }
 
@@ -457,15 +428,26 @@ public class TenantService {
     }
 
     @Caching(evict = {
-        @CacheEvict(value = "tenants", key = "#tenantId"),
-        @CacheEvict(value = "tenant-key-info", allEntries = true)
+        @CacheEvict(value = "tenants", key = "#tenantId")
     })
     @Transactional(transactionManager = "tenantTransactionManager")
     public void activateTenant(Long tenantId) {
-        Tenant tenant = getTenant(tenantId);
-        String currentUserEmail = permissionValidator.getCurrentUserEmail();
+        activateTenantInternal(tenantId, permissionValidator.getCurrentUserEmail(), false);
+    }
 
-        if (!permissionValidator.isAdmin(currentUserEmail)) {
+    @Caching(evict = {
+        @CacheEvict(value = "tenants", key = "#tenantId")
+    })
+    @Transactional(transactionManager = "tenantTransactionManager")
+    public void activateTenantAsInternal(Long tenantId) {
+        activateTenantInternal(tenantId, "internal-service", true);
+    }
+
+    private void activateTenantInternal(
+            Long tenantId, String currentUserEmail, boolean internalService) {
+        Tenant tenant = getTenant(tenantId);
+
+        if (!internalService && !permissionValidator.isAdmin(currentUserEmail)) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_RESUME_TENANT, "Only admin can activate tenant");
         }
 
@@ -479,8 +461,7 @@ public class TenantService {
     }
 
     @Caching(evict = {
-        @CacheEvict(value = "tenants", key = "#tenantId"),
-        @CacheEvict(value = "tenant-key-info", allEntries = true)
+        @CacheEvict(value = "tenants", key = "#tenantId")
     })
     @Transactional(transactionManager = "tenantTransactionManager")
     public void deactivateTenant(Long tenantId) {
@@ -504,18 +485,29 @@ public class TenantService {
      * Soft-delete tenant — chỉ ADMIN hoặc OWNER.
      */
     @Caching(evict = {
-        @CacheEvict(value = "tenants", key = "#tenantId"),
-        @CacheEvict(value = "tenant-key-info", allEntries = true)
+        @CacheEvict(value = "tenants", key = "#tenantId")
     })
     @Transactional(value = "tenantTransactionManager", rollbackFor = Exception.class)
     public void deleteTenant(Long tenantId) {
+        deleteTenantInternal(tenantId, permissionValidator.getCurrentUserEmail(), false);
+    }
+
+    @Caching(evict = {
+        @CacheEvict(value = "tenants", key = "#tenantId")
+    })
+    @Transactional(value = "tenantTransactionManager", rollbackFor = Exception.class)
+    public void deleteTenantAsInternal(Long tenantId) {
+        deleteTenantInternal(tenantId, "internal-service", true);
+    }
+
+    private void deleteTenantInternal(
+            Long tenantId, String currentUserEmail, boolean internalService) {
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new TenantNotFoundException("Tenant not found with ID: " + tenantId));
 
-        String currentUserEmail = permissionValidator.getCurrentUserEmail();
-
         // Defense-in-depth: kiểm tra quyền ngay tại tầng service
-        if (!permissionValidator.isAdminOrOwner(tenantId, currentUserEmail)) {
+        if (!internalService
+                && !permissionValidator.isAdminOrOwner(tenantId, currentUserEmail)) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_DELETE_TENANT, "Only ADMIN or OWNER can delete tenant");
         }
 
@@ -526,14 +518,6 @@ public class TenantService {
         auditLogService.logAction(tenantId, currentUserEmail, "DELETE_TENANT", "Tenant soft-deleted");
         log.info("[TenantService] Tenant {} soft-deleted by {}", tenantId, currentUserEmail);
 
-        // Cleanup related data asynchronously
-        try {
-            tenantCleanupService.cleanupTenantData(tenantId);
-        } catch (Exception e) {
-            log.error("[TenantService] Error during tenant data cleanup for tenant: {}", tenantId, e);
-            // Don't fail the delete operation if cleanup fails
-            // The cleanup can be retried via scheduled job
-        }
     }
 
     // =========================================================================
@@ -563,6 +547,23 @@ public class TenantService {
     })
     @Transactional(rollbackFor = Exception.class, transactionManager = "tenantTransactionManager")
     public TenantResponse updateBasicInfo(String tenantKey, TenantBasicInfoRequest req) {
+        return updateBasicInfoInternal(
+                tenantKey, req, permissionValidator.getCurrentUserEmail(), false);
+    }
+
+    @Caching(evict = {
+        @CacheEvict(value = "tenants", key = "#result.id", condition = "#result != null"),
+        @CacheEvict(value = "tenant-key-to-id", key = "#tenantKey"),
+        @CacheEvict(value = "tenant-key-info", key = "#tenantKey")
+    })
+    @Transactional(rollbackFor = Exception.class, transactionManager = "tenantTransactionManager")
+    public TenantResponse updateBasicInfoAsInternal(String tenantKey, TenantBasicInfoRequest req) {
+        return updateBasicInfoInternal(tenantKey, req, "internal-service", true);
+    }
+
+    private TenantResponse updateBasicInfoInternal(
+            String tenantKey, TenantBasicInfoRequest req, String currentUserEmail,
+            boolean internalService) {
         if (tenantKey == null || tenantKey.trim().isEmpty()) {
             throw new InvalidTenantKeyException("Tenant key cannot be empty");
         }
@@ -570,8 +571,8 @@ public class TenantService {
         Tenant tenant = tenantRepository.findByTenantKey(tenantKey)
                 .orElseThrow(() -> new TenantNotFoundException("Tenant not found with key: " + tenantKey));
 
-        String currentUserEmail = permissionValidator.getCurrentUserEmail();
-        if (!permissionValidator.isAdminOrOwner(tenant.getId(), currentUserEmail)) {
+        if (!internalService
+                && !permissionValidator.isAdminOrOwner(tenant.getId(), currentUserEmail)) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_MANAGE_MEMBERS, "You do not have permission to update tenant information");
         }
 
@@ -579,6 +580,11 @@ public class TenantService {
             tenant.setName(req.getName().trim());
         }
         if (req.getStatus() != null) {
+            if (!internalService && !permissionValidator.isAdmin(currentUserEmail)) {
+                throw new InsufficientPermissionException(
+                        com.chatbot.shared.exceptions.ErrorCode.CANNOT_MANAGE_MEMBERS,
+                        "Only SYSTEM_ADMIN can change tenant status");
+            }
             tenantValidationService.validateStatusTransition(tenant.getStatus(), req.getStatus());
             tenant.setStatus(req.getStatus());
         }
@@ -640,14 +646,4 @@ public class TenantService {
         return tenantMapper.toResponseWithProfile(tenant, profile);
     }
 
-
-
-    // =========================================================================
-    // PRIVATE HELPERS
-    // =========================================================================
-
-    private void createEmptyAddressForTenant(Long tenantId) {
-        addressService.getOrCreateSingleAddress(tenantId, OwnerType.TENANT, tenantId);
-        log.info("[TenantService] Created empty address for tenant: {}", tenantId);
-    }
 }

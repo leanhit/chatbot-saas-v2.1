@@ -89,10 +89,12 @@ class DataExportServiceTest {
         com.chatbot.core.message.store.model.Message msg =
             new com.chatbot.core.message.store.model.Message();
         msg.setId(100L);
+        msg.setConversationId(10L);
         msg.setSender("user");
         msg.setContent("Hello");
         msg.setMessageType("TEXT");
-        when(messageRepository.findByConversationIdAndTenantId(10L, 2L)).thenReturn(List.of(msg));
+        when(messageRepository.findByConversationIdInAndTenantIdOrderByConversationIdAscCreatedAtAsc(
+                List.of(10L), 2L)).thenReturn(List.of(msg));
 
         when(customerProfileRepository.findByTenantId(2L)).thenReturn(List.of());
         when(feedbackRepository.findByTenantId(2L)).thenReturn(List.of());
@@ -125,5 +127,6 @@ class DataExportServiceTest {
         assertNotNull(json);
         // Should not throw OOM; truncation logged
         verify(conversationRepository).findByTenantId(3L);
+        assertTrue(json.contains("\"truncated\" : true"));
     }
 }

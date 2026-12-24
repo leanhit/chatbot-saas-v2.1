@@ -15,11 +15,12 @@ public class PresenceWebSocketConfig implements WebSocketConfigurer {
 
     private final PresenceWebSocketHandler handler;
     private final WebSocketAuthInterceptor authInterceptor;
+    private final WebSocketOriginPolicy originPolicy;
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(handler, "/ws/presence")
                 .addInterceptors(authInterceptor)
-                .setAllowedOriginPatterns("*");
+                .setAllowedOriginPatterns(originPolicy.allowedPatterns());
     }
 }

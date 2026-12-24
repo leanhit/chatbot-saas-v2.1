@@ -9,6 +9,7 @@ import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.model.TenantStatus;
 import com.chatbot.core.tenant.repository.TenantRepository;
+import com.chatbot.core.tenant.infra.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -200,7 +201,9 @@ public class BotInboxAutoAssignService {
      */
     @Transactional
     public boolean triggerAutoAssign(Long conversationId) {
-        Conversation conversation = conversationRepository.findById(conversationId).orElse(null);
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) return false;
+        Conversation conversation = conversationRepository.findByIdAndTenantId(conversationId, tenantId).orElse(null);
         if (conversation == null) {
             log.error("Conversation not found for auto-assign: {}", conversationId);
             return false;

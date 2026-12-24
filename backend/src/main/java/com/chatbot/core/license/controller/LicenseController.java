@@ -133,13 +133,6 @@ public class LicenseController {
         try {
             LicenseResponse response = licenseService.createLicense(request);
             
-            // Verify license was properly signed by cloud
-            if (response.exp() != null && !jwtService.verifyLicenseSignedByCloud(response.toString())) {
-                log.error("License creation failed - invalid signature for user: {}", request.userId());
-                return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-                    .build();
-            }
-            
             return ResponseEntity.status(HttpStatus.CREATED).body(com.chatbot.shared.dto.ApiResponse.success(response));
         } catch (Exception e) {
             log.error("License creation failed for user {}: {}", request.userId(), e.getMessage(), e);
@@ -293,6 +286,10 @@ public class LicenseController {
             @Parameter(description = "State/nonce from Local app for CSRF protection", required = true)
             @RequestParam String state,
             @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails currentUser) {
+        if (deviceId == null || deviceId.isBlank() || deviceId.length() > 128
+                || state == null || state.isBlank() || state.length() > 128) {
+            return ResponseEntity.badRequest().build();
+        }
         
         log.info("Received browser activation request - deviceId: {}, state: {}", deviceId, state);
         
@@ -402,13 +399,11 @@ public class LicenseController {
                     .body(com.chatbot.shared.dto.ApiResponse.<Map<String, Object>>error("User already has active license"));
             }
             
-            // Default license configuration
-            GenerateActivationTokenRequest config = licenseConfig != null
-                ? licenseConfig
-                : new GenerateActivationTokenRequest();
-            List<String> features = config.getFeatures();
-            List<String> modules = config.getModules();
-            Map<String, Integer> limits = config.getLimits();
+            // Activation token configuration is server-controlled; client-supplied values
+            // must not grant premium features or limits.
+            List<String> features = List.of("facebook", "zalo");
+            List<String> modules = List.of("reengage", "ai-reply");
+            Map<String, Integer> limits = Map.of("bots", 2, "storage", 1000);
             
             // Generate expiration (30 days from now)
             Long expiration = System.currentTimeMillis() / 1000 + (86400 * 30);

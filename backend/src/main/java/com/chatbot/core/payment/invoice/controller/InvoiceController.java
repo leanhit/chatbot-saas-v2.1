@@ -112,7 +112,10 @@ public class InvoiceController {
 
         try {
             InvoiceStatus status = InvoiceStatus.valueOf(request.status());
-            Invoice invoice = invoiceService.updateInvoiceStatus(invoiceNumber, status);
+            Long tenantId = TenantContext.getTenantId();
+            Invoice invoice = tenantId == null
+                    ? invoiceService.updateInvoiceStatus(invoiceNumber, status)
+                    : invoiceService.updateInvoiceStatus(invoiceNumber, tenantId, status);
             return ResponseEntity.ok(ApiResponse.success(invoiceMapper.toResponse(invoice)));
         } catch (Exception e) {
             log.error("❌ Failed to update invoice status: {}", e.getMessage());

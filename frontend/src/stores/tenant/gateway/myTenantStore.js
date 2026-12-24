@@ -125,6 +125,10 @@ export const useGatewayTenantStore = defineStore('gateway-tenant', () => {
       console.error('Error clearing localStorage:', error)
     }
   }
+
+  if (typeof window !== 'undefined') {
+    window.addEventListener('tenant-context-invalidated', clearTenant)
+  }
   const suspendTenant = async (tenantKey) => {
     await tenantApi.suspendTenant(tenantKey);
     await fetchUserTenants(); // Cập nhật lại danh sách để thấy status thay đổi

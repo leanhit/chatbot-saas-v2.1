@@ -2,6 +2,7 @@ package com.chatbot.core.message.store.service;
 
 import com.chatbot.core.message.decision.exception.ConversationNotFoundException;
 import com.chatbot.core.message.store.model.Conversation;
+import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.notification.websocket.NotificationWebSocketHandler;
@@ -44,7 +45,11 @@ public class AIEscalationService {
             return;
         }
 
-        Conversation conversation = conversationRepository.findById(conversationId)
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new ConversationNotFoundException("Tenant context missing");
+        }
+        Conversation conversation = conversationRepository.findByIdAndTenantId(conversationId, tenantId)
             .orElseThrow(() -> new ConversationNotFoundException("Conversation not found for AI escalation: " + conversationId));
 
         // Skip if already taken over by agent
@@ -92,7 +97,11 @@ public class AIEscalationService {
      */
     private String getConversationText(Long conversationId, int messageCount) {
         try {
-            Conversation conversation = conversationRepository.findById(conversationId)
+            Long tenantId = TenantContext.getTenantId();
+            if (tenantId == null) {
+                throw new ConversationNotFoundException("Tenant context missing");
+            }
+            Conversation conversation = conversationRepository.findByIdAndTenantId(conversationId, tenantId)
                 .orElseThrow(() -> new ConversationNotFoundException("Conversation not found: " + conversationId));
 
             List<com.chatbot.core.message.store.model.Message> messages = 
@@ -240,7 +249,11 @@ public class AIEscalationService {
      */
     @SuppressWarnings("unchecked")
     public Map<String, Object> getAIAnalysis(Long conversationId) {
-        Conversation conversation = conversationRepository.findById(conversationId)
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new ConversationNotFoundException("Tenant context missing");
+        }
+        Conversation conversation = conversationRepository.findByIdAndTenantId(conversationId, tenantId)
             .orElseThrow(() -> new ConversationNotFoundException("Conversation not found: " + conversationId));
         if (conversation.getCustomAttributes() == null) {
             return null;

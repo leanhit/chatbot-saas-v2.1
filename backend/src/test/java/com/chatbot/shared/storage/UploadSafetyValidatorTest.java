@@ -3,6 +3,10 @@ package com.chatbot.shared.storage;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+
 import static org.junit.jupiter.api.Assertions.*;
 
 class UploadSafetyValidatorTest {
@@ -10,9 +14,11 @@ class UploadSafetyValidatorTest {
     private final UploadSafetyValidator validator = new UploadSafetyValidator();
 
     @Test
-    void acceptsAllowedImageAndRejectsExecutable() {
+    void acceptsAllowedImageAndRejectsExecutable() throws Exception {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), "png", output);
         MockMultipartFile image = new MockMultipartFile(
-                "file", "avatar.png", "image/png", new byte[]{1, 2, 3});
+                "file", "avatar.png", "image/png", output.toByteArray());
         assertDoesNotThrow(() -> validator.validateImage(image, 1024));
 
         MockMultipartFile executable = new MockMultipartFile(

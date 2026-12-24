@@ -4,6 +4,8 @@ import com.chatbot.core.tenant.profile.dto.TenantProfileRequest;
 import com.chatbot.core.tenant.profile.service.TenantProfileService;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.shared.storage.UploadSafetyValidator;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
@@ -24,8 +26,10 @@ class TenantProfileRequestValidationTest {
         TenantProfileService service = mock(TenantProfileService.class);
         TenantRepository tenantRepository = mock(TenantRepository.class);
         TenantPermissionValidator permissionValidator = mock(TenantPermissionValidator.class);
+        TenantAccessGuard tenantAccessGuard = mock(TenantAccessGuard.class);
         TenantProfileController controller = new TenantProfileController(
-                service, tenantRepository, permissionValidator);
+                service, tenantRepository, permissionValidator, tenantAccessGuard,
+                new UploadSafetyValidator());
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)

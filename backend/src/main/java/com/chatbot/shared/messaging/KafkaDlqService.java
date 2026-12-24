@@ -1,5 +1,7 @@
 package com.chatbot.shared.messaging;
 
+import com.chatbot.config.KafkaConfig;
+import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.admin.AdminClient;
 import org.apache.kafka.clients.admin.AdminClientConfig;
@@ -30,6 +32,9 @@ import java.util.stream.Collectors;
 public class KafkaDlqService {
 
     public static final String DLT_SUFFIX = ".DLT";
+    private static final Set<String> ALLOWED_DLT_TOPICS = Set.of(
+            KafkaConfig.FACEBOOK_EVENT_TOPIC + DLT_SUFFIX,
+            KafkaConfig.SPOKES_EVENT_TOPIC + DLT_SUFFIX);
 
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final AdminClient adminClient;
@@ -49,7 +54,7 @@ public class KafkaDlqService {
         try {
             Set<String> topics = adminClient.listTopics().names().get(10, TimeUnit.SECONDS);
             List<String> dltTopics = topics.stream()
-                    .filter(t -> t.endsWith(DLT_SUFFIX))
+                    .filter(ALLOWED_DLT_TOPICS::contains)
                     .sorted()
                     .collect(Collectors.toList());
 
@@ -64,7 +69,7 @@ public class KafkaDlqService {
             return Map.of("dlqTopics", result, "count", result.size());
         } catch (Exception e) {
             log.error("Failed to list Kafka DLQ topics", e);
-            return Map.of("error", e.getMessage());
+            return Map.of("error", "Failed to list Kafka dead-letter topics");
         }
     }
 
@@ -107,17 +112,16 @@ public class KafkaDlqService {
     }
 
     private List<ConsumerRecord<String, String>> pollLastRecords(String topic, int maxRecords) {
+        validateMaxRecords(maxRecords);
         List<ConsumerRecord<String, String>> result = new ArrayList<>();
         try (KafkaConsumer<String, String> consumer = newConsumer()) {
             Set<TopicPartition> partitions = partitionsFor(consumer, topic);
             consumer.assign(partitions);
 
             Map<TopicPartition, Long> endOffsets = consumer.endOffsets(partitions);
-            Map<TopicPartition, Long> positions = new HashMap<>();
             for (Map.Entry<TopicPartition, Long> e : endOffsets.entrySet()) {
                 long start = Math.max(0, e.getValue() - maxRecords);
                 consumer.seek(e.getKey(), start);
-                positions.put(e.getKey(), start);
             }
 
             long deadline = System.currentTimeMillis() + 10_000;
@@ -127,12 +131,15 @@ public class KafkaDlqService {
                     break;
                 }
                 for (ConsumerRecord<String, String> r : polled) {
+                    if (result.size() == maxRecords) {
+                        break;
+                    }
                     result.add(r);
                 }
             }
         } catch (Exception e) {
             log.error("Failed to read DLQ topic {}", topic, e);
-            throw new RuntimeException("Failed to read DLQ topic: " + e.getMessage(), e);
+            throw new IllegalStateException("Failed to read Kafka dead-letter topic", e);
         }
         return result;
     }
@@ -166,8 +173,19 @@ public class KafkaDlqService {
     }
 
     private void validateDlqTopic(String topic) {
-        if (topic == null || !topic.endsWith(DLT_SUFFIX)) {
-            throw new IllegalArgumentException("Topic must be a dead-letter topic ending with " + DLT_SUFFIX);
+        if (topic == null || !ALLOWED_DLT_TOPICS.contains(topic)) {
+            throw new IllegalArgumentException("Unsupported Kafka dead-letter topic");
         }
+    }
+
+    private void validateMaxRecords(int maxRecords) {
+        if (maxRecords < 1 || maxRecords > 500) {
+            throw new IllegalArgumentException("maxRecords must be between 1 and 500");
+        }
+    }
+
+    @PreDestroy
+    public void closeAdminClient() {
+        adminClient.close(Duration.ofSeconds(5));
     }
 }

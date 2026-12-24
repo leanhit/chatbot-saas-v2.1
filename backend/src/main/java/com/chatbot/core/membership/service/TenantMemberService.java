@@ -73,8 +73,7 @@ public class TenantMemberService {
     /* ================= UPDATE ================= */
 
     @Caching(evict = {
-        @CacheEvict(value = "tenant-roles", key = "#tenantId + ':' + #targetUserId + ':owner'"),
-        @CacheEvict(value = "tenant-roles", key = "#tenantId + ':' + #targetUserId + ':active'")
+        @CacheEvict(value = "tenant-roles", allEntries = true)
     })
     @Transactional(transactionManager = "tenantTransactionManager")
     public void updateRole(Long tenantId, Long targetUserId, TenantRole newRole) {
@@ -91,7 +90,8 @@ public class TenantMemberService {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_ASSIGN_ROLE, "Cannot assign role higher than your current permissions");
         }
 
-        TenantMember targetMember = getMemberEntityRequired(tenantId, targetUserId);
+        TenantMember targetMember = memberRepo.findByTenantIdAndUserIdWithLock(tenantId, targetUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found"));
 
         if (targetMember.getRole() == TenantRole.OWNER) {
             throw new BusinessLogicException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_CHANGE_OWNER_ROLE, "Cannot change OWNER role");
@@ -118,7 +118,8 @@ public class TenantMemberService {
                 .map(User::getId)
                 .orElseThrow(() -> new ResourceNotFoundException("Current user not found"));
 
-        TenantMember currentOwner = getMemberEntityRequired(tenantId, actorUserId);
+        TenantMember currentOwner = memberRepo.findByTenantIdAndUserIdWithLock(tenantId, actorUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("Current user not found"));
 
         // Only current owner can transfer ownership
         if (currentOwner.getRole() != TenantRole.OWNER) {
@@ -126,7 +127,8 @@ public class TenantMemberService {
         }
 
         // Get new owner
-        TenantMember newOwner = getMemberEntityRequired(tenantId, newOwnerId);
+        TenantMember newOwner = memberRepo.findByTenantIdAndUserIdWithLock(tenantId, newOwnerId)
+                .orElseThrow(() -> new ResourceNotFoundException("New owner not found"));
 
         // Validate new owner is an active member
         if (newOwner.getStatus() != MembershipStatus.ACTIVE) {
@@ -149,8 +151,7 @@ public class TenantMemberService {
     /* ================= DELETE ================= */
 
     @Caching(evict = {
-        @CacheEvict(value = "tenant-roles", key = "#tenantId + ':' + #targetUserId + ':owner'"),
-        @CacheEvict(value = "tenant-roles", key = "#tenantId + ':' + #targetUserId + ':active'")
+        @CacheEvict(value = "tenant-roles", allEntries = true)
     })
     @Transactional(transactionManager = "tenantTransactionManager")
     public void removeMember(Long tenantId, Long targetUserId) {
@@ -160,7 +161,8 @@ public class TenantMemberService {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_MANAGE_MEMBERS, "Insufficient permission to remove members");
         }
 
-        TenantMember targetMember = getMemberEntityRequired(tenantId, targetUserId);
+        TenantMember targetMember = memberRepo.findByTenantIdAndUserIdWithLock(tenantId, targetUserId)
+                .orElseThrow(() -> new ResourceNotFoundException("Member not found"));
 
         if (targetMember.getRole() == TenantRole.OWNER) {
             throw new BusinessLogicException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_REMOVE_OWNER, "Cannot remove OWNER from tenant");

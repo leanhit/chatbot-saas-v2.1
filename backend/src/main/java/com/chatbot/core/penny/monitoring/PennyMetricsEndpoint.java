@@ -93,17 +93,20 @@ public class PennyMetricsEndpoint {
         metrics.put("botId", botId);
         
         // Bot info
-        pennyBotRepository.findById(botId).ifPresent(bot -> {
+        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        if (tenantId != null) {
+            pennyBotRepository.findByIdAndTenantId(botId, tenantId).ifPresent(bot -> {
             metrics.put("botName", bot.getBotName());
             metrics.put("botType", bot.getBotType());
             metrics.put("isActive", bot. isActive());
             metrics.put("isEnabled", bot.isEnabled());
             metrics.put("lastUsedAt", bot.getLastUsedAt());
             metrics.put("confidenceThreshold", bot.getConfidenceThreshold());
-        });
+            });
+        }
         
         // Knowledge base count for this bot
-        Long tenantId = SecurityUtils.getCurrentTenantId().orElse(null);
+        tenantId = SecurityUtils.getCurrentTenantId().orElse(tenantId);
         if (tenantId != null) {
             long kbCount = knowledgeArticleRepository.countByBotIdAndTenantIdAndIsActiveTrue(botId, tenantId);
             metrics.put("knowledgeArticleCount", kbCount);

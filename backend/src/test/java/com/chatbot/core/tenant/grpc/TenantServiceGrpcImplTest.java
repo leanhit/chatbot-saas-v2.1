@@ -4,13 +4,21 @@ import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.model.TenantStatus;
 import com.chatbot.core.tenant.model.TenantVisibility;
 import com.chatbot.core.tenant.dto.CreateTenantRequest;
+import com.chatbot.core.tenant.dto.TenantBasicInfoRequest;
+import org.springframework.security.core.context.SecurityContextHolder;
 import com.chatbot.core.tenant.dto.TenantResponse;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.profile.repository.TenantProfileRepository;
 import com.chatbot.core.tenant.service.TenantService;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.identity.model.SystemRole;
+import com.chatbot.core.identity.security.CustomUserDetails;
+import com.chatbot.core.user.model.User;
+import io.grpc.Context;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -25,8 +33,10 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -39,12 +49,29 @@ class TenantServiceGrpcImplTest {
     private TenantService tenantService;
     @Mock
     private TenantProfileRepository tenantProfileRepository;
+    @Mock
+    private TenantPermissionValidator permissionValidator;
 
     private TenantServiceGrpcImpl service;
+    private Context previousGrpcContext;
 
     @BeforeEach
     void setUp() {
-        service = new TenantServiceGrpcImpl(tenantRepository, tenantService, tenantProfileRepository);
+        service = new TenantServiceGrpcImpl(
+                tenantRepository, tenantService, tenantProfileRepository, permissionValidator);
+        User user = User.builder()
+                .email("admin@test.com")
+                .systemRole(SystemRole.ADMIN)
+                .build();
+        previousGrpcContext = Context.current()
+                .withValue(GrpcAuthInterceptor.USER_DETAILS, new CustomUserDetails(user))
+                .attach();
+        lenient().when(permissionValidator.isAdmin("admin@test.com")).thenReturn(true);
+    }
+
+    @AfterEach
+    void tearDown() {
+        Context.current().detach(previousGrpcContext);
     }
 
     @Test
@@ -235,6 +262,165 @@ class TenantServiceGrpcImplTest {
 
         assertStatus(observer, Status.INVALID_ARGUMENT);
         verify(tenantRepository, never()).save(any(Tenant.class));
+    }
+
+    @Test
+    void updateTenantDelegatesToTenantService() {
+        Tenant tenant = Tenant.builder()
+                .id(7L)
+                .tenantKey("tenant-key")
+                .name("Acme")
+                .status(TenantStatus.ACTIVE)
+                .visibility(TenantVisibility.PUBLIC)
+                .build();
+        when(tenantRepository.findByTenantKey("tenant-key"))
+                .thenReturn(Optional.of(tenant), Optional.of(tenant));
+
+        @SuppressWarnings("unchecked")
+        StreamObserver<TenantServiceProto.TenantResponse> observer =
+                org.mockito.Mockito.mock(StreamObserver.class);
+        service.updateTenant(TenantServiceProto.UpdateTenantRequest.newBuilder()
+                .setTenantKey("tenant-key")
+                .setName("Updated")
+                .setVisibility("PRIVATE")
+                .build(), observer);
+
+        ArgumentCaptor<TenantBasicInfoRequest> requestCaptor =
+                ArgumentCaptor.forClass(TenantBasicInfoRequest.class);
+        verify(tenantService).updateBasicInfo(
+                org.mockito.ArgumentMatchers.eq("tenant-key"), requestCaptor.capture());
+        assertEquals("Updated", requestCaptor.getValue().getName());
+        assertEquals(TenantVisibility.PRIVATE, requestCaptor.getValue().getVisibility());
+        verify(tenantRepository, never()).save(any(Tenant.class));
+    }
+
+    @Test
+    void deleteTenantDelegatesToTenantService() {
+        Tenant tenant = Tenant.builder()
+                .id(7L)
+                .tenantKey("tenant-key")
+                .name("Acme")
+                .status(TenantStatus.ACTIVE)
+                .visibility(TenantVisibility.PUBLIC)
+                .build();
+        when(tenantRepository.findByTenantKey("tenant-key")).thenReturn(Optional.of(tenant));
+
+        @SuppressWarnings("unchecked")
+        StreamObserver<TenantServiceProto.DeleteTenantResponse> observer =
+                org.mockito.Mockito.mock(StreamObserver.class);
+        service.deleteTenant(TenantServiceProto.DeleteTenantRequest.newBuilder()
+                .setTenantKey("tenant-key").build(), observer);
+
+        verify(tenantService).deleteTenant(7L);
+        verify(tenantRepository, never()).save(any(Tenant.class));
+    }
+
+    @Test
+    void deleteTenantUsesInternalServiceMethod() {
+        Tenant tenant = Tenant.builder()
+                .id(7L)
+                .tenantKey("tenant-key")
+                .name("Acme")
+                .status(TenantStatus.ACTIVE)
+                .visibility(TenantVisibility.PUBLIC)
+                .build();
+        when(tenantRepository.findByTenantKey("tenant-key")).thenReturn(Optional.of(tenant));
+
+        Context previousContext = Context.current()
+                .withValue(GrpcAuthInterceptor.INTERNAL_SERVICE, true)
+                .attach();
+        try {
+            @SuppressWarnings("unchecked")
+            StreamObserver<TenantServiceProto.DeleteTenantResponse> observer =
+                    org.mockito.Mockito.mock(StreamObserver.class);
+            service.deleteTenant(TenantServiceProto.DeleteTenantRequest.newBuilder()
+                    .setTenantKey("tenant-key").build(), observer);
+
+            verify(tenantService).deleteTenantAsInternal(7L);
+            verify(tenantService, never()).deleteTenant(7L);
+        } finally {
+            Context.current().detach(previousContext);
+        }
+    }
+
+    @Test
+    void activateAndSuspendDelegateToTenantService() {
+        Tenant tenant = Tenant.builder()
+                .id(7L)
+                .tenantKey("tenant-key")
+                .name("Acme")
+                .status(TenantStatus.ACTIVE)
+                .visibility(TenantVisibility.PUBLIC)
+                .build();
+        when(tenantRepository.findByTenantKey("tenant-key"))
+                .thenReturn(Optional.of(tenant), Optional.of(tenant),
+                        Optional.of(tenant), Optional.of(tenant));
+
+        @SuppressWarnings("unchecked")
+        StreamObserver<TenantServiceProto.TenantResponse> activateObserver =
+                org.mockito.Mockito.mock(StreamObserver.class);
+        service.activateTenant(TenantServiceProto.ActivateTenantRequest.newBuilder()
+                .setTenantKey("tenant-key").build(), activateObserver);
+
+        @SuppressWarnings("unchecked")
+        StreamObserver<TenantServiceProto.TenantResponse> suspendObserver =
+                org.mockito.Mockito.mock(StreamObserver.class);
+        service.suspendTenant(TenantServiceProto.SuspendTenantRequest.newBuilder()
+                .setTenantKey("tenant-key").build(), suspendObserver);
+
+        verify(tenantService).activateTenant(7L);
+        verify(tenantService).suspendTenant(7L);
+        verify(tenantRepository, never()).save(any(Tenant.class));
+    }
+
+    @Test
+    void activateTenantRejectsNonSystemAdmin() {
+        User owner = User.builder()
+                .email("owner@test.com")
+                .systemRole(com.chatbot.core.identity.model.SystemRole.USER)
+                .build();
+        Context ownerContext = Context.current()
+                .withValue(GrpcAuthInterceptor.USER_DETAILS, new CustomUserDetails(owner))
+                .attach();
+        try {
+            @SuppressWarnings("unchecked")
+            StreamObserver<TenantServiceProto.TenantResponse> observer =
+                    org.mockito.Mockito.mock(StreamObserver.class);
+            service.activateTenant(TenantServiceProto.ActivateTenantRequest.newBuilder()
+                    .setTenantKey("tenant-key").build(), observer);
+
+            assertStatus(observer, Status.PERMISSION_DENIED);
+            verify(tenantService, never()).activateTenant(7L);
+        } finally {
+            Context.current().detach(ownerContext);
+        }
+    }
+
+    @Test
+    void createTenantRunsWithGrpcUserIdentity() {
+        TenantResponse created = TenantResponse.builder()
+                .id(7L)
+                .tenantKey("tenant-key")
+                .name("Acme")
+                .status(TenantStatus.ACTIVE)
+                .visibility(TenantVisibility.PUBLIC)
+                .createdAt(Instant.parse("2025-01-02T03:04:05Z"))
+                .build();
+        when(tenantService.createTenant(any(CreateTenantRequest.class)))
+                .thenAnswer(invocation -> {
+                    assertEquals("admin@test.com",
+                            SecurityContextHolder.getContext().getAuthentication().getName());
+                    return created;
+                });
+
+        @SuppressWarnings("unchecked")
+        StreamObserver<TenantServiceProto.TenantResponse> observer =
+                org.mockito.Mockito.mock(StreamObserver.class);
+        service.createTenant(TenantServiceProto.CreateTenantRequest.newBuilder()
+                .setName("Acme").build(), observer);
+
+        verify(tenantService).createTenant(any(CreateTenantRequest.class));
+        assertNull(SecurityContextHolder.getContext().getAuthentication());
     }
 
     @Test

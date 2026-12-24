@@ -57,7 +57,7 @@ public class PackageController {
     public ResponseEntity<ApiResponse<PackageResponse>> getPackage(@PathVariable String packageId) {
         log.info("📦 Fetching package: {}", packageId);
         
-        return packageService.getPackageByPackageId(packageId)
+        return packageService.getActivePackageByPackageId(packageId)
                 .map(packageMapper::toResponse)
                 .map(dto -> ResponseEntity.ok(ApiResponse.success(dto)))
                 .orElse(ResponseEntity.notFound().build());

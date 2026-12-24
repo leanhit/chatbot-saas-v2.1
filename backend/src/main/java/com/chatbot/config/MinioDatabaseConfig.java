@@ -1,8 +1,7 @@
 package com.chatbot.config;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.jdbc.DataSourceBuilder;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
@@ -38,16 +37,16 @@ public class MinioDatabaseConfig {
     private String ddlAuto;
 
     @Bean
-    @ConfigurationProperties(prefix = "app.datasource.user")
-    public DataSource minioDataSource() {
-        return DataSourceBuilder.create().build();
+    public DataSource minioDataSource(@Qualifier("userDataSource") DataSource userDataSource) {
+        return userDataSource;
     }
 
     @Bean
-    @DependsOn("spokesFlyway")
-    public LocalContainerEntityManagerFactoryBean minioEntityManagerFactory() {
+    @DependsOn({"userFlyway", "sharedFlyway", "spokesFlyway"})
+    public LocalContainerEntityManagerFactoryBean minioEntityManagerFactory(
+            @Qualifier("minioDataSource") DataSource minioDataSource) {
         LocalContainerEntityManagerFactoryBean em = new LocalContainerEntityManagerFactoryBean();
-        em.setDataSource(minioDataSource());
+        em.setDataSource(minioDataSource);
         em.setPackagesToScan(
             "com.chatbot.spokes.minio.model",
             "com.chatbot.spokes.minio.image.fileMetadata.model",
@@ -74,9 +73,11 @@ public class MinioDatabaseConfig {
     }
 
     @Bean
-    public PlatformTransactionManager minioTransactionManager() {
+    public PlatformTransactionManager minioTransactionManager(
+            @org.springframework.beans.factory.annotation.Qualifier("minioEntityManagerFactory")
+            LocalContainerEntityManagerFactoryBean minioEntityManagerFactory) {
         JpaTransactionManager transactionManager = new JpaTransactionManager();
-        transactionManager.setEntityManagerFactory(minioEntityManagerFactory().getObject());
+        transactionManager.setEntityManagerFactory(minioEntityManagerFactory.getObject());
         return transactionManager;
     }
 }

@@ -1,0 +1,45 @@
+# Bảng điều phối rà soát backend theo gói
+
+> Cập nhật: `2026-12-24`
+> Phạm vi: 30 package trong `backend/src/main/java/com/chatbot/`.
+> Đây là bảng trạng thái tổng thể duy nhất; tình trạng test phải ghi rõ nếu là test cũ, package test hiện tại, hay regression chéo.
+
+## Trạng thái theo 14 kế hoạch
+
+| # | Phạm vi | Kế hoạch | Trạng thái và bằng chứng | Còn mở |
+|---|---|---|---|---|
+| 1 | `core/tenant` | [nang-cap-goi-tenant.md](./nang-cap-goi-tenant.md) | Đã vá; `core.tenant.*` pass lượt chuẩn hóa. Tenant/membership cross-suite từng pass khi chạy riêng. | Regression sau thay đổi mới và preflight migration nếu schema có duplicate. |
+| 2 | `core/payment/transaction` | [nang-cap-simplepayment.md](./nang-cap-simplepayment.md) | `core.payment.*` + `PaymentSimulationAuthorizationTest` pass `2026-12-24` (33 suites, 130 tests, 0 lỗi/skip). | Bank adapter thật, external webhook consumer/dedup và rollout live. |
+| 3 | `core/payment` phần còn lại | [nang-cap-goi-payment-con-lai.md](./nang-cap-goi-payment-con-lai.md) | Merchant/discount/invoice đã vá; `core.payment.*` pass `2026-12-24` (33 suites, 130 tests). | Cross-regression tenant/user/message, migration preflight, adapter thật. |
+| 4 | `core/identity` | [nang-cap-goi-identity.md](./nang-cap-goi-identity.md) | Đợt vá đầu; `core.identity.*` pass `2026-12-24` (15 suites, 120 tests, 0 lỗi/skip). | Distributed bootstrap lock, multi-session policy, logout endpoint authorization, cross-regression. |
+| 5 | `core/user` + `core/membership` + `core/license` + `core/config` | [nang-cap-goi-user-membership-license.md](./nang-cap-goi-user-membership-license.md) | Bốn package suites (`user`, `membership`, `license`, `core.config`) pass riêng trong lượt chuẩn hóa. | Regression chéo tenant/identity; activation nonce/JTI replay protection. |
+| 6 | `core/customer` | [nang-cap-goi-customer.md](./nang-cap-goi-customer.md) | Tenant/CSV changes và package suite từng pass; follow-up test 4/4 sau agent lookup update. | Migration preflight và regression với tenant/message. |
+| 7 | `core/message` | [nang-cap-goi-message.md](./nang-cap-goi-message.md) | Full `core.message.*` rerun pass trong lượt chuẩn hóa sau khi sửa test fixtures theo tenant-scoped repository API. | Takeover WebSocket, AgentService role/tenant paths, `core/payment` regression. |
+| 8 | `core/penny` | [nang-cap-goi-penny.md](./nang-cap-goi-penny.md) | `core.penny.*` rerun pass trong lượt chuẩn hóa. | Sandbox, public key binding/context cleanup và provider prompt-injection tests. |
+| 9 | `core/routing` | [nang-cap-goi-routing.md](./nang-cap-goi-routing.md) | 143 test pass ở lần kiểm gần nhất; compile pass. | V9 duplicate-data preflight và regression với message. |
+| 10 | `spokes/facebook` | [KE_HOACH_NANG_CAP_FACEBOOK.md](./KE_HOACH_NANG_CAP_FACEBOOK.md) | `spokes.facebook.*` pass trong lượt chuẩn hóa. | Legacy P0/P1 mô tả phát hiện cũ còn cần đối chiếu với các checkbox implementation; chưa coi checklist là xác minh đầy đủ. |
+| 11 | `core/training` | [nang-cap-goi-training.md](./nang-cap-goi-training.md) | Chưa audit; mới tạo kế hoạch và phạm vi kiểm tra. | Tenant scope, upload/storage, quotas, worker idempotency và tests. |
+| 12 | `config` + `shared` + `core/grpc` | [nang-cap-goi-ha-tang.md](./nang-cap-goi-ha-tang.md) | Đã đối chiếu code DoD (`2026-12-24`): CORS/WS/Hikari/Address/Upload/Encryption đạt; Redis dùng allowlist `RedisCacheTypeValidator` (giữ `DefaultTyping.EVERYTHING` cho record/DTO final). `config`/`shared` pass ở lượt chuẩn hóa trước; `marketplace` (3/3), `identity` (120/120), `webchat` (23/23), `payment` (130/130) pass `2026-12-24`. | Chưa có unit test dưới `core/grpc` (`GrpcResilienceConfig`); xác nhận env & gRPC interceptors trên deployment thật. |
+| 13 | `spokes/minio`, `core/webchat`, `spokes/webchat`, `spokes/pennybot`, `spokes/marketplace`, `spokes/social`, `core/presence` | [nang-cap-goi-kenh-tich-hop.md](./nang-cap-goi-kenh-tich-hop.md) | `core.webchat.*` (5 suites, 16 tests), `spokes.webchat.*` (1 suite, 7 tests), `spokes.marketplace.*` (1 suite, 3 tests) pass `2026-12-24`; các package kênh khác chưa audit. | Visitor ID rotation/session binding, trusted-proxy rate limit, rà MinIO và credentials. |
+| 14 | `core/ai`, `core/app`, `core/analytics`, `core/notification`, `core/cache`, `core/metrics`, `core/logging` | [nang-cap-goi-phu-tro.md](./nang-cap-goi-phu-tro.md) | AI suite 15 test pass ở lần kiểm trước; package còn lại chưa audit. | Xác minh agent/user ID mapping; audit tenant scope, cache namespace, metrics cardinality và log redaction. |
+
+## Regression đã chạy trong lượt chuẩn hóa
+
+- **Chạy lại ngày `2026-12-24` (tách từng suite):** `spokes.marketplace.*` (1 suite, 3 tests), `core.identity.*` (15 suites, 120 tests), `core.webchat.*` (5 suites, 16 tests), `spokes.webchat.*` (1 suite, 7 tests), `core.payment.*` + `PaymentSimulationAuthorizationTest` (33 suites, 130 tests) — tất cả **0 failures/errors/skipped**.
+- **Pass riêng lượt chuẩn hóa trước:** `core.message.*`, `core.penny.*`, `core.user.*`, `core.membership.*`, `core.license.*`, `core.config.*`, `com.chatbot.config.*`, `com.chatbot.shared.*`, `core.tenant.*`, `spokes.facebook.*`.
+- Message suite lần chạy đầu báo 7 test fail: fixtures đang stub global `findById`/idempotency APIs thay vì tenant-scoped APIs hiện dùng trong service. Sau khi cập nhật fixture và thêm test xác nhận cùng idempotency key ở tenant khác vẫn được chấp nhận, suite chạy lại pass. Đây là test-fixture drift được phát hiện trong regression; không có production-code change trong lượt sửa này.
+- Các suite customer/routing/AI có kết quả pass từ những lần kiểm trước; không gộp kết quả lịch sử thành một tuyên bố full regression hiện tại.
+- Không chạy toàn bộ Gradle suite cùng lúc do giới hạn kết nối Testcontainers/PostgreSQL; `com.chatbot.core.grpc` hiện chưa có test package.
+
+## Thứ tự tiếp tục và điều kiện đóng
+
+1. Hoàn tất regression chéo còn thiếu: `message` ↔ `payment`, `tenant` ↔ `identity/user/membership`, và webchat ↔ Penny/message.
+2. Audit các package đang `Chưa audit` theo đúng 4 nhóm rủi ro trong [quy-tac-ra-xoat.md](./quy-tac-ra-xoat.md); không đánh dấu “đã vá” chỉ dựa trên compile.
+3. Với migration unique/index, chạy preflight dữ liệu duplicate trước rollout; với public APIs, ghi rõ rate-limit/session/proxy assumptions.
+4. Chỉ đóng package khi test package + direct dependencies pass, residual risk có owner/decision, và tài liệu DoD được cập nhật.
+
+## Ghi chú kiến trúc cần giữ trong phạm vi
+
+- Không refactor package boundaries lớn trong lúc vá bảo mật.
+- Không thêm dependency mới theo hướng `core/*` import ngược `spokes/*`; giải quyết dần qua interface/event.
+- Không mở rộng thêm trách nhiệm cross-hub vào `core/tenant`.

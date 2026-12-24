@@ -10,6 +10,7 @@ import com.chatbot.core.tenant.exception.BusinessLogicException;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.shared.exceptions.ErrorCode;
 import com.chatbot.shared.storage.UploadSafetyValidator;
 import jakarta.validation.Valid;
@@ -23,7 +24,6 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -36,22 +36,18 @@ public class TenantProfileController {
     private final TenantProfileService tenantProfileService;
     private final TenantRepository tenantRepository;
     private final TenantPermissionValidator permissionValidator;
+    private final TenantAccessGuard tenantAccessGuard;
     private final UploadSafetyValidator uploadSafetyValidator;
-
-    @Autowired
-    public TenantProfileController(TenantProfileService tenantProfileService,
-                                   TenantRepository tenantRepository,
-                                   TenantPermissionValidator permissionValidator) {
-        this(tenantProfileService, tenantRepository, permissionValidator, new UploadSafetyValidator());
-    }
 
     public TenantProfileController(TenantProfileService tenantProfileService,
                                    TenantRepository tenantRepository,
                                    TenantPermissionValidator permissionValidator,
+                                   TenantAccessGuard tenantAccessGuard,
                                    UploadSafetyValidator uploadSafetyValidator) {
         this.tenantProfileService = tenantProfileService;
         this.tenantRepository = tenantRepository;
         this.permissionValidator = permissionValidator;
+        this.tenantAccessGuard = tenantAccessGuard;
         this.uploadSafetyValidator = uploadSafetyValidator;
     }
 
@@ -63,16 +59,15 @@ public class TenantProfileController {
             throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
                     "Tenant key does not match current tenant");
         }
+        tenantAccessGuard.requireActiveMember(
+                tenant.getId(), permissionValidator.getCurrentUserEmail(), "TENANT_PROFILE_READ");
         return tenant;
     }
 
     private Tenant resolveTenantForWrite(String tenantKey) {
         Tenant tenant = resolveTenantForRead(tenantKey);
         String email = permissionValidator.getCurrentUserEmail();
-        if (email == null || !permissionValidator.isOwnerOrEditor(tenant.getId(), email)) {
-            throw new InsufficientPermissionException(ErrorCode.INSUFFICIENT_PERMISSION,
-                    "Only tenant owner or editor can modify tenant profile");
-        }
+        tenantAccessGuard.requireOwnerOrEditor(tenant.getId(), email, "TENANT_PROFILE_WRITE");
         return tenant;
     }
 
@@ -159,6 +154,8 @@ public class TenantProfileController {
         } catch (IllegalArgumentException e) {
             log.error("❌ [TENANT PROFILE CONTROLLER] Validation error: {}", e.getMessage());
             throw e;
+        } catch (InsufficientPermissionException | TenantNotFoundException e) {
+            throw e;
         } catch (Exception e) {
             log.error("💥 [TENANT PROFILE CONTROLLER] Unexpected error: {}", e.getMessage(), e);
             throw new BusinessLogicException("Failed to update logo");
@@ -207,6 +204,7 @@ public class TenantProfileController {
         
         // Handle logo upload first if provided
         if (file != null && !file.isEmpty()) {
+            uploadSafetyValidator.validateImage(file, 10L * 1024 * 1024);
             TenantProfileResponse logoResponse = tenantProfileService.updateLogo(tenant.getId(), file);
             
             // If no profile data to update, return logo update result

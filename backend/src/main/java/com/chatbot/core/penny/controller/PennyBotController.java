@@ -176,7 +176,7 @@ public class PennyBotController {
         log.info("🔍 Getting bot details for ID: {} in tenant: {}", botId, tenantId);
         
         UUID botUuid = UUID.fromString(botId);
-        PennyBot bot = pennyBotManager.getBot(botUuid);
+        PennyBot bot = pennyBotManager.getBotForPublic(botUuid);
         
         Map<String, Object> botMap = new java.util.HashMap<>();
         botMap.put("botId", bot.getId().toString());
@@ -300,7 +300,7 @@ public class PennyBotController {
         
         log.info("💬 Chatting with Penny bot: {} by owner: {} in tenant: {} - Message: {} - TestMode: {}", botId, ownerId, tenantId, message, isTestMode);
         
-        PennyBot bot = pennyBotManager.getBot(botUuid);
+        PennyBot bot = pennyBotManager.getBotForPublic(botUuid);
         if (!bot.getOwnerId().equals(ownerId)) {
             throw new AccessDeniedException("Not authorized to chat with this bot");
         }
@@ -363,27 +363,22 @@ public class PennyBotController {
             throw new IllegalStateException("Bot is not active. Please activate the bot first.");
         }
         
-        String botResponse = pennyBotManager.processMessage(botUuid, message, "public", false);
-        
-        return ResponseEntity.ok(ApiResponse.success(Map.of(
-            "botId", botId,
-            "botName", bot.getBotName(),
-            "message", message,
-            "response", botResponse,
-            "timestamp", com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime().toString(),
-            "status", "success"
-        )));
+        try {
+            String botResponse = pennyBotManager.processMessage(botUuid, message, "public", false);
+            return ResponseEntity.ok(ApiResponse.success(Map.of(
+                "botId", botId,
+                "botName", bot.getBotName(),
+                "message", message,
+                "response", botResponse,
+                "timestamp", com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime().toString(),
+                "status", "success"
+            )));
+        } finally {
+            TenantContext.clear();
+        }
     }
     
     private String extractClientIp(HttpServletRequest request) {
-        String ip = request.getHeader("X-Forwarded-For");
-        if (ip != null && !ip.isBlank()) {
-            return ip.split(",")[0].trim();
-        }
-        ip = request.getHeader("X-Real-IP");
-        if (ip != null && !ip.isBlank()) {
-            return ip.trim();
-        }
         return request.getRemoteAddr();
     }
 
@@ -393,7 +388,10 @@ public class PennyBotController {
             log.warn("⚠️ PENNY_PUBLIC_API_KEY not configured, public endpoint disabled");
             return false;
         }
-        return expectedKey.equals(apiKey);
+        if (apiKey == null) return false;
+        return java.security.MessageDigest.isEqual(
+                expectedKey.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                apiKey.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     /**

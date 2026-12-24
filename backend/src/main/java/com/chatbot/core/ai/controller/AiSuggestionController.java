@@ -15,6 +15,12 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 import com.chatbot.shared.dto.ApiResponse;
+import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.shared.exceptions.ErrorCode;
+import com.chatbot.core.identity.security.CustomUserDetails;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 
 /**
  * AI suggestion endpoints for agent assistance (Phase 5).
@@ -28,10 +34,36 @@ public class AiSuggestionController {
 
     private final AiSuggestionService aiSuggestionService;
     private final com.chatbot.core.ai.mapper.AiMapper aiMapper;
+    private final TenantPermissionValidator permissionValidator;
+
+    private void requireAgentOwnerOrSupervisor(
+            GenerateSuggestionRequest request,
+            CustomUserDetails currentUser) {
+        if (currentUser == null || currentUser.getUser() == null) {
+            throw new InsufficientPermissionException(
+                    ErrorCode.USER_NOT_AUTHENTICATED, "User not authenticated");
+        }
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new InsufficientPermissionException(
+                    ErrorCode.CANNOT_ACCESS_TENANT, "Tenant context required");
+        }
+        Long currentUserId = currentUser.getUser().getId();
+        if (request.agentId() != null
+                && !request.agentId().equals(currentUserId)
+                && !permissionValidator.isAdmin(currentUser.getUser().getEmail())) {
+            throw new InsufficientPermissionException(
+                    ErrorCode.INSUFFICIENT_PERMISSION,
+                    "Cannot generate AI suggestions for another agent");
+        }
+    }
 
     @PostMapping("/generate")
     @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
-    public ResponseEntity<ApiResponse<?>> generateSuggestion(@Valid @RequestBody GenerateSuggestionRequest request) {
+    public ResponseEntity<ApiResponse<?>> generateSuggestion(
+            @Valid @RequestBody GenerateSuggestionRequest request,
+            @AuthenticationPrincipal CustomUserDetails currentUser) {
+        requireAgentOwnerOrSupervisor(request, currentUser);
         var result = aiSuggestionService.generateSuggestion(
             request.conversationId(), request.agentId(), request.tone(), request.language());
         if (result.isPresent()) {

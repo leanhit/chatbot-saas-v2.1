@@ -9,6 +9,7 @@ import com.chatbot.core.tenant.model.DataDeletionRequest;
 import com.chatbot.core.tenant.repository.DataDeletionRequestRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -99,6 +100,9 @@ public class DataDeletionService {
             || request.getStatus() == DataDeletionRequest.Status.CANCELLED) {
             throw new IllegalStateException("Request already " + request.getStatus());
         }
+        if (requestRepository.claimForProcessing(request.getId()) != 1) {
+            throw new IllegalStateException("Request is already being processed");
+        }
 
         Long tenantId = request.getTenantId();
         request.setStatus(DataDeletionRequest.Status.PROCESSING);
@@ -139,6 +143,8 @@ public class DataDeletionService {
 
     /** Scheduled job: auto-process PENDING requests past their scheduledAt. */
     @Scheduled(cron = "0 0 * * * *")
+    @SchedulerLock(name = "DataDeletionService_processDueRequests",
+            lockAtMostFor = "50m", lockAtLeastFor = "5m")
     public void processDueRequests() {
         List<DataDeletionRequest> due = requestRepository
             .findByStatusAndScheduledAtBefore(DataDeletionRequest.Status.PENDING, DateUtils.nowUtcLocalDateTime());

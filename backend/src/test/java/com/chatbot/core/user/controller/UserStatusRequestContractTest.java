@@ -2,6 +2,7 @@ package com.chatbot.core.user.controller;
 
 import com.chatbot.core.tenant.service.TenantPackageService;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.user.mapper.UserMapper;
 import com.chatbot.core.user.service.UserService;
 import org.junit.jupiter.api.Test;
@@ -58,7 +59,8 @@ class UserStatusRequestContractTest {
                 userService,
                 mock(UserMapper.class),
                 mock(TenantPackageService.class),
-                permissionValidator);
+                permissionValidator,
+                mock(TenantMemberRepository.class));
         return MockMvcBuilders.standaloneSetup(controller).build();
     }
 }

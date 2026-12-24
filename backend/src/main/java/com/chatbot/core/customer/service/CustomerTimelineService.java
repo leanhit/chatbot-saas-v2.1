@@ -42,11 +42,8 @@ public class CustomerTimelineService {
 
     @Transactional(readOnly = true)
     public List<TimelineEventResponse> getTimeline(Long customerProfileId, Long tenantId) {
-        CustomerProfile profile = customerProfileRepository.findById(customerProfileId)
+        CustomerProfile profile = customerProfileRepository.findByIdAndTenantId(customerProfileId, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Customer profile not found: " + customerProfileId));
-        if (!profile.getTenantId().equals(tenantId)) {
-            throw new SecurityException("Customer profile belongs to another tenant");
-        }
 
         List<TimelineEventResponse> events = new ArrayList<>();
 

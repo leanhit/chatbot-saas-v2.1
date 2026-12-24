@@ -12,6 +12,7 @@ import org.springframework.data.redis.core.ListOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.model.Conversation;
+import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.shared.messenger.ChannelMessengerService;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -68,7 +69,11 @@ public class TakeoverService {
     }
 
     private void sendAgentTextMessage(Long conversationDbId, String content, Long agentId) {
-        Conversation conversation = conversationRepository.findById(conversationDbId)
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new ConversationNotFoundException("Tenant context missing");
+        }
+        Conversation conversation = conversationRepository.findByIdAndTenantId(conversationDbId, tenantId)
                 .orElseThrow(() -> new ConversationNotFoundException(conversationDbId));
 
         log.info("🤖 [AgentMsg] Dispatching agent message to channel. ConnectionId: {}, AgentId: {}", conversation.getConnectionId(), agentId);

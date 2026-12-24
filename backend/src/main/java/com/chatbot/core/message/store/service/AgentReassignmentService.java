@@ -2,6 +2,7 @@ package com.chatbot.core.message.store.service;
 
 import com.chatbot.core.message.store.model.Agent;
 import com.chatbot.core.message.store.model.Conversation;
+import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.message.store.model.ConversationStatus;
 import com.chatbot.core.message.store.repository.AgentRepository;
 import com.chatbot.core.message.store.repository.ConversationRepository;
@@ -101,7 +102,8 @@ public class AgentReassignmentService {
             }
 
             // Check if assigned agent is offline
-            Optional<Agent> agentOpt = agentRepository.findById(assignedAgentId);
+            Optional<Agent> agentOpt = agentRepository.findByIdAndTenantId(
+                    assignedAgentId, conversation.getTenantId());
             if (agentOpt.isEmpty()) {
                 log.warn("Agent {} not found for conversation {}", assignedAgentId, conversation.getId());
                 continue;
@@ -154,7 +156,11 @@ public class AgentReassignmentService {
      */
     @Transactional(transactionManager = "messageTransactionManager", rollbackFor = Exception.class)
     public int reassignConversation(Long conversationId) {
-        Conversation conversation = conversationRepository.findById(conversationId)
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new RuntimeException("Tenant context missing");
+        }
+        Conversation conversation = conversationRepository.findByIdAndTenantId(conversationId, tenantId)
             .orElseThrow(() -> new RuntimeException("Conversation not found: " + conversationId));
 
         Long assignedAgentId = conversation.getAgentAssignedId();
@@ -164,7 +170,7 @@ public class AgentReassignmentService {
         }
 
         // Check if assigned agent is offline
-        Optional<Agent> agentOpt = agentRepository.findById(assignedAgentId);
+        Optional<Agent> agentOpt = agentRepository.findByIdAndTenantId(assignedAgentId, tenantId);
         if (agentOpt.isEmpty()) {
             log.warn("Agent {} not found for conversation {}", assignedAgentId, conversationId);
             return 0;

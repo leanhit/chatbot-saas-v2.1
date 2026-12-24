@@ -131,6 +131,38 @@ class RefreshTokenServiceTest {
         assertThrows(InvalidTokenException.class, () -> service.refreshAccessToken("tok"));
     }
 
+    @Test
+    void rotateRefreshTokenConsumesOldAndReturnsNewPair() {
+        RefreshToken old = RefreshToken.builder()
+                .userId(1L).token("old-refresh")
+                .expiryDate(Instant.now().plus(1, ChronoUnit.HOURS)).build();
+        User user = user(1L, "u@t.com");
+        when(refreshTokenRepository.findByToken("old-refresh")).thenReturn(Optional.of(old));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(refreshTokenRepository.deleteByToken("old-refresh")).thenReturn(1);
+        when(refreshTokenRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        when(jwtService.generateToken("u@t.com")).thenReturn("new-access");
+
+        RefreshTokenService.RotationResult result = service.rotateRefreshToken("old-refresh");
+
+        assertEquals("new-access", result.accessToken());
+        assertNotNull(result.refreshToken());
+        verify(refreshTokenRepository).deleteByToken("old-refresh");
+    }
+
+    @Test
+    void rotateRefreshTokenRejectsReuseAfterFirstConsumption() {
+        RefreshToken old = RefreshToken.builder()
+                .userId(1L).token("old-refresh")
+                .expiryDate(Instant.now().plus(1, ChronoUnit.HOURS)).build();
+        when(refreshTokenRepository.findByToken("old-refresh")).thenReturn(Optional.of(old));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user(1L, "u@t.com")));
+        when(refreshTokenRepository.deleteByToken("old-refresh")).thenReturn(0);
+
+        assertThrows(InvalidTokenException.class,
+                () -> service.rotateRefreshToken("old-refresh"));
+    }
+
     // ---------- deleteByUserId / findByToken ----------
 
     @Test

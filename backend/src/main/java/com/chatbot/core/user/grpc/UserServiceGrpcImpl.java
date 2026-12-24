@@ -63,7 +63,7 @@ public class UserServiceGrpcImpl extends UserServiceGrpc.UserServiceImplBase {
         } catch (Exception e) {
             log.error("Lỗi khi validate user qua gRPC", e);
             responseObserver.onError(io.grpc.Status.INTERNAL
-                    .withDescription(e.getMessage())
+                    .withDescription("Failed to validate user")
                     .asRuntimeException());
         }
     }
@@ -105,7 +105,7 @@ public class UserServiceGrpcImpl extends UserServiceGrpc.UserServiceImplBase {
         } catch (Exception e) {
             log.error("Lỗi khi lấy user profile qua gRPC", e);
             responseObserver.onError(io.grpc.Status.INTERNAL
-                    .withDescription(e.getMessage())
+                    .withDescription("Failed to get user profile")
                     .asRuntimeException());
         }
     }
@@ -142,7 +142,7 @@ public class UserServiceGrpcImpl extends UserServiceGrpc.UserServiceImplBase {
         } catch (Exception e) {
             log.error("Lỗi khi lấy user basic info qua gRPC", e);
             responseObserver.onError(io.grpc.Status.INTERNAL
-                    .withDescription(e.getMessage())
+                    .withDescription("Failed to get user basic info")
                     .asRuntimeException());
         }
     }
@@ -176,7 +176,7 @@ public class UserServiceGrpcImpl extends UserServiceGrpc.UserServiceImplBase {
         } catch (Exception e) {
             log.error("Lỗi khi kiểm tra user active qua gRPC", e);
             responseObserver.onError(io.grpc.Status.INTERNAL
-                    .withDescription(e.getMessage())
+                    .withDescription("Failed to check user status")
                     .asRuntimeException());
         }
     }

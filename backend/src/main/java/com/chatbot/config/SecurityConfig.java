@@ -64,6 +64,9 @@ public class SecurityConfig {
                 .map(String::trim)
                 .filter(s -> !s.isEmpty())
                 .collect(java.util.stream.Collectors.toList());
+        if (origins.isEmpty() || origins.stream().anyMatch(origin -> origin.contains("*"))) {
+            throw new IllegalStateException("ALLOWED_ORIGINS must contain explicit origins when credentials are enabled");
+        }
 
         config.setAllowedOriginPatterns(origins);
         config.setAllowedMethods(List.of(
@@ -152,13 +155,13 @@ public class SecurityConfig {
                 // ================= AUTH APIs =================
                 .requestMatchers("/auth/change-password", "/api/auth/change-password").authenticated()
                 .requestMatchers("/auth/logout", "/api/auth/logout").authenticated()
+                .requestMatchers("/auth/logout-simple", "/api/auth/logout-simple",
+                        "/auth/logout-by-token", "/api/auth/logout-by-token").authenticated()
                 .requestMatchers("/auth/change-role", "/api/auth/change-role").hasRole("ADMIN")
                 .requestMatchers(
                     "/auth/register", "/api/auth/register",
                     "/auth/login", "/api/auth/login",
                     "/auth/refresh-token", "/api/auth/refresh-token",
-                    "/auth/logout-simple", "/api/auth/logout-simple",
-                    "/auth/logout-by-token", "/api/auth/logout-by-token",
                     "/error"
                 ).permitAll()
 
@@ -183,25 +186,27 @@ public class SecurityConfig {
                 .requestMatchers("/api/locations/**").permitAll()
                 
                 // ================= SIMPLE PAYMENT & MERCHANT APIs (PUBLIC) =================
-                .requestMatchers("/api/public/payment/**").permitAll()
-                .requestMatchers("/api/public/simple-payment/**").permitAll()
-                .requestMatchers("/api/simple-payment/public/**").permitAll()
+                .requestMatchers("/api/public/simple-payment/webhook").permitAll()
+                .requestMatchers(HttpMethod.GET,
+                        "/api/public/payment/health", "/api/public/simple-payment/health",
+                        "/api/public/payment/status/**", "/api/public/simple-payment/status/**").permitAll()
+                .requestMatchers("/api/public/payment/**", "/api/public/simple-payment/**").authenticated()
                 .requestMatchers("/api/simple-payment/bank-info").permitAll()
                 .requestMatchers("/api/simple-payment/health").permitAll()
-                .requestMatchers("/api/v1/merchant/payments/**").permitAll()
                 .requestMatchers("/api/merchant/payment/**").permitAll()
 
                 // ================= TENANT API KEY SURFACE (X-API-Key auth via TenantApiKeyAuthFilter) =================
                 .requestMatchers("/api/tenant-api/**").permitAll()
                 
                 // ================= PACKAGES APIs (PUBLIC) =================
-                .requestMatchers("/api/v1/packages/active", "/api/payment/packages/active").permitAll()
-                .requestMatchers("/api/v1/packages/by-package-id/**", "/api/payment/packages/by-package-id/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/v1/packages/**", "/api/payment/packages/**").permitAll()
+                .requestMatchers(HttpMethod.GET,
+                        "/api/v1/packages/active", "/api/payment/packages/active",
+                        "/api/v1/packages/check-initialized", "/api/payment/packages/check-initialized",
+                        "/api/v1/packages/*", "/api/payment/packages/*").permitAll()
                 
                 // ================= SWAGGER UI =================
-                .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
-                .requestMatchers("/api/swagger-ui/**", "/api/v3/api-docs/**").permitAll()
+                .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").hasRole("ADMIN")
+                .requestMatchers("/api/swagger-ui/**", "/api/v3/api-docs/**").hasRole("ADMIN")
 
                 // ================= LICENSE ENDPOINTS (SPECIFIC FIRST) =================
                 .requestMatchers("/activate", "/api/license/activate", "/api/license/public-key").permitAll()

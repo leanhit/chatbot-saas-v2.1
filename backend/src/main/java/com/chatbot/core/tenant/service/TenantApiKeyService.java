@@ -1,8 +1,12 @@
 package com.chatbot.core.tenant.service;
 
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.dto.TenantApiKeyCreatedResponse;
+import com.chatbot.core.tenant.mapper.TenantApiKeyMapper;
 import com.chatbot.core.tenant.model.TenantApiKey;
 import com.chatbot.core.tenant.repository.TenantApiKeyRepository;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -14,7 +18,6 @@ import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Tenant API key management. Raw keys are generated once and never stored —
@@ -31,19 +34,23 @@ public class TenantApiKeyService {
     private final TenantApiKeyRepository apiKeyRepository;
     private final TenantAuditLogService auditLogService;
     private final TenantPermissionValidator permissionValidator;
+    private final TenantAccessGuard tenantAccessGuard;
+    private final TenantApiKeyMapper tenantApiKeyMapper;
 
     private String currentUserEmail() {
-        try {
-            return permissionValidator.getCurrentUserEmail();
-        } catch (Exception e) {
-            return "system";
-        }
+        return permissionValidator.getCurrentUserEmail();
     }
 
-    private Long requireTenantId() {
+    private Long requireTenantId(boolean ownerOnly, String action) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
+        }
+        String email = currentUserEmail();
+        if (ownerOnly) {
+            tenantAccessGuard.requireOwner(tenantId, email, action);
+        } else {
+            tenantAccessGuard.requireActiveMember(tenantId, email, action);
         }
         return tenantId;
     }
@@ -59,15 +66,16 @@ public class TenantApiKeyService {
 
     @Transactional(value = "tenantTransactionManager", readOnly = true)
     public List<TenantApiKey> listApiKeys() {
-        return apiKeyRepository.findByTenantId(requireTenantId());
+        return apiKeyRepository.findByTenantId(requireTenantId(false, "TENANT_API_KEY_LIST"));
     }
 
     /**
      * Create a new API key. Returns the entity plus the raw key (shown once).
      */
     @Transactional(value = "tenantTransactionManager")
-    public Map<String, Object> createApiKey(String name, TenantApiKey.KeyRole role, LocalDateTime expiresAt) {
-        Long tenantId = requireTenantId();
+    public TenantApiKeyCreatedResponse createApiKey(
+            String name, TenantApiKey.KeyRole role, LocalDateTime expiresAt) {
+        Long tenantId = requireTenantId(true, "TENANT_API_KEY_CREATE");
         String rawKey = generateRawKey();
         String prefix = rawKey.substring(0, Math.min(12, rawKey.length()));
 
@@ -86,18 +94,18 @@ public class TenantApiKeyService {
         auditLogService.logActionAsync(tenantId, currentUserEmail(),
                 "TENANT_API_KEY_CREATED", "apiKeyId=" + saved.getId() + ", name=" + name);
 
-        return Map.of(
-                "apiKey", saved,
-                "rawKey", rawKey,
-                "warning", "Store this key securely — it will not be shown again."
+        return new TenantApiKeyCreatedResponse(
+                tenantApiKeyMapper.toResponse(saved),
+                rawKey,
+                "Store this key securely — it will not be shown again."
         );
     }
 
     @Transactional(value = "tenantTransactionManager")
     public TenantApiKey revokeApiKey(Long id) {
-        Long tenantId = requireTenantId();
+        Long tenantId = requireTenantId(true, "TENANT_API_KEY_REVOKE");
         TenantApiKey key = apiKeyRepository.findByIdAndTenantId(id, tenantId)
-                .orElseThrow(() -> new RuntimeException("API key not found: " + id));
+                .orElseThrow(() -> new ResourceNotFoundException("API key not found: " + id));
         key.setIsActive(false);
         TenantApiKey saved = apiKeyRepository.save(key);
         auditLogService.logActionAsync(tenantId, currentUserEmail(),

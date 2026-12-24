@@ -18,8 +18,20 @@ import javax.sql.DataSource;
 @ConditionalOnProperty(name = "app.flyway.enabled", havingValue = "true", matchIfMissing = true)
 public class MultiFlywayConfig {
 
-    @Value("${spring.flyway.validate-on-migrate:false}")
+    private String[] ignoreMigrationPatterns() {
+        return ignoreMissingMigrations
+                ? new String[]{"*:missing", "*:ignored"}
+                : new String[]{"*:ignored"};
+    }
+
+    @Value("${spring.flyway.validate-on-migrate:true}")
     private boolean validateOnMigrate;
+
+    @Value("${spring.flyway.out-of-order:false}")
+    private boolean outOfOrder;
+
+    @Value("${spring.flyway.ignore-missing-migrations:false}")
+    private boolean ignoreMissingMigrations;
 
     @Bean(initMethod = "migrate")
     public Flyway identityFlyway(@Qualifier("identityDataSource") DataSource identityDataSource) {
@@ -28,9 +40,9 @@ public class MultiFlywayConfig {
                 .locations("classpath:db/migration/identity")
                 .baselineOnMigrate(true)
                 .baselineVersion("0")
-                .outOfOrder(true)
+                .outOfOrder(outOfOrder)
                 .validateOnMigrate(validateOnMigrate)
-                .ignoreMigrationPatterns("*:missing", "*:pending", "*:ignored")
+                .ignoreMigrationPatterns(ignoreMigrationPatterns())
                 .table("flyway_identity_schema_history")
                 .load();
     }
@@ -42,9 +54,9 @@ public class MultiFlywayConfig {
                 .locations("classpath:db/migration/user")
                 .baselineOnMigrate(true)
                 .baselineVersion("0")
-                .outOfOrder(true)
+                .outOfOrder(outOfOrder)
                 .validateOnMigrate(validateOnMigrate)
-                .ignoreMigrationPatterns("*:missing", "*:pending", "*:ignored")
+                .ignoreMigrationPatterns(ignoreMigrationPatterns())
                 .table("flyway_user_schema_history")
                 .load();
     }
@@ -56,9 +68,9 @@ public class MultiFlywayConfig {
                 .locations("classpath:db/migration/tenant")
                 .baselineOnMigrate(true)
                 .baselineVersion("0")
-                .outOfOrder(true)
+                .outOfOrder(outOfOrder)
                 .validateOnMigrate(validateOnMigrate)
-                .ignoreMigrationPatterns("*:missing", "*:pending", "*:ignored")
+                .ignoreMigrationPatterns(ignoreMigrationPatterns())
                 .table("flyway_tenant_schema_history")
                 .load();
     }
@@ -70,9 +82,9 @@ public class MultiFlywayConfig {
                 .locations("classpath:db/migration/app")
                 .baselineOnMigrate(true)
                 .baselineVersion("0")
-                .outOfOrder(true)
+                .outOfOrder(outOfOrder)
                 .validateOnMigrate(validateOnMigrate)
-                .ignoreMigrationPatterns("*:missing", "*:pending", "*:ignored")
+                .ignoreMigrationPatterns(ignoreMigrationPatterns())
                 .table("flyway_app_schema_history")
                 .load();
     }
@@ -84,9 +96,9 @@ public class MultiFlywayConfig {
                 .locations("classpath:db/migration/config")
                 .baselineOnMigrate(true)
                 .baselineVersion("0")
-                .outOfOrder(true)
+                .outOfOrder(outOfOrder)
                 .validateOnMigrate(validateOnMigrate)
-                .ignoreMigrationPatterns("*:missing", "*:pending", "*:ignored")
+                .ignoreMigrationPatterns(ignoreMigrationPatterns())
                 .table("flyway_config_schema_history")
                 .load();
     }
@@ -98,9 +110,9 @@ public class MultiFlywayConfig {
                 .locations("classpath:db/migration/message")
                 .baselineOnMigrate(true)
                 .baselineVersion("0")
-                .outOfOrder(true)
+                .outOfOrder(outOfOrder)
                 .validateOnMigrate(validateOnMigrate)
-                .ignoreMigrationPatterns("*:missing", "*:pending", "*:ignored")
+                .ignoreMigrationPatterns(ignoreMigrationPatterns())
                 .table("flyway_message_schema_history")
                 .load();
     }
@@ -112,9 +124,9 @@ public class MultiFlywayConfig {
                 .locations("classpath:db/migration/shared")
                 .baselineOnMigrate(true)
                 .baselineVersion("0")
-                .outOfOrder(true)
+                .outOfOrder(outOfOrder)
                 .validateOnMigrate(validateOnMigrate)
-                .ignoreMigrationPatterns("*:missing", "*:pending", "*:ignored")
+                .ignoreMigrationPatterns(ignoreMigrationPatterns())
                 .table("flyway_shared_schema_history")
                 .load();
     }
@@ -126,9 +138,9 @@ public class MultiFlywayConfig {
                 .locations("classpath:db/migration/spokes")
                 .baselineOnMigrate(true)
                 .baselineVersion("0")
-                .outOfOrder(true)
+                .outOfOrder(outOfOrder)
                 .validateOnMigrate(validateOnMigrate)
-                .ignoreMigrationPatterns("*:missing", "*:pending", "*:ignored")
+                .ignoreMigrationPatterns(ignoreMigrationPatterns())
                 .table("flyway_spokes_schema_history")
                 .load();
     }

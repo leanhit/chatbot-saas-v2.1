@@ -90,11 +90,8 @@ public class CustomerSegmentationService {
      */
     @Transactional(value = "appTransactionManager", rollbackFor = Exception.class)
     public CustomerProfile recalculateTier(Long customerProfileId, Long tenantId, boolean force) {
-        CustomerProfile profile = customerProfileRepository.findById(customerProfileId)
+        CustomerProfile profile = customerProfileRepository.findByIdAndTenantId(customerProfileId, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Customer profile not found: " + customerProfileId));
-        if (!profile.getTenantId().equals(tenantId)) {
-            throw new SecurityException("Customer profile belongs to another tenant");
-        }
 
         VipConfig config = loadConfig(tenantId);
         CustomerProfile.CustomerTier computed = computeTier(profile, config);

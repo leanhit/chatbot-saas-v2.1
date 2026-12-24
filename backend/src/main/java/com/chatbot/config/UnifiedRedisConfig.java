@@ -4,7 +4,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
+import org.springframework.data.redis.connection.RedisPassword;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
+import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -16,6 +18,8 @@ import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+
+import java.time.Duration;
 
 /**
  * UNIFIED REDIS CONFIGURATION
@@ -31,7 +35,19 @@ public class UnifiedRedisConfig {
     private int redisPort;
 
     @Value("${spring.data.redis.timeout:2000ms}")
-    private String redisTimeout;
+    private Duration redisTimeout;
+
+    @Value("${spring.data.redis.username:}")
+    private String redisUsername;
+
+    @Value("${spring.data.redis.password:}")
+    private String redisPassword;
+
+    @Value("${spring.data.redis.database:0}")
+    private int redisDatabase;
+
+    @Value("${spring.data.redis.ssl.enabled:false}")
+    private boolean redisSslEnabled;
 
     /**
      * Primary Redis Connection Factory
@@ -41,7 +57,19 @@ public class UnifiedRedisConfig {
     @Primary
     public LettuceConnectionFactory redisConnectionFactory() {
         RedisStandaloneConfiguration config = new RedisStandaloneConfiguration(redisHost, redisPort);
-        return new LettuceConnectionFactory(config);
+        config.setDatabase(redisDatabase);
+        if (redisUsername != null && !redisUsername.isBlank()) {
+            config.setUsername(redisUsername);
+        }
+        if (redisPassword != null && !redisPassword.isBlank()) {
+            config.setPassword(RedisPassword.of(redisPassword));
+        }
+        LettuceClientConfiguration.LettuceClientConfigurationBuilder client =
+                LettuceClientConfiguration.builder().commandTimeout(redisTimeout);
+        if (redisSslEnabled) {
+            client.useSsl();
+        }
+        return new LettuceConnectionFactory(config, client.build());
     }
 
     /**
@@ -91,7 +119,7 @@ public class UnifiedRedisConfig {
         objectMapper.configure(DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES, false);
         objectMapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
         objectMapper.activateDefaultTyping(
-                objectMapper.getPolymorphicTypeValidator(),
+                RedisCacheTypeValidator.create(),
                 ObjectMapper.DefaultTyping.EVERYTHING,
                 JsonTypeInfo.As.PROPERTY
         );

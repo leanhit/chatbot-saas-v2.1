@@ -174,7 +174,8 @@ class BotInboxAutoAssignServiceIntegrationTest {
     void testTriggerAutoAssign_ConversationNotFound() {
         // Arrange
         Long nonExistentConversationId = 99999L;
-        when(conversationRepository.findById(nonExistentConversationId)).thenReturn(Optional.empty());
+        when(conversationRepository.findByIdAndTenantId(nonExistentConversationId, testTenantId))
+                .thenReturn(Optional.empty());
 
         // Act
         boolean result = autoAssignService.triggerAutoAssign(nonExistentConversationId);
@@ -186,7 +187,8 @@ class BotInboxAutoAssignServiceIntegrationTest {
     @Test
     void testTriggerAutoAssign_Success() {
         // Arrange
-        when(conversationRepository.findById(testConversation.getId())).thenReturn(Optional.of(testConversation));
+        when(conversationRepository.findByIdAndTenantId(testConversation.getId(), testTenantId))
+                .thenReturn(Optional.of(testConversation));
         when(agentService.getAvailableAgents(testTenantId)).thenReturn(List.of());
         lenient().when(agentAssignmentService.reassignConversation(eq(testConversation.getId()), anyLong()))
                 .thenReturn(true);

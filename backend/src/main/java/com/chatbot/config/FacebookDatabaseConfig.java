@@ -1,8 +1,7 @@
 package com.chatbot.config;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.jdbc.DataSourceBuilder;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
@@ -51,21 +50,21 @@ public class FacebookDatabaseConfig {
     private String ddlAuto;
 
     @Bean
-    @ConfigurationProperties(prefix = "app.datasource.user")
-    public DataSource facebookDataSource() {
-        return DataSourceBuilder.create().build();
+    public DataSource facebookDataSource(@Qualifier("userDataSource") DataSource userDataSource) {
+        return userDataSource;
     }
 
     @Bean
-    public JdbcTemplate facebookJdbcTemplate() {
-        return new JdbcTemplate(facebookDataSource());
+    public JdbcTemplate facebookJdbcTemplate(@Qualifier("facebookDataSource") DataSource facebookDataSource) {
+        return new JdbcTemplate(facebookDataSource);
     }
 
     @Bean
-    @DependsOn("spokesFlyway")
-    public LocalContainerEntityManagerFactoryBean facebookEntityManagerFactory() {
+    @DependsOn({"userFlyway", "sharedFlyway", "spokesFlyway"})
+    public LocalContainerEntityManagerFactoryBean facebookEntityManagerFactory(
+            @Qualifier("facebookDataSource") DataSource facebookDataSource) {
         LocalContainerEntityManagerFactoryBean em = new LocalContainerEntityManagerFactoryBean();
-        em.setDataSource(facebookDataSource());
+        em.setDataSource(facebookDataSource);
         em.setPackagesToScan(
             "com.chatbot.spokes.facebook.model",
             "com.chatbot.spokes.facebook.connection.model",
@@ -93,9 +92,11 @@ public class FacebookDatabaseConfig {
     }
 
     @Bean
-    public PlatformTransactionManager facebookTransactionManager() {
+    public PlatformTransactionManager facebookTransactionManager(
+            @Qualifier("facebookEntityManagerFactory")
+            LocalContainerEntityManagerFactoryBean facebookEntityManagerFactory) {
         JpaTransactionManager transactionManager = new JpaTransactionManager();
-        transactionManager.setEntityManagerFactory(facebookEntityManagerFactory().getObject());
+        transactionManager.setEntityManagerFactory(facebookEntityManagerFactory.getObject());
         return transactionManager;
     }
 }

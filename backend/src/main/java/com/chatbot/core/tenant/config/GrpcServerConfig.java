@@ -1,8 +1,9 @@
 package com.chatbot.core.tenant.config;
 
-import lombok.RequiredArgsConstructor;
 import com.chatbot.core.tenant.grpc.TenantServiceGrpcImpl;
 import com.chatbot.core.tenant.grpc.GrpcAuthInterceptor;
+import com.chatbot.config.GrpcTracingInterceptor;
+import com.chatbot.core.grpc.metrics.GrpcMetricsInterceptor;
 import io.grpc.Server;
 import io.grpc.ServerBuilder;
 import io.grpc.ServerInterceptors;
@@ -18,10 +19,9 @@ import java.io.IOException;
 
 @Configuration
 @Slf4j
-public @RequiredArgsConstructor
-class GrpcServerConfig {
+public class GrpcServerConfig {
 
-    @Value("${tenant.grpc.server.port:0}")
+    @Value("${tenant.grpc.server.port:50053}")
     private int grpcPort;
 
     @Value("${grpc.security.tls.enabled:false}")
@@ -35,15 +35,28 @@ class GrpcServerConfig {
 
     private final TenantServiceGrpcImpl tenantServiceGrpcImpl;
     private final GrpcAuthInterceptor grpcAuthInterceptor;
+    private final GrpcTracingInterceptor tracingInterceptor;
+    private final GrpcMetricsInterceptor metricsInterceptor;
 
     private Server grpcServer;
+
+    public GrpcServerConfig(TenantServiceGrpcImpl tenantServiceGrpcImpl,
+                            GrpcAuthInterceptor grpcAuthInterceptor,
+                            GrpcTracingInterceptor tracingInterceptor,
+                            GrpcMetricsInterceptor metricsInterceptor) {
+        this.tenantServiceGrpcImpl = tenantServiceGrpcImpl;
+        this.grpcAuthInterceptor = grpcAuthInterceptor;
+        this.tracingInterceptor = tracingInterceptor;
+        this.metricsInterceptor = metricsInterceptor;
+    }
 
     @PostConstruct
     public void startGrpcServer() throws IOException {
         log.info("Starting gRPC server on port: {}", grpcPort);
         
         io.grpc.ServerBuilder<?> serverBuilder = ServerBuilder.forPort(grpcPort)
-                .addService(ServerInterceptors.intercept(tenantServiceGrpcImpl, grpcAuthInterceptor))
+                .addService(ServerInterceptors.intercept(
+                        tenantServiceGrpcImpl, grpcAuthInterceptor, tracingInterceptor))
                 .maxInboundMessageSize(10 * 1024 * 1024) // 10MB
                 .maxInboundMetadataSize(10 * 1024 * 1024); // 10MB
 
@@ -52,18 +65,8 @@ class GrpcServerConfig {
             log.info("Tenant gRPC server TLS enabled");
         }
                 
-        try {
-            grpcServer = serverBuilder.build().start();
-            log.info("gRPC server started successfully on port: {} with authentication enabled", grpcPort);
-        } catch (IOException e) {
-            log.warn("Failed to start Tenant gRPC server on port {}: {}. Falling back to dynamic port...", grpcPort, e.getMessage());
-            io.grpc.ServerBuilder<?> fallbackBuilder = ServerBuilder.forPort(0)
-                    .addService(ServerInterceptors.intercept(tenantServiceGrpcImpl, grpcAuthInterceptor))
-                    .maxInboundMessageSize(10 * 1024 * 1024)
-                    .maxInboundMetadataSize(10 * 1024 * 1024);
-            grpcServer = fallbackBuilder.build().start();
-            log.info("Tenant gRPC server started successfully on dynamic port: {}", grpcServer.getPort());
-        }
+        grpcServer = serverBuilder.build().start();
+        log.info("gRPC server started successfully on port: {} with authentication enabled", grpcPort);
         
         // Add shutdown hook
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {

@@ -106,7 +106,16 @@ public class TenantJoinRequestService {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_APPROVE_JOIN_REQUESTS, "Only Admin or Tenant Owner can approve join requests");
         }
 
-        TenantJoinRequest request = getPendingRequest(tenantId, requestId);
+        TenantJoinRequest request = joinRequestRepo.findByIdWithLock(requestId)
+                .orElseThrow(() -> new BusinessLogicException(
+                        com.chatbot.shared.exceptions.ErrorCode.JOIN_REQUEST_NOT_FOUND,
+                        "Join request not found"));
+        if (!request.getTenant().getId().equals(tenantId)
+                || request.getStatus() != MembershipStatus.PENDING) {
+            throw new BusinessLogicException(
+                    com.chatbot.shared.exceptions.ErrorCode.INVALID_JOIN_REQUEST,
+                    "Invalid join request");
+        }
 
         if (status == MembershipStatus.ACTIVE || status == MembershipStatus.APPROVED) {
             // Application-level join: fetch user by userId
@@ -167,7 +176,7 @@ public class TenantJoinRequestService {
      */
     @Transactional(transactionManager = "tenantTransactionManager")
     public void cancelUserRequest(Long requestId, User user) {
-        TenantJoinRequest request = joinRequestRepo.findById(requestId)
+        TenantJoinRequest request = joinRequestRepo.findByIdWithLock(requestId)
                 .orElseThrow(() -> new BusinessLogicException(com.chatbot.shared.exceptions.ErrorCode.JOIN_REQUEST_NOT_FOUND, "Join request not found"));
 
         if (!request.getUserId().equals(user.getId())) {
@@ -188,7 +197,7 @@ public class TenantJoinRequestService {
     /* ================= HELPERS ================= */
 
     private TenantJoinRequest getPendingRequest(Long tenantId, Long requestId) {
-        TenantJoinRequest request = joinRequestRepo.findById(requestId)
+        TenantJoinRequest request = joinRequestRepo.findByIdWithLock(requestId)
                 .orElseThrow(() -> new BusinessLogicException(com.chatbot.shared.exceptions.ErrorCode.JOIN_REQUEST_NOT_FOUND, "Join request not found"));
 
         if (!request.getTenant().getId().equals(tenantId)

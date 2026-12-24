@@ -15,12 +15,13 @@ public class TakeoverWebSocketConfig implements WebSocketConfigurer {
 
     private final TakeoverWebSocketHandler handler;
     private final WebSocketAuthInterceptor authInterceptor;
+    private final WebSocketOriginPolicy originPolicy;
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(handler, "/ws/takeover")
                 .addInterceptors(authInterceptor)
-                .setAllowedOriginPatterns("*");
+                .setAllowedOriginPatterns(originPolicy.allowedPatterns());
                 //.withSockJS();
     }
 }

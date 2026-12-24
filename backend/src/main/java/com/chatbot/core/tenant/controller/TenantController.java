@@ -34,6 +34,7 @@ import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import com.chatbot.shared.dto.ApiResponse;
+import com.chatbot.shared.storage.UploadSafetyValidator;
 
 @RestController
 @RequestMapping("/api/tenants")
@@ -49,6 +50,7 @@ public class TenantController {
     private final TenantPermissionValidator permissionValidator;
     private final TenantMapper tenantMapper;
     private final com.chatbot.core.membership.service.TenantMemberService tenantMemberService;
+    private final UploadSafetyValidator uploadSafetyValidator;
 
 
     /**
@@ -266,28 +268,7 @@ public class TenantController {
                     "Invalid tenant key. Expected UUID format, received: " + tenantKey);
             }
             
-            // Validate file
-            if (file == null || file.isEmpty()) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File cannot be empty");
-            }
-            
-            // Validate file content (check if it's actual image data, not "undefined")
-            if (file.getSize() == 0) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "File has no content");
-            }
-            
-            // Validate file type (only allow images)
-            String contentType = file.getContentType();
-            if (contentType == null || !contentType.startsWith("image/")) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, 
-                    "Only image files are accepted. Received: " + contentType);
-            }
-            
-            // Validate file size (max 10MB)
-            if (file.getSize() > 10 * 1024 * 1024) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, 
-                    "File too large. Maximum size: 10MB");
-            }
+            uploadSafetyValidator.validateImage(file, 10L * 1024 * 1024);
             
             log.info("📤 [TenantController] Updating logo for tenantKey: {}, fileName: {}, fileSize: {}", 
                     tenantKey, file.getOriginalFilename(), file.getSize());
@@ -315,6 +296,8 @@ public class TenantController {
         } catch (ResponseStatusException e) {
             // Re-throw ResponseStatusException as-is
             throw e;
+        } catch (IllegalArgumentException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, e.getMessage(), e);
         } catch (Exception e) {
             log.error("❌ [TenantController] Failed to update tenant logo: {}", e.getMessage(), e);
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, 

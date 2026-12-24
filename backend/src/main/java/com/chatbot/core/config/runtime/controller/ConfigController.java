@@ -17,6 +17,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.shared.exceptions.ErrorCode;
 
 import java.util.List;
 
@@ -29,6 +33,27 @@ public class ConfigController {
 
     private final RuntimeConfigService runtimeConfigService;
     private final ConfigCacheService configCacheService;
+    private final TenantPermissionValidator permissionValidator;
+
+    private void requireScopeAccess(Long tenantId, Long userId) {
+        String email = permissionValidator.getCurrentUserEmail();
+        if (permissionValidator.isAdmin(email)) {
+            return;
+        }
+        if (userId != null) {
+            Long currentUserId = permissionValidator.getCurrentUser().getId();
+            if (!currentUserId.equals(userId)) {
+                throw new InsufficientPermissionException(
+                        ErrorCode.CANNOT_ACCESS_TENANT, "Cannot access another user's configuration");
+            }
+        }
+        if (tenantId != null) {
+            if (!permissionValidator.isActiveMember(tenantId, email)) {
+                throw new InsufficientPermissionException(
+                        ErrorCode.CANNOT_ACCESS_TENANT, "Tenant configuration access denied");
+            }
+        }
+    }
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
@@ -64,7 +89,7 @@ public class ConfigController {
             @PathVariable String configKey,
             @RequestParam(required = false) Long tenantId,
             @RequestParam(required = false) Long userId) {
-        
+        requireScopeAccess(tenantId, userId);
         ConfigResponse response = runtimeConfigService.getConfig(configKey, tenantId, userId);
         return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
@@ -83,7 +108,7 @@ public class ConfigController {
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<List<ConfigResponse>>> getAllConfigs(
             @RequestParam(required = false) Long tenantId,
             @RequestParam(required = false) Long userId) {
-        
+        requireScopeAccess(tenantId, userId);
         List<ConfigResponse> configs = runtimeConfigService.getAllConfigs(tenantId, userId);
         return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(configs));
     }
@@ -104,7 +129,7 @@ public class ConfigController {
             @PathVariable String configKey,
             @RequestParam(required = false) Long tenantId,
             @RequestParam(required = false) Long userId) {
-        
+        requireScopeAccess(tenantId, userId);
         String value = configCacheService.getConfigValue(configKey, tenantId, userId);
         return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(value));
     }
@@ -126,10 +151,10 @@ public class ConfigController {
             @PathVariable Long configId,
             @Valid @RequestBody ConfigRequest request) {
         
+        ConfigResponse existing = runtimeConfigService.getConfigById(configId);
         ConfigResponse response = runtimeConfigService.updateConfig(configId, request);
-        
-        // Invalidate cache for this config
-        configCacheService.invalidateConfig(request.configKey(), request.tenantId(), request.userId());
+        configCacheService.invalidateConfig(
+                existing.configKey(), existing.tenantId(), existing.userId());
         
         return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
     }
@@ -146,9 +171,7 @@ public class ConfigController {
         }
     )
     public ResponseEntity<Void> deleteConfig(@PathVariable Long configId) {
-        // Get config before deletion to invalidate cache
-        ConfigResponse config = runtimeConfigService.getConfig(configId.toString(), null, null);
-        
+        ConfigResponse config = runtimeConfigService.getConfigById(configId);
         runtimeConfigService.deleteConfig(configId);
         
         // Invalidate cache

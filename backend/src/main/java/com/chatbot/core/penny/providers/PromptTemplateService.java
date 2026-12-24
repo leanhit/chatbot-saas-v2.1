@@ -51,7 +51,10 @@ public class PromptTemplateService {
                                     List<Map<String, String>> conversationHistory) {
 
         // Load bot config
-        Optional<PennyBot> botOpt = pennyBotRepository.findById(botId);
+        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Optional<PennyBot> botOpt = tenantId == null
+            ? Optional.empty()
+            : pennyBotRepository.findByIdAndTenantId(botId, tenantId);
 
         String businessName        = "Doanh nghiệp";
         String businessDescription = "Chúng tôi cung cấp dịch vụ hỗ trợ khách hàng chuyên nghiệp.";

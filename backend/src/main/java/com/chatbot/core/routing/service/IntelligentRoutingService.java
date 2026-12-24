@@ -40,6 +40,14 @@ public class IntelligentRoutingService {
     @Transactional
     public RoutingRuleConfigResponse createRoutingRule(CreateRoutingRuleRequest request) {
         log.info("Creating routing rule: {}", request.name());
+        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new IllegalStateException("Tenant context not set");
+        }
+        if (request.targetAgentId() != null
+                && agentWorkloadRepository.findByTenantIdAndAgentId(tenantId, request.targetAgentId()).isEmpty()) {
+            throw new IllegalArgumentException("Target agent does not belong to tenant");
+        }
 
         RoutingRule routingRule = RoutingRule.builder()
                 .name(request.name())
@@ -56,7 +64,7 @@ public class IntelligentRoutingService {
                 .isDefault(request. isDefault())
                 .build();
 
-        routingRule.setTenantId(com.chatbot.core.tenant.infra.TenantContext.getTenantId());
+        routingRule.setTenantId(tenantId);
         RoutingRule saved = routingRuleRepository.save(routingRule);
 
         log.info("Routing rule created successfully with ID: {}", saved.getId());
@@ -495,7 +503,7 @@ public class IntelligentRoutingService {
 
                 // Update agent workload
                 AgentWorkload agentWorkload = agentWorkloadRepository
-                        .findByTenantIdAndAgentId(tenantId, agentId)
+                        .findByTenantIdAndAgentIdWithLock(tenantId, agentId)
                         .orElse(null);
                 if (agentWorkload != null) {
                     agentWorkload.setActiveConversations(agentWorkload.getActiveConversations() + 1);

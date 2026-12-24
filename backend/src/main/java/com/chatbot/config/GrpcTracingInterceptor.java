@@ -3,6 +3,7 @@ package com.chatbot.config;
 import io.grpc.*;
 import io.micrometer.tracing.Tracer;
 import org.springframework.stereotype.Component;
+import org.slf4j.MDC;
 
 /**
  * gRPC Interceptor for distributed tracing
@@ -55,11 +56,40 @@ public class GrpcTracingInterceptor implements ClientInterceptor, ServerIntercep
             if (parts.length >= 3) {
                 String traceId = parts[1];
                 String spanId = parts[2];
-                
-                log.debug("Extracted trace context from gRPC: traceId={}, spanId={}", traceId, spanId);
+                if (traceId.matches("[0-9a-fA-F]{32}") && spanId.matches("[0-9a-fA-F]{16}")) {
+                    MDC.put("traceId", traceId);
+                    MDC.put("spanId", spanId);
+                    log.debug("Extracted trace context from gRPC: traceId={}, spanId={}", traceId, spanId);
+                }
             }
         }
-        
-        return next.startCall(call, headers);
+        ServerCall.Listener<ReqT> listener;
+        try {
+            listener = next.startCall(call, headers);
+        } finally {
+            MDC.remove("traceId");
+            MDC.remove("spanId");
+        }
+        return new ForwardingServerCallListener.SimpleForwardingServerCallListener<>(listener) {
+            @Override
+            public void onComplete() {
+                try {
+                    super.onComplete();
+                } finally {
+                    MDC.remove("traceId");
+                    MDC.remove("spanId");
+                }
+            }
+
+            @Override
+            public void onCancel() {
+                try {
+                    super.onCancel();
+                } finally {
+                    MDC.remove("traceId");
+                    MDC.remove("spanId");
+                }
+            }
+        };
     }
 }

@@ -44,30 +44,37 @@ public class MessageService {
      */
     @Transactional(transactionManager = "messageTransactionManager", rollbackFor = Exception.class)
     public Message saveMessage(Long conversationId, String sender, String content, String messageType, Map<String, Object> raw) {
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new com.chatbot.shared.exceptions.BaseException(
+                    com.chatbot.shared.exceptions.ErrorCode.TENANT_CONTEXT_MISSING,
+                    "Tenant ID not found in context");
+        }
+        conversationRepo.findByIdAndTenantId(conversationId, tenantId)
+                .orElseThrow(() -> new ConversationNotFoundException(
+                        "Conversation not found for tenant"));
+
         // Validate message limit for user messages only
         if ("user".equals(sender)) {
-            Long tenantId = TenantContext.getTenantId();
-            if (tenantId != null) {
-                try {
-                    messageUsageService.validateAndIncrementMessageCount(tenantId);
+            try {
+                messageUsageService.validateAndIncrementMessageCount(tenantId);
                     log.debug("✅ Message limit validation passed for tenant: {}", tenantId);
-                } catch (MessageUsageService.MessageLimitExceededException e) {
+            } catch (MessageUsageService.MessageLimitExceededException e) {
                     log.warn("❌ Message limit exceeded for tenant {}: {}", tenantId, e.getMessage());
                     throw e; // Re-throw to stop message processing
-                } catch (Exception e) {
+            } catch (Exception e) {
                     // Handle tenant not found or other errors gracefully
                     log.error("❌ Error validating message limit for tenant {}: {}. Skipping validation and allowing message.", 
                         tenantId, e.getMessage());
                     // Continue with message saving even if validation fails
                     // This prevents message loss when tenant configuration is missing
-                }
             }
         }
         
         // Kiểm tra nếu người gửi là agent, cho phép gửi message mà không cần takeover
         // Agent có thể gửi message bất cứ lúc nào để hỗ trợ user
         if ("agent".equals(sender)) {
-            Conversation conversation = conversationRepo.findById(conversationId)
+            Conversation conversation = conversationRepo.findByIdAndTenantId(conversationId, tenantId)
                 .orElseThrow(() -> new ConversationNotFoundException("Conversation not found with id: " + conversationId));
             
             // Agent có thể gửi message mà không cần takeover
@@ -124,7 +131,7 @@ public class MessageService {
         }
 
         // 2. Cập nhật lastMessageId và updatedAt cho Conversation
-        conversationRepo.findById(conversationId)
+        conversationRepo.findByIdAndTenantId(conversationId, tenantId)
                 .ifPresent(c -> {
                     c.setLastMessageId(savedMessage.getId());
                     // Cập nhật updatedAt để đảm bảo Conversation đó lên đầu danh sách
@@ -178,11 +185,16 @@ public class MessageService {
      */
     @Transactional(transactionManager = "messageTransactionManager", rollbackFor = Exception.class)
     public void deleteMessage(Long messageId) {
-        if (!messageRepo.existsById(messageId)) {
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new com.chatbot.shared.exceptions.BaseException(
+                    com.chatbot.shared.exceptions.ErrorCode.TENANT_CONTEXT_MISSING,
+                    "Tenant ID not found in context");
+        }
+        if (messageRepo.findByIdAndTenantId(messageId, tenantId).isEmpty()) {
             throw new ConversationNotFoundException("Message not found with id: " + messageId);
         }
-        messageRepo.deleteById(messageId);
-        Long tenantId = TenantContext.getTenantId();
+        messageRepo.deleteByIdAndTenantId(messageId, tenantId);
         if (tenantId != null) {
             messageUsageService.evictMessageCountCache(tenantId);
         }
@@ -195,15 +207,20 @@ public class MessageService {
      */
     @Transactional(transactionManager = "messageTransactionManager", rollbackFor = Exception.class)
     public int deleteMessages(Iterable<Long> messageIds) {
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new com.chatbot.shared.exceptions.BaseException(
+                    com.chatbot.shared.exceptions.ErrorCode.TENANT_CONTEXT_MISSING,
+                    "Tenant ID not found in context");
+        }
         int count = 0;
         for (Long id : messageIds) {
-            if (messageRepo.existsById(id)) {
-                messageRepo.deleteById(id);
+            if (messageRepo.findByIdAndTenantId(id, tenantId).isPresent()) {
+                messageRepo.deleteByIdAndTenantId(id, tenantId);
                 count++;
             }
         }
         if (count > 0) {
-            Long tenantId = TenantContext.getTenantId();
             if (tenantId != null) {
                 messageUsageService.evictMessageCountCache(tenantId);
             }

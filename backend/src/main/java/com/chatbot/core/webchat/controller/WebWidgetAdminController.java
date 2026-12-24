@@ -63,8 +63,6 @@ public class WebWidgetAdminController {
                 .isActive(true)
                 .isEnabled(true)
                 .build();
-        // ownerId: dùng tenantId làm fallback — PennyBotManager cần ownerId cho context
-        connection.setOwnerId("tenant-" + TenantContext.getTenantId());
         WebWidgetConnection saved = repository.save(connection);
         log.info("✅ Created web widget connection {} for tenant {}", saved.getId(), saved.getTenantId());
         return ResponseEntity.ok(ApiResponse.success(webChatMapper.toWidgetResponse(saved)));

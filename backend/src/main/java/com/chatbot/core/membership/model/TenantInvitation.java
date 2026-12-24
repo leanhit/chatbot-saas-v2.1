@@ -36,7 +36,7 @@ public class TenantInvitation extends BaseCreatedEntity {
     @Enumerated(EnumType.STRING)
     private TenantRole role;
     
-    @Column(nullable = false)
+    @Column(nullable = false, unique = true)
     private String token;
     
     @Column(nullable = false, length = 50)

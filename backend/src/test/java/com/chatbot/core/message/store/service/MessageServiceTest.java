@@ -9,6 +9,7 @@ import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.membership.service.TenantMemberService;
 import com.chatbot.core.message.usage.service.MessageUsageService;
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.message.store.model.Conversation;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -202,7 +203,7 @@ class MessageServiceTest {
                 .tenantId(testTenantId)
                 .build();
 
-        when(conversationRepository.findById(testConversationId))
+        when(conversationRepository.findByIdAndTenantId(testConversationId, testTenantId))
                 .thenReturn(Optional.of(conversation));
         when(messageRepository.save(any(Message.class))).thenAnswer(invocation -> invocation.getArgument(0));
         when(conversationRepository.save(any(Conversation.class))).thenReturn(conversation);
@@ -231,7 +232,7 @@ class MessageServiceTest {
                 .tenantId(testTenantId)
                 .build();
 
-        when(conversationRepository.findById(testConversationId))
+        when(conversationRepository.findByIdAndTenantId(testConversationId, testTenantId))
                 .thenReturn(Optional.of(conversation));
         when(messageRepository.save(any(Message.class))).thenAnswer(invocation -> {
             Message msg = invocation.getArgument(0);
@@ -257,20 +258,24 @@ class MessageServiceTest {
     void testDeleteMessage_Success() {
         // Arrange
         Long messageId = 1L;
-        when(messageRepository.existsById(messageId)).thenReturn(true);
+        Message message = createMessage(messageId, "bot", "hello");
+        when(messageRepository.findByIdAndTenantId(messageId, testTenantId))
+                .thenReturn(Optional.of(message));
+        when(messageRepository.deleteByIdAndTenantId(messageId, testTenantId)).thenReturn(1);
 
         // Act
         messageService.deleteMessage(messageId);
 
         // Assert
-        verify(messageRepository, times(1)).deleteById(messageId);
+        verify(messageRepository, times(1)).deleteByIdAndTenantId(messageId, testTenantId);
     }
 
     @Test
     void testDeleteMessage_MessageNotFound_ThrowsException() {
         // Arrange
         Long messageId = 999L;
-        when(messageRepository.existsById(messageId)).thenReturn(false);
+        when(messageRepository.findByIdAndTenantId(messageId, testTenantId))
+                .thenReturn(Optional.empty());
 
         // Act & Assert
         assertThrows(ConversationNotFoundException.class, () -> {

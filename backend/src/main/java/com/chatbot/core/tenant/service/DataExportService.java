@@ -22,6 +22,8 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.LinkedHashMap;
+import java.util.stream.Collectors;
 import com.chatbot.shared.utils.DateUtils;
 
 /**
@@ -35,6 +37,8 @@ import com.chatbot.shared.utils.DateUtils;
 @RequiredArgsConstructor
 @Slf4j
 public class DataExportService {
+
+    private static final ObjectMapper OBJECT_MAPPER = createObjectMapper();
 
     /** Safety caps to avoid unbounded memory usage on large tenants. */
     private static final int MAX_CONVERSATIONS = 5000;
@@ -72,15 +76,17 @@ public class DataExportService {
             "createdAt", tenant.getCreatedAt() != null ? tenant.getCreatedAt().toString() : ""
         ));
 
-        export.put("conversations", exportConversations(tenantId));
-        export.put("customerProfiles", exportCustomerProfiles(tenantId));
-        export.put("feedback", exportFeedback(tenantId));
+        ExportSection<List<Map<String, Object>>> conversations = exportConversations(tenantId);
+        ExportSection<List<Map<String, Object>>> customerProfiles = exportCustomerProfiles(tenantId);
+        ExportSection<List<Map<String, Object>>> feedback = exportFeedback(tenantId);
+        export.put("conversations", conversations.data());
+        export.put("customerProfiles", customerProfiles.data());
+        export.put("feedback", feedback.data());
+        export.put("truncated",
+                conversations.truncated() || customerProfiles.truncated() || feedback.truncated());
 
         try {
-            ObjectMapper mapper = new ObjectMapper();
-            mapper.registerModule(new JavaTimeModule());
-            mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
-            String json = mapper.writerWithDefaultPrettyPrinter().writeValueAsString(export);
+            String json = OBJECT_MAPPER.writerWithDefaultPrettyPrinter().writeValueAsString(export);
             log.info("[DataExport] Export completed for tenant {}", tenantId);
             return json;
         } catch (Exception e) {
@@ -89,12 +95,26 @@ public class DataExportService {
         }
     }
 
-    private List<Map<String, Object>> exportConversations(Long tenantId) {
+    private ExportSection<List<Map<String, Object>>> exportConversations(Long tenantId) {
         List<Conversation> conversations = conversationRepository.findByTenantId(tenantId);
+        boolean truncated = false;
         if (conversations.size() > MAX_CONVERSATIONS) {
             log.warn("[DataExport] Tenant {} has {} conversations, truncating to {}", tenantId, conversations.size(), MAX_CONVERSATIONS);
             conversations = conversations.subList(0, MAX_CONVERSATIONS);
+            truncated = true;
         }
+
+        List<Long> conversationIds = conversations.stream()
+                .map(Conversation::getId)
+                .toList();
+        Map<Long, List<Message>> messagesByConversation = conversationIds.isEmpty()
+                ? Map.of()
+                : messageRepository.findByConversationIdInAndTenantIdOrderByConversationIdAscCreatedAtAsc(
+                        conversationIds, tenantId).stream()
+                        .collect(Collectors.groupingBy(
+                                Message::getConversationId,
+                                LinkedHashMap::new,
+                                Collectors.toList()));
 
         List<Map<String, Object>> result = new ArrayList<>();
         for (Conversation c : conversations) {
@@ -108,16 +128,22 @@ public class DataExportService {
             convMap.put("createdAt", c.getCreatedAt() != null ? c.getCreatedAt().toString() : null);
             convMap.put("updatedAt", c.getUpdatedAt() != null ? c.getUpdatedAt().toString() : null);
             convMap.put("resolutionTime", c.getResolutionTime() != null ? c.getResolutionTime().toString() : null);
-            convMap.put("messages", exportMessages(tenantId, c.getId()));
+            ExportSection<List<Map<String, Object>>> messages =
+                    exportMessages(c.getId(), messagesByConversation);
+            truncated |= messages.truncated();
+            convMap.put("messages", messages.data());
             result.add(convMap);
         }
-        return result;
+        return new ExportSection<>(result, truncated);
     }
 
-    private List<Map<String, Object>> exportMessages(Long tenantId, Long conversationId) {
-        List<Message> messages = messageRepository.findByConversationIdAndTenantId(conversationId, tenantId);
+    private ExportSection<List<Map<String, Object>>> exportMessages(
+            Long conversationId, Map<Long, List<Message>> messagesByConversation) {
+        List<Message> messages = messagesByConversation.getOrDefault(conversationId, List.of());
+        boolean truncated = false;
         if (messages.size() > MAX_MESSAGES_PER_CONVERSATION) {
             messages = messages.subList(messages.size() - MAX_MESSAGES_PER_CONVERSATION, messages.size());
+            truncated = true;
         }
         List<Map<String, Object>> result = new ArrayList<>();
         for (Message m : messages) {
@@ -129,14 +155,16 @@ public class DataExportService {
             msgMap.put("createdAt", m.getCreatedAt() != null ? m.getCreatedAt().toString() : null);
             result.add(msgMap);
         }
-        return result;
+        return new ExportSection<>(result, truncated);
     }
 
-    private List<Map<String, Object>> exportCustomerProfiles(Long tenantId) {
+    private ExportSection<List<Map<String, Object>>> exportCustomerProfiles(Long tenantId) {
         List<CustomerProfile> profiles = customerProfileRepository.findByTenantId(tenantId);
+        boolean truncated = false;
         if (profiles.size() > MAX_CUSTOMER_PROFILES) {
             log.warn("[DataExport] Tenant {} has {} customer profiles, truncating to {}", tenantId, profiles.size(), MAX_CUSTOMER_PROFILES);
             profiles = profiles.subList(0, MAX_CUSTOMER_PROFILES);
+            truncated = true;
         }
         List<Map<String, Object>> result = new ArrayList<>();
         for (CustomerProfile p : profiles) {
@@ -150,13 +178,15 @@ public class DataExportService {
             map.put("createdAt", p.getCreatedAt() != null ? p.getCreatedAt().toString() : null);
             result.add(map);
         }
-        return result;
+        return new ExportSection<>(result, truncated);
     }
 
-    private List<Map<String, Object>> exportFeedback(Long tenantId) {
+    private ExportSection<List<Map<String, Object>>> exportFeedback(Long tenantId) {
         List<Feedback> feedbackList = feedbackRepository.findByTenantId(tenantId);
+        boolean truncated = false;
         if (feedbackList.size() > MAX_FEEDBACK) {
             feedbackList = feedbackList.subList(0, MAX_FEEDBACK);
+            truncated = true;
         }
         List<Map<String, Object>> result = new ArrayList<>();
         for (Feedback f : feedbackList) {
@@ -172,6 +202,15 @@ public class DataExportService {
             map.put("submittedAt", f.getSubmittedAt() != null ? f.getSubmittedAt().toString() : null);
             result.add(map);
         }
-        return result;
+        return new ExportSection<>(result, truncated);
     }
+
+    private static ObjectMapper createObjectMapper() {
+        ObjectMapper mapper = new ObjectMapper();
+        mapper.registerModule(new JavaTimeModule());
+        mapper.disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS);
+        return mapper;
+    }
+
+    private record ExportSection<T>(T data, boolean truncated) {}
 }

@@ -39,6 +39,12 @@ public class PackageService {
         return packageRepository.findByPackageId(packageId);
     }
 
+    @Transactional(readOnly = true, transactionManager = "paymentTransactionManager")
+    @Cacheable(value = "packages", key = "'active:' + #packageId")
+    public Optional<Package> getActivePackageByPackageId(String packageId) {
+        return packageRepository.findByPackageIdAndIsActiveTrue(packageId);
+    }
+
     /**
      * Get all packages (including inactive)
      */

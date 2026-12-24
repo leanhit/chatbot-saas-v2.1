@@ -65,12 +65,8 @@ public class FeedbackService {
     }
 
     public FeedbackResponse getFeedbackById(Long id, Long tenantId) {
-        Feedback feedback = feedbackRepository.findById(id)
+        Feedback feedback = feedbackRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Feedback not found with id: " + id));
-
-        if (!feedback.getTenantId().equals(tenantId)) {
-            throw new IllegalArgumentException("Access denied: Feedback does not belong to tenant");
-        }
 
         return toDto(feedback);
     }
@@ -129,12 +125,8 @@ public class FeedbackService {
 
     @Transactional
     public FeedbackResponse updateFeedback(Long id, UpdateFeedbackRequest request, Long tenantId, String reviewedBy) {
-        Feedback feedback = feedbackRepository.findById(id)
+        Feedback feedback = feedbackRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Feedback not found with id: " + id));
-
-        if (!feedback.getTenantId().equals(tenantId)) {
-            throw new IllegalArgumentException("Access denied: Feedback does not belong to tenant");
-        }
 
         if (request.status() != null) {
             feedback.setStatus(Feedback.FeedbackStatus.valueOf(request.status()));
@@ -159,12 +151,8 @@ public class FeedbackService {
 
     @Transactional
     public void deleteFeedback(Long id, Long tenantId) {
-        Feedback feedback = feedbackRepository.findById(id)
+        Feedback feedback = feedbackRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Feedback not found with id: " + id));
-
-        if (!feedback.getTenantId().equals(tenantId)) {
-            throw new IllegalArgumentException("Access denied: Feedback does not belong to tenant");
-        }
 
         feedbackRepository.delete(feedback);
         log.info("Feedback deleted with id: {}", id);

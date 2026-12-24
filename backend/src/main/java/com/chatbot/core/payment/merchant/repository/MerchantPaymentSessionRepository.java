@@ -25,6 +25,8 @@ public interface MerchantPaymentSessionRepository extends JpaRepository<Merchant
     @Query("SELECT m FROM MerchantPaymentSession m WHERE m.merchantId = :merchantId AND m.merchantOrderId = :merchantOrderId")
     Optional<MerchantPaymentSession> findByMerchantIdAndOrderId(@Param("merchantId") Long merchantId, @Param("merchantOrderId") String merchantOrderId);
 
+    boolean existsByMerchantIdAndMerchantOrderId(Long merchantId, String merchantOrderId);
+
     @Query("SELECT m FROM MerchantPaymentSession m WHERE m.status = :status AND m.expiresAt < :now")
     List<MerchantPaymentSession> findExpiredSessions(@Param("status") SessionStatus status, @Param("now") LocalDateTime now);
 

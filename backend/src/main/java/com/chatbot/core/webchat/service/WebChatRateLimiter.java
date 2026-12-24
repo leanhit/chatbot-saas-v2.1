@@ -1,6 +1,7 @@
 package com.chatbot.core.webchat.service;
 
 import com.chatbot.shared.exceptions.RateLimitExceededException;
+import com.chatbot.shared.exceptions.ServiceUnavailableException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -14,7 +15,6 @@ import java.util.UUID;
 /**
  * Rate limit theo visitor cho public webchat endpoints.
  * Key: webchat:rl:{connectionId}:{visitorId}, window cố định 60s.
- * Fail-open khi Redis lỗi để không chặn toàn bộ widget.
  */
 @Component
 @RequiredArgsConstructor
@@ -39,21 +39,26 @@ public class WebChatRateLimiter {
      */
     public void checkAndIncrement(UUID connectionId, String visitorId) {
         if (connectionId == null || visitorId == null || visitorId.isBlank()) {
-            return;
+            throw new IllegalArgumentException("Web chat rate limit identity is required");
         }
         String key = "webchat:rl:" + connectionId + ":" + visitorId;
         try {
             Long count = redisTemplate.execute(
                     INCR_WITH_TTL, List.of(key), String.valueOf(WINDOW_SECONDS));
-            if (count != null && count > requestsPerMinute) {
-                log.warn("⚠️ [WebChat] Rate limit exceeded for visitor {} on connection {}", visitorId, connectionId);
+            if (count == null) {
+                throw new ServiceUnavailableException("Web chat rate limiter unavailable");
+            }
+            if (count > requestsPerMinute) {
+                log.warn("⚠️ [WebChat] Rate limit exceeded for connection {}", connectionId);
                 throw new RateLimitExceededException("Too many messages, please slow down");
             }
         } catch (RateLimitExceededException e) {
             throw e;
+        } catch (ServiceUnavailableException e) {
+            throw e;
         } catch (Exception e) {
-            // Fail-open: Redis lỗi không được chặn widget
-            log.error("❌ [WebChat] Rate limiter error (fail-open): {}", e.getMessage());
+            log.error("❌ [WebChat] Rate limiter unavailable; rejecting request", e);
+            throw new ServiceUnavailableException("Web chat rate limiter unavailable", e);
         }
     }
 }

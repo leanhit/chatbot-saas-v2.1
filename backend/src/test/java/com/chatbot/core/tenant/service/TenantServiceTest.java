@@ -56,7 +56,6 @@ class TenantServiceTest {
     @Mock private AddressService addressService;
     @Mock private TenantAuditLogService auditLogService;
     @Mock private TenantPermissionValidator permissionValidator;
-    @Mock private TenantCleanupService tenantCleanupService;
     @Mock private TenantValidationService tenantValidationService;
     @Mock private AgentProvisioningService agentProvisioningService;
     @Mock private PlatformTransactionManager tenantTransactionManager;
@@ -127,11 +126,11 @@ class TenantServiceTest {
     }
 
     @Test
-    void getTenantInfoByKeyFallsBackToNumericId() {
+    void getTenantInfoByKeyDoesNotFallBackToNumericId() {
         when(tenantRepository.findByTenantKey("42")).thenReturn(Optional.empty());
-        when(tenantRepository.findById(42L)).thenReturn(Optional.of(tenant(42L, "num", TenantStatus.ACTIVE)));
         var info = service.getTenantInfoByKey("42");
-        assertEquals(42L, info.getId());
+        assertNull(info);
+        verify(tenantRepository, never()).findById(42L);
     }
 
     @Test
@@ -243,11 +242,10 @@ class TenantServiceTest {
         when(permissionValidator.isAdminOrOwner(1L, "user@t.com")).thenReturn(false);
 
         assertThrows(InsufficientPermissionException.class, () -> service.deleteTenant(1L));
-        verify(tenantCleanupService, never()).cleanupTenantData(any());
     }
 
     @Test
-    void deleteTenantSoftDeletesAndCleansUp() {
+    void deleteTenantOnlySoftDeletes() {
         Tenant t = tenant(1L, "acme", TenantStatus.ACTIVE);
         when(tenantRepository.findById(1L)).thenReturn(Optional.of(t));
         when(permissionValidator.getCurrentUserEmail()).thenReturn("admin@t.com");
@@ -257,21 +255,31 @@ class TenantServiceTest {
         service.deleteTenant(1L);
 
         assertEquals(TenantStatus.DELETED, t.getStatus());
-        verify(tenantCleanupService).cleanupTenantData(1L);
         verify(auditLogService).logAction(1L, "admin@t.com", "DELETE_TENANT", "Tenant soft-deleted");
     }
 
     @Test
-    void deleteTenantSwallowsCleanupFailure() {
+    void deleteTenantDoesNotInvokeCleanup() {
         Tenant t = tenant(1L, "acme", TenantStatus.ACTIVE);
         when(tenantRepository.findById(1L)).thenReturn(Optional.of(t));
         when(permissionValidator.getCurrentUserEmail()).thenReturn("admin@t.com");
         when(permissionValidator.isAdminOrOwner(1L, "admin@t.com")).thenReturn(true);
         when(tenantRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        doThrow(new RuntimeException("cleanup fail")).when(tenantCleanupService).cleanupTenantData(1L);
-
         assertDoesNotThrow(() -> service.deleteTenant(1L));
         assertEquals(TenantStatus.DELETED, t.getStatus());
+    }
+
+    @Test
+    void deleteTenantAsInternalDoesNotRequireUserPermission() {
+        Tenant t = tenant(1L, "acme", TenantStatus.ACTIVE);
+        when(tenantRepository.findById(1L)).thenReturn(Optional.of(t));
+        when(tenantRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        service.deleteTenantAsInternal(1L);
+
+        assertEquals(TenantStatus.DELETED, t.getStatus());
+        verify(permissionValidator, never()).getCurrentUserEmail();
+        verify(permissionValidator, never()).isAdminOrOwner(any(), any());
     }
 
     // ---------- updateBasicInfo ----------
@@ -308,6 +316,7 @@ class TenantServiceTest {
         when(tenantRepository.findByTenantKey("acme")).thenReturn(Optional.of(t));
         when(permissionValidator.getCurrentUserEmail()).thenReturn("admin@t.com");
         when(permissionValidator.isAdminOrOwner(1L, "admin@t.com")).thenReturn(true);
+        when(permissionValidator.isAdmin("admin@t.com")).thenReturn(true);
         when(tenantRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         TenantBasicInfoRequest req = new TenantBasicInfoRequest();
@@ -317,6 +326,40 @@ class TenantServiceTest {
 
         assertEquals(TenantStatus.SUSPENDED, t.getStatus());
         verify(tenantValidationService).validateStatusTransition(TenantStatus.ACTIVE, TenantStatus.SUSPENDED);
+    }
+
+    @Test
+    void updateBasicInfoRejectsStatusChangeByTenantOwner() {
+        Tenant t = tenant(1L, "acme", TenantStatus.ACTIVE);
+        when(tenantRepository.findByTenantKey("acme")).thenReturn(Optional.of(t));
+        when(permissionValidator.getCurrentUserEmail()).thenReturn("owner@t.com");
+        when(permissionValidator.isAdminOrOwner(1L, "owner@t.com")).thenReturn(true);
+        when(permissionValidator.isAdmin("owner@t.com")).thenReturn(false);
+
+        TenantBasicInfoRequest req = new TenantBasicInfoRequest();
+        req.setStatus(TenantStatus.SUSPENDED);
+
+        assertThrows(InsufficientPermissionException.class,
+                () -> service.updateBasicInfo("acme", req));
+        verify(tenantValidationService, never()).validateStatusTransition(any(), any());
+    }
+
+    @Test
+    void updateBasicInfoAsInternalDoesNotRequireUserPermission() {
+        Tenant t = tenant(1L, "acme", TenantStatus.ACTIVE);
+        when(tenantRepository.findByTenantKey("acme")).thenReturn(Optional.of(t));
+        when(tenantRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+        TenantBasicInfoRequest req = new TenantBasicInfoRequest();
+        req.setName("Internal Update");
+        req.setStatus(TenantStatus.SUSPENDED);
+
+        service.updateBasicInfoAsInternal("acme", req);
+
+        assertEquals("Internal Update", t.getName());
+        assertEquals(TenantStatus.SUSPENDED, t.getStatus());
+        verify(permissionValidator, never()).getCurrentUserEmail();
+        verify(permissionValidator, never()).isAdminOrOwner(any(), any());
     }
 
     @Test
@@ -406,8 +449,6 @@ class TenantServiceTest {
             return t;
         });
         when(tenantMemberRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
-        when(tenantRepository.findById(1L)).thenReturn(Optional.of(tenant(1L, "acme", TenantStatus.ACTIVE)));
-
         CreateTenantRequest req = CreateTenantRequest.builder().name("Acme").visibility(TenantVisibility.PUBLIC).build();
 
         var resp = service.createTenant(req);
@@ -430,5 +471,31 @@ class TenantServiceTest {
 
         assertThrows(ResourceNotFoundException.class, () -> service.createTenant(req));
         verify(tenantRepository, never()).save(any());
+    }
+
+    @Test
+    void createTenantPropagatesDefaultPackageFailure() {
+        when(permissionValidator.getCurrentUserEmail()).thenReturn("owner@t.com");
+        User u = user(7L, "owner@t.com");
+        when(userRepository.findByEmail("owner@t.com")).thenReturn(Optional.of(u));
+
+        TransactionStatus txStatus = mock(TransactionStatus.class);
+        when(tenantTransactionManager.getTransaction(any())).thenReturn(txStatus);
+        when(tenantRepository.save(any())).thenAnswer(inv -> {
+            Tenant t = inv.getArgument(0);
+            t.setId(1L);
+            t.setTenantKey("acme");
+            return t;
+        });
+        when(tenantMemberRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+        doThrow(new IllegalStateException("package unavailable"))
+                .when(tenantPackageService).assignDefaultPackageToTenant(any());
+
+        CreateTenantRequest req = CreateTenantRequest.builder()
+                .name("Acme").visibility(TenantVisibility.PUBLIC).build();
+
+        assertThrows(IllegalStateException.class, () -> service.createTenant(req));
+        verify(tenantTransactionManager).rollback(txStatus);
+        verify(addressService, never()).getOrCreateSingleAddress(any(), any(), any());
     }
 }

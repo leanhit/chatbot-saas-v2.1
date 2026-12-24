@@ -47,7 +47,8 @@ public class AiSuggestionRateLimiter {
         } catch (RateLimitExceededException e) {
             throw e;
         } catch (Exception e) {
-            log.error("❌ [AI Suggestion] Rate limiter error (fail-open): {}", e.getMessage());
+            log.error("❌ [AI Suggestion] Rate limiter error (fail-close): {}", e.getMessage());
+            throw new RateLimitExceededException("AI suggestion rate limiter unavailable");
         }
     }
 }

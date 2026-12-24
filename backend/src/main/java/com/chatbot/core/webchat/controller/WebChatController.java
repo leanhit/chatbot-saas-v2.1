@@ -7,9 +7,12 @@ import com.chatbot.core.webchat.service.WebChatService;
 import com.chatbot.shared.dto.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -22,6 +25,7 @@ import java.util.List;
 @RequestMapping("/api/webchat/public")
 @RequiredArgsConstructor
 @Slf4j
+@Validated
 public class WebChatController {
 
     private final WebChatService webChatService;
@@ -56,7 +60,7 @@ public class WebChatController {
     @GetMapping("/{publicKey}/messages")
     public ResponseEntity<ApiResponse<List<WebChatMessageResponse>>> getMessages(
             @PathVariable String publicKey,
-            @RequestParam String visitorId,
+            @RequestParam @NotBlank @Size(max = 100) String visitorId,
             @RequestParam(required = false) Long sinceId,
             HttpServletRequest httpRequest) {
         WebWidgetConnection connection = findAllowedConnection(publicKey, httpRequest);
@@ -80,10 +84,7 @@ public class WebChatController {
                 httpRequest.getHeader("Origin"),
                 httpRequest.getHeader("Referer"));
         if (!allowed) {
-            log.warn("🚫 [WebChat] Origin rejected for widget {}: Origin={}, Referer={}",
-                    connection.getPublicKey(),
-                    httpRequest.getHeader("Origin"),
-                    httpRequest.getHeader("Referer"));
+            log.warn("🚫 [WebChat] Origin rejected for widget {}", connection.getPublicKey());
         }
         return allowed;
     }

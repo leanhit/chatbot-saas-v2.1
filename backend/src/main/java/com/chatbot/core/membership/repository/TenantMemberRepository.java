@@ -8,6 +8,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 
 import java.util.List;
 import java.util.Optional;
@@ -19,6 +21,11 @@ public interface TenantMemberRepository extends JpaRepository<TenantMember, Long
        ========================= */
 
     Optional<TenantMember> findByTenant_IdAndUserId(Long tenantId, Long userId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT tm FROM TenantMember tm WHERE tm.tenant.id = :tenantId AND tm.userId = :userId")
+    Optional<TenantMember> findByTenantIdAndUserIdWithLock(@Param("tenantId") Long tenantId,
+                                                            @Param("userId") Long userId);
     boolean existsByTenant_IdAndUserId(Long tenantId, Long userId);
     boolean existsByTenant_IdAndRole(Long tenantId, TenantRole role);
     boolean existsByTenant_IdAndUserIdAndRole(Long tenantId, Long userId, TenantRole role);
@@ -50,6 +57,16 @@ public interface TenantMemberRepository extends JpaRepository<TenantMember, Long
     Optional<TenantMember> findByTenantIdAndUserIdAndStatus(@Param("tenantId") Long tenantId,
                                                              @Param("userId") Long userId,
                                                              @Param("status") MembershipStatus status);
+
+    @Query("""
+        SELECT COUNT(tm) > 0 FROM TenantMember tm
+        WHERE tm.tenant.id = :tenantId
+          AND tm.userId = :userId
+          AND tm.status = :status
+    """)
+    boolean existsByTenantIdAndUserIdAndStatus(@Param("tenantId") Long tenantId,
+                                                @Param("userId") Long userId,
+                                                @Param("status") MembershipStatus status);
 
     // Updated derived method name
     List<TenantMember> findByUserIdAndStatus(Long userId, MembershipStatus status);

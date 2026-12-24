@@ -12,6 +12,8 @@ public interface PackageRepository extends JpaRepository<Package, Long> {
 
     Optional<Package> findByPackageId(String packageId);
 
+    Optional<Package> findByPackageIdAndIsActiveTrue(String packageId);
+
     List<Package> findByIsActiveTrueOrderBySortOrderAsc();
 
     List<Package> findAllByOrderBySortOrderAsc();

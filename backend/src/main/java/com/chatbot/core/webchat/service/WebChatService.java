@@ -59,11 +59,14 @@ public class WebChatService {
         if (allowed == null || allowed.isBlank()) {
             return true;
         }
-        String host = extractHost(origin != null && !origin.isBlank() ? origin : referer);
-        if (host == null) {
-            // Không có Origin/Referer (server-to-server, curl...) — cho phép,
-            // rate limit + publicKey vẫn là lớp bảo vệ chính
+        String candidate = origin != null && !origin.isBlank() ? origin : referer;
+        if (candidate == null || candidate.isBlank()) {
+            // Keep compatibility with non-browser clients that do not send origin metadata.
             return true;
+        }
+        String host = extractHost(candidate);
+        if (host == null) {
+            return false;
         }
         host = host.toLowerCase();
         for (String domain : allowed.split("[,;\\s]+")) {
@@ -150,6 +153,7 @@ public class WebChatService {
     public List<WebChatMessageResponse> getMessages(WebWidgetConnection connection, String visitorId, Long sinceId) {
         TenantContext.setTenantId(connection.getTenantId());
         try {
+            rateLimiter.checkAndIncrement(connection.getId(), visitorId);
             Optional<Conversation> convOpt = conversationService
                     .findByConnectionIdAndExternalUserId(connection.getId(), visitorId);
             if (convOpt.isEmpty()) {
@@ -194,7 +198,7 @@ public class WebChatService {
         try {
             UUID botId = UUID.fromString(connection.getBotId());
             String botReply = pennyBotManager.processMessage(
-                    botId, text, visitorId, connection.getOwnerId(), false);
+                    botId, text, visitorId, false);
 
             if (botReply == null || botReply.isBlank()) return;
 

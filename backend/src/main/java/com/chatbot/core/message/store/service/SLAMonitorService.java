@@ -1,6 +1,7 @@
 package com.chatbot.core.message.store.service;
 
 import com.chatbot.core.message.store.model.Conversation;
+import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.message.store.model.ConversationStatus;
 import com.chatbot.core.message.store.model.SLAConfiguration;
 import com.chatbot.core.message.store.repository.ConversationRepository;
@@ -68,7 +69,9 @@ public class SLAMonitorService {
      */
     @Transactional
     public void recordFirstBotResponse(Long conversationId) {
-        conversationRepository.findById(conversationId).ifPresent(conversation -> {
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) return;
+        conversationRepository.findByIdAndTenantId(conversationId, tenantId).ifPresent(conversation -> {
             if (conversation.getFirstBotResponseTime() == null) {
                 conversation.setFirstBotResponseTime(DateUtils.nowUtcLocalDateTime());
                 conversationRepository.save(conversation);
@@ -82,7 +85,9 @@ public class SLAMonitorService {
      */
     @Transactional
     public void recordFirstAgentResponse(Long conversationId) {
-        conversationRepository.findById(conversationId).ifPresent(conversation -> {
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) return;
+        conversationRepository.findByIdAndTenantId(conversationId, tenantId).ifPresent(conversation -> {
             if (conversation.getFirstAgentResponseTime() == null) {
                 conversation.setFirstAgentResponseTime(DateUtils.nowUtcLocalDateTime());
                 conversationRepository.save(conversation);

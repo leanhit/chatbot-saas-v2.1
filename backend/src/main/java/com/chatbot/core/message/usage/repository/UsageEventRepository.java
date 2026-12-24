@@ -12,6 +12,8 @@ import java.util.UUID;
 public interface UsageEventRepository extends JpaRepository<UsageEvent, UUID> {
     boolean existsByIdempotencyKey(String idempotencyKey);
 
+    boolean existsByTenantIdAndIdempotencyKey(Long tenantId, String idempotencyKey);
+
     @Query("SELECT COALESCE(SUM(e.units), 0) FROM UsageEvent e " +
            "WHERE e.tenantId = :tenantId AND e.eventType = :eventType " +
            "AND e.occurredAt >= :from AND e.occurredAt < :to")

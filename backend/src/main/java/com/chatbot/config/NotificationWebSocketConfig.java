@@ -18,11 +18,12 @@ public class NotificationWebSocketConfig implements WebSocketConfigurer {
 
     private final NotificationWebSocketHandler handler;
     private final WebSocketAuthInterceptor authInterceptor;
+    private final WebSocketOriginPolicy originPolicy;
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
         registry.addHandler(handler, "/ws/notifications")
                 .addInterceptors(authInterceptor)
-                .setAllowedOriginPatterns("*");
+                .setAllowedOriginPatterns(originPolicy.allowedPatterns());
     }
 }

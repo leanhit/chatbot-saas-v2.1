@@ -4,6 +4,8 @@ import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.dto.TenantAuditLogResponse;
 import com.chatbot.core.tenant.model.TenantAuditLog;
 import com.chatbot.core.tenant.repository.TenantAuditLogRepository;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -30,9 +32,11 @@ public class AuditLogController {
 
     private final TenantAuditLogRepository auditLogRepository;
     private final com.chatbot.core.tenant.mapper.TenantAuditLogMapper tenantAuditLogMapper;
+    private final TenantAccessGuard tenantAccessGuard;
+    private final TenantPermissionValidator permissionValidator;
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getAuditLogs(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
@@ -41,6 +45,8 @@ public class AuditLogController {
         if (tenantId == null) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
         }
+        tenantAccessGuard.requireOwner(
+                tenantId, permissionValidator.getCurrentUserEmail(), "TENANT_AUDIT_LOG_READ");
         int safeSize = Math.min(Math.max(size, 1), 100);
         PageRequest pageable = PageRequest.of(Math.max(page, 0), safeSize,
                 Sort.by(Sort.Direction.DESC, "createdAt"));

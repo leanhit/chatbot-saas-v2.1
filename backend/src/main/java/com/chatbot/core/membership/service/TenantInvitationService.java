@@ -143,7 +143,7 @@ public class TenantInvitationService {
      */
     @Transactional(transactionManager = "tenantTransactionManager")
     public void acceptInvitation(String token, User user) {
-        TenantInvitation invitation = invitationRepo.findByToken(token)
+        TenantInvitation invitation = invitationRepo.findByTokenWithLock(token)
             .orElseThrow(() -> new BusinessLogicException(com.chatbot.shared.exceptions.ErrorCode.INVITATION_INVALID, "Invitation is invalid or has been revoked"));
 
         if (invitation.getStatus() != InvitationStatus.PENDING) {
@@ -156,6 +156,13 @@ public class TenantInvitationService {
 
         if (!invitation.getEmail().equalsIgnoreCase(user.getEmail())) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_ACCEPT_INVITATION, "You do not have permission to accept this invitation");
+        }
+
+        if (memberRepo.existsByTenant_IdAndUserIdAndStatus(
+                invitation.getTenant().getId(), user.getId(), MembershipStatus.ACTIVE)) {
+            throw new BusinessLogicException(
+                    com.chatbot.shared.exceptions.ErrorCode.ALREADY_MEMBER,
+                    "User is already a member of this tenant");
         }
 
         memberRepo.save(TenantMember.builder()
@@ -201,8 +208,13 @@ public class TenantInvitationService {
      */
     @Transactional(transactionManager = "tenantTransactionManager")
     public void rejectInvitation(String token, User user) {
-        TenantInvitation invitation = invitationRepo.findByToken(token)
+        TenantInvitation invitation = invitationRepo.findByTokenWithLock(token)
             .orElseThrow(() -> new BusinessLogicException(com.chatbot.shared.exceptions.ErrorCode.INVITATION_NOT_FOUND, "Invitation not found"));
+        if (invitation.getStatus() != InvitationStatus.PENDING) {
+            throw new BusinessLogicException(
+                    com.chatbot.shared.exceptions.ErrorCode.INVITATION_NOT_PENDING,
+                    "This invitation is no longer pending");
+        }
 
         if (!invitation.getEmail().equalsIgnoreCase(user.getEmail())) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_REJECT_INVITATION, "You do not have permission to reject this invitation");
@@ -225,8 +237,13 @@ public class TenantInvitationService {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_REVOKE_INVITATION, "Only Admin or Tenant Owner can revoke invitations");
         }
 
-        TenantInvitation invitation = invitationRepo.findByIdAndTenantId(invitationId, tenantId)
+        TenantInvitation invitation = invitationRepo.findByIdAndTenantIdWithLock(invitationId, tenantId)
                 .orElseThrow(() -> new BusinessLogicException(com.chatbot.shared.exceptions.ErrorCode.INVITATION_NOT_FOUND_IN_TENANT, "Invitation not found in this organization"));
+        if (invitation.getStatus() != InvitationStatus.PENDING) {
+            throw new BusinessLogicException(
+                    com.chatbot.shared.exceptions.ErrorCode.INVITATION_NOT_PENDING,
+                    "This invitation is no longer pending");
+        }
 
         invitation.setStatus(InvitationStatus.REVOKED);
         invitationRepo.save(invitation);

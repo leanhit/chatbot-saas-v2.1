@@ -8,6 +8,7 @@ import com.chatbot.core.notification.websocket.NotificationWebSocketHandler;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.model.TenantStatus;
 import com.chatbot.core.tenant.repository.TenantRepository;
+import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.shared.messenger.ChannelMessengerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -231,7 +232,9 @@ public class TimeoutWorkflow {
      */
     @Transactional
     public void autoCloseInactiveConversation(Long conversationId) {
-        conversationRepository.findById(conversationId)
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) return;
+        conversationRepository.findByIdAndTenantId(conversationId, tenantId)
             .orElseThrow(() -> new ConversationNotFoundException("Conversation not found: " + conversationId));
 
         log.info("Auto-closing inactive conversation {}", conversationId);
@@ -243,7 +246,11 @@ public class TimeoutWorkflow {
      */
     @Transactional(transactionManager = "messageTransactionManager", rollbackFor = Exception.class)
     public void reassignToBot(Long conversationId) {
-        Conversation conversation = conversationRepository.findById(conversationId)
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new ConversationNotFoundException("Tenant context missing");
+        }
+        Conversation conversation = conversationRepository.findByIdAndTenantId(conversationId, tenantId)
             .orElseThrow(() -> new ConversationNotFoundException("Conversation not found: " + conversationId));
 
         log.info("Reassigning conversation {} back to bot", conversationId);

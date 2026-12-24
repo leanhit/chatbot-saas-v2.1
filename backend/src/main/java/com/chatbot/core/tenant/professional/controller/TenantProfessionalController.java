@@ -9,6 +9,7 @@ import com.chatbot.core.tenant.exception.TenantNotFoundException;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.shared.exceptions.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -24,6 +25,7 @@ public class TenantProfessionalController {
     private final TenantProfessionalService tenantProfessionalService;
     private final TenantRepository tenantRepository;
     private final TenantPermissionValidator permissionValidator;
+    private final TenantAccessGuard tenantAccessGuard;
 
     private Tenant resolveTenantForRead(String tenantKey) {
         Tenant tenant = tenantRepository.findByTenantKey(tenantKey)
@@ -33,16 +35,15 @@ public class TenantProfessionalController {
             throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
                     "Tenant key does not match current tenant");
         }
+        tenantAccessGuard.requireActiveMember(
+                tenant.getId(), permissionValidator.getCurrentUserEmail(), "TENANT_PROFESSIONAL_READ");
         return tenant;
     }
 
     private Tenant resolveTenantForWrite(String tenantKey) {
         Tenant tenant = resolveTenantForRead(tenantKey);
         String email = permissionValidator.getCurrentUserEmail();
-        if (email == null || !permissionValidator.isOwnerOrEditor(tenant.getId(), email)) {
-            throw new InsufficientPermissionException(ErrorCode.INSUFFICIENT_PERMISSION,
-                    "Only tenant owner or editor can modify professional info");
-        }
+        tenantAccessGuard.requireOwnerOrEditor(tenant.getId(), email, "TENANT_PROFESSIONAL_WRITE");
         return tenant;
     }
 

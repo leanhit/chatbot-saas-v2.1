@@ -71,7 +71,8 @@ public interface TenantRepository extends JpaRepository<Tenant, Long> {
     // Tìm tenant theo user ID (thông qua tenant membership)
     @Query("SELECT t FROM Tenant t WHERE EXISTS (" +
            "  SELECT 1 FROM TenantMember tm " +
-           "  WHERE tm.tenant.id = t.id AND tm.userId = :userId" +
+           "  WHERE tm.tenant.id = t.id AND tm.userId = :userId " +
+           "  AND tm.status = com.chatbot.core.membership.model.MembershipStatus.ACTIVE" +
            ") ORDER BY t.id ASC")
     List<Tenant> findByUserId(@Param("userId") Long userId);
 
@@ -79,7 +80,8 @@ public interface TenantRepository extends JpaRepository<Tenant, Long> {
     @Query("SELECT COUNT(t) > 0 FROM Tenant t " +
            "WHERE t.id = :tenantId AND EXISTS (" +
            "  SELECT 1 FROM TenantMember tm " +
-           "  WHERE tm.tenant.id = t.id AND tm.userId = :userId" +
+           "  WHERE tm.tenant.id = t.id AND tm.userId = :userId " +
+           "  AND tm.status = com.chatbot.core.membership.model.MembershipStatus.ACTIVE" +
            ")")
     boolean existsByUserIdAndTenantId(@Param("userId") Long userId, @Param("tenantId") Long tenantId);
 
@@ -100,7 +102,9 @@ public interface TenantRepository extends JpaRepository<Tenant, Long> {
     List<Tenant> findExpiredTenants(@Param("now") LocalDateTime now);
 
     // Tìm các tenant đã soft-delete trước cutoff date (cho scheduled cleanup)
-    @Query("SELECT t FROM Tenant t WHERE t.status = 'DELETED' AND t.updatedAt <= :cutoffDate")
+    @Query(value = "SELECT * FROM tenants WHERE status = 'DELETED' "
+            + "AND is_deleted = true AND purged_at IS NULL AND updated_at <= :cutoffDate",
+            nativeQuery = true)
     List<Tenant> findDeletedTenantsOlderThan(@Param("cutoffDate") LocalDateTime cutoffDate);
 
     // Lấy danh sách tenant IDs theo status (cho scheduled tasks)

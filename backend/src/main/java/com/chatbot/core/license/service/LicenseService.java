@@ -76,8 +76,8 @@ public class LicenseService {
         
         User user = userService.getUser(request.userId());
         
-        // Check if user already has an active license
-        if (licenseRepository.hasActiveLicense(request.userId())) {
+        // Lock/validate active license before insert to reduce duplicate activation races.
+        if (licenseRepository.findActiveLicenseByUserIdWithLock(request.userId()).isPresent()) {
             throw new LicenseException(com.chatbot.shared.exceptions.ErrorCode.CONFLICT, "User already has an active license");
         }
         
@@ -216,9 +216,15 @@ public class LicenseService {
     @Transactional
     @CacheEvict(value = "device-bindings", key = "#userId")
     public DeviceBindingResponse bindDevice(Long userId, String deviceId, String deviceName) {
+        if (deviceId == null || deviceId.isBlank() || deviceId.length() > 128) {
+            throw new LicenseException(
+                    com.chatbot.shared.exceptions.ErrorCode.BAD_REQUEST,
+                    "Invalid device ID");
+        }
         log.info("Binding device {} for user {}", deviceId, userId);
         
-        Optional<DeviceBinding> existingBindingOpt = deviceBindingRepository.findByUserIdAndDeviceId(userId, deviceId);
+        Optional<DeviceBinding> existingBindingOpt =
+                deviceBindingRepository.findByUserIdAndDeviceIdWithLock(userId, deviceId);
         
         if (existingBindingOpt.isPresent()) {
             DeviceBinding binding = existingBindingOpt.get();

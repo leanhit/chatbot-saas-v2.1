@@ -55,7 +55,7 @@ class FollowUpReminderServiceTest {
         Agent agent = Agent.builder().id(5L).userId(77L).email("a@x.com").tenantId(1L).build();
         when(followUpService.findDueForReminder(any())).thenReturn(List.of(f));
         when(followUpService.claimReminder(1L)).thenReturn(true);
-        when(agentRepository.findById(5L)).thenReturn(Optional.of(agent));
+        when(agentRepository.findByIdAndTenantId(5L, 1L)).thenReturn(Optional.of(agent));
 
         service.sendDueReminders();
 

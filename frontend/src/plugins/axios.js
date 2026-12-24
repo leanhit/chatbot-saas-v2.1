@@ -4,6 +4,18 @@ import router from '@/router';
 import { ACTIVE_TENANT_ID } from '@/utils/constant';
 import { extractErrorCode, getErrorFromResponse, isAuthError } from '@/utils/errorHandler';
 
+const TENANT_CONTEXT_ERROR_CODES = new Set([
+    'TENANT_NOT_FOUND',
+    'TENANT_ID_NOT_FOUND',
+    'CANNOT_ACCESS_TENANT',
+]);
+
+const invalidateTenantContext = () => {
+    localStorage.removeItem(ACTIVE_TENANT_ID);
+    localStorage.removeItem('tenant_data');
+    window.dispatchEvent(new CustomEvent('tenant-context-invalidated'));
+};
+
 const instance = axios.create({
     baseURL: process.env.VUE_APP_API_URL || '/api',
     headers: {
@@ -85,6 +97,15 @@ instance.interceptors.response.use(
     },
     async (error) => {
         const originalRequest = error.config;
+        const errorCode = extractErrorCode(error);
+
+        if (TENANT_CONTEXT_ERROR_CODES.has(errorCode)
+            && originalRequest?.headers?.['X-Tenant-Key']) {
+            invalidateTenantContext();
+            if (router.currentRoute?.value?.name !== 'tenant-gateway') {
+                await router.push({ name: 'tenant-gateway' });
+            }
+        }
         
         // Log chi tiết lỗi CORS
         if (error.message.includes('CORS') || error.message.includes('Network Error')) {
@@ -140,7 +161,6 @@ instance.interceptors.response.use(
         }
         
         // Attach localized error message to error object for components to use
-        const errorCode = extractErrorCode(error);
         const localizedMessage = getErrorFromResponse(error);
         error.localizedMessage = localizedMessage;
         error.errorCode = errorCode;

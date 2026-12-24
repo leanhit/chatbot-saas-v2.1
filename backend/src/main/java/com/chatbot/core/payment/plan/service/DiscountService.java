@@ -103,20 +103,29 @@ public class DiscountService {
     public void recordDiscountUsage(String code, Long userId) {
         log.info("🎟️ Recording discount usage: {} for user: {}", code, userId);
 
-        Discount discount = discountRepository.findByCode(code)
+        Discount discount = discountRepository.findByCodeWithLock(code)
                 .orElseThrow(() -> new RuntimeException("Discount not found: " + code));
+
+        if (discount.getUsageLimit() != null
+                && discount.getUsageCount() >= discount.getUsageLimit()) {
+            throw new IllegalStateException("Discount usage limit reached");
+        }
+        java.util.List<Long> usedByUserIds =
+                discount.getUsedByUserIds() == null
+                        ? new java.util.ArrayList<>()
+                        : new java.util.ArrayList<>(discount.getUsedByUserIds());
+        long userUsageCount = usedByUserIds.stream()
+                .filter(id -> id.equals(userId))
+                .count();
+        if (discount.getUsageLimitPerUser() != null
+                && userUsageCount >= discount.getUsageLimitPerUser()) {
+            throw new IllegalStateException("Discount usage limit reached for this user");
+        }
+        usedByUserIds.add(userId);
+        discount.setUsedByUserIds(usedByUserIds);
 
         // Increment usage count
         discount.setUsageCount(discount.getUsageCount() + 1);
-
-        // Add user to usedByUserIds
-        if (discount.getUsedByUserIds() == null) {
-            discount.setUsedByUserIds(List.of(userId));
-        } else {
-            List<Long> usedByUserIds = new java.util.ArrayList<>(discount.getUsedByUserIds());
-            usedByUserIds.add(userId);
-            discount.setUsedByUserIds(usedByUserIds);
-        }
 
         // Deactivate if usage limit reached
         if (discount.getUsageLimit() != null && discount.getUsageCount() >= discount.getUsageLimit()) {

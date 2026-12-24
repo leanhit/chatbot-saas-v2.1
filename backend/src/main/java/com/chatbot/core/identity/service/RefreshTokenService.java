@@ -94,6 +94,27 @@ public class RefreshTokenService {
         
         return newAccessToken;
     }
+
+    @Transactional(value = "identityTransactionManager", rollbackFor = Exception.class)
+    public RotationResult rotateRefreshToken(String refreshTokenValue) {
+        RefreshToken refresh = findByToken(refreshTokenValue)
+                .orElseThrow(() -> new InvalidTokenException("Refresh token không hợp lệ"));
+        verifyExpiration(refresh);
+
+        User user = userRepository.findById(refresh.getUserId())
+                .orElseThrow(() -> new InvalidTokenException("User not found for refresh token"));
+
+        int deleted = refreshTokenRepository.deleteByToken(refreshTokenValue);
+        if (deleted != 1) {
+            throw new InvalidTokenException("Refresh token has already been used");
+        }
+
+        RefreshToken newRefreshToken = createRefreshToken(user);
+        String newAccessToken = jwtService.generateToken(user.getEmail());
+        return new RotationResult(newAccessToken, newRefreshToken.getToken());
+    }
+
+    public record RotationResult(String accessToken, String refreshToken) {}
     
     @Transactional(value = "identityTransactionManager", rollbackFor = Exception.class)
     public void deleteByUserId(Long userId) {

@@ -9,6 +9,8 @@ import org.springframework.cache.CacheManager;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationContextAware;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * JPA Entity Listener for the Tenant entity.
@@ -32,24 +34,34 @@ public class TenantEntityListener implements ApplicationContextAware {
         if (context == null) {
             return;
         }
+        Runnable eviction = () -> evictTenantCaches(tenant);
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(
+                    new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            eviction.run();
+                        }
+                    });
+        } else {
+            eviction.run();
+        }
+    }
+
+    private void evictTenantCaches(Tenant tenant) {
         try {
             CacheManager cacheManager = context.getBean(CacheManager.class);
-            
-            // Evict tenants cache by tenant ID
-            Cache tenantsCache = cacheManager.getCache("tenants");
-            if (tenantsCache != null && tenant.getId() != null) {
-                tenantsCache.evict(tenant.getId());
-                log.info("🧹 [TenantEntityListener] Evicted tenants cache for ID: {}", tenant.getId());
-            }
-            
-            // Evict tenant-key-to-id cache by tenantKey
-            Cache keyCache = cacheManager.getCache("tenant-key-to-id");
-            if (keyCache != null && tenant.getTenantKey() != null) {
-                keyCache.evict(tenant.getTenantKey());
-                log.info("🧹 [TenantEntityListener] Evicted tenant-key-to-id cache for key: {}", tenant.getTenantKey());
-            }
+            evict(cacheManager.getCache("tenants"), tenant.getId());
+            evict(cacheManager.getCache("tenant-key-to-id"), tenant.getTenantKey());
+            evict(cacheManager.getCache("tenant-key-info"), tenant.getTenantKey());
         } catch (Exception e) {
             log.error("❌ [TenantEntityListener] Failed to evict tenant caches: {}", e.getMessage());
+        }
+    }
+
+    private void evict(Cache cache, Object key) {
+        if (cache != null && key != null) {
+            cache.evict(key);
         }
     }
 }

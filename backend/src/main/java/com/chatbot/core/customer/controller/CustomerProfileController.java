@@ -43,8 +43,17 @@ public class CustomerProfileController {
         return email;
     }
 
+    private void requireTenantContext() {
+        if (TenantContext.getTenantId() == null) {
+            throw new InsufficientPermissionException(
+                    ErrorCode.CANNOT_ACCESS_TENANT, "Tenant context is required");
+        }
+    }
+
     @PostMapping
     public ResponseEntity<ApiResponse<CustomerProfileResponse>> createCustomerProfile(@Valid @RequestBody CreateCustomerProfileRequest request) {
+        requireOwnerOrEditor();
+        requireTenantContext();
         Long tenantId = TenantContext.getTenantId();
         CustomerProfileResponse created = customerProfileService.createCustomerProfile(request, tenantId);
         return ResponseEntity.ok(ApiResponse.success(created));
@@ -89,6 +98,8 @@ public class CustomerProfileController {
     public ResponseEntity<ApiResponse<CustomerProfileResponse>> updateCustomerProfile(
             @PathVariable Long id,
             @Valid @RequestBody UpdateCustomerProfileRequest request) {
+        requireOwnerOrEditor();
+        requireTenantContext();
         Long tenantId = TenantContext.getTenantId();
         CustomerProfileResponse updated = customerProfileService.updateCustomerProfile(id, request, tenantId);
         return ResponseEntity.ok(ApiResponse.success(updated));

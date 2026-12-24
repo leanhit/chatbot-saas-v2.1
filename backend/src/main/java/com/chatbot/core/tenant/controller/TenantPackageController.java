@@ -1,6 +1,8 @@
 package com.chatbot.core.tenant.controller;
 
 import com.chatbot.core.tenant.service.TenantPackageService;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.payment.plan.model.Package;
 import com.chatbot.core.payment.plan.dto.PackageResponse;
 import com.chatbot.core.tenant.dto.TenantPackageInfo;
@@ -32,6 +34,7 @@ public class TenantPackageController {
 
     private final TenantPackageService tenantPackageService;
     private final com.chatbot.core.tenant.service.TenantPermissionValidator permissionValidator;
+    private final TenantAccessGuard tenantAccessGuard;
     private final com.chatbot.core.payment.plan.mapper.PackageMapper packageMapper;
 
     /**
@@ -53,6 +56,8 @@ public class TenantPackageController {
             TenantPackageInfo packageInfo = tenantPackageService.getCurrentTenantPackageInfo(tenantId);
             
             return ResponseEntity.ok(ApiResponse.success(packageInfo, "Current package info retrieved successfully"));
+        } catch (InsufficientPermissionException e) {
+            return forbidden(e);
         } catch (Exception e) {
             log.error("Error getting current package info: {}", e.getMessage(), e);
             return ResponseEntity.badRequest().body(ApiResponse.error("Error getting current package info: "));
@@ -67,9 +72,14 @@ public class TenantPackageController {
     @Operation(summary = "Get current tenant package info by key", description = "Get the current package with expiration details for a specific tenant by key")
     public ResponseEntity<ApiResponse<TenantPackageInfo>> getCurrentPackageInfoByKey(@PathVariable String tenantKey) {
         try {
+            Long tenantId = tenantPackageService.extractTenantIdWithFallback(tenantKey, null);
+            tenantAccessGuard.requireActiveMember(
+                    tenantId, permissionValidator.getCurrentUserEmail(), "TENANT_PACKAGE_READ");
             TenantPackageInfo packageInfo = tenantPackageService.getCurrentTenantPackageInfoByKey(tenantKey);
             
             return ResponseEntity.ok(ApiResponse.success(packageInfo, "Current package info retrieved successfully"));
+        } catch (InsufficientPermissionException e) {
+            return forbidden(e);
         } catch (Exception e) {
             log.error("Error getting current package info for tenant {}: {}", tenantKey, e.getMessage(), e);
             return ResponseEntity.badRequest().body(ApiResponse.error("Error getting current package info: "));
@@ -100,6 +110,8 @@ public class TenantPackageController {
             
             PackageResponse packageResponse = packageMapper.toResponse(currentPackage);
             return ResponseEntity.ok(ApiResponse.success(packageResponse, "Current package retrieved successfully"));
+        } catch (InsufficientPermissionException e) {
+            return forbidden(e);
         } catch (Exception e) {
             log.error("❌ Error getting current package: {}", e.getMessage(), e);
             return ResponseEntity.badRequest().body(ApiResponse.error("Error getting current package: "));
@@ -114,6 +126,9 @@ public class TenantPackageController {
     @Operation(summary = "Get current tenant package by key", description = "Get the current package for a specific tenant by key")
     public ResponseEntity<ApiResponse<PackageResponse>> getCurrentPackageByKey(@PathVariable String tenantKey) {
         try {
+            Long tenantId = tenantPackageService.extractTenantIdWithFallback(tenantKey, null);
+            tenantAccessGuard.requireActiveMember(
+                    tenantId, permissionValidator.getCurrentUserEmail(), "TENANT_PACKAGE_READ");
             Package currentPackage = tenantPackageService.getCurrentTenantPackageByKey(tenantKey);
             
             if (currentPackage == null) {
@@ -122,6 +137,8 @@ public class TenantPackageController {
             
             PackageResponse packageResponse = packageMapper.toResponse(currentPackage);
             return ResponseEntity.ok(ApiResponse.success(packageResponse, "Current package retrieved successfully"));
+        } catch (InsufficientPermissionException e) {
+            return forbidden(e);
         } catch (Exception e) {
             log.error("❌ Error getting current package for tenant {}: {}", tenantKey, e.getMessage(), e);
             return ResponseEntity.badRequest().body(ApiResponse.error("Error getting current package: "));
@@ -156,8 +173,12 @@ public class TenantPackageController {
             @PathVariable Long tenantId,
             @PathVariable String packageId) {
         try {
+            tenantAccessGuard.requireActiveMember(
+                    tenantId, permissionValidator.getCurrentUserEmail(), "TENANT_PACKAGE_READ");
             boolean hasPackage = tenantPackageService.hasTenantPackage(tenantId, packageId);
             return ResponseEntity.ok(ApiResponse.success(hasPackage, "Package check completed"));
+        } catch (InsufficientPermissionException e) {
+            return forbidden(e);
         } catch (Exception e) {
             log.error("❌ Error checking package for tenant {}: {}", tenantId, e.getMessage(), e);
             return ResponseEntity.badRequest().body(ApiResponse.error("Error checking package: "));
@@ -181,38 +202,6 @@ public class TenantPackageController {
     }
 
     /**
-     * Upgrade current user's package (self-service)
-     */
-    @PostMapping("/upgrade-my-package")
-    @PreAuthorize("isAuthenticated()")
-    @Operation(summary = "Upgrade current user package", description = "Upgrade the current user's tenant package")
-    public ResponseEntity<ApiResponse<String>> upgradeMyPackage(
-            @RequestParam String packageId,
-            @AuthenticationPrincipal UserDetails userDetails,
-            HttpServletRequest httpRequest) {
-        if (userDetails == null) {
-            return ResponseEntity.status(org.springframework.http.HttpStatus.UNAUTHORIZED)
-                    .body(ApiResponse.error("User not authenticated"));
-        }
-        try {
-            Long tenantId = extractTenantId(userDetails, httpRequest);
-            
-            // Check if user has permission to upgrade package (must be admin or owner)
-            String currentUserEmail = userDetails.getUsername();
-            if (!permissionValidator.isAdminOrOwner(tenantId, currentUserEmail)) {
-                return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
-                    .body(ApiResponse.error("You don't have permission to upgrade the package for this tenant"));
-            }
-            
-            tenantPackageService.upgradeTenantPackage(tenantId, packageId);
-            return ResponseEntity.ok(ApiResponse.success("Package upgraded successfully", "Your package has been upgraded to " + packageId));
-        } catch (Exception e) {
-            log.error("Error upgrading package for current user: {}", e.getMessage(), e);
-            return ResponseEntity.badRequest().body(ApiResponse.error("Error upgrading package: "));
-        }
-    }
-
-    /**
      * Get current package info without caching issues
      */
     @GetMapping("/my-package")
@@ -231,6 +220,8 @@ public class TenantPackageController {
             TenantPackageDetailResponse response = tenantPackageService.getMyPackageInfo(tenantId);
             
             return ResponseEntity.ok(ApiResponse.success(response, "Package info retrieved successfully"));
+        } catch (InsufficientPermissionException e) {
+            return forbidden(e);
         } catch (Exception e) {
             log.error("Error getting package info: {}", e.getMessage(), e);
             return ResponseEntity.badRequest().body(ApiResponse.error("Error getting package info: "));
@@ -245,12 +236,22 @@ public class TenantPackageController {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId != null) {
             log.debug("Found tenant ID from context: {}", tenantId);
+            tenantAccessGuard.requireActiveMember(
+                    tenantId, permissionValidator.getCurrentUserEmail(), "TENANT_PACKAGE_READ");
             return tenantId;
         }
         
         String tenantKey = httpRequest.getHeader("X-Tenant-Key");
         String username = userDetails != null ? userDetails.getUsername() : null;
         
-        return tenantPackageService.extractTenantIdWithFallback(tenantKey, username);
+        tenantId = tenantPackageService.extractTenantIdWithFallback(tenantKey, username);
+        tenantAccessGuard.requireActiveMember(
+                tenantId, permissionValidator.getCurrentUserEmail(), "TENANT_PACKAGE_READ");
+        return tenantId;
+    }
+
+    private <T> ResponseEntity<ApiResponse<T>> forbidden(InsufficientPermissionException exception) {
+        return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN)
+                .body(ApiResponse.error(exception.getMessage()));
     }
 }

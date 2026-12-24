@@ -17,6 +17,10 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, Long
     @Modifying
     @Query("DELETE FROM RefreshToken rt WHERE rt.userId = :userId")
     int deleteByUserId(Long userId);
+
+    @Modifying
+    @Query("DELETE FROM RefreshToken rt WHERE rt.token = :token")
+    int deleteByToken(@org.springframework.data.repository.query.Param("token") String token);
     
     @Query("SELECT COUNT(rt) > 0 FROM RefreshToken rt WHERE rt.userId = :userId AND rt.token = :token")
     boolean existsByUserIdAndToken(Long userId, String token);

@@ -38,7 +38,7 @@ public class UserHubConfig {
     }
 
     @Bean
-    @DependsOn("userFlyway")
+    @DependsOn({"userFlyway", "sharedFlyway", "spokesFlyway"})
     public LocalContainerEntityManagerFactoryBean userEntityManagerFactory() {
         LocalContainerEntityManagerFactoryBean em = new LocalContainerEntityManagerFactoryBean();
         em.setDataSource(userDataSource());

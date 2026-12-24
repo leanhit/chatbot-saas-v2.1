@@ -183,13 +183,12 @@ class TenantPackageServiceTest {
     }
 
     @Test
-    void extractTenantIdFallsBackToUser() {
+    void extractTenantIdDoesNotFallbackWhenTenantKeyIsInvalid() {
         when(tenantRepository.findByTenantKey("bad")).thenReturn(Optional.empty());
-        User u = new User(); u.setId(7L);
-        when(authRepository.findByEmail("u@test.com")).thenReturn(Optional.of(u));
-        when(tenantRepository.findByUserId(7L)).thenReturn(List.of(tenant(9L, "t", "free", null)));
 
-        assertEquals(9L, service.extractTenantIdWithFallback("bad", "u@test.com"));
+        assertThrows(TenantNotFoundException.class,
+                () -> service.extractTenantIdWithFallback("bad", "u@test.com"));
+        verifyNoInteractions(authRepository);
     }
 
     @Test

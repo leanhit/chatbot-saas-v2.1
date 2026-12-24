@@ -1,12 +1,11 @@
 package com.chatbot.config;
 
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.context.properties.ConfigurationProperties;
-import org.springframework.boot.jdbc.DataSourceBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.DependsOn;
 import org.springframework.context.annotation.Primary;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.jpa.repository.config.EnableJpaRepositories;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.orm.jpa.JpaTransactionManager;
@@ -37,22 +36,22 @@ public class HubDatabaseConfig {
     // Shared Database Configuration (Consolidated with User Hub)
     // ========================================
     @Bean
-    @ConfigurationProperties(prefix = "app.datasource.user")
-    public DataSource sharedDataSource() {
-        return DataSourceBuilder.create().build();
+    public DataSource sharedDataSource(@Qualifier("userDataSource") DataSource userDataSource) {
+        return userDataSource;
     }
 
     @Bean
     @Primary
-    public JdbcTemplate jdbcTemplate() {
-        return new JdbcTemplate(sharedDataSource());
+    public JdbcTemplate jdbcTemplate(@Qualifier("sharedDataSource") DataSource sharedDataSource) {
+        return new JdbcTemplate(sharedDataSource);
     }
 
     @Bean
-    @DependsOn("userFlyway")
-    public LocalContainerEntityManagerFactoryBean sharedEntityManagerFactory() {
+    @DependsOn({"userFlyway", "sharedFlyway", "spokesFlyway"})
+    public LocalContainerEntityManagerFactoryBean sharedEntityManagerFactory(
+            @Qualifier("sharedDataSource") DataSource sharedDataSource) {
         LocalContainerEntityManagerFactoryBean em = new LocalContainerEntityManagerFactoryBean();
-        em.setDataSource(sharedDataSource());
+        em.setDataSource(sharedDataSource);
         em.setPackagesToScan(
             "com.chatbot.shared.address.model",
             "com.chatbot.shared.infrastructure.model"
@@ -79,9 +78,11 @@ public class HubDatabaseConfig {
 
 @Bean
     @Primary
-    public PlatformTransactionManager sharedTransactionManager() {
+public PlatformTransactionManager sharedTransactionManager(
+        @Qualifier("sharedEntityManagerFactory")
+        LocalContainerEntityManagerFactoryBean sharedEntityManagerFactory) {
         JpaTransactionManager transactionManager = new JpaTransactionManager();
-        transactionManager.setEntityManagerFactory(sharedEntityManagerFactory().getObject());
+    transactionManager.setEntityManagerFactory(sharedEntityManagerFactory.getObject());
         return transactionManager;
     }
 }

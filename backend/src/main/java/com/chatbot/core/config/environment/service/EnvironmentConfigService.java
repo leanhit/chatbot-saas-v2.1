@@ -71,6 +71,11 @@ public class EnvironmentConfigService {
     @Transactional(readOnly = true)
     public List<EnvironmentConfigResponse> getAllConfigs() {
         return environmentConfigRepository.findActiveConfigsByEnvironment(currentEnvironment).stream()
+                .peek(config -> {
+                    if (Boolean.TRUE.equals(config.getIsEncrypted())) {
+                        config.setConfigValue("***ENCRYPTED***");
+                    }
+                })
                 .map(environmentConfigMapper::toResponse)
                 .toList();
     }

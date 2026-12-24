@@ -3,24 +3,26 @@ package com.chatbot.shared.utils;
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
 import javax.crypto.SecretKey;
-import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.IvParameterSpec;
-import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
-import java.security.spec.KeySpec;
 import java.util.Base64;
 
 public class EncryptionUtils {
 
-    private static final String AES_ALGORITHM = "AES/CBC/PKCS5Padding";
-    private static final String AES_ECB_ALGORITHM = "AES/ECB/PKCS5Padding";
+    private static final String AES_GCM_ALGORITHM = "AES/GCM/NoPadding";
+    private static final String AES_CBC_ALGORITHM = "AES/CBC/PKCS5Padding";
+    private static final String AES_GCM_PREFIX = "v2:";
     private static final int AES_KEY_SIZE = 256;
-    private static final int IV_SIZE = 16;
     private static final int SALT_SIZE = 16;
-    private static final int ITERATIONS = 65536;
+    private static final int GCM_NONCE_SIZE = 12;
+    private static final int GCM_TAG_SIZE_BITS = 128;
+    private static final int CBC_IV_SIZE = 16;
+    private static final byte[] AES_GCM_AAD = AES_GCM_PREFIX.getBytes(StandardCharsets.UTF_8);
 
     public static String generateAESKey() {
         try {
@@ -35,23 +37,17 @@ public class EncryptionUtils {
 
     public static String encryptAES(String plaintext, String keyBase64) {
         try {
-            byte[] keyBytes = Base64.getDecoder().decode(keyBase64);
-            SecretKeySpec secretKey = new SecretKeySpec(keyBytes, "AES");
-            
-            byte[] iv = new byte[IV_SIZE];
-            new SecureRandom().nextBytes(iv);
-            IvParameterSpec ivSpec = new IvParameterSpec(iv);
-            
-            Cipher cipher = Cipher.getInstance(AES_ALGORITHM);
-            cipher.init(Cipher.ENCRYPT_MODE, secretKey, ivSpec);
-            
+            SecretKeySpec secretKey = aesKey(keyBase64);
+            byte[] nonce = new byte[GCM_NONCE_SIZE];
+            new SecureRandom().nextBytes(nonce);
+            Cipher cipher = Cipher.getInstance(AES_GCM_ALGORITHM);
+            cipher.init(Cipher.ENCRYPT_MODE, secretKey, new GCMParameterSpec(GCM_TAG_SIZE_BITS, nonce));
+            cipher.updateAAD(AES_GCM_AAD);
             byte[] ciphertext = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
-            
-            byte[] encrypted = new byte[iv.length + ciphertext.length];
-            System.arraycopy(iv, 0, encrypted, 0, iv.length);
-            System.arraycopy(ciphertext, 0, encrypted, iv.length, ciphertext.length);
-            
-            return Base64.getEncoder().encodeToString(encrypted);
+            byte[] encrypted = new byte[nonce.length + ciphertext.length];
+            System.arraycopy(nonce, 0, encrypted, 0, nonce.length);
+            System.arraycopy(ciphertext, 0, encrypted, nonce.length, ciphertext.length);
+            return AES_GCM_PREFIX + Base64.getEncoder().encodeToString(encrypted);
         } catch (Exception e) {
             throw new RuntimeException("Failed to encrypt data", e);
         }
@@ -59,85 +55,57 @@ public class EncryptionUtils {
 
     public static String decryptAES(String encryptedBase64, String keyBase64) {
         try {
-            byte[] keyBytes = Base64.getDecoder().decode(keyBase64);
-            SecretKeySpec secretKey = new SecretKeySpec(keyBytes, "AES");
-            
+            SecretKeySpec secretKey = aesKey(keyBase64);
+            if (encryptedBase64.startsWith(AES_GCM_PREFIX)) {
+                byte[] encrypted = Base64.getDecoder().decode(encryptedBase64.substring(AES_GCM_PREFIX.length()));
+                if (encrypted.length < GCM_NONCE_SIZE + GCM_TAG_SIZE_BITS / 8) {
+                    throw new IllegalArgumentException("Invalid AES-GCM ciphertext");
+                }
+                byte[] nonce = java.util.Arrays.copyOfRange(encrypted, 0, GCM_NONCE_SIZE);
+                byte[] ciphertext = java.util.Arrays.copyOfRange(encrypted, GCM_NONCE_SIZE, encrypted.length);
+                Cipher cipher = Cipher.getInstance(AES_GCM_ALGORITHM);
+                cipher.init(Cipher.DECRYPT_MODE, secretKey, new GCMParameterSpec(GCM_TAG_SIZE_BITS, nonce));
+                cipher.updateAAD(AES_GCM_AAD);
+                return new String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8);
+            }
+
             byte[] encrypted = Base64.getDecoder().decode(encryptedBase64);
-            
-            byte[] iv = new byte[IV_SIZE];
-            System.arraycopy(encrypted, 0, iv, 0, iv.length);
-            IvParameterSpec ivSpec = new IvParameterSpec(iv);
-            
-            byte[] ciphertext = new byte[encrypted.length - IV_SIZE];
-            System.arraycopy(encrypted, IV_SIZE, ciphertext, 0, ciphertext.length);
-            
-            Cipher cipher = Cipher.getInstance(AES_ALGORITHM);
-            cipher.init(Cipher.DECRYPT_MODE, secretKey, ivSpec);
-            
-            byte[] plaintext = cipher.doFinal(ciphertext);
-            return new String(plaintext, StandardCharsets.UTF_8);
+            if (encrypted.length <= CBC_IV_SIZE) {
+                throw new IllegalArgumentException("Invalid legacy AES ciphertext");
+            }
+            byte[] iv = java.util.Arrays.copyOfRange(encrypted, 0, CBC_IV_SIZE);
+            byte[] ciphertext = java.util.Arrays.copyOfRange(encrypted, CBC_IV_SIZE, encrypted.length);
+            Cipher cipher = Cipher.getInstance(AES_CBC_ALGORITHM);
+            cipher.init(Cipher.DECRYPT_MODE, secretKey, new IvParameterSpec(iv));
+            return new String(cipher.doFinal(ciphertext), StandardCharsets.UTF_8);
         } catch (Exception e) {
             throw new RuntimeException("Failed to decrypt data", e);
         }
     }
 
+    @Deprecated(forRemoval = true)
     public static String encryptAESECB(String plaintext, String keyBase64) {
-        try {
-            byte[] keyBytes = Base64.getDecoder().decode(keyBase64);
-            SecretKeySpec secretKey = new SecretKeySpec(keyBytes, "AES");
-            
-            Cipher cipher = Cipher.getInstance(AES_ECB_ALGORITHM);
-            cipher.init(Cipher.ENCRYPT_MODE, secretKey);
-            
-            byte[] ciphertext = cipher.doFinal(plaintext.getBytes(StandardCharsets.UTF_8));
-            return Base64.getEncoder().encodeToString(ciphertext);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to encrypt data", e);
-        }
+        throw new UnsupportedOperationException("AES-ECB is disabled; use encryptAES");
     }
 
+    @Deprecated(forRemoval = true)
     public static String decryptAESECB(String encryptedBase64, String keyBase64) {
-        try {
-            byte[] keyBytes = Base64.getDecoder().decode(keyBase64);
-            SecretKeySpec secretKey = new SecretKeySpec(keyBytes, "AES");
-            
-            byte[] ciphertext = Base64.getDecoder().decode(encryptedBase64);
-            
-            Cipher cipher = Cipher.getInstance(AES_ECB_ALGORITHM);
-            cipher.init(Cipher.DECRYPT_MODE, secretKey);
-            
-            byte[] plaintext = cipher.doFinal(ciphertext);
-            return new String(plaintext, StandardCharsets.UTF_8);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to decrypt data", e);
-        }
+        throw new UnsupportedOperationException("AES-ECB is disabled");
     }
 
+    @Deprecated(forRemoval = true)
     public static String encryptPassword(String password, String salt) {
-        try {
-            SecretKeyFactory factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256");
-            KeySpec spec = new PBEKeySpec(password.toCharArray(), salt.getBytes(), ITERATIONS, 256);
-            SecretKey tmp = factory.generateSecret(spec);
-            SecretKeySpec secretKey = new SecretKeySpec(tmp.getEncoded(), "AES");
-            return Base64.getEncoder().encodeToString(secretKey.getEncoded());
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to encrypt password", e);
-        }
+        throw new UnsupportedOperationException("Password hashing must use the configured password encoder");
     }
 
+    @Deprecated(forRemoval = true)
     public static boolean verifyPassword(String password, String salt, String encryptedPassword) {
-        try {
-            String computedHash = encryptPassword(password, salt);
-            return computedHash.equals(encryptedPassword);
-        } catch (Exception e) {
-            return false;
-        }
+        throw new UnsupportedOperationException("Password verification must use the configured password encoder");
     }
 
     public static String generateSalt() {
-        SecureRandom random = new SecureRandom();
         byte[] salt = new byte[SALT_SIZE];
-        random.nextBytes(salt);
+        new SecureRandom().nextBytes(salt);
         return Base64.getEncoder().encodeToString(salt);
     }
 
@@ -172,26 +140,24 @@ public class EncryptionUtils {
         }
     }
 
+    @Deprecated(forRemoval = true)
     public static String hashMD5(String input) {
-        try {
-            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("MD5");
-            byte[] hash = digest.digest(input.getBytes(StandardCharsets.UTF_8));
-            return Base64.getEncoder().encodeToString(hash);
-        } catch (Exception e) {
-            throw new RuntimeException("Failed to hash data", e);
-        }
+        throw new UnsupportedOperationException("MD5 is disabled");
     }
 
     public static boolean verifySHA256(String input, String hash) {
-        return hashSHA256(input).equals(hash);
+        return MessageDigest.isEqual(hashSHA256(input).getBytes(StandardCharsets.US_ASCII),
+                hash == null ? new byte[0] : hash.getBytes(StandardCharsets.US_ASCII));
     }
 
     public static boolean verifySHA512(String input, String hash) {
-        return hashSHA512(input).equals(hash);
+        return MessageDigest.isEqual(hashSHA512(input).getBytes(StandardCharsets.US_ASCII),
+                hash == null ? new byte[0] : hash.getBytes(StandardCharsets.US_ASCII));
     }
 
+    @Deprecated(forRemoval = true)
     public static boolean verifyMD5(String input, String hash) {
-        return hashMD5(input).equals(hash);
+        throw new UnsupportedOperationException("MD5 is disabled");
     }
 
     public static String encodeBase64(String input) {
@@ -224,43 +190,29 @@ public class EncryptionUtils {
         }
     }
 
+    @Deprecated(forRemoval = true)
     public static String xorEncrypt(String plaintext, String key) {
-        if (StringUtils.isEmpty(plaintext) || StringUtils.isEmpty(key)) return plaintext;
-        
-        StringBuilder result = new StringBuilder();
-        for (int i = 0; i < plaintext.length(); i++) {
-            result.append((char) (plaintext.charAt(i) ^ key.charAt(i % key.length())));
-        }
-        return result.toString();
+        throw new UnsupportedOperationException("XOR obfuscation is disabled");
     }
 
+    @Deprecated(forRemoval = true)
     public static String xorDecrypt(String encrypted, String key) {
-        return xorEncrypt(encrypted, key);
+        throw new UnsupportedOperationException("XOR obfuscation is disabled");
     }
 
+    @Deprecated(forRemoval = true)
     public static String caesarCipher(String text, int shift) {
-        if (StringUtils.isEmpty(text)) return text;
-        
-        StringBuilder result = new StringBuilder();
-        for (char ch : text.toCharArray()) {
-            if (Character.isUpperCase(ch)) {
-                result.append((char) ((ch - 'A' + shift + 26) % 26 + 'A'));
-            } else if (Character.isLowerCase(ch)) {
-                result.append((char) ((ch - 'a' + shift + 26) % 26 + 'a'));
-            } else {
-                result.append(ch);
-            }
-        }
-        return result.toString();
+        throw new UnsupportedOperationException("Caesar cipher is disabled");
     }
 
+    @Deprecated(forRemoval = true)
     public static String caesarDecrypt(String encrypted, int shift) {
-        return caesarCipher(encrypted, -shift);
+        throw new UnsupportedOperationException("Caesar cipher is disabled");
     }
 
+    @Deprecated(forRemoval = true)
     public static String reverseString(String input) {
-        if (StringUtils.isEmpty(input)) return input;
-        return new StringBuilder(input).reverse().toString();
+        throw new UnsupportedOperationException("Reversal is not encryption");
     }
 
     public static String maskString(String input, int visibleChars) {
@@ -302,9 +254,19 @@ public class EncryptionUtils {
         
         String cleanNumber = cardNumber.replaceAll("[\\s-]", "");
         if (cleanNumber.length() <= 4) return cardNumber;
-        
-        return cleanNumber.substring(0, 4) + "*".repeat(cleanNumber.length() - 8) + 
-               cleanNumber.substring(cleanNumber.length() - 4);
+        if (cleanNumber.length() <= 8) {
+            return "*".repeat(cleanNumber.length() - 4) + cleanNumber.substring(cleanNumber.length() - 4);
+        }
+        return cleanNumber.substring(0, 4) + "*".repeat(cleanNumber.length() - 8)
+                + cleanNumber.substring(cleanNumber.length() - 4);
+    }
+
+    private static SecretKeySpec aesKey(String keyBase64) {
+        byte[] keyBytes = Base64.getDecoder().decode(keyBase64);
+        if (keyBytes.length != 16 && keyBytes.length != 24 && keyBytes.length != 32) {
+            throw new IllegalArgumentException("AES key must be 16, 24, or 32 bytes");
+        }
+        return new SecretKeySpec(keyBytes, "AES");
     }
 
     public static boolean isBase64(String input) {

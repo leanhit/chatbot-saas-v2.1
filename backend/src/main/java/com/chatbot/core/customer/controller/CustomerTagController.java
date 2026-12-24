@@ -16,6 +16,9 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.shared.exceptions.ErrorCode;
 
 /**
  * Customer tags CRUD + assign/unassign — tenant-scoped.
@@ -28,6 +31,18 @@ public class CustomerTagController {
 
     private final CustomerTagService customerTagService;
     private final CustomerProfileMapper customerProfileMapper;
+    private final TenantPermissionValidator permissionValidator;
+
+    private void requireOwnerOrEditor() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null
+                || !permissionValidator.isOwnerOrEditor(tenantId, email)) {
+            throw new InsufficientPermissionException(
+                    ErrorCode.INSUFFICIENT_PERMISSION,
+                    "Only tenant owners and editors can manage customer tags");
+        }
+    }
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<CustomerTagResponse>>> list() {
@@ -37,6 +52,7 @@ public class CustomerTagController {
 
     @PostMapping
     public ResponseEntity<ApiResponse<CustomerTagResponse>> create(@Valid @RequestBody CreateCustomerTagRequest request) {
+        requireOwnerOrEditor();
         return ResponseEntity.ok(ApiResponse.success(
                 customerTagService.createTag(request, TenantContext.getTenantId())));
     }
@@ -44,12 +60,14 @@ public class CustomerTagController {
     @PutMapping("/{id}")
     public ResponseEntity<ApiResponse<CustomerTagResponse>> update(
             @PathVariable Long id, @Valid @RequestBody UpdateCustomerTagRequest request) {
+        requireOwnerOrEditor();
         return ResponseEntity.ok(ApiResponse.success(
                 customerTagService.updateTag(id, request, TenantContext.getTenantId())));
     }
 
     @DeleteMapping("/{id}")
     public ResponseEntity<ApiResponse<String>> delete(@PathVariable Long id) {
+        requireOwnerOrEditor();
         customerTagService.deleteTag(id, TenantContext.getTenantId());
         return ResponseEntity.ok(ApiResponse.success("Deleted"));
     }
@@ -65,12 +83,14 @@ public class CustomerTagController {
 
     @PostMapping("/assign")
     public ResponseEntity<ApiResponse<String>> assign(@Valid @RequestBody AssignCustomerTagsRequest request) {
+        requireOwnerOrEditor();
         customerTagService.assignTags(request, TenantContext.getTenantId());
         return ResponseEntity.ok(ApiResponse.success("Tags assigned"));
     }
 
     @PostMapping("/unassign")
     public ResponseEntity<ApiResponse<String>> unassign(@Valid @RequestBody AssignCustomerTagsRequest request) {
+        requireOwnerOrEditor();
         customerTagService.unassignTags(request, TenantContext.getTenantId());
         return ResponseEntity.ok(ApiResponse.success("Tags unassigned"));
     }

@@ -7,6 +7,7 @@ import com.chatbot.core.message.store.repository.AgentRepository;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.tenant.model.TenantStatus;
 import com.chatbot.core.tenant.repository.TenantRepository;
+import com.chatbot.core.tenant.infra.TenantContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -51,6 +52,7 @@ class AgentReassignmentServiceTest {
 
     @BeforeEach
     void setUp() {
+        TenantContext.setTenantId(testTenantId);
         agentReassignmentService = new AgentReassignmentService(
                 conversationRepository,
                 agentRepository,
@@ -87,7 +89,7 @@ class AgentReassignmentServiceTest {
         // Assert
         verify(conversationRepository, times(1))
                 .findByTenantIdAndAgentAssignedIdIsNotNull(testTenantId);
-        verify(agentRepository, never()).findById(anyLong());
+        verify(agentRepository, never()).findByIdAndTenantId(anyLong(), anyLong());
     }
 
     @Test
@@ -108,7 +110,7 @@ class AgentReassignmentServiceTest {
                 .thenReturn(List.of(testTenantId));
         when(conversationRepository.findByTenantIdAndAgentAssignedIdIsNotNull(testTenantId))
                 .thenReturn(Arrays.asList(conversation));
-        when(agentRepository.findById(agentId)).thenReturn(Optional.of(onlineAgent));
+        when(agentRepository.findByIdAndTenantId(agentId, testTenantId)).thenReturn(Optional.of(onlineAgent));
 
         // Act
         agentReassignmentService.checkAndReassignOfflineAgents();
@@ -138,7 +140,7 @@ class AgentReassignmentServiceTest {
                 .thenReturn(List.of(testTenantId));
         when(conversationRepository.findByTenantIdAndAgentAssignedIdIsNotNull(testTenantId))
                 .thenReturn(Arrays.asList(conversation));
-        when(agentRepository.findById(oldAgentId)).thenReturn(Optional.of(offlineAgent));
+        when(agentRepository.findByIdAndTenantId(oldAgentId, testTenantId)).thenReturn(Optional.of(offlineAgent));
         when(agentAssignmentService.autoAssignConversation(conversation))
                 .thenReturn(Optional.of(onlineAgent));
         when(conversationRepository.save(any(Conversation.class))).thenReturn(conversation);
@@ -168,7 +170,7 @@ class AgentReassignmentServiceTest {
         when(tenantRepository.findAllIdsByStatus(TenantStatus.ACTIVE)).thenReturn(List.of(testTenantId));
         when(conversationRepository.findByTenantIdAndAgentAssignedIdIsNotNull(testTenantId))
                 .thenReturn(Arrays.asList(conversation));
-        when(agentRepository.findById(oldAgentId)).thenReturn(Optional.of(offlineAgent));
+        when(agentRepository.findByIdAndTenantId(oldAgentId, testTenantId)).thenReturn(Optional.of(offlineAgent));
         when(agentAssignmentService.autoAssignConversation(conversation)).thenReturn(Optional.empty());
         when(conversationRepository.save(any(Conversation.class))).thenReturn(conversation);
 
@@ -192,7 +194,7 @@ class AgentReassignmentServiceTest {
         when(tenantRepository.findAllIdsByStatus(TenantStatus.ACTIVE)).thenReturn(List.of(testTenantId));
         when(conversationRepository.findByTenantIdAndAgentAssignedIdIsNotNull(testTenantId))
                 .thenReturn(Arrays.asList(conversation));
-        when(agentRepository.findById(agentId)).thenReturn(Optional.empty());
+        when(agentRepository.findByIdAndTenantId(agentId, testTenantId)).thenReturn(Optional.empty());
 
         agentReassignmentService.checkAndReassignOfflineAgents();
 
@@ -232,8 +234,8 @@ class AgentReassignmentServiceTest {
 
         Agent onlineAgent = createAgent(agentId, Agent.AgentStatus.ONLINE);
 
-        when(conversationRepository.findById(conversationId)).thenReturn(Optional.of(conversation));
-        when(agentRepository.findById(agentId)).thenReturn(Optional.of(onlineAgent));
+        when(conversationRepository.findByIdAndTenantId(conversationId, testTenantId)).thenReturn(Optional.of(conversation));
+        when(agentRepository.findByIdAndTenantId(agentId, testTenantId)).thenReturn(Optional.of(onlineAgent));
 
         // Act
         int result = agentReassignmentService.reassignConversation(conversationId);
@@ -259,8 +261,8 @@ class AgentReassignmentServiceTest {
         Agent offlineAgent = createAgent(oldAgentId, Agent.AgentStatus.OFFLINE);
         Agent onlineAgent = createAgent(newAgentId, Agent.AgentStatus.ONLINE);
 
-        when(conversationRepository.findById(conversationId)).thenReturn(Optional.of(conversation));
-        when(agentRepository.findById(oldAgentId)).thenReturn(Optional.of(offlineAgent));
+        when(conversationRepository.findByIdAndTenantId(conversationId, testTenantId)).thenReturn(Optional.of(conversation));
+        when(agentRepository.findByIdAndTenantId(oldAgentId, testTenantId)).thenReturn(Optional.of(offlineAgent));
         when(agentAssignmentService.autoAssignConversation(conversation))
                 .thenReturn(Optional.of(onlineAgent));
         when(conversationRepository.save(any(Conversation.class))).thenReturn(conversation);
@@ -280,7 +282,7 @@ class AgentReassignmentServiceTest {
         // Arrange
         Long conversationId = 999L;
 
-        when(conversationRepository.findById(conversationId)).thenReturn(Optional.empty());
+        when(conversationRepository.findByIdAndTenantId(conversationId, testTenantId)).thenReturn(Optional.empty());
 
         // Act & Assert
         assertThrows(RuntimeException.class, () -> {
@@ -299,7 +301,7 @@ class AgentReassignmentServiceTest {
                 .agentAssignedId(null)
                 .build();
 
-        when(conversationRepository.findById(conversationId)).thenReturn(Optional.of(conversation));
+        when(conversationRepository.findByIdAndTenantId(conversationId, testTenantId)).thenReturn(Optional.of(conversation));
 
         // Act
         int result = agentReassignmentService.reassignConversation(conversationId);

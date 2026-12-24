@@ -202,12 +202,11 @@ public class InvoiceService {
      */
     private String generateInvoiceNumber() {
         String datePrefix = DateUtils.nowUtcLocalDateTime().format(DateTimeFormatter.ofPattern("yyyyMMdd"));
-        
-        // Get count of invoices today
-        long count = invoiceRepository.count();
-        String sequence = String.format("%05d", count + 1);
-        
-        return "INV-" + datePrefix + "-" + sequence;
+        String suffix = com.chatbot.shared.utils.EncryptionUtils.generateSecureToken()
+                .replace("-", "")
+                .substring(0, 10)
+                .toUpperCase(java.util.Locale.ROOT);
+        return "INV-" + datePrefix + "-" + suffix;
     }
 
     /**
@@ -224,6 +223,19 @@ public class InvoiceService {
             invoice.setPaidAt(DateUtils.nowUtcLocalDateTime());
         }
 
+        return invoiceRepository.save(invoice);
+    }
+
+    @Transactional(transactionManager = "paymentTransactionManager")
+    public Invoice updateInvoiceStatus(String invoiceNumber, Long tenantId, InvoiceStatus status) {
+        if (tenantId == null) {
+            throw new RuntimeException("Tenant context required");
+        }
+        Invoice invoice = getInvoiceByNumberAndTenant(invoiceNumber, tenantId);
+        invoice.setStatus(status);
+        if (status == InvoiceStatus.PAID) {
+            invoice.setPaidAt(DateUtils.nowUtcLocalDateTime());
+        }
         return invoiceRepository.save(invoice);
     }
 

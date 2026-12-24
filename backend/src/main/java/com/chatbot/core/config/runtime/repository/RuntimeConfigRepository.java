@@ -18,6 +18,12 @@ public interface RuntimeConfigRepository extends JpaRepository<RuntimeConfig, Lo
     Optional<RuntimeConfig> findByConfigKeyAndTenantId(String configKey, Long tenantId);
     
     Optional<RuntimeConfig> findByConfigKeyAndConfigScope(String configKey, ConfigScope configScope);
+
+    Optional<RuntimeConfig> findByConfigKeyAndConfigScopeAndTenantId(
+            String configKey, ConfigScope configScope, Long tenantId);
+
+    Optional<RuntimeConfig> findByConfigKeyAndConfigScopeAndUserId(
+            String configKey, ConfigScope configScope, Long userId);
     
     List<RuntimeConfig> findByTenantIdOrderByConfigKey(Long tenantId);
     
@@ -37,7 +43,7 @@ public interface RuntimeConfigRepository extends JpaRepository<RuntimeConfig, Lo
            "(c.configScope = 'GLOBAL' OR " +
            "(c.configScope = 'TENANT' AND c.tenantId = :tenantId) OR " +
            "(c.configScope = 'USER' AND c.userId = :userId)) " +
-           "ORDER BY c.configScope DESC")
+           "ORDER BY CASE c.configScope WHEN 'USER' THEN 3 WHEN 'TENANT' THEN 2 WHEN 'GLOBAL' THEN 1 ELSE 0 END DESC")
     List<RuntimeConfig> findEffectiveConfigByKey(@Param("configKey") String configKey, 
                                                  @Param("tenantId") Long tenantId, 
                                                  @Param("userId") Long userId);

@@ -118,7 +118,7 @@ public class PennyRateLimiter {
             return allowed;
         } catch (Exception e) {
             log.error("❌ Error checking rate limit for IP {}: {}", ipAddress, e.getMessage());
-            return true;
+            return false;
         }
     }
 

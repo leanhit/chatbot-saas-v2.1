@@ -96,19 +96,19 @@ class CustomerProfileServiceTest {
 
     @Test
     void getByIdReturnsDto() {
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(profile(1L, 1L)));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(profile(1L, 1L)));
         assertEquals("ext-1", service.getCustomerProfileById(1L, 1L).externalId());
     }
 
     @Test
     void getByIdRejectsOtherTenant() {
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(profile(1L, 2L)));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class, () -> service.getCustomerProfileById(1L, 1L));
     }
 
     @Test
     void getByIdNotFound() {
-        when(customerProfileRepository.findById(99L)).thenReturn(Optional.empty());
+        when(customerProfileRepository.findByIdAndTenantId(99L, 1L)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class, () -> service.getCustomerProfileById(99L, 1L));
     }
 
@@ -138,7 +138,7 @@ class CustomerProfileServiceTest {
     void updateAppliesOnlyProvidedFields() {
         CustomerProfile p = profile(1L, 1L);
         p.setEmail("old@test.com");
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
         when(customerProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         UpdateCustomerProfileRequest req = UpdateCustomerProfileRequest.builder().name("Updated Name").build();
@@ -153,7 +153,7 @@ class CustomerProfileServiceTest {
     @Test
     void updateBlockSetsBlockedState() {
         CustomerProfile p = profile(1L, 1L);
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
         when(customerProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         UpdateCustomerProfileRequest req = UpdateCustomerProfileRequest.builder().isBlocked(true).blockedReason("spam").build();
@@ -172,7 +172,7 @@ class CustomerProfileServiceTest {
         p.setIsBlocked(true);
         p.setStatus(CustomerProfile.CustomerStatus.BLOCKED);
         p.setBlockedReason("spam");
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
         when(customerProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         UpdateCustomerProfileRequest req = UpdateCustomerProfileRequest.builder().isBlocked(false).build();
@@ -187,7 +187,7 @@ class CustomerProfileServiceTest {
 
     @Test
     void updateRejectsOtherTenant() {
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(profile(1L, 2L)));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class,
             () -> service.updateCustomerProfile(1L, UpdateCustomerProfileRequest.builder().build(), 1L));
     }
@@ -251,7 +251,7 @@ class CustomerProfileServiceTest {
     @Test
     void deleteRemovesProfile() {
         CustomerProfile p = profile(1L, 1L);
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
 
         service.deleteCustomerProfile(1L, 1L);
 
@@ -260,7 +260,7 @@ class CustomerProfileServiceTest {
 
     @Test
     void deleteRejectsOtherTenant() {
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(profile(1L, 2L)));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class,
             () -> service.deleteCustomerProfile(1L, 1L));
         verify(customerProfileRepository, never()).delete(any());
@@ -273,7 +273,7 @@ class CustomerProfileServiceTest {
         CustomerProfile p = profile(1L, 1L);
         p.setTotalConversations(4);
         p.setTotalMessages(40);
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
         when(customerProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         service.updateConversationStats(1L, 1L, 10, null);
@@ -288,7 +288,7 @@ class CustomerProfileServiceTest {
         CustomerProfile p = profile(1L, 1L);
         p.setTotalConversations(2);
         p.setAvgResponseTimeSeconds(100); // avg of previous 2
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
         when(customerProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         service.updateConversationStats(1L, 1L, null, 400);
@@ -301,7 +301,7 @@ class CustomerProfileServiceTest {
     @Test
     void statsNullMessageCountTreatedAsZero() {
         CustomerProfile p = profile(1L, 1L);
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(p));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.of(p));
         when(customerProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         service.updateConversationStats(1L, 1L, null, null);
@@ -313,7 +313,7 @@ class CustomerProfileServiceTest {
 
     @Test
     void statsRejectsOtherTenant() {
-        when(customerProfileRepository.findById(1L)).thenReturn(Optional.of(profile(1L, 2L)));
+        when(customerProfileRepository.findByIdAndTenantId(1L, 1L)).thenReturn(Optional.empty());
         assertThrows(IllegalArgumentException.class,
             () -> service.updateConversationStats(1L, 1L, 1, null));
     }

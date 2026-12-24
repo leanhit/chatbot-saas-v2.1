@@ -58,14 +58,14 @@ public class RateLimitingFilter extends OncePerRequestFilter {
     @Value("${rate.limit.default.window:60}")
     private int defaultWindowSeconds;
 
-    @Value("${rate.limit.trust-proxy-headers:true}")
+    @Value("${rate.limit.trust-proxy-headers:false}")
     private boolean trustProxyHeaders;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
         
-        String path = request.getRequestURI();
+        String path = requestPath(request);
         
         // Determine rate limit based on endpoint type
         RateLimitConfig config = getRateLimitConfig(path);
@@ -110,12 +110,16 @@ public class RateLimitingFilter extends OncePerRequestFilter {
         }
         
         // Other public endpoints
-        if (path.startsWith("/public/")) {
+        if (path.startsWith("/public/")
+                || path.startsWith("/api/public/")
+                || path.startsWith("/api/webchat/public/")) {
             return new RateLimitConfig("public", publicRequestLimit, publicWindowSeconds);
         }
         
         // Facebook webhook endpoints
-        if (path.startsWith("/api/v1/facebook/webhook/")) {
+        if (path.startsWith("/api/v1/facebook/webhook/")
+                || path.startsWith("/api/webhooks/")
+                || path.startsWith("/webhooks/")) {
             return new RateLimitConfig("webhook", webhookRequestLimit, webhookWindowSeconds);
         }
         
@@ -141,13 +145,26 @@ public class RateLimitingFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
+        String path = requestPath(request);
+        return isPathOrDescendant(path, "/actuator")
+                || isPathOrDescendant(path, "/api/actuator")
+                || isPathOrDescendant(path, "/health")
+                || isPathOrDescendant(path, "/metrics")
+                || isPathOrDescendant(path, "/ws")
+                || isPathOrDescendant(path, "/api/internal");
+    }
+
+    private String requestPath(HttpServletRequest request) {
         String path = request.getRequestURI();
-        // Skip rate limiting for actuator, health, metrics, and internal endpoints
-        return path.startsWith("/actuator/") || 
-               path.startsWith("/health") ||
-               path.startsWith("/metrics") ||
-               path.startsWith("/ws/") ||  // WebSocket endpoints
-               path.startsWith("/api/internal/");  // Internal API endpoints
+        String contextPath = request.getContextPath();
+        if (contextPath != null && !contextPath.isEmpty() && path.startsWith(contextPath)) {
+            return path.substring(contextPath.length());
+        }
+        return path;
+    }
+
+    private boolean isPathOrDescendant(String path, String prefix) {
+        return path.equals(prefix) || path.startsWith(prefix + "/");
     }
 
     private static class RateLimitConfig {

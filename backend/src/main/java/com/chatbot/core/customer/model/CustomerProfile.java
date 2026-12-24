@@ -25,7 +25,10 @@ import java.util.Set;
 @AllArgsConstructor
 @Builder
 @Entity
-@Table(name = "customer_profiles")
+@Table(name = "customer_profiles",
+    uniqueConstraints = @UniqueConstraint(
+        name = "uk_customer_profile_tenant_external",
+        columnNames = {"tenant_id", "externalId"}))
 @EqualsAndHashCode(callSuper = true)
 public class CustomerProfile extends BaseTenantEntity {
 
@@ -33,7 +36,7 @@ public class CustomerProfile extends BaseTenantEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, unique = true)
+    @Column(name = "externalId", nullable = false)
     private String externalId;
 
     @Column(nullable = false)

@@ -9,6 +9,7 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.Optional;
 
 /**
  * Repository for KnowledgeArticle — supports tenant-scoped queries
@@ -16,6 +17,9 @@ import java.util.UUID;
  */
 @Repository
 public interface KnowledgeArticleRepository extends JpaRepository<KnowledgeArticle, UUID> {
+
+    Optional<KnowledgeArticle> findByIdAndBotIdAndTenantId(
+        UUID id, UUID botId, Long tenantId);
 
     /**
      * Find all active articles for a bot, tenant-scoped, pageable.

@@ -12,6 +12,7 @@ import org.hibernate.annotations.UpdateTimestamp;
 import java.time.LocalDateTime;
 import com.chatbot.shared.utils.DateUtils;
 import com.chatbot.shared.model.BaseEntity;
+import com.chatbot.shared.utils.EncryptionUtils;
 
 @Entity
 @Table(name = "merchant_api_keys")
@@ -88,9 +89,7 @@ public class MerchantApiKey extends BaseEntity {
      * Format: pk_live_xxxxxxxxxxxxxxxx
      */
     private String generateApiKey() {
-        String prefix = "pk_live_";
-        String random = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 24);
-        return prefix + random;
+        return "pk_live_" + EncryptionUtils.generateSecureToken();
     }
     
     /**
@@ -98,16 +97,14 @@ public class MerchantApiKey extends BaseEntity {
      * Format: sk_live_xxxxxxxxxxxxxxxx
      */
     private String generateApiSecret() {
-        String prefix = "sk_live_";
-        String random = java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 24);
-        return prefix + random;
+        return "sk_live_" + EncryptionUtils.generateSecureToken();
     }
     
     /**
      * Generate a random webhook secret
      */
     private String generateWebhookSecret() {
-        return java.util.UUID.randomUUID().toString().replace("-", "");
+        return EncryptionUtils.generateSecureToken();
     }
     
     /**

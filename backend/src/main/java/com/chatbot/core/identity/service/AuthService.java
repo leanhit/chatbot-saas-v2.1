@@ -25,6 +25,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Caching;
 
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +36,8 @@ import java.util.concurrent.CompletableFuture;
 @Slf4j
 @Validated
 public class AuthService implements UserDetailsService {
+
+    private static final Object REGISTRATION_LOCK = new Object();
 
     private final AuthRepository authRepository;
     private final PasswordEncoder passwordEncoder;
@@ -69,26 +72,26 @@ public class AuthService implements UserDetailsService {
             throw new EmailAlreadyExistsException(IdentityConstants.EMAIL_ALREADY_EXISTS);
         }
 
-        boolean isFirstUser = authRepository.count() == 0;
+        User savedUser;
+        synchronized (REGISTRATION_LOCK) {
+            boolean isFirstUser = authRepository.count() == 0;
 
-        // tạo User entity
-        User userEntity = User.builder()
-                .email(request.email())
-                .password(passwordEncoder.encode(request.password()))
-                .systemRole(isFirstUser ? SystemRole.ADMIN : SystemRole.USER)
-                .build();
+            // tạo User entity
+            User userEntity = User.builder()
+                    .email(request.email())
+                    .password(passwordEncoder.encode(request.password()))
+                    .systemRole(isFirstUser ? SystemRole.ADMIN : SystemRole.USER)
+                    .build();
 
-        // tạo UserProfile với cascade relationship
-        com.chatbot.core.user.profile.UserProfile userProfile = 
-            com.chatbot.core.user.profile.UserProfile.builder()
-                .user(userEntity) // Only set user, ID will be auto-generated
-                .build();
-        
-        // Set bidirectional relationship
-        userEntity.setProfile(userProfile);
+            // tạo UserProfile với cascade relationship
+            com.chatbot.core.user.profile.UserProfile userProfile =
+                com.chatbot.core.user.profile.UserProfile.builder()
+                    .user(userEntity)
+                    .build();
 
-        // save User entity - UserProfile sẽ được cascade save
-        User savedUser = authRepository.save(userEntity);
+            userEntity.setProfile(userProfile);
+            savedUser = authRepository.save(userEntity);
+        }
         
         // tạo address (không ảnh hưởng transaction chính)
         try {
@@ -176,6 +179,7 @@ public class AuthService implements UserDetailsService {
         authRepository.save(user);
 
         // Revoke all existing tokens for this user
+        refreshTokenService.deleteByUserId(user.getId());
         jwtService.revokeAllUserTokens(email);
 
         // --- TẠO LẠI TOKEN MỚI VÀ TRẢ VỀ GIỐNG LOGIN ---
@@ -187,7 +191,10 @@ public class AuthService implements UserDetailsService {
         return new UserResponse(newToken, userDto);
     }
 
-    @CacheEvict(value = "userSessions", key = "#result.email")
+    @Caching(evict = {
+        @CacheEvict(value = "userSessions", key = "#result.email"),
+        @CacheEvict(value = "user-roles", key = "'admin:' + #result.email")
+    })
     @PreAuthorize("hasRole('ADMIN')")
     @Transactional(value = "userTransactionManager", rollbackFor = Exception.class)
     public AuthUserResponse changeRole(Long userId, SystemRole newRole) {
@@ -231,18 +238,12 @@ public class AuthService implements UserDetailsService {
 
     @Transactional(value = "userTransactionManager", rollbackFor = Exception.class)
     public TokenRefreshResponse refreshToken(String refreshToken) {
-        String newAccessToken = refreshTokenService.refreshAccessToken(refreshToken);
-        
-        // Get refresh token details to create new refresh token
-        RefreshToken refresh = refreshTokenService.findByToken(refreshToken)
-                .orElseThrow(() -> new InvalidTokenException("Refresh token không hợp lệ"));
-        
-        // Create new refresh token (rotate for security)
-        RefreshToken newRefreshToken = refreshTokenService.createRefreshToken(refresh.getUserId());
+        RefreshTokenService.RotationResult rotated =
+                refreshTokenService.rotateRefreshToken(refreshToken);
         
         return new TokenRefreshResponse(
-                newAccessToken,
-                newRefreshToken.getToken(),
+                rotated.accessToken(),
+                rotated.refreshToken(),
                 "Bearer",
                 86400 // 24 hours in seconds
         );
@@ -255,6 +256,7 @@ public class AuthService implements UserDetailsService {
         
         // Revoke refresh token
         refreshTokenService.deleteByUserId(user.getId());
+        jwtService.revokeAllUserTokens(email);
         
         // Audit log
         auditService.logSecurityEvent("USER_LOGOUT", email, "User logged out successfully");

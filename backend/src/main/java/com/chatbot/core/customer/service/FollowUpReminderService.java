@@ -67,7 +67,7 @@ public class FollowUpReminderService {
         notification.put("createdAt", DateUtils.nowUtcLocalDateTime().toString());
 
         if (f.getAssignedAgentId() != null) {
-            agentRepository.findById(f.getAssignedAgentId()).ifPresentOrElse(
+            agentRepository.findByIdAndTenantId(f.getAssignedAgentId(), f.getTenantId()).ifPresentOrElse(
                     agent -> {
                         if (agent.getUserId() != null) {
                             notificationWebSocketHandler.sendToUser(agent.getUserId(), notification);

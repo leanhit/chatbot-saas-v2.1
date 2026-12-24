@@ -8,6 +8,8 @@ import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.jpa.repository.Lock;
+import jakarta.persistence.LockModeType;
 
 @Repository
 public interface AgentWorkloadRepository extends JpaRepository<AgentWorkload, Long> {
@@ -15,6 +17,12 @@ public interface AgentWorkloadRepository extends JpaRepository<AgentWorkload, Lo
     List<AgentWorkload> findByTenantId(Long tenantId);
 
     Optional<AgentWorkload> findByTenantIdAndAgentId(Long tenantId, Long agentId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT aw FROM AgentWorkload aw WHERE aw.tenantId = :tenantId AND aw.agentId = :agentId")
+    Optional<AgentWorkload> findByTenantIdAndAgentIdWithLock(
+            @Param("tenantId") Long tenantId,
+            @Param("agentId") Long agentId);
 
     List<AgentWorkload> findByTenantIdAndTeamId(Long tenantId, Long teamId);
 

@@ -50,13 +50,7 @@ public class JwtFilter extends OncePerRequestFilter {
         if (authHeader != null && authHeader.startsWith(IdentityConstants.BEARER_PREFIX)) {
             token = authHeader.substring(IdentityConstants.BEARER_PREFIX_LENGTH);
         } else {
-            String paramToken = request.getParameter("authToken");
-            if (paramToken == null || paramToken.isBlank()) {
-                paramToken = request.getParameter("token");
-            }
-            if (paramToken != null && !paramToken.isBlank()) {
-                token = paramToken;
-            }
+            token = null;
         }
 
         if (token != null) {

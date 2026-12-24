@@ -7,6 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
@@ -24,10 +25,13 @@ public class TenantSubscriptionScheduler {
     private final TenantRepository tenantRepository;
     private final TenantPackageService tenantPackageService;
 
+    @Value("${tenant.default.package:free}")
+    private String defaultPackageId;
+
     /**
      * Periodically check and downgrade expired tenant subscriptions to 'free' package.
      * Runs every hour at the start of the hour.
-     * Note: Transaction scope is limited to individual tenant downgrades to prevent batch rollback
+     * Each tenant downgrade runs through a separate transactional service call.
      */
     @Scheduled(cron = "0 0 * * * *")
     @SchedulerLock(name = "TenantSubscriptionScheduler_downgradeExpiredTenants", lockAtMostFor = "65m", lockAtLeastFor = "55m")
@@ -48,8 +52,8 @@ public class TenantSubscriptionScheduler {
                     log.warn("🚨 [TenantSubscriptionScheduler] Tenant '{}' (ID: {}, Key: {}) has expired (Expiry: {}). Downgrading to free package.",
                             tenant.getName(), tenant.getId(), tenant.getTenantKey(), tenant.getExpiresAt());
                     
-                    // Each tenant downgrade runs in its own transaction (REQUIRES_NEW in upgradeTenantPackage)
-                    tenantPackageService.upgradeTenantPackage(tenant.getId(), "free");
+                    tenantPackageService.downgradeExpiredTenantPackage(
+                            tenant.getId(), defaultPackageId);
                 } catch (Exception e) {
                     log.error("❌ [TenantSubscriptionScheduler] Failed to downgrade tenant ID {}: {}", tenant.getId(), e.getMessage(), e);
                 }

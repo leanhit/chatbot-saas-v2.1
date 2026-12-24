@@ -210,7 +210,14 @@ Trước khi bật thanh toán thật trên production, **bắt buộc hoàn t�
 
 ---
 
-## 3. Kế hoạch hoàn thiện theo giai đoạn
+## 3. Đánh giá ảnh hưởng runtime & Thứ tự vá an toàn
+
+- Thay đổi trạng thái payment/outbox phải cùng transaction; chỉ phát completion effects sau commit.
+- Simulation có feature flag và role guard; production phải giữ flag tắt.
+- Bank adapter thật, webhook verification/replay protection và consumer dedup còn là production blockers.
+- Migration V5–V7 cần preflight duplicate bank transaction/reference data; không bật live payment chỉ dựa trên unit tests.
+
+## 4. Kế hoạch hoàn thiện theo giai đoạn
 
 ### Phase 1 (P0 — Bắt buộc sửa ngay: An toàn dữ liệu & cô lập tenant)
 - [x] **C-01:** Xóa `PaymentCompletedEvent` khỏi `SimplePaymentService.createDeposit()`.
@@ -247,7 +254,7 @@ Trước khi bật thanh toán thật trên production, **bắt buộc hoàn t�
 
 ---
 
-## 4. Kế hoạch kiểm thử (Test & Verification)
+## 5. Kế hoạch kiểm thử (Test & Verification)
 
 1. **Unit / Contract test**
    - [x] `createDeposit()` lưu `PENDING` và **không** phát `PaymentCompletedEvent`.
@@ -276,7 +283,7 @@ Trước khi bật thanh toán thật trên production, **bắt buộc hoàn t�
 
 ---
 
-## 5. Tiêu chí hoàn thành (Definition of Done)
+## 6. Tiêu chí hoàn thành (Definition of Done)
 
 - [ ] Toàn bộ mục **Phase 1** và **Phase 2** đã được sửa, review và pass test.
 - [x] Không còn fallback `0L` cho user ID, `validateTenantAccess` đã kiểm tra membership; `PaymentCompletedEvent` chỉ phát sau khi `completePayment()` thành công, không phát khi tạo đơn.

@@ -2,6 +2,8 @@ package com.chatbot.core.tenant.controller;
 
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.service.DataExportService;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
@@ -28,14 +30,18 @@ import com.chatbot.shared.dto.ApiResponse;
 public class DataExportController {
 
     private final DataExportService dataExportService;
+    private final TenantAccessGuard tenantAccessGuard;
+    private final TenantPermissionValidator permissionValidator;
 
     @GetMapping("/data")
-    @PreAuthorize("hasRole('ADMIN')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<String>> exportTenantData() {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
         }
+        tenantAccessGuard.requireOwner(
+                tenantId, permissionValidator.getCurrentUserEmail(), "TENANT_DATA_EXPORT");
         try {
             String json = dataExportService.exportTenantData(tenantId);
             String filename = "tenant-" + tenantId + "-export-" + LocalDate.now(DateUtils.UTC_ZONE) + ".json";
