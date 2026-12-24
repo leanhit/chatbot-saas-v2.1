@@ -109,7 +109,12 @@ public class FacebookEventProcessor {
             return "postback:" + senderId + ":" + payload + (timestamp != null ? ":" + timestamp : "");
         }
         if (messaging.getReaction() != null && messaging.getReaction().getMid() != null) {
-            return messaging.getReaction().getMid();
+            String senderId = messaging.getSender() != null ? messaging.getSender().getId() : "unknown";
+            String action = messaging.getReaction().getAction() != null ? messaging.getReaction().getAction() : "";
+            String emoji = messaging.getReaction().getEmoji() != null ? messaging.getReaction().getEmoji() : "";
+            Long timestamp = messaging.getTimestamp();
+            return "reaction:" + senderId + ":" + action + ":" + emoji + ":" + messaging.getReaction().getMid()
+                    + (timestamp != null ? ":" + timestamp : "");
         }
         if (messaging.getReferral() != null) {
             String senderId = messaging.getSender() != null ? messaging.getSender().getId() : "unknown";

@@ -47,8 +47,9 @@ class FacebookSignedWebhookReplayTest {
                 .thenReturn(List.of(connection));
         when(connectionRepository.findByTenantIdAndPageId(7L, "page-1"))
                 .thenReturn(Optional.of(connection));
+        String expectedMid = "reaction:user-1:react:like:mid-1:1700000000000";
         when(dedupRepository.claimForProcessing(
-                any(), eq(7L), eq("page-1"), eq("mid-1"), any(), any(), any()))
+                any(), eq(7L), eq("page-1"), eq(expectedMid), any(), any(), any()))
                 .thenReturn(1, 0);
 
         FacebookEventProcessor processor = eventProcessor(
@@ -62,9 +63,9 @@ class FacebookSignedWebhookReplayTest {
         assertEquals(HttpStatus.OK, controller.handleWebhookEvent(signature, null, RAW_PAYLOAD).getStatusCode());
 
         verify(dedupRepository, times(2)).claimForProcessing(
-                any(), eq(7L), eq("page-1"), eq("mid-1"), any(), any(), any());
+                any(), eq(7L), eq("page-1"), eq(expectedMid), any(), any(), any());
         verify(dedupRepository, times(1)).markProcessed(
-                eq(7L), eq("page-1"), eq("mid-1"), any(), any());
+                eq(7L), eq("page-1"), eq(expectedMid), any(), any());
         assertEquals(1.0, registry.counter("facebook.webhook.dedup.duplicates").count());
     }
 

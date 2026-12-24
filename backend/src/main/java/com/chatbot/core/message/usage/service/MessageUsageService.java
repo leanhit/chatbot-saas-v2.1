@@ -12,6 +12,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 import com.chatbot.shared.utils.DateUtils;
 
 @Service
@@ -27,29 +28,16 @@ public class MessageUsageService {
 
     private LocalDateTime getBillingPeriodStart(Long tenantId) {
         LocalDateTime now = DateUtils.nowUtcLocalDateTime();
+        LocalDateTime activatedAt = null;
         try {
             Tenant tenant = tenantRepository.findById(tenantId).orElse(null);
-            if (tenant != null && tenant.getPackageActivatedAt() != null) {
-                LocalDateTime activatedAt = tenant.getPackageActivatedAt();
-                int activationDay = activatedAt.getDayOfMonth();
-                int maxDayInMonth = java.time.YearMonth.from(now).lengthOfMonth();
-                int targetDay = Math.min(activationDay, maxDayInMonth);
-                
-                LocalDateTime periodStart;
-                if (now.getDayOfMonth() >= targetDay) {
-                    periodStart = now.withDayOfMonth(targetDay).withHour(activatedAt.getHour()).withMinute(activatedAt.getMinute()).withSecond(activatedAt.getSecond()).withNano(0);
-                } else {
-                    LocalDateTime lastMonth = now.minusMonths(1);
-                    int maxDayInLastMonth = java.time.YearMonth.from(lastMonth).lengthOfMonth();
-                    int targetDayLastMonth = Math.min(activationDay, maxDayInLastMonth);
-                    periodStart = lastMonth.withDayOfMonth(targetDayLastMonth).withHour(activatedAt.getHour()).withMinute(activatedAt.getMinute()).withSecond(activatedAt.getSecond()).withNano(0);
-                }
-                return periodStart;
+            if (tenant != null) {
+                activatedAt = tenant.getPackageActivatedAt();
             }
         } catch (Exception e) {
             log.warn("Error getting billing period start for tenant {}: {}", tenantId, e.getMessage());
         }
-        return now.withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0).withNano(0);
+        return UsageBillingService.resolveBillingPeriodStart(now, activatedAt);
     }
 
     private String getMessageCountKey(Long tenantId) {
@@ -60,21 +48,35 @@ public class MessageUsageService {
     }
 
     /**
-     * Increment message count for tenant (Redis only)
+     * Increment message count for tenant (Redis + usage billing event)
      */
     public void incrementMessageCount(Long tenantId) {
         try {
             String key = getMessageCountKey(tenantId);
             Long count = redisTemplate.opsForValue().increment(key);
-            if (usageBillingService != null && count != null) {
-                usageBillingService.recordEvent(
-                        tenantId, null, UsageBillingService.EVENT_MESSAGE, 1,
-                        "message_usage:" + tenantId + ":" + key + ":" + count,
-                        null);
+            if (count != null && count == 1) {
+                redisTemplate.expire(key, java.time.Duration.ofDays(32));
+            }
+            if (count != null) {
+                recordMessageUsageEvent(tenantId);
             }
             log.debug("📈 [MessageUsageService] Incremented message count key: {}", key);
         } catch (Exception e) {
             log.error("Failed to increment message count in Redis: {}", e.getMessage());
+        }
+    }
+
+    private void recordMessageUsageEvent(Long tenantId) {
+        if (usageBillingService == null || tenantId == null) {
+            return;
+        }
+        try {
+            usageBillingService.recordEvent(
+                    tenantId, null, UsageBillingService.EVENT_MESSAGE, 1,
+                    "message_usage:" + tenantId + ":" + UUID.randomUUID(),
+                    null);
+        } catch (Exception e) {
+            log.warn("Failed to record usage billing event for tenant {}: {}", tenantId, e.getMessage());
         }
     }
 
@@ -129,20 +131,21 @@ public class MessageUsageService {
             redisTemplate.opsForValue().set(key, String.valueOf(currentCount), java.time.Duration.ofDays(32));
         }
 
-        boolean isUnlimited = currentPackage.getMessageLimit() == -1 || currentPackage.getMessageLimit() >= Integer.MAX_VALUE;
+        int messageLimit = currentPackage.getMessageLimit() != null ? currentPackage.getMessageLimit() : 0;
+        boolean isUnlimited = messageLimit == -1 || messageLimit >= Integer.MAX_VALUE;
         
         int remaining;
         if (isUnlimited) {
             remaining = Integer.MAX_VALUE;
         } else {
-            remaining = Math.max(0, currentPackage.getMessageLimit() - currentCount.intValue());
+            remaining = Math.max(0, messageLimit - currentCount.intValue());
         }
 
         return MessageUsageInfo.builder()
                 .tenantId(tenantId)
                 .packageName(currentPackage.getName())
                 .packageId(currentPackage.getPackageId())
-                .totalLimit(currentPackage.getMessageLimit())
+                .totalLimit(messageLimit)
                 .currentCount(currentCount.intValue())
                 .remainingMessages(remaining)
                 .canSendMore(isUnlimited || remaining > 0)
@@ -191,6 +194,8 @@ public class MessageUsageService {
             
             throw new MessageLimitExceededException(message);
         }
+
+        recordMessageUsageEvent(tenantId);
     }
 
     /**
@@ -214,16 +219,17 @@ public class MessageUsageService {
         Long thisWeek = messageRepository.countByConversationTenantIdAndCreatedAtAfter(tenantId, weekStart);
         Long today = messageRepository.countByConversationTenantIdAndCreatedAtAfter(tenantId, dayStart);
 
+        int monthlyLimit = currentPackage.getMessageLimit() != null ? currentPackage.getMessageLimit() : 0;
         return MessageUsageStats.builder()
                 .tenantId(tenantId)
                 .packageName(currentPackage.getName())
                 .packageId(currentPackage.getPackageId())
-                .monthlyLimit(currentPackage.getMessageLimit())
+                .monthlyLimit(monthlyLimit)
                 .totalMessages(totalMessages.intValue())
                 .thisMonth(thisMonth.intValue())
                 .thisWeek(thisWeek.intValue())
                 .today(today.intValue())
-                .isUnlimited(currentPackage.getMessageLimit() == -1 || currentPackage.getMessageLimit() >= Integer.MAX_VALUE)
+                .isUnlimited(monthlyLimit == -1 || monthlyLimit >= Integer.MAX_VALUE)
                 .build();
     }
 

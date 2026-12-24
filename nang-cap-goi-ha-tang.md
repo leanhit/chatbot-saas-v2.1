@@ -331,8 +331,9 @@ Rà soát phát hiện **6 lỗi Critical**, **9 lỗi High**, **9 lỗi Medium*
    - `cd backend && ./gradlew test --tests 'com.chatbot.core.webchat.*' --no-daemon` — **pass (5 suites, 16 tests, 0 lỗi/skip)**.
    - `cd backend && ./gradlew test --tests 'com.chatbot.spokes.webchat.*' --no-daemon` — **pass (1 suite, 7 tests, 0 lỗi/skip)**.
    - `cd backend && ./gradlew test --tests 'com.chatbot.core.payment.*' --tests 'com.paymenttest.PaymentSimulationAuthorizationTest' --no-daemon` — **pass (33 suites, 130 tests, 0 lỗi/skip)**.
+- **Đã bổ sung và chạy test gRPC resilience:**
+   - `cd backend && ./gradlew test --tests 'com.chatbot.core.grpc.resilience.GrpcResilienceConfigTest' --no-daemon` — **pass (2 tests)**; transient `UNAVAILABLE` retries to the configured attempt limit, while `INVALID_ARGUMENT` and `PERMISSION_DENIED` are not retried.
 - **Chưa có / chưa kiểm tra:**
-   - `com.chatbot.core.grpc.*`: **chưa có test package** dưới `backend/src/test/java/com/chatbot/core/grpc/` (đã có `GrpcFailureRecorderTest` ở `shared/grpc/`, nhưng `GrpcResilienceConfig` chưa có unit test riêng).
    - Xác nhận env trên deployment thật: `ALLOWED_ORIGINS`, `WEBSOCKET_ALLOWED_ORIGIN_PATTERNS`, `rate.limit.trust-proxy-headers`, và đăng ký/hoạt động của gRPC interceptors.
 - Chạy từng selector riêng để tránh lỗi `too many clients already` của Testcontainers khi nhiều Spring context cùng mở pool.
 
@@ -340,7 +341,7 @@ Rà soát phát hiện **6 lỗi Critical**, **9 lỗi High**, **9 lỗi Medium*
 
 ## 6. Tiêu chí hoàn thành (Definition of Done)
 
-- [ ] Toàn bộ **Đợt 1** và **Đợt 2** đã sửa, review và pass test *(đã xác minh code và pass `config`, `shared`, `marketplace`, `identity`, `webchat`, `payment`; còn thiếu unit test riêng cho `GrpcResilienceConfig` trong `core/grpc`)*.
+- [x] Toàn bộ **Đợt 1** và **Đợt 2** đã sửa, review và pass các suite mục tiêu *(đã xác minh code; pass `config`, `shared`, `marketplace`, `identity`, `webchat`, `payment` và `GrpcResilienceConfigTest`)*.
 - [x] Chỉ còn 1 nguồn cấu hình CORS (`SecurityConfig`) và 1 nguồn cấu hình origin WebSocket (`WebSocketOriginPolicy`, không còn `*` mặc định).
 - [x] Redis cache đã bỏ `LaissezFaireSubTypeValidator` và dùng allowlist `RedisCacheTypeValidator` *(chủ đích giữ `ObjectMapper.DefaultTyping.EVERYTHING` trong `CacheConfig`/`UnifiedRedisConfig` để round-trip Java `record`/DTO `final`, đã kiểm chứng bởi `RedisCacheSerializationSecurityTest`)*.
 - [x] Không còn 5 Hikari pool trùng lặp trỏ vào `app.datasource.user` *(chỉ còn 1 `DataSourceBuilder` mỗi hub riêng biệt; 4 config phụ dùng alias)*.

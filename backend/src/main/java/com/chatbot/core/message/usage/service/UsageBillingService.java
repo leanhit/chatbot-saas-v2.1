@@ -5,16 +5,19 @@ import com.chatbot.core.message.usage.model.UsageEvent;
 import com.chatbot.core.message.usage.repository.UsageDailyAggregateRepository;
 import com.chatbot.core.message.usage.repository.UsageEventRepository;
 import com.chatbot.core.payment.plan.model.Package;
+import com.chatbot.core.tenant.model.Tenant;
+import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.service.TenantPackageService;
 import com.chatbot.shared.utils.DateUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
+import java.time.YearMonth;
 import java.util.List;
 import java.util.UUID;
 
@@ -29,6 +32,7 @@ public class UsageBillingService {
     private final UsageEventRepository eventRepository;
     private final UsageDailyAggregateRepository aggregateRepository;
     private final TenantPackageService tenantPackageService;
+    private final TenantRepository tenantRepository;
 
     @Transactional(transactionManager = "messageTransactionManager")
     public boolean recordEvent(Long tenantId, Long conversationId, String eventType,
@@ -43,17 +47,22 @@ public class UsageBillingService {
         if (eventRepository.existsByTenantIdAndIdempotencyKey(tenantId, idempotencyKey)) {
             return false;
         }
-        eventRepository.save(UsageEvent.builder()
-                .id(UUID.randomUUID())
-                .tenantId(tenantId)
-                .conversationId(conversationId)
-                .eventType(eventType)
-                .units(units)
-                .idempotencyKey(idempotencyKey)
-                .occurredAt(DateUtils.nowUtcLocalDateTime())
-                .metadata(metadata)
-                .build());
-        return true;
+        try {
+            eventRepository.saveAndFlush(UsageEvent.builder()
+                    .id(UUID.randomUUID())
+                    .tenantId(tenantId)
+                    .conversationId(conversationId)
+                    .eventType(eventType)
+                    .units(units)
+                    .idempotencyKey(idempotencyKey)
+                    .occurredAt(DateUtils.nowUtcLocalDateTime())
+                    .metadata(metadata)
+                    .build());
+            return true;
+        } catch (DataIntegrityViolationException e) {
+            log.debug("Duplicate usage event ignored for tenant {} key {}", tenantId, idempotencyKey);
+            return false;
+        }
     }
 
     @Transactional(transactionManager = "messageTransactionManager", readOnly = true)
@@ -86,9 +95,42 @@ public class UsageBillingService {
         if (limit == null || limit < 0) return true;
 
         LocalDateTime now = DateUtils.nowUtcLocalDateTime();
-        LocalDateTime from = now.withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0).withNano(0);
+        LocalDateTime activatedAt = null;
+        try {
+            Tenant tenant = tenantRepository.findById(tenantId).orElse(null);
+            if (tenant != null) {
+                activatedAt = tenant.getPackageActivatedAt();
+            }
+        } catch (Exception e) {
+            log.warn("Error getting billing period start for tenant {}: {}", tenantId, e.getMessage());
+        }
+        LocalDateTime from = resolveBillingPeriodStart(now, activatedAt);
         long used = eventRepository.sumUnits(tenantId, EVENT_AI_TOKEN, from, now);
         return used + Math.max(0, estimatedTokens) <= limit;
+    }
+
+    static LocalDateTime resolveBillingPeriodStart(LocalDateTime now, LocalDateTime activatedAt) {
+        if (activatedAt != null) {
+            int activationDay = activatedAt.getDayOfMonth();
+            int maxDayInMonth = YearMonth.from(now).lengthOfMonth();
+            int targetDay = Math.min(activationDay, maxDayInMonth);
+            if (now.getDayOfMonth() >= targetDay) {
+                return now.withDayOfMonth(targetDay)
+                        .withHour(activatedAt.getHour())
+                        .withMinute(activatedAt.getMinute())
+                        .withSecond(activatedAt.getSecond())
+                        .withNano(0);
+            }
+            LocalDateTime lastMonth = now.minusMonths(1);
+            int maxDayInLastMonth = YearMonth.from(lastMonth).lengthOfMonth();
+            int targetDayLastMonth = Math.min(activationDay, maxDayInLastMonth);
+            return lastMonth.withDayOfMonth(targetDayLastMonth)
+                    .withHour(activatedAt.getHour())
+                    .withMinute(activatedAt.getMinute())
+                    .withSecond(activatedAt.getSecond())
+                    .withNano(0);
+        }
+        return now.withDayOfMonth(1).withHour(0).withMinute(0).withSecond(0).withNano(0);
     }
 
     @Transactional(transactionManager = "messageTransactionManager")

@@ -109,6 +109,14 @@ public class TakeoverWebSocketHandler extends TextWebSocketHandler {
             String newConversationId = payload.trim();
             
             // Validate conversation exists and belongs to the agent's tenant
+            Long sessionTenantId = (Long) session.getAttributes().get("tenantId");
+            if (sessionTenantId == null) {
+                log.warn("🚨 [SECURITY] Missing tenantId on WebSocket session {} trying to access Conversation {}",
+                    session.getId(), newConversationId);
+                sendErrorMessage(session, "Unauthorized access to conversation");
+                session.close(org.springframework.web.socket.CloseStatus.POLICY_VIOLATION);
+                return;
+            }
             try {
                 Long conversationIdLong = Long.parseLong(newConversationId);
                 var conversationOpt = conversationRepository.findById(conversationIdLong);
@@ -118,8 +126,7 @@ public class TakeoverWebSocketHandler extends TextWebSocketHandler {
                     return;
                 }
                 
-                Long sessionTenantId = (Long) session.getAttributes().get("tenantId");
-                if (sessionTenantId == null || !sessionTenantId.equals(conversationOpt.get().getTenantId())) {
+                if (!sessionTenantId.equals(conversationOpt.get().getTenantId())) {
                     log.warn("🚨 [SECURITY] IDOR attempt detected! Session {} (Tenant: {}) tried to access Conversation {} (Tenant: {})", 
                         session.getId(), sessionTenantId, newConversationId, conversationOpt.get().getTenantId());
                     sendErrorMessage(session, "Unauthorized access to conversation");
@@ -177,7 +184,13 @@ public class TakeoverWebSocketHandler extends TextWebSocketHandler {
             sessionToTenantMap.put(session.getId(), tenantId);
             log.info("🔗 WebSocket: New connection established - Session: {}, Tenant: {}", session.getId(), tenantId);
         } else {
-            log.warn("⚠️ WebSocket: Connection established without tenantId - Session: {}", session.getId());
+            log.warn("⚠️ WebSocket: Connection rejected without tenantId - Session: {}", session.getId());
+            try {
+                session.close(org.springframework.web.socket.CloseStatus.POLICY_VIOLATION);
+            } catch (IOException e) {
+                log.warn("Failed to close tenantless WebSocket session {}: {}", session.getId(), e.getMessage());
+            }
+            sessionLastActivity.remove(session.getId());
         }
     }
 
@@ -279,6 +292,16 @@ public class TakeoverWebSocketHandler extends TextWebSocketHandler {
                     }
                     
                     sessionToConversationMap.remove(sessionId);
+                    Long tenantId = sessionToTenantMap.remove(sessionId);
+                    if (tenantId != null) {
+                        Set<WebSocketSession> tenantSessionSet = tenantSessions.get(tenantId);
+                        if (tenantSessionSet != null) {
+                            tenantSessionSet.removeIf(s -> s.getId().equals(sessionId));
+                            if (tenantSessionSet.isEmpty()) {
+                                tenantSessions.remove(tenantId);
+                            }
+                        }
+                    }
                     log.info("🧹 WebSocket: Cleaned up inactive session {} from conversation {}", sessionId, conversationId);
                     return true;
                 }
@@ -339,6 +362,14 @@ public class TakeoverWebSocketHandler extends TextWebSocketHandler {
         }
 
         // Also broadcast to local sessions
+        broadcastToTenantLocal(tenantId, message);
+    }
+
+    /**
+     * Broadcast message to local sessions in a tenant only (no Redis pub/sub).
+     * Used by RedisTakeoverMessageListener to avoid infinite loops.
+     */
+    public void broadcastToTenantLocal(Long tenantId, String message) {
         Set<WebSocketSession> sessions = tenantSessions.get(tenantId);
         if (sessions == null || sessions.isEmpty()) {
             log.debug("⚠️ WebSocket: No sessions for tenant {}", tenantId);
@@ -404,11 +435,14 @@ public class TakeoverWebSocketHandler extends TextWebSocketHandler {
      */
     public void sendToConversationLocal(String conversationId, TakeoverMessage message) {
         // Broadcast new message notification to the entire tenant via Notification WebSocket
+        Long conversationTenantId = null;
         try {
             Long conversationIdLong = Long.parseLong(conversationId);
-            conversationRepository.findById(conversationIdLong).ifPresent(conversation -> {
-                Long tenantId = conversation.getTenantId();
-                if (tenantId != null && notificationWebSocketHandler != null) {
+            var conversationOpt = conversationRepository.findById(conversationIdLong);
+            if (conversationOpt.isPresent()) {
+                var conversation = conversationOpt.get();
+                conversationTenantId = conversation.getTenantId();
+                if (conversationTenantId != null && notificationWebSocketHandler != null) {
                     Map<String, Object> wsNotification = Map.of(
                         "type", "CONVERSATION_MESSAGE",
                         "data", Map.of(
@@ -419,10 +453,10 @@ public class TakeoverWebSocketHandler extends TextWebSocketHandler {
                             "timestamp", message.getTimestamp()
                         )
                     );
-                    notificationWebSocketHandler.broadcastToTenant(tenantId, wsNotification);
-                    log.info("📢 Broadcasted CONVERSATION_MESSAGE to notification WS for tenant: {}", tenantId);
+                    notificationWebSocketHandler.broadcastToTenant(conversationTenantId, wsNotification);
+                    log.info("📢 Broadcasted CONVERSATION_MESSAGE to notification WS for tenant: {}", conversationTenantId);
                 }
-            });
+            }
         } catch (Exception e) {
             log.error("Failed to broadcast conversation message notification to tenant", e);
         }
@@ -459,6 +493,12 @@ public class TakeoverWebSocketHandler extends TextWebSocketHandler {
             Set<WebSocketSession> snapshot = new java.util.HashSet<>(sessions);
             int sent = 0;
             for (WebSocketSession session : snapshot) {
+                Long sessionTenantId = (Long) session.getAttributes().get("tenantId");
+                if (conversationTenantId != null && !conversationTenantId.equals(sessionTenantId)) {
+                    log.warn("🚨 [SECURITY] Skipping cross-tenant WS delivery for session {} (sessionTenant={}, conversationTenant={})",
+                        session.getId(), sessionTenantId, conversationTenantId);
+                    continue;
+                }
                 if (session.isOpen()) {
                     try {
                         session.sendMessage(textMessage);

@@ -3,6 +3,7 @@ package com.chatbot.core.message.decision.websocket;
 import com.chatbot.core.identity.security.CustomUserDetails;
 import com.chatbot.core.identity.service.AuthService;
 import com.chatbot.core.identity.service.JwtService;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.tenant.service.TenantService;
 import com.chatbot.config.WebSocketOriginPolicy;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,6 +29,7 @@ public class WebSocketAuthInterceptor implements HandshakeInterceptor {
     private final JwtService jwtService;
     private final AuthService authService;
     private final TenantService tenantService;
+    private final TenantPermissionValidator tenantPermissionValidator;
     private final WebSocketOriginPolicy originPolicy;
 
     @Override
@@ -68,6 +70,11 @@ public class WebSocketAuthInterceptor implements HandshakeInterceptor {
                         Long tenantId = tenantService.getTenantIdByKey(tenantKey);
                         if (tenantId == null) {
                             log.warn("❌ [WebSocket Handshake] Tenant not found for key: {}", tenantKey);
+                            return false;
+                        }
+                        if (!tenantPermissionValidator.isActiveMember(tenantId, email)) {
+                            log.warn("🚨 [WebSocket Handshake] User {} is not an active member of tenant {} (ID: {})",
+                                    email, tenantKey, tenantId);
                             return false;
                         }
                         attributes.put("tenantId", tenantId);

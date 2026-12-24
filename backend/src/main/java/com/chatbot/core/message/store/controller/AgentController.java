@@ -77,11 +77,15 @@ public class AgentController {
         // Get agents and convert to DTOs
         List<Agent> agents = agentService.getAgentsByTenant(tenantId);
         int start = (int) pageable.getOffset();
-        int end = Math.min((start + pageable.getPageSize()), agents.size());
-        
-        List<AgentResponse> dtoList = agents.subList(start, end).stream()
-                .map(agentMapper::toResponse)
-                .toList();
+        List<AgentResponse> dtoList;
+        if (start >= agents.size()) {
+            dtoList = List.of();
+        } else {
+            int end = Math.min((start + pageable.getPageSize()), agents.size());
+            dtoList = agents.subList(start, end).stream()
+                    .map(agentMapper::toResponse)
+                    .toList();
+        }
         
         Page<AgentResponse> dtoPage = new org.springframework.data.domain.PageImpl<>(
                 dtoList, pageable, agents.size());
@@ -304,12 +308,9 @@ public class AgentController {
     private boolean isOwnerOrSelf(Long tenantId, Long agentId) {
         if (isOwner(tenantId)) return true;
         // Kiểm tra agent có phải của chính người đang gọi không
-        return agentService.getAgentById(agentId)
+        return agentService.getAgentByIdAndTenantId(agentId, tenantId)
                 .map(agent -> {
                     try {
-                        if (agent.getTenantId() == null || !agent.getTenantId().equals(tenantId)) {
-                            return false;
-                        }
                         User currentUser = permissionValidator.getCurrentUser();
                         return agent.getUserId() != null && agent.getUserId().equals(currentUser.getId());
                     } catch (Exception e) {

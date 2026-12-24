@@ -38,7 +38,18 @@ Tài liệu này dành riêng cho Facebook Messenger và bám theo implementatio
 - [x] Sprint F4 — observability và E2E composed (Kafka integration, dashboard token, incident runbook, per-page drilldown, persistence smoke và processor/bot/Graph regression đều đã có).
 - [x] Backend và UI per-page token health drilldown được tenant-scope; tenant OWNER/system ADMIN được xem, force-refresh chỉ dành cho system ADMIN.
 
-Các checkbox trên là trạng thái triển khai được ghi nhận trước đây, không thay thế việc xác minh từng acceptance criterion. Các phần P0/P1/P2 bên dưới giữ lại phát hiện ban đầu; nơi mô tả “hiện tại thiếu” cần đối chiếu với implementation/test hiện hành trước khi kết luận.
+### Đối chiếu P0/P1/P2 với code hiện tại (`2026-12-24`)
+
+- **P0 3.1 Webhook security fail-open — ĐÃ VÁ (`2026-12-24`):** `FacebookWebhookService.verifySignature()` từ chối khi thiếu/placeholder App Secret hoặc thiếu/sai signature; đã tách danh sách profile ngăn cách bởi dấu phẩy (`isProductionProfile()`, hỗ trợ kiểu `aws, prod`), và `verifyWebhook()` dùng `MessageDigest.isEqual` (constant-time, null-safe).
+- **P0 3.2 Page ownership ambiguity — ĐÃ VÁ:** `spokes/V1__baseline.sql` có `uk_facebook_connection_tenant_page (tenant_id, page_id)` và `FacebookWebhookService.findTenantIdByPageId()` trả `null` + gọi `recordAmbiguousPageMapping()` khi 1 `pageId` thuộc nhiều tenant.
+- **P0 3.3 Credential encryption at rest — ĐÃ VÁ:** `FacebookConnection` lưu `token_key_version`, `FacebookCredentialEncryptionMigration` xoay/migrate key theo batch.
+- **P0 3.4 OAuth state CSRF — ĐÃ VÁ:** `FbAutoConnectController` có `/oauth/start` & `/oauth/callback`; `facebook.autoconnect.legacy-token-endpoints.enabled` mặc định `false`.
+- **P1 4.1 Dedup bền vững — ĐÃ VÁ (`2026-12-24`):** `spokes/V4` unique `(tenant_id, page_id, mid)`, `V8` lease, `V9` index retention. Đã sửa `FacebookEventProcessor.extractMid()` cho reaction thành `reaction:<senderId>:<action>:<emoji>:<mid>[:<timestamp>]` để không trùng MID tin nhắn gốc.
+- **P1 4.2 Read/delivery state — ĐÃ VÁ:** `handleRead()`/`handleDelivery()` cập nhật `readAt`/`deliveredAt` tenant-scoped và không tạo `Conversation`/`Customer` mới.
+- **P1 4.3 Referral/opt-in — ĐÃ VÁ:** `handleReferral()` lưu metadata `ref`, `source`, `adId`, `postId` với nội dung `[Referral] ...` (không rỗng).
+- **P2 Rate limit webhook — ĐÃ VÁ (`2026-12-24`):** Chuyển `@Autowired` sang constructor 3 tham số của `FacebookWebhookController` để Spring inject `FacebookWebhookRateLimiter`; thêm `FacebookWebhookControllerRateLimitTest`.
+
+Các checkbox trên là trạng thái triển khai được ghi nhận trước đây; mục đối chiếu ngày `2026-12-24` ở trên ưu tiên hơn các đoạn mô tả phát hiện cũ (“hiện tại thiếu…”) được giữ bên dưới để lưu lịch sử.
 
 ## 2. Danh sách lỗi chi tiết và trạng thái
 
@@ -208,7 +219,7 @@ Outbound service cần nhận:
 
 ### 2.3 Medium (P2) cần đối chiếu
 
-- [x] Rate limit webhook theo tenant/page bằng Redis counter, với fail-open khi Redis lỗi; unresolved/ambiguous page dùng key page-only.
+- [x] Rate limit webhook theo tenant/page bằng Redis counter, với fail-open khi Redis lỗi; unresolved/ambiguous page dùng key page-only *(đã chuyển `@Autowired` sang constructor 3 tham số và thêm `FacebookWebhookControllerRateLimitTest`, pass `2026-12-24`)*.
 - Metric:
   - [x] webhook signature accepted/rejected
   - [x] signature failure theo nguyên nhân với label hữu hạn
@@ -328,7 +339,7 @@ Exit criteria:
 
 ## 5. Kế hoạch kiểm thử & lệnh xác minh
 
-Rerun hiện tại: `cd backend && ./gradlew test --tests 'com.chatbot.spokes.facebook.*'` — pass. Kết quả suite không xác nhận riêng mọi acceptance item bên dưới.
+Rerun hiện tại (`2026-12-24`): `cd backend && ./gradlew test --tests 'com.chatbot.spokes.facebook.*' --no-daemon` — **pass (47 suites, 146 tests, 0 lỗi/skip)**, bao gồm `FacebookWebhookControllerRateLimitTest`, `FacebookSignedWebhookReplayTest` (reaction dedup key) và test multi-profile/`verifyWebhook` trong `FacebookWebhookSecurityTest`. Kết quả suite không xác nhận riêng mọi acceptance item bên dưới.
 
 ### Unit
 

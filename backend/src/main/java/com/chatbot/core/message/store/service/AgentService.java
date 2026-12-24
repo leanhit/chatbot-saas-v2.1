@@ -137,13 +137,17 @@ public class AgentService {
      */
     @Transactional
     public Agent updateAgent(Long agentId, Agent updatedAgent, Long tenantId) {
-        validateAgent(updatedAgent);
-        Agent existing = agentRepository.findById(agentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Agent not found: " + agentId));
-        if (!existing.getTenantId().equals(tenantId)) {
-            throw new com.chatbot.shared.exceptions.ResourceNotFoundException(
-                    "Agent " + agentId + " does not belong to tenant " + tenantId);
+        if (tenantId == null) {
+            throw new IllegalArgumentException("Tenant ID cannot be null");
         }
+        Agent existing = agentRepository.findByIdAndTenantId(agentId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Agent " + agentId + " does not belong to tenant " + tenantId));
+        updatedAgent.setTenantId(tenantId);
+        if (updatedAgent.getCurrentLoad() == null) {
+            updatedAgent.setCurrentLoad(existing.getCurrentLoad());
+        }
+        validateAgent(updatedAgent);
         existing.setName(updatedAgent.getName());
         existing.setEmail(updatedAgent.getEmail());
         existing.setRole(updatedAgent.getRole());
@@ -274,13 +278,13 @@ public class AgentService {
      */
     @Transactional
     public void deleteAgent(Long agentId, Long tenantId) {
-        Agent agent = agentRepository.findById(agentId)
-                .orElseThrow(() -> new ResourceNotFoundException("Agent not found: " + agentId));
-        if (!agent.getTenantId().equals(tenantId)) {
-            throw new ResourceNotFoundException(
-                    "Agent " + agentId + " does not belong to tenant " + tenantId);
+        if (tenantId == null) {
+            throw new IllegalArgumentException("Tenant ID cannot be null");
         }
-        agentRepository.deleteById(agentId);
+        Agent agent = agentRepository.findByIdAndTenantId(agentId, tenantId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Agent " + agentId + " does not belong to tenant " + tenantId));
+        agentRepository.delete(agent);
         log.info("Deleted agent: {} from tenant: {}", agentId, tenantId);
         auditLogService.logActionAsync(tenantId, currentUserEmail(),
                 "AGENT_DELETED", "agentId=" + agentId);
@@ -291,6 +295,16 @@ public class AgentService {
      */
     public Optional<Agent> getAgentById(Long agentId) {
         return agentRepository.findById(agentId);
+    }
+
+    /**
+     * Get agent by ID scoped to tenant
+     */
+    public Optional<Agent> getAgentByIdAndTenantId(Long agentId, Long tenantId) {
+        if (tenantId == null) {
+            return Optional.empty();
+        }
+        return agentRepository.findByIdAndTenantId(agentId, tenantId);
     }
 
     /**
@@ -420,7 +434,7 @@ public class AgentService {
      */
     @Transactional
     public void incrementAgentLoad(Long agentId) {
-        agentRepository.findById(agentId).ifPresent(agent -> {
+        findScopedAgent(agentId).ifPresent(agent -> {
             agent.incrementLoad();
             agent.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
             agentRepository.save(agent);
@@ -434,7 +448,7 @@ public class AgentService {
      */
     @Transactional
     public void decrementAgentLoad(Long agentId) {
-        agentRepository.findById(agentId).ifPresent(agent -> {
+        findScopedAgent(agentId).ifPresent(agent -> {
             agent.decrementLoad();
             agent.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
             agentRepository.save(agent);
@@ -448,10 +462,17 @@ public class AgentService {
      */
     @Transactional
     public void updateLastActivity(Long agentId) {
-        agentRepository.findById(agentId).ifPresent(agent -> {
+        findScopedAgent(agentId).ifPresent(agent -> {
             agent.setLastActivityAt(DateUtils.nowUtcLocalDateTime());
             agentRepository.save(agent);
         });
+    }
+
+    private Optional<Agent> findScopedAgent(Long agentId) {
+        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        return tenantId != null
+                ? agentRepository.findByIdAndTenantId(agentId, tenantId)
+                : agentRepository.findById(agentId);
     }
 
     /**

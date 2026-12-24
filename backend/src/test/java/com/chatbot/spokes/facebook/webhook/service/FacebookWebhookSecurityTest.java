@@ -42,6 +42,24 @@ class FacebookWebhookSecurityTest {
         ReflectionTestUtils.setField(service, "activeProfile", "production");
 
         assertFalse(service.verifySignature("{}", null));
+
+        ReflectionTestUtils.setField(service, "activeProfile", "aws, prod");
+        assertFalse(service.verifySignature("{}", null));
+    }
+
+    @Test
+    void verifyWebhookHandlesNullAndMatchesExpectedToken() {
+        FacebookWebhookService service = new FacebookWebhookService(
+                mock(FacebookKafkaProducer.class),
+                mock(FacebookConnectionRepository.class),
+                mock(FacebookEventProcessor.class),
+                mock(FacebookMetricsService.class));
+        ReflectionTestUtils.setField(service, "verifyToken", "expected-token");
+
+        assertTrue(service.verifyWebhook("subscribe", "123", "expected-token"));
+        assertFalse(service.verifyWebhook("subscribe", "123", "wrong-token"));
+        assertFalse(service.verifyWebhook("subscribe", "123", null));
+        assertFalse(service.verifyWebhook("unsubscribe", "123", "expected-token"));
     }
 
     @Test

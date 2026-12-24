@@ -44,11 +44,11 @@ public class RedisTakeoverMessageListener {
                     log.debug("✅ [Redis Pub/Sub] Broadcasted conversation message to {}", conversationId);
                 }
             }
-            // Handle tenant-wide broadcasts
+            // Handle tenant-wide broadcasts (local only to prevent Redis Pub/Sub loop)
             else if (messageMap.containsKey("tenantId")) {
                 Long tenantId = ((Number) messageMap.get("tenantId")).longValue();
-                takeoverWebSocketHandler.broadcastToTenant(tenantId, messageJson);
-                log.debug("✅ [Redis Pub/Sub] Broadcasted takeover event to tenant {}", tenantId);
+                takeoverWebSocketHandler.broadcastToTenantLocal(tenantId, messageJson);
+                log.debug("✅ [Redis Pub/Sub] Broadcasted takeover event to local tenant {} sessions", tenantId);
             } else {
                 log.warn("⚠️ [Redis Pub/Sub] Unknown message format: {}", messageJson);
             }

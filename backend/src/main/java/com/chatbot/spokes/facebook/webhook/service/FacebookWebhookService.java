@@ -58,15 +58,19 @@ public class FacebookWebhookService {
     /** Verify webhook request from Facebook (GET verification) */
     public boolean verifyWebhook(String mode, String challenge, String verifyToken) {
         log.info("Verifying webhook - mode: {}", mode);
-        return "subscribe".equals(mode) && this.verifyToken.equals(verifyToken);
+        if (!"subscribe".equals(mode) || this.verifyToken == null || verifyToken == null) {
+            return false;
+        }
+        return java.security.MessageDigest.isEqual(
+                this.verifyToken.getBytes(java.nio.charset.StandardCharsets.UTF_8),
+                verifyToken.getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
 
     /** Verify X-Hub-Signature-256 / X-Hub-Signature HMAC-SHA256 from Facebook */
     public boolean verifySignature(String rawPayload, String signatureHeader) {
         if (!signatureCheckEnabled) {
             log.debug("Webhook signature verification disabled.");
-            if ("prod".equalsIgnoreCase(activeProfile)
-                    || "production".equalsIgnoreCase(activeProfile)) {
+            if (isProductionProfile()) {
                 log.error("Facebook webhook signature verification cannot be disabled in production");
                 return recordSignatureResult(false,
                         FacebookMetricsService.SignatureFailureReason.VERIFICATION_DISABLED_IN_PRODUCTION);
@@ -123,6 +127,19 @@ public class FacebookWebhookService {
             log.error("❌ Error calculating webhook HMAC signature: {}", e.getMessage(), e);
             return recordSignatureResult(false, FacebookMetricsService.SignatureFailureReason.VERIFICATION_ERROR);
         }
+    }
+
+    private boolean isProductionProfile() {
+        if (activeProfile == null || activeProfile.isBlank()) {
+            return false;
+        }
+        for (String profile : activeProfile.split(",")) {
+            String normalized = profile.trim();
+            if ("prod".equalsIgnoreCase(normalized) || "production".equalsIgnoreCase(normalized)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private boolean hasValidAppSecret() {

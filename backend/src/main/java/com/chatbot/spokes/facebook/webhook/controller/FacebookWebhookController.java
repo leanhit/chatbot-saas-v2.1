@@ -23,13 +23,13 @@ public class FacebookWebhookController {
     private final ObjectMapper objectMapper;
     private final FacebookWebhookRateLimiter rateLimiter;
 
-    @Autowired
     public FacebookWebhookController(
             FacebookWebhookService webhookService,
             ObjectMapper objectMapper) {
         this(webhookService, objectMapper, null);
     }
 
+    @Autowired
     public FacebookWebhookController(
             FacebookWebhookService webhookService,
             ObjectMapper objectMapper,
