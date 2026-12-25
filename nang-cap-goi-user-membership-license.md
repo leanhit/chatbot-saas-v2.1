@@ -40,7 +40,7 @@ License activation state/nonce single-use vẫn là mục mở; không đánh d�
 
 ### 2.4 Stub / chưa hoàn thiện
 
-- Activation state/nonce cần lưu server-side và consume một lần; token cần `jti`/replay protection.
+- **Đã vá (`2026-12-25`)** `jti` (`UUID`) trong `JwtService.generateLicenseToken()` và single-use replay protection ở `LicenseController.activationCallback()` (`isTokenBlacklisted` trả `409 CONFLICT`, `revokeToken` sau khi kích hoạt, fix NPE khi `redirectUrl == null`). *Lưu ý:* blacklist Redis mặc định TTL 24h — nếu activation token có hạn dài hơn 24h thì cần tăng TTL tương ứng theo `exp`.
 - Kiểm tra khả năng nhiều session refresh-token song song và bootstrap ADMIN khi chạy nhiều instance nằm trong kế hoạch identity riêng.
 
 ## 3. Đánh giá ảnh hưởng runtime & Thứ tự vá an toàn
@@ -60,7 +60,7 @@ License activation state/nonce single-use vẫn là mục mở; không đánh d�
 
 - [x] `cd backend && ./gradlew test --tests 'com.chatbot.core.user.*'` — pass trong lượt chuẩn hóa.
 - [x] `cd backend && ./gradlew test --tests 'com.chatbot.core.membership.*'` — pass trong lượt chuẩn hóa.
-- [x] `cd backend && ./gradlew test --tests 'com.chatbot.core.license.*'` — pass trong lượt chuẩn hóa.
+- [x] `cd backend && ./gradlew test --tests 'com.chatbot.core.license.*'` — pass lại ngày `2026-12-25` (bao gồm `LicenseControllerActivationReplayTest`).
 - [x] `cd backend && ./gradlew test --tests 'com.chatbot.core.config.*'` — pass trong lượt chuẩn hóa.
 - Chạy từng selector riêng để tránh chồng Testcontainers/DB contexts; ghi kết quả và test count sau khi rerun.
 
@@ -68,5 +68,5 @@ License activation state/nonce single-use vẫn là mục mở; không đánh d�
 
 - [x] Bốn suite trên pass riêng trong lượt chuẩn hóa.
 - [x] Tenant/user scope, membership lock và scope-aware config migration đã được triển khai.
-- [ ] License activation state/nonce có replay protection hoặc được chấp nhận rõ như residual risk.
+- [x] License activation token có `jti` và single-use replay protection (TTL Redis 24h; ghi nhận nếu token sống dài hơn 24h thì cần đồng bộ TTL).
 - [ ] Regression chéo với `core/tenant` và `core/identity` pass trước rollout.

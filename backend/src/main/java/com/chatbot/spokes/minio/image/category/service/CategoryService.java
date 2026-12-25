@@ -97,7 +97,9 @@ class CategoryService {
 
     // --- READ by ID (Entity cho nội bộ Service) ---
     public Optional<Category> getCategoryById(UUID id) {
-        return categoryRepository.findById(id);
+        Long tenantId = TenantContext.getTenantId();
+        return categoryRepository.findById(id)
+                .filter(category -> isVisibleToTenant(category, tenantId));
     }
     
     // --- UPDATE ---
@@ -112,7 +114,7 @@ class CategoryService {
                 .orElseThrow(() -> new RuntimeException("Không tìm thấy danh mục với id: " + id));
         
         // Kiểm tra xem category có thuộc tenant hiện tại không
-        if (!category.getTenantId().equals(tenantId)) {
+        if (category.getTenantId() == null || !category.getTenantId().equals(tenantId)) {
             throw new RuntimeException("Không có quyền cập nhật danh mục này");
         }
         

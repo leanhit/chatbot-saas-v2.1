@@ -35,15 +35,26 @@ class CategoryController {
         }
     }
 
+    private void requireActiveMember() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
+                    "You are not an active member of this tenant");
+        }
+    }
+
     // READ (Đọc tất cả danh mục)
     @GetMapping
     public List<CategoryResponse> getAllCategories() {
+        requireActiveMember();
         return categoryService.getAllCategories();
     }
 
     // READ (Đọc một danh mục theo ID)
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<CategoryResponse>> getCategoryById(@PathVariable UUID id) {
+        requireActiveMember();
         return categoryService.getCategoryDtoById(id) // Thay đổi ở đây
                 .map(dto -> ResponseEntity.ok(ApiResponse.success(dto)))
                 .orElse(ResponseEntity.notFound().build());

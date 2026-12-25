@@ -65,4 +65,14 @@ class WebChatRateLimiterTest {
         assertThrows(RateLimitExceededException.class,
                 () -> limiter.checkAndIncrement(UUID.randomUUID(), "visitor"));
     }
+
+    @Test
+    void rejectsRequestsOverConfiguredIpLimit() {
+        when(redisTemplate.execute(any(), anyList(), any())).thenReturn(3L);
+        WebChatRateLimiter limiter = new WebChatRateLimiter(redisTemplate);
+        ReflectionTestUtils.setField(limiter, "ipRequestsPerMinute", 2);
+
+        assertThrows(RateLimitExceededException.class,
+                () -> limiter.checkIpLimit(UUID.randomUUID(), "203.0.113.10"));
+    }
 }

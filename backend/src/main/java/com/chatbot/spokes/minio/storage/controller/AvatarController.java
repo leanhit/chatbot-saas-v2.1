@@ -40,6 +40,14 @@ public class AvatarController {
     private final TenantPermissionValidator permissionValidator;
     private final UploadSafetyValidator uploadSafetyValidator;
 
+    private boolean isSafeObjectName(String objectName) {
+        return objectName != null
+                && !objectName.isBlank()
+                && !objectName.contains("..")
+                && !objectName.contains("/")
+                && !objectName.contains("\\");
+    }
+
     private void requireOwnerOrEditor() {
         Long tenantId = TenantContext.getTenantId();
         String email = permissionValidator.getCurrentUserEmail();
@@ -144,7 +152,7 @@ public class AvatarController {
         }
         User user = authRepository.findByEmail(userDetails.getUsername())
                 .orElseThrow(() -> new RuntimeException("User not found"));
-        if (!objectName.startsWith("avatar_" + user.getId() + "_")) {
+        if (!isSafeObjectName(objectName) || !objectName.startsWith("avatar_" + user.getId() + "_")) {
             Map<String, String> errorResponse = new HashMap<>();
             errorResponse.put("error", "Cannot delete another user's avatar");
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiResponse.error("Request failed", errorResponse));
@@ -171,7 +179,7 @@ public class AvatarController {
             @Parameter(description = "Logo object name") @PathVariable String objectName) {
         requireOwnerOrEditor();
         Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null || !objectName.startsWith("logo_" + tenantId + "_")) {
+        if (tenantId == null || !isSafeObjectName(objectName) || !objectName.startsWith("logo_" + tenantId + "_")) {
             Map<String, String> errorResponse = new HashMap<>();
             errorResponse.put("error", "Cannot delete another tenant's logo");
             return ResponseEntity.status(HttpStatus.FORBIDDEN).body(ApiResponse.error("Request failed", errorResponse));

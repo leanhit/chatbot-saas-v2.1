@@ -3,11 +3,16 @@ package com.chatbot.core.cache;
 import com.chatbot.config.StructuredLogging;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.data.redis.connection.RedisConnection;
+import org.springframework.data.redis.core.Cursor;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.stereotype.Service;
 import org.springframework.dao.DataAccessException;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
@@ -283,52 +288,41 @@ public class CacheService {
     // Cache Invalidation
     // ========================================
 
+    private void deleteByPattern(String pattern, String scopeLabel, String scopeId) {
+        try (RedisConnection connection = redisTemplate.getConnectionFactory().getConnection();
+             Cursor<byte[]> cursor = connection.scan(ScanOptions.scanOptions().match(pattern).count(200).build())) {
+            List<String> keys = new ArrayList<>();
+            while (cursor.hasNext()) {
+                keys.add(new String(cursor.next(), StandardCharsets.UTF_8));
+            }
+            if (!keys.isEmpty()) {
+                redisTemplate.delete(keys);
+                log.info("Invalidated {} cache keys for {}: {}", keys.size(), scopeLabel, scopeId);
+            }
+        } catch (Exception e) {
+            log.error("Error invalidating {} cache: {}", scopeLabel, scopeId, e);
+        }
+    }
+
     /**
      * Invalidate all cache for a tenant
      */
     public void invalidateTenantCache(String tenantId) {
-        try {
-            String pattern = "tenant:" + tenantId + ":*";
-            Set<String> keys = redisTemplate.keys(pattern);
-            if (keys != null && !keys.isEmpty()) {
-                redisTemplate.delete(keys);
-                log.info("Invalidated {} cache keys for tenant: {}", keys.size(), tenantId);
-            }
-        } catch (DataAccessException | IllegalArgumentException e) {
-            log.error("Error invalidating tenant cache: {}", tenantId, e);
-        }
+        deleteByPattern("tenant:" + tenantId + ":*", "tenant", tenantId);
     }
 
     /**
      * Invalidate user cache
      */
     public void invalidateUserCache(String userId) {
-        try {
-            String pattern = "user:" + userId + ":*";
-            Set<String> keys = redisTemplate.keys(pattern);
-            if (keys != null && !keys.isEmpty()) {
-                redisTemplate.delete(keys);
-                log.info("Invalidated {} cache keys for user: {}", keys.size(), userId);
-            }
-        } catch (DataAccessException | IllegalArgumentException e) {
-            log.error("Error invalidating user cache: {}", userId, e);
-        }
+        deleteByPattern("user:" + userId + ":*", "user", userId);
     }
 
     /**
      * Invalidate chatbot cache
      */
     public void invalidateChatbotCache(String chatbotId) {
-        try {
-            String pattern = "chatbot:" + chatbotId + ":*";
-            Set<String> keys = redisTemplate.keys(pattern);
-            if (keys != null && !keys.isEmpty()) {
-                redisTemplate.delete(keys);
-                log.info("Invalidated {} cache keys for chatbot: {}", keys.size(), chatbotId);
-            }
-        } catch (DataAccessException | IllegalArgumentException e) {
-            log.error("Error invalidating chatbot cache: {}", chatbotId, e);
-        }
+        deleteByPattern("chatbot:" + chatbotId + ":*", "chatbot", chatbotId);
     }
 
     // ========================================
@@ -339,11 +333,9 @@ public class CacheService {
      * Get cache statistics
      */
     public CacheStatistics getStatistics() {
-        try {
+        try (RedisConnection connection = redisTemplate.getConnectionFactory().getConnection()) {
             // Get Redis info for memory
-            Properties memoryInfo = redisTemplate.getConnectionFactory()
-                    .getConnection()
-                    .info("memory");
+            Properties memoryInfo = connection.info("memory");
             
             long usedMemory = 0;
             long maxMemory = 0;
@@ -368,14 +360,14 @@ public class CacheService {
             }
             
             // Get key count
-            Long size = redisTemplate.getConnectionFactory().getConnection().dbSize();
+            Long size = connection.dbSize();
             int keyCount = size != null ? size.intValue() : 0;
             
             return CacheStatistics.builder()
                     .keyCount(keyCount)
                     .usedMemory(usedMemory)
                     .maxMemory(maxMemory)
-                    .hitRate(calculateHitRate())
+                    .hitRate(calculateHitRate(connection))
                     .build();
         } catch (DataAccessException | IllegalArgumentException e) {
             log.error("Error getting cache statistics", e);
@@ -383,11 +375,9 @@ public class CacheService {
         }
     }
 
-    private double calculateHitRate() {
+    private double calculateHitRate(RedisConnection connection) {
         try {
-            Properties statsInfo = redisTemplate.getConnectionFactory()
-                    .getConnection()
-                    .info("stats");
+            Properties statsInfo = connection.info("stats");
             
             if (statsInfo != null) {
                 String hitsStr = statsInfo.getProperty("keyspace_hits");
@@ -404,7 +394,7 @@ public class CacheService {
         } catch (DataAccessException | IllegalArgumentException e) {
             log.warn("Error calculating cache hit rate from Redis stats", e);
         }
-        return 0.85; // Fallback default
+        return 0.0;
     }
 
     // ========================================
@@ -443,8 +433,8 @@ public class CacheService {
      * Clear all cache (use with caution)
      */
     public void clearAll() {
-        try {
-            redisTemplate.getConnectionFactory().getConnection().flushDb();
+        try (RedisConnection connection = redisTemplate.getConnectionFactory().getConnection()) {
+            connection.flushDb();
             log.warn("All cache cleared");
         } catch (DataAccessException | IllegalArgumentException e) {
             log.error("Error clearing all cache", e);

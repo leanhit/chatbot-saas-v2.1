@@ -27,7 +27,8 @@ public class SocialChannelAccountController {
 
     @GetMapping
     @PreAuthorize("isAuthenticated()")
-    public ResponseEntity<ApiResponse<List<Response>>> list() {
+    public ResponseEntity<ApiResponse<List<Response>>> list(Principal principal) {
+        requireActiveMember(principal);
         return ResponseEntity.ok(ApiResponse.success(service.list()));
     }
 
@@ -68,9 +69,19 @@ public class SocialChannelAccountController {
                 : ResponseEntity.notFound().build();
     }
 
+    private void requireActiveMember(Principal principal) {
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null
+                || principal == null
+                || !permissionValidator.isActiveMember(tenantId, principal.getName())) {
+            throw new InsufficientPermissionException("You are not an active member of this tenant");
+        }
+    }
+
     private void requireOwnerOrEditor(Principal principal) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null
+                || principal == null
                 || !permissionValidator.isOwnerOrEditor(tenantId, principal.getName())) {
             throw new InsufficientPermissionException("Only OWNER or EDITOR can manage social accounts");
         }

@@ -3,6 +3,7 @@ package com.chatbot.core.logging.test;
 import com.chatbot.core.logging.util.ConditionalLogger;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.RestController;
  * Test controller to verify structured logging configuration.
  * Access: GET /api/logging/test
  */
+@Profile({"development", "dev", "local", "test"})
 @RestController
 @RequestMapping("/api/logging")
 public class StructuredLoggingTest {

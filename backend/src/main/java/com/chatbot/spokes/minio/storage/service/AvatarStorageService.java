@@ -157,8 +157,11 @@ public class AvatarStorageService {
             endpoint, bucketName, objectName);
     }
 
+    private static final java.util.Set<String> ALLOWED_EXTENSIONS =
+            java.util.Set.of("jpg", "jpeg", "png", "webp", "gif");
+
     /**
-     * Extract file extension from filename
+     * Extract file extension from filename (allowlisted)
      */
     private String getFileExtension(String filename) {
         if (filename == null || filename.isEmpty()) {
@@ -166,10 +169,11 @@ public class AvatarStorageService {
         }
         
         int lastDotIndex = filename.lastIndexOf('.');
-        if (lastDotIndex == -1) {
+        if (lastDotIndex == -1 || lastDotIndex == filename.length() - 1) {
             return "jpg"; // default extension
         }
         
-        return filename.substring(lastDotIndex + 1).toLowerCase();
+        String ext = filename.substring(lastDotIndex + 1).toLowerCase();
+        return ALLOWED_EXTENSIONS.contains(ext) ? ext : "jpg";
     }
 }

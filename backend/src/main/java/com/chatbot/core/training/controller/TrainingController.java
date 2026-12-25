@@ -74,6 +74,16 @@ public class TrainingController {
         }
     }
 
+    private Long requireActiveMember() {
+        Long tenantId = tenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
+                    "You are not an active member of this tenant");
+        }
+        return tenantId;
+    }
+
     private Long tenantId() {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -87,6 +97,7 @@ public class TrainingController {
     public ResponseEntity<ApiResponse<List<TrainingMaterialResponse>>> getAllMaterials(
             @RequestParam(required = false) Long tenantId,
             @RequestParam(required = false) Long categoryId) {
+        requireActiveMember();
         if (categoryId != null) {
             return ResponseEntity.ok(ApiResponse.success(trainingService.getMaterialsByCategory(categoryId).stream().map(trainingMapper::toResponse).toList()));
         }
@@ -95,6 +106,7 @@ public class TrainingController {
 
     @GetMapping("/materials/{id}")
     public ResponseEntity<ApiResponse<TrainingMaterialResponse>> getMaterialById(@PathVariable Long id) {
+        requireActiveMember();
         return trainingService.getMaterialById(id)
                 .map(m -> ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(m))))
                 .orElse(ResponseEntity.notFound().build());
@@ -151,11 +163,13 @@ public class TrainingController {
     // Training Categories
     @GetMapping("/categories")
     public ResponseEntity<ApiResponse<List<TrainingCategoryResponse>>> getAllCategories() {
+        requireActiveMember();
         return ResponseEntity.ok(ApiResponse.success(trainingService.getAllCategories().stream().map(trainingMapper::toResponse).toList()));
     }
 
     @GetMapping("/categories/{id}")
     public ResponseEntity<ApiResponse<TrainingCategoryResponse>> getCategoryById(@PathVariable Long id) {
+        requireActiveMember();
         return trainingService.getCategoryById(id)
                 .map(c -> ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(c))))
                 .orElse(ResponseEntity.notFound().build());
@@ -196,15 +210,13 @@ public class TrainingController {
     // Agent Training Progress
     @GetMapping("/progress/agent/{agentId}")
     public ResponseEntity<ApiResponse<List<AgentTrainingProgressResponse>>> getAgentProgress(@PathVariable Long agentId) {
+        requireActiveMember();
         return ResponseEntity.ok(ApiResponse.success(skillAssessmentService.getAgentTrainingProgress(agentId).stream().map(trainingMapper::toResponse).toList()));
     }
 
     @GetMapping("/progress/material/{materialId}")
     public ResponseEntity<ApiResponse<List<AgentTrainingProgressResponse>>> getMaterialProgress(@PathVariable Long materialId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
-        if (tenantId == null) {
-            throw new IllegalStateException("Tenant context not set");
-        }
+        Long tenantId = requireActiveMember();
         return ResponseEntity.ok(ApiResponse.success(trainingService.getMaterialProgress(materialId, tenantId).stream().map(trainingMapper::toResponse).toList()));
     }
 
@@ -234,25 +246,27 @@ public class TrainingController {
     // Agent Onboarding
     @GetMapping("/onboarding/tasks")
     public ResponseEntity<ApiResponse<List<AgentOnboardingTaskResponse>>> getAllOnboardingTasks() {
-        return ResponseEntity.ok(ApiResponse.success(onboardingService.getAllOnboardingTasks(tenantId()).stream().map(trainingMapper::toResponse).toList()));
+        return ResponseEntity.ok(ApiResponse.success(onboardingService.getAllOnboardingTasks(requireActiveMember()).stream().map(trainingMapper::toResponse).toList()));
     }
 
     @GetMapping("/onboarding/progress/agent/{agentId}")
     public ResponseEntity<ApiResponse<List<AgentOnboardingProgressResponse>>> getAgentOnboardingProgress(
             @PathVariable Long agentId) {
-        return ResponseEntity.ok(ApiResponse.success(onboardingService.getAgentOnboardingProgress(agentId, tenantId()).stream().map(trainingMapper::toResponse).toList()));
+        return ResponseEntity.ok(ApiResponse.success(onboardingService.getAgentOnboardingProgress(agentId, requireActiveMember()).stream().map(trainingMapper::toResponse).toList()));
     }
 
     @PostMapping("/onboarding/tasks/{taskId}/start")
     public ResponseEntity<ApiResponse<AgentOnboardingProgressResponse>> startOnboardingTask(
             @PathVariable Long taskId,
             @Valid @RequestBody StartTaskRequest request) {
+        requireSelfAgentOrOwnerOrEditor(request.agentId);
         return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(onboardingService.startTask(request.agentId, taskId, tenantId()))));
     }
 
     // Agent Skills
     @GetMapping("/skills/agent/{agentId}")
     public ResponseEntity<ApiResponse<List<AgentSkillResponse>>> getAgentSkills(@PathVariable Long agentId) {
+        requireActiveMember();
         return ResponseEntity.ok(ApiResponse.success(skillAssessmentService.getAgentSkills(agentId).stream().map(trainingMapper::toResponse).toList()));
     }
 
@@ -283,36 +297,39 @@ public class TrainingController {
     // Certifications
     @GetMapping("/certifications/levels")
     public ResponseEntity<ApiResponse<List<CertificationLevelResponse>>> getAllCertificationLevels() {
-        return ResponseEntity.ok(ApiResponse.success(certificationService.getAllCertificationLevels(tenantId()).stream().map(trainingMapper::toResponse).toList()));
+        return ResponseEntity.ok(ApiResponse.success(certificationService.getAllCertificationLevels(requireActiveMember()).stream().map(trainingMapper::toResponse).toList()));
     }
 
     @GetMapping("/certifications/agent/{agentId}")
     public ResponseEntity<ApiResponse<List<AgentCertificationResponse>>> getAgentCertifications(
             @PathVariable Long agentId) {
-        return ResponseEntity.ok(ApiResponse.success(certificationService.getAgentCertifications(agentId, tenantId()).stream().map(trainingMapper::toResponse).toList()));
+        return ResponseEntity.ok(ApiResponse.success(certificationService.getAgentCertifications(agentId, requireActiveMember()).stream().map(trainingMapper::toResponse).toList()));
     }
 
     @PostMapping("/certifications/award")
     public ResponseEntity<ApiResponse<AgentCertificationResponse>> awardCertification(
             @Valid @RequestBody AwardCertificationRequest request) {
         requireOwnerOrEditor();
+        Long currentTenantId = tenantId();
+        agentRepository.findByIdAndTenantId(request.agentId, currentTenantId)
+                .orElseThrow(() -> new IllegalArgumentException("Agent not found for tenant"));
         return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(certificationService.awardCertification(
                 request.agentId,
                 request.certificationLevelId,
                 request.issuedBy,
-                tenantId()
+                currentTenantId
         ))));
     }
 
     // Training Dashboard Statistics
     @GetMapping("/dashboard/stats")
     public ResponseEntity<ApiResponse<TrainingDashboardStats>> getTrainingDashboardStats() {
-        return ResponseEntity.ok(ApiResponse.success(trainingService.getTrainingDashboardStats(tenantId())));
+        return ResponseEntity.ok(ApiResponse.success(trainingService.getTrainingDashboardStats(requireActiveMember())));
     }
 
     @GetMapping("/dashboard/agents")
     public ResponseEntity<ApiResponse<List<AgentTrainingSummary>>> getAgentsWithTrainingStats() {
-        return ResponseEntity.ok(ApiResponse.success(trainingService.getAgentsWithTrainingStats(tenantId())));
+        return ResponseEntity.ok(ApiResponse.success(trainingService.getAgentsWithTrainingStats(requireActiveMember())));
     }
 
     // DTOs

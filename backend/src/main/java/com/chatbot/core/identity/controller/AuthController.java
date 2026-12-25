@@ -143,12 +143,22 @@ public class AuthController {
 
     @PostMapping("/logout-simple")
     @Operation(summary = "Logout user (alternative)", description = "Logout user using token from Authorization header")
-    public ResponseEntity<ApiResponse<String>> logoutSimple(HttpServletRequest request) {
+    public ResponseEntity<ApiResponse<String>> logoutSimple(
+            HttpServletRequest request,
+            @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails currentUser) {
+        if (currentUser == null || currentUser.getUser() == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("User not authenticated"));
+        }
         try {
             String authHeader = request.getHeader("Authorization");
             if (authHeader != null && authHeader.startsWith("Bearer ")) {
                 String token = authHeader.substring(7);
                 String email = jwtService.extractEmail(token);
+                if (email == null || !email.equalsIgnoreCase(currentUser.getUser().getEmail())) {
+                    return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                            .body(ApiResponse.error("Token does not belong to current user"));
+                }
                 authService.logout(email);
                 return ResponseEntity.ok(ApiResponse.success("Logout successful"));
             } else {
@@ -164,7 +174,17 @@ public class AuthController {
     @Operation(summary = "Logout by access token", description = "Revoke specific access token")
     public ResponseEntity<ApiResponse<String>> logoutByToken(
             @Parameter(description = "Access token to revoke", required = true)
-            @Valid @RequestBody LogoutByTokenRequest request) {
+            @Valid @RequestBody LogoutByTokenRequest request,
+            @Parameter(hidden = true) @AuthenticationPrincipal CustomUserDetails currentUser) {
+        if (currentUser == null || currentUser.getUser() == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("User not authenticated"));
+        }
+        String tokenEmail = jwtService.extractEmail(request.token());
+        if (tokenEmail == null || !tokenEmail.equalsIgnoreCase(currentUser.getUser().getEmail())) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.error("Token does not belong to current user"));
+        }
         authService.logoutByToken(request.token());
         return ResponseEntity.ok(ApiResponse.success("Token revoked successfully"));
     }

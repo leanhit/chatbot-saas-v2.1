@@ -118,6 +118,27 @@ class OnboardingServiceTest {
     }
 
     @Test
+    void startTaskRejectsForeignTenantTask() {
+        when(onboardingTaskRepository.findByIdAndTenantId(99L, 1L)).thenReturn(Optional.empty());
+
+        assertThrows(IllegalArgumentException.class, () -> service.startTask(1L, 99L, 1L));
+        verify(onboardingProgressRepository, never()).save(any());
+    }
+
+    @Test
+    void startTaskReturnsExistingProgressWithoutDuplicateInsert() {
+        AgentOnboardingProgress existing = progress(1L, 10L, AgentOnboardingProgress.CompletionStatus.IN_PROGRESS);
+        when(onboardingTaskRepository.findByIdAndTenantId(10L, 1L)).thenReturn(Optional.of(task(10L, true)));
+        when(onboardingProgressRepository.findByAgentIdAndTaskIdAndTenantId(1L, 10L, 1L))
+            .thenReturn(Optional.of(existing));
+
+        AgentOnboardingProgress result = service.startTask(1L, 10L, 1L);
+
+        assertSame(existing, result);
+        verify(onboardingProgressRepository, never()).save(any());
+    }
+
+    @Test
     void rejectTaskSetsRejectedApproval() {
         AgentOnboardingProgress p = progress(1L, 10L, AgentOnboardingProgress.CompletionStatus.COMPLETED);
         when(onboardingProgressRepository.findByAgentIdAndTaskIdAndTenantId(1L, 10L, 1L))

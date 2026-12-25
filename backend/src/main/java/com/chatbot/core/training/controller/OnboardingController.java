@@ -57,9 +57,19 @@ public class OnboardingController {
         }
     }
 
+    private Long requireActiveMember() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
+                    "You are not an active member of this tenant");
+        }
+        return tenantId;
+    }
+
     @GetMapping("/tasks")
     public ResponseEntity<ApiResponse<List<AgentOnboardingTaskResponse>>> getAllOnboardingTasks() {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = requireActiveMember();
         List<AgentOnboardingTask> tasks = onboardingService.getAllOnboardingTasks(tenantId);
         return ResponseEntity.ok(ApiResponse.success(tasks.stream().map(trainingMapper::toResponse).toList()));
     }
@@ -105,7 +115,7 @@ public class OnboardingController {
 
     @GetMapping("/progress/agent/{agentId}")
     public ResponseEntity<ApiResponse<List<AgentOnboardingProgressResponse>>> getAgentOnboardingProgress(@PathVariable Long agentId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = requireActiveMember();
         List<AgentOnboardingProgress> progress = onboardingService.getAgentOnboardingProgress(agentId, tenantId);
         return ResponseEntity.ok(ApiResponse.success(progress.stream().map(trainingMapper::toResponse).toList()));
     }

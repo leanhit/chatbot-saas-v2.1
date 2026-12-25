@@ -7,6 +7,8 @@ import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.retry.Retry;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
+import io.grpc.Metadata;
+import io.grpc.stub.MetadataUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -35,6 +37,9 @@ public class AppGrpcClient {
     @Value("${grpc.client.timeout:30}")
     private int timeoutSeconds;
 
+    @Value("${app.internal.api-key}")
+    private String internalApiKey;
+
     private ManagedChannel channel;
     private AppServiceGrpc.AppServiceBlockingStub blockingStub;
     private AppServiceGrpc.AppServiceStub asyncStub;
@@ -62,8 +67,15 @@ public class AppGrpcClient {
             }
 
             channel = builder.build();
-            blockingStub = AppServiceGrpc.newBlockingStub(channel);
-            asyncStub = AppServiceGrpc.newStub(channel);
+            Metadata headers = new Metadata();
+            Metadata.Key<String> internalTokenKey =
+                    Metadata.Key.of("x-internal-service-token", Metadata.ASCII_STRING_MARSHALLER);
+            if (internalApiKey != null && !internalApiKey.isBlank()) {
+                headers.put(internalTokenKey, internalApiKey);
+            }
+            io.grpc.ClientInterceptor authInterceptor = MetadataUtils.newAttachHeadersInterceptor(headers);
+            blockingStub = AppServiceGrpc.newBlockingStub(channel).withInterceptors(authInterceptor);
+            asyncStub = AppServiceGrpc.newStub(channel).withInterceptors(authInterceptor);
 
             log.info("App gRPC client initialized: {}:{}", grpcHost, grpcPort);
 

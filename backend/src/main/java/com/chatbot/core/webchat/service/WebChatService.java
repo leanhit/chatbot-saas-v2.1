@@ -45,6 +45,10 @@ public class WebChatService {
     private final WebChatMapper webChatMapper;
     private final WebChatRateLimiter rateLimiter;
 
+    public void checkIpRateLimit(UUID connectionId, String clientIp) {
+        rateLimiter.checkIpLimit(connectionId, clientIp);
+    }
+
     public Optional<WebWidgetConnection> findConnectionByPublicKey(String publicKey) {
         return connectionRepository.findByPublicKeyAndIsDeletedFalse(publicKey);
     }

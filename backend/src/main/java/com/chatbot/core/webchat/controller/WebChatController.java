@@ -11,6 +11,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
@@ -29,6 +30,9 @@ import java.util.List;
 public class WebChatController {
 
     private final WebChatService webChatService;
+
+    @Value("${rate.limit.trust-proxy-headers:false}")
+    private boolean trustProxyHeaders;
 
     /** Widget gọi khi load để lấy cấu hình + tin nhắn chào */
     @GetMapping("/{publicKey}/config")
@@ -52,6 +56,7 @@ public class WebChatController {
         if (connection == null) {
             return ResponseEntity.notFound().build();
         }
+        webChatService.checkIpRateLimit(connection.getId(), resolveClientIp(httpRequest));
         webChatService.handleVisitorMessage(connection, request);
         return ResponseEntity.ok(ApiResponse.success("Message received"));
     }
@@ -67,8 +72,23 @@ public class WebChatController {
         if (connection == null) {
             return ResponseEntity.notFound().build();
         }
+        webChatService.checkIpRateLimit(connection.getId(), resolveClientIp(httpRequest));
         return ResponseEntity.ok(ApiResponse.success(
                 webChatService.getMessages(connection, visitorId, sinceId)));
+    }
+
+    private String resolveClientIp(HttpServletRequest request) {
+        if (trustProxyHeaders) {
+            String xForwardedFor = request.getHeader("X-Forwarded-For");
+            if (xForwardedFor != null && !xForwardedFor.isBlank()) {
+                return xForwardedFor.split(",")[0].trim();
+            }
+            String xRealIp = request.getHeader("X-Real-IP");
+            if (xRealIp != null && !xRealIp.isBlank()) {
+                return xRealIp.trim();
+            }
+        }
+        return request.getRemoteAddr();
     }
 
     private WebWidgetConnection findAllowedConnection(String publicKey, HttpServletRequest httpRequest) {

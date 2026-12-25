@@ -177,6 +177,10 @@ public class JwtService {
         }
     }
 
+    public boolean isTokenBlacklisted(String token) {
+        return tokenBlacklistService != null && tokenBlacklistService.isTokenBlacklisted(token);
+    }
+
     public void revokeToken(String token) {
         if (tokenBlacklistService != null) {
             tokenBlacklistService.blacklistToken(token);
@@ -314,6 +318,7 @@ public class JwtService {
                                      Map<String, Integer> limits) {
         try {
             var builder = Jwts.builder()
+                    .setId(java.util.UUID.randomUUID().toString())
                     .setSubject(email)
                     .claim("sub", userId.toString()) // User ID as string for local app
                     .claim("email", email)

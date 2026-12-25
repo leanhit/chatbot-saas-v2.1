@@ -90,7 +90,6 @@ public class PennyBotProviderService implements ChatbotProviderService {
             Map<String, Object> errorResponse = new HashMap<>();
             errorResponse.put("status", "error");
             errorResponse.put("message", "Failed to process message");
-            errorResponse.put("error", e.getMessage());
             return errorResponse;
         }
     }
@@ -239,19 +238,20 @@ public class PennyBotProviderService implements ChatbotProviderService {
 
         try {
             Long tenantId = TenantContext.getTenantId();
-            java.util.List<Conversation> conversations = conversationRepository.findByExternalUserId(senderId);
+            if (tenantId == null) {
+                log.debug("No tenant context, skipping conversation history retrieval");
+                return history;
+            }
+            java.util.List<Conversation> conversations =
+                conversationRepository.findByExternalUserIdAndTenantId(senderId, tenantId);
             if (conversations.isEmpty()) return history;
 
             Conversation conversation = conversations.get(0);
             org.springframework.data.domain.Pageable pageable = 
                 org.springframework.data.domain.PageRequest.of(0, 5, org.springframework.data.domain.Sort.by("createdAt").descending());
 
-            org.springframework.data.domain.Page<com.chatbot.core.message.store.model.Message> page;
-            if (tenantId != null) {
-                page = messageRepository.findByConversationIdAndTenantIdOrderByCreatedAtDesc(conversation.getId(), tenantId, pageable);
-            } else {
-                page = messageRepository.findByConversationIdAndTenantIdOrderByCreatedAtDesc(conversation.getId(), conversation.getTenantId(), pageable);
-            }
+            org.springframework.data.domain.Page<com.chatbot.core.message.store.model.Message> page =
+                messageRepository.findByConversationIdAndTenantIdOrderByCreatedAtDesc(conversation.getId(), tenantId, pageable);
 
             java.util.List<com.chatbot.core.message.store.model.Message> messages = new java.util.ArrayList<>(page.getContent());
             java.util.Collections.reverse(messages); // Sort chronologically ascending

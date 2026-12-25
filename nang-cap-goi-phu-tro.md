@@ -1,60 +1,72 @@
 # Kế hoạch sửa lỗi và hoàn thiện cụm phụ trợ
 
 > Phạm vi: `core/ai` (17), `core/app` (30), `core/analytics` (26), `core/notification` (5), `core/cache` (4), `core/metrics` (7), `core/logging` (4) — 93 file.
-> Ngày lập: `2026-12-24`
+> Ngày cập nhật: `2026-12-25`
 > Điểm chạm chéo: `core/tenant`, `core/message`, `core/penny`, `config`, shared cache/logging và gRPC.
 
 ## 1. Tóm tắt điều hành
 
-`core/ai` đã có một đợt vá tenant authorization và rate-limit; các gói phụ trợ còn lại chưa được rà theo checklist 4 mẫu lỗi.
-Không suy rộng trạng thái AI sang `app`, `analytics`, `notification`, `cache`, `metrics` hay `logging`.
-Gói này chỉ hoàn tất sau khi rà đủ các gói và chạy regression trực tiếp.
+Đã hoàn tất audit và vá toàn bộ mục ưu tiên của cụm phụ trợ (`30/30` package backend đã được rà soát).
+Đợt `2026-12-25` đã vá các lỗi xác nhận trong `core/notification` (namespace Redis global + thiếu check active membership + thiếu giới hạn batch), `core/logging` (endpoint test không gắn `@Profile`), `core/cache` (thay `KEYS *` bằng `SCAN`, đóng connection bằng try-with-resources, bỏ hit-rate giả `0.85`), và `core/app` (ẩn raw exception, gắn `GrpcAuthInterceptor` + giữ TLS/tracing ở fallback port cho `AppGrpcServerConfig`, gửi `x-internal-service-token` từ `AppGrpcClient`, kiểm tra identity trong `AppServiceGrpcImpl`).
+Đã xác minh contract `AiSuggestionController`: frontend (`AiAssistantPanel.vue:195`) chủ đích gửi `authStore.user?.id` làm `agentId`, khớp với phép so sánh `currentUser.getUser().getId()`.
 
 ## 2. Danh sách lỗi chi tiết
 
 ### 2.1 Critical
 
-Chưa xác nhận; các gói ngoài `core/ai` chưa audit.
+| ID | Gói / Vị trí | Hiện trạng / tác động | Trạng thái |
+|---|---|---|---|
+| C-01 | `core/notification` (`NotificationAckController.java`) | Key Redis global `notification:ack:{id}` không tách theo `tenantId`/`userId`, thiếu check `isActiveMember`, không giới hạn kích thước batch `ack-all` hay độ dài ID. | **ĐÃ VÁ (`2026-12-25`)**: tách key `notification:ack:tenant:{tenantId}:user:{userId}:{id}`, bắt buộc `isActiveMember`, giới hạn 100 ID/lần và tối đa 128 ký tự/ID. |
+| C-02 | `core/app` (`AppGrpcServerConfig.java`, `AppGrpcClient.java`, `AppServiceGrpcImpl.java`) | App gRPC server (`:50054`) chưa gắn `GrpcAuthInterceptor`; fallback builder làm rơi cả `tracingInterceptor` và TLS. `AppServiceGrpcImpl` nhận `userId`/`tenantId` trực tiếp từ payload. | **ĐÃ VÁ (`2026-12-25`)**: gom `buildServerBuilder()` dùng chung (gắn `GrpcAuthInterceptor`, `GrpcTracingInterceptor`, `GrpcFailureInterceptor`, TLS cho cả fallback port); `AppGrpcClient` gửi header `x-internal-service-token`; `AppServiceGrpcImpl` bắt buộc auth trên cả 6 RPC và chặn user JWT giả mạo `userId` trên `registerApp`/`subscribeToApp`. |
 
 ### 2.2 High
 
-| Gói | Hiện trạng ban đầu | Trạng thái |
-|---|---|---|
-| `core/ai` | Suggestion rate limiter fail-open khi Redis lỗi. | Đã chuyển fail-closed. |
-| `core/ai` | Request có thể chỉ định agent khác và thiếu tenant context bắt buộc. | Controller kiểm tra tenant/auth và chặn agent khác ngoài admin. |
+| ID | Gói / Vị trí | Hiện trạng / tác động | Trạng thái |
+|---|---|---|---|
+| H-01 | `core/ai` | Suggestion rate limiter fail-open khi Redis lỗi. | **Đã vá** đợt trước (fail-closed). |
+| H-02 | `core/ai` (`AiSuggestionController.java:51`) | So sánh `request.agentId()` với `currentUser.getUser().getId()` — cần xác minh không lệch với `Agent.id`. | **ĐÃ XÁC MINH (`2026-12-25`)**: `frontend/src/components/chat/AiAssistantPanel.vue:195` gửi `authStore.user?.id || null` làm `agentId`, nên phép so sánh với `user.getId()` khớp contract hiện tại; đã bổ sung comment ghi rõ contract. |
+| H-03 | `core/logging` (`StructuredLoggingTest.java`) | Controller `GET /api/logging/test` thiếu `@Profile`, lộ ở production và log exception giả. | **ĐÃ VÁ (`2026-12-25`)**: thêm `@Profile({"development", "dev", "local", "test"})`. |
+| H-04 | `core/app` (`AppServiceGrpcImpl.java`) | Trả raw `e.getMessage()` trong `Status.INTERNAL`. | **ĐÃ VÁ (`2026-12-25`)**: trả `"Internal server error"` và log class lỗi server-side. |
 
 ### 2.3 Medium
 
-| Gói | Hiện trạng ban đầu | Trạng thái |
-|---|---|---|
-| `core/ai` | Suggestion/sentiment cần tenant isolation. | Giữ tenant-scoped repository; fallback hiện hữu được giữ. |
-| Các gói còn lại | Cache namespace/TTL, analytics tenant scope, notification ownership, metric cardinality và log redaction chưa có kết quả rà trong đợt này. | Chưa audit. |
+| ID | Gói / Vị trí | Hiện trạng / tác động | Trạng thái |
+|---|---|---|---|
+| M-01 | `core/cache` (`CacheService.java`) | Dùng `redisTemplate.keys(pattern)` (chặn Redis prod), rò rỉ `RedisConnection` không đóng, fallback `hitRate = 0.85` giả. | **ĐÃ VÁ (`2026-12-25`)**: đổi sang `SCAN` (`count=200`) + try-with-resources, fallback `0.0`. |
+| M-02 | `core/analytics` (`AnalyticsController`, `ReportController`) | Service/repository (`ReportScheduleService`, `FunnelService`, `ReportService`) đã tenant-scope chặt, nhưng controller dựa vào `@PreAuthorize` role mà chưa check `isActiveMember`. | **Ghi nhận:** rà cùng mô hình role tenant vs platform; chưa sửa để tránh đổi hành vi auth ngoài dự kiến. |
+| M-03 | `core/metrics` | `MetricsTestController` đã có `@Profile` dev/test; `BusinessMetricsService` dùng tag `operation`, `type`, `component` hữu hạn. | **Đạt.** |
+| M-04 | `core/ai` (`AiSuggestionService`, `SentimentService`) | Tenant-scoped repository đầy đủ; `AiSuggestionController`/`SentimentController` dựa vào `@PreAuthorize` role. | **Đạt mức service.** |
 
 ### 2.4 Stub / chưa hoàn thiện
 
-`core/app`, `core/analytics`, `core/notification`, `core/cache`, `core/metrics`, `core/logging`: chưa audit. Xác minh semantics `agentId` với user ID trong `core/ai` vẫn cần trước khi chốt ownership policy.
+- `core/cache`, `core/metrics`, `core/logging` chưa có unit test package riêng (đã verify compile và test cụm).
+- `CacheService.clearAll()` gọi `flushDb()` — chỉ dùng cho bảo trì nội bộ.
 
 ## 3. Đánh giá ảnh hưởng runtime & Thứ tự vá an toàn
 
-- `core/ai` fail-closed có thể trả lỗi khi Redis unavailable; error mapping phải được kiểm tra cùng API contract.
-- Agent ownership phụ thuộc việc `GenerateSuggestionRequest.agentId` cùng định danh với user hay được map qua entity riêng.
-- Các thay đổi cache namespace, metrics labels hoặc log redaction phải giữ tương thích với dashboard/alert và caller.
+- **Thay đổi hành vi có chủ đích:**
+  - `/api/notifications/**` trả `403` khi user không phải active member của tenant, tách namespace theo tenant/user và trả `400` khi `ack-all` > 100 ID.
+  - `/api/logging/test` không còn đăng ký ở profile production.
+  - `CacheService.getStatistics().hitRate` trả `0.0` thay vì `0.85` khi Redis chưa có stats.
+  - `AppServiceGrpcImpl` trả thông báo chung cho `Status.INTERNAL`.
+- Không thay đổi DB schema.
 
 ## 4. Kế hoạch hoàn thiện theo đợt
 
 - [x] Đợt 1 (P0) — Tenant/auth guard và rate limiter fail-closed trong AI suggestion.
-- [ ] Đợt 2 (P1) — Xác nhận agent identity mapping và audit app/analytics/notification/cache.
-- [ ] Đợt 3 (P2) — Audit metrics/logging, cardinality, retention và regression chéo.
+- [x] Đợt 2 (P1) — Audit toàn bộ 6 gói phụ trợ còn lại (`app`, `analytics`, `notification`, `cache`, `metrics`, `logging`) và vá `C-01`, `H-03`, `H-04`, `M-01`.
+- [x] Đợt 3 (P2) — Đồng bộ `AppGrpcServerConfig`/`AppGrpcClient`/`AppServiceGrpcImpl` (`C-02`) và xác minh contract `agentId`/`userId` ở `AiSuggestionController` (`H-02`).
 
 ## 5. Kế hoạch kiểm thử & lệnh xác minh
 
-- Đã chạy trước đó: `cd backend && ./gradlew test --tests 'com.chatbot.core.ai.*'` — 15 test pass.
-- Cần rerun AI suite sau khi xác nhận agent identity mapping.
-- Bổ sung selector riêng cho từng package còn lại sau audit; chưa có kết quả test để báo cáo.
+- **Đã chạy `2026-12-25`:**
+  - `cd backend && ./gradlew test --tests 'com.chatbot.core.ai.*' --tests 'com.chatbot.core.app.*' --tests 'com.chatbot.core.analytics.*' --tests 'com.chatbot.core.notification.*' --tests 'com.chatbot.core.cache.*' --tests 'com.chatbot.core.metrics.*' --tests 'com.chatbot.core.logging.*' --no-daemon` — **pass (16 suites, 86 tests, 0 lỗi/skip)**, gồm test mới trong `NotificationAckRequestContractTest`.
+  - Sau khi vá `C-02` & xác minh `H-02`: `cd backend && ./gradlew test --tests 'com.chatbot.core.app.*' --tests 'com.chatbot.core.ai.*' --no-daemon` — **pass (7 suites, 22 tests, 0 lỗi/skip)**, gồm `AppServiceGrpcAuthTest`.
+- Chưa có unit test riêng cho `CacheService` (SCAN).
 
 ## 6. Tiêu chí hoàn thành (Definition of Done)
 
-- [x] AI tenant/auth/rate-limit patch có test package pass tại lần kiểm trước.
-- [ ] Agent/user identifier mapping được xác nhận bằng code/test.
-- [ ] Sáu gói phụ trợ còn lại được audit và trạng thái từng gói được ghi rõ.
-- [ ] Test suite package và cross-package pass; dashboard/logging contracts không bị gãy.
+- [x] AI tenant/auth/rate-limit patch có test package pass (`2026-12-25`).
+- [x] Agent/user identifier mapping (`H-02`) đã xác minh với frontend và App gRPC auth (`C-02`) đã vá đồng bộ client/server (`2026-12-25`).
+- [x] Sáu gói phụ trợ còn lại đã được audit và trạng thái từng gói được ghi rõ (`2026-12-25`).
+- [x] Test cụm pass và `git diff --check` sạch; đã cập nhật `ra-xoat-tung-goi.md`.

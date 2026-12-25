@@ -23,8 +23,12 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.InetAddress;
+import java.net.URI;
 import java.net.URL;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
@@ -33,6 +37,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import io.minio.RemoveObjectArgs;
+import com.chatbot.shared.storage.UploadSafetyValidator;
 import com.chatbot.shared.utils.DateUtils;
 
 @Service
@@ -44,6 +49,7 @@ public class FileMetadataService {
     private final CategoryService categoryService;
     private final AuthRepository authRepository;
     private final FileMetadataMapper fileMetadataMapper;
+    private final UploadSafetyValidator uploadSafetyValidator;
 
     @Value("${app.integrations.minio.endpoint}")
     private String minioUrl;
@@ -101,26 +107,7 @@ public class FileMetadataService {
                                        Category category, User user)
             throws IOException, MinioException, InvalidKeyException, NoSuchAlgorithmException {
 
-        if (file.isEmpty()) {
-            throw new IllegalArgumentException("File không được rỗng");
-        }
-        if (file.getSize() > MAX_FILE_SIZE) {
-            throw new IllegalArgumentException("Kích thước file vượt quá 10MB");
-        }
-
-        String contentType = file.getContentType();
-        boolean isAllowedType = false;
-        if (contentType != null) {
-            for (String allowedType : ALLOWED_CONTENT_TYPES) {
-                if (allowedType.equalsIgnoreCase(contentType)) {
-                    isAllowedType = true;
-                    break;
-                }
-            }
-        }
-        if (!isAllowedType) {
-            throw new IllegalArgumentException("Định dạng file không được hỗ trợ: " + contentType);
-        }
+        uploadSafetyValidator.validateImage(file, MAX_FILE_SIZE);
 
         String originalFilename = StringUtils.cleanPath(file.getOriginalFilename());
         String sanitizedFilename = originalFilename.replaceAll("[^a-zA-Z0-9.\\-]", "_");
@@ -160,16 +147,21 @@ public class FileMetadataService {
                                           Category category, User user)
             throws IOException, MinioException, InvalidKeyException, NoSuchAlgorithmException {
 
-        String originalFilename = StringUtils.getFilename(url);
-        String uniqueFileName = DateUtils.nowUtcLocalDateTime().toString().replace(":", "-") + "_" + UUID.randomUUID() + "_" + originalFilename;
+        URL urlObject = validateExternalImageUrl(url);
+        HttpURLConnection connection = (HttpURLConnection) urlObject.openConnection();
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(5000);
+        connection.setReadTimeout(10000);
+        connection.setRequestMethod("GET");
 
-        try (InputStream inputStream = new URL(url).openStream()) {
-            URL urlObject = new URL(url);
-            long fileSize = urlObject.openConnection().getContentLengthLong();
-            String contentType = urlObject.openConnection().getContentType();
-
-            if (fileSize > MAX_FILE_SIZE) {
-                throw new IllegalArgumentException("Kích thước file từ URL vượt quá 10MB");
+        try (InputStream inputStream = connection.getInputStream()) {
+            int status = connection.getResponseCode();
+            if (status < 200 || status >= 300) {
+                throw new IllegalArgumentException("Không thể tải ảnh từ URL (HTTP " + status + ")");
+            }
+            String contentType = connection.getContentType();
+            if (contentType != null && contentType.contains(";")) {
+                contentType = contentType.substring(0, contentType.indexOf(';')).trim();
             }
             boolean isAllowedType = false;
             if (contentType != null) {
@@ -184,11 +176,31 @@ public class FileMetadataService {
                 throw new IllegalArgumentException("Định dạng file từ URL không được hỗ trợ: " + contentType);
             }
 
+            long declaredSize = connection.getContentLengthLong();
+            if (declaredSize > MAX_FILE_SIZE) {
+                throw new IllegalArgumentException("Kích thước file từ URL vượt quá 10MB");
+            }
+
+            byte[] bytes = inputStream.readNBytes((int) MAX_FILE_SIZE + 1);
+            if (bytes.length == 0) {
+                throw new IllegalArgumentException("File từ URL rỗng");
+            }
+            if (bytes.length > MAX_FILE_SIZE) {
+                throw new IllegalArgumentException("Kích thước file từ URL vượt quá 10MB");
+            }
+
+            String rawName = StringUtils.getFilename(urlObject.getPath());
+            String sanitizedFilename = (rawName != null && !rawName.isBlank() ? rawName : "image")
+                    .replaceAll("[^a-zA-Z0-9.\\-]", "_");
+            String uniqueFileName = DateUtils.nowUtcLocalDateTime().toString().replace(":", "-")
+                    + "_" + UUID.randomUUID() + "_" + sanitizedFilename;
+
+            long fileSize = bytes.length;
             minioClient.putObject(
                     PutObjectArgs.builder()
                             .bucket(bucketName)
                             .object(uniqueFileName)
-                            .stream(inputStream, fileSize, -1)
+                            .stream(new ByteArrayInputStream(bytes), fileSize, -1)
                             .contentType(contentType)
                             .build());
 
@@ -210,7 +222,62 @@ public class FileMetadataService {
             fileMetadataRepository.save(metadata);
 
             return fileMetadataMapper.toResponse(metadata);
+        } finally {
+            connection.disconnect();
         }
+    }
+
+    URL validateExternalImageUrl(String rawUrl) {
+        if (rawUrl == null || rawUrl.isBlank()) {
+            throw new IllegalArgumentException("URL không hợp lệ");
+        }
+        URI uri;
+        try {
+            uri = URI.create(rawUrl.trim());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("URL không hợp lệ", e);
+        }
+        String scheme = uri.getScheme();
+        if (scheme == null || (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))) {
+            throw new IllegalArgumentException("Chỉ cho phép URL http hoặc https");
+        }
+        String host = uri.getHost();
+        if (host == null || host.isBlank()) {
+            throw new IllegalArgumentException("URL thiếu hostname hợp lệ");
+        }
+        try {
+            InetAddress[] addresses = InetAddress.getAllByName(host);
+            if (addresses.length == 0) {
+                throw new IllegalArgumentException("Không thể phân giải hostname của URL");
+            }
+            for (InetAddress address : addresses) {
+                if (isBlockedAddress(address)) {
+                    throw new IllegalArgumentException("URL trỏ tới địa chỉ nội bộ bị chặn");
+                }
+            }
+            return uri.toURL();
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalArgumentException("URL không hợp lệ hoặc không thể phân giải host", e);
+        }
+    }
+
+    private boolean isBlockedAddress(InetAddress address) {
+        if (address.isAnyLocalAddress()
+                || address.isLoopbackAddress()
+                || address.isLinkLocalAddress()
+                || address.isSiteLocalAddress()
+                || address.isMulticastAddress()) {
+            return true;
+        }
+        byte[] raw = address.getAddress();
+        if (raw.length == 16) {
+            int first = raw[0] & 0xFF;
+            // IPv6 Unique Local Address fc00::/7
+            return (first & 0xFE) == 0xFC;
+        }
+        return false;
     }
 
     @Transactional
@@ -274,14 +341,10 @@ public class FileMetadataService {
                 // Nếu gửi file mới
                 if (requestDto.files() != null && !requestDto.files().isEmpty()) {
                     MultipartFile newFile = requestDto.files().get(0); // chỉ lấy file đầu tiên
-                    // Xóa file cũ trên MinIO
-                    minioClient.removeObject(
-                        RemoveObjectArgs.builder()
-                            .bucket(bucketName)
-                            .object(file.getFileName())
-                            .build()
-                    );
-                    // Upload file mới
+                    uploadSafetyValidator.validateImage(newFile, MAX_FILE_SIZE);
+                    String oldFileName = file.getFileName();
+
+                    // Upload file mới trước để không mất file cũ nếu upload lỗi
                     String originalFilename = StringUtils.cleanPath(newFile.getOriginalFilename());
                     String sanitizedFilename = originalFilename.replaceAll("[^a-zA-Z0-9.\\-]", "_");
                     String uniqueFileName = DateUtils.nowUtcLocalDateTime().toString().replace(":", "-") + "_" + UUID.randomUUID() + "_" + sanitizedFilename;
@@ -303,6 +366,20 @@ public class FileMetadataService {
                     file.setFileUrl(fileUrl);
                     file.setFileSize(newFile.getSize());
                     file.setContentType(newFile.getContentType());
+
+                    // Xóa file cũ sau khi upload mới thành công
+                    if (oldFileName != null && !oldFileName.isBlank()) {
+                        try {
+                            minioClient.removeObject(
+                                RemoveObjectArgs.builder()
+                                    .bucket(bucketName)
+                                    .object(oldFileName)
+                                    .build()
+                            );
+                        } catch (Exception cleanupEx) {
+                            log.warn("Failed to remove old MinIO object {}: {}", oldFileName, cleanupEx.getMessage());
+                        }
+                    }
                 }
 
                 // Cập nhật metadata
@@ -329,6 +406,10 @@ public class FileMetadataService {
      * @return File content as byte array
      */
     public byte[] getFileContentByFilename(String filename) {
+        if (filename == null || filename.isBlank()
+                || filename.contains("..") || filename.contains("/") || filename.contains("\\")) {
+            throw new IllegalArgumentException("Invalid filename");
+        }
         try {
             return minioClient.getObject(
                 io.minio.GetObjectArgs.builder()
@@ -338,6 +419,29 @@ public class FileMetadataService {
             ).readAllBytes();
         } catch (Exception e) {
             throw new RuntimeException("Failed to get file content by filename: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Get file content strictly scoped to the current tenant.
+     */
+    public byte[] getFileContentForTenant(String id) {
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null) {
+            throw new IllegalStateException("Tenant context not set");
+        }
+        UUID fileId = UUID.fromString(id);
+        FileMetadata file = fileMetadataRepository.findByIdAndTenantId(fileId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("File not found: " + id));
+        try {
+            return minioClient.getObject(
+                io.minio.GetObjectArgs.builder()
+                    .bucket(bucketName)
+                    .object(file.getFileName())
+                    .build()
+            ).readAllBytes();
+        } catch (Exception e) {
+            throw new RuntimeException("Failed to get file content: " + e.getMessage(), e);
         }
     }
 

@@ -7,6 +7,7 @@ import io.grpc.ServerBuilder;
 import lombok.extern.slf4j.Slf4j;
 import com.chatbot.shared.grpc.GrpcFailureInterceptor;
 import com.chatbot.config.GrpcTracingInterceptor;
+import com.chatbot.core.tenant.grpc.GrpcAuthInterceptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -33,38 +34,38 @@ class AppGrpcServerConfig {
     private String privateKeyPath;
 
     private final AppServiceGrpcImpl appServiceGrpcImpl;
+    private final GrpcAuthInterceptor grpcAuthInterceptor;
     private final GrpcFailureInterceptor grpcFailureInterceptor;
     private final GrpcTracingInterceptor tracingInterceptor;
 
     private Server grpcServer;
 
-    @Bean
-    public Server appGrpcServer() throws IOException {
-        log.info("Starting App gRPC server on port: {}", grpcPort);
-        
-        io.grpc.ServerBuilder<?> serverBuilder = ServerBuilder.forPort(grpcPort)
+    private ServerBuilder<?> buildServerBuilder(int port) {
+        ServerBuilder<?> builder = ServerBuilder.forPort(port)
                 .addService(appServiceGrpcImpl)
                 .intercept(grpcFailureInterceptor)
                 .intercept(tracingInterceptor)
+                .intercept(grpcAuthInterceptor)
                 .maxInboundMessageSize(10 * 1024 * 1024) // 10MB
                 .maxInboundMetadataSize(10 * 1024 * 1024); // 10MB
 
         if (tlsEnabled && certChainPath != null && !certChainPath.isEmpty() && privateKeyPath != null && !privateKeyPath.isEmpty()) {
-            serverBuilder.useTransportSecurity(new java.io.File(certChainPath), new java.io.File(privateKeyPath));
+            builder.useTransportSecurity(new java.io.File(certChainPath), new java.io.File(privateKeyPath));
             log.info("App gRPC server TLS enabled");
         }
-                
+        return builder;
+    }
+
+    @Bean
+    public Server appGrpcServer() throws IOException {
+        log.info("Starting App gRPC server on port: {}", grpcPort);
+
         try {
-            grpcServer = serverBuilder.build().start();
+            grpcServer = buildServerBuilder(grpcPort).build().start();
             log.info("App gRPC server started successfully on port: {}", grpcPort);
         } catch (IOException e) {
             log.warn("Failed to start App gRPC server on port {}: {}. Falling back to dynamic port...", grpcPort, e.getMessage());
-            io.grpc.ServerBuilder<?> fallbackBuilder = ServerBuilder.forPort(0)
-                    .addService(appServiceGrpcImpl)
-                    .intercept(grpcFailureInterceptor)
-                    .maxInboundMessageSize(10 * 1024 * 1024)
-                    .maxInboundMetadataSize(10 * 1024 * 1024);
-            grpcServer = fallbackBuilder.build().start();
+            grpcServer = buildServerBuilder(0).build().start();
             log.info("App gRPC server started successfully on dynamic port: {}", grpcServer.getPort());
         }
         

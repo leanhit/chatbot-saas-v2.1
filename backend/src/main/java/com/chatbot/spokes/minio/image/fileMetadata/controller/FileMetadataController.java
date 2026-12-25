@@ -33,6 +33,15 @@ public class FileMetadataController {
         this.permissionValidator = permissionValidator;
     }
 
+    private void requireActiveMember() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
+                    "You are not an active member of this tenant");
+        }
+    }
+
     private void requireOwnerOrEditor() {
         Long tenantId = TenantContext.getTenantId();
         String email = permissionValidator.getCurrentUserEmail();
@@ -76,6 +85,7 @@ public class FileMetadataController {
     public ResponseEntity<ApiResponse<Page<FileResponse>>> getAllFiles(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
+        requireActiveMember();
         return ResponseEntity.ok(ApiResponse.success(fileMetadataService.getAllFiles(PageRequest.of(page, size))));
     }
 
@@ -121,11 +131,13 @@ public class FileMetadataController {
      */
     @GetMapping("/{id}/content")
     public ResponseEntity<byte[]> getFileContent(@PathVariable String id) {
+        requireActiveMember();
         try {
-            byte[] fileContent = fileMetadataService.getFileContent(id);
+            byte[] fileContent = fileMetadataService.getFileContentForTenant(id);
             if (fileContent != null) {
                 return ResponseEntity.ok()
                     .header("Content-Type", "image/jpeg") // Adjust based on file type
+                    .header("X-Content-Type-Options", "nosniff")
                     .header("Cache-Control", "max-age=3600")
                     .body(fileContent);
             } else {
@@ -151,6 +163,7 @@ public class FileMetadataController {
             if (fileContent != null) {
                 return ResponseEntity.ok()
                     .header("Content-Type", "image/jpeg") // Adjust based on file type
+                    .header("X-Content-Type-Options", "nosniff")
                     .header("Cache-Control", "max-age=3600")
                     .body(fileContent);
             } else {
@@ -176,6 +189,7 @@ public class FileMetadataController {
             if (fileContent != null) {
                 return ResponseEntity.ok()
                     .header("Content-Type", "image/jpeg") // Adjust based on file type
+                    .header("X-Content-Type-Options", "nosniff")
                     .header("Cache-Control", "max-age=3600")
                     .body(fileContent);
             } else {

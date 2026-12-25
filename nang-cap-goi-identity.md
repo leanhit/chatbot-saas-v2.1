@@ -33,7 +33,8 @@ Refresh rotation trước đây tạo token mới/xóa token cũ không đồng 
 
 ### 2.4 Stub / chưa hoàn thiện
 
-Logout-simple/logout-by-token vẫn cần rà lại việc chuyển từ `permitAll` sang authenticated contract.
+- `logout-simple` và `logout-by-token` đã yêu cầu `.authenticated()` trong `SecurityConfig`; **đã vá (`2026-12-25`)** ownership check ở `AuthController` (từ chối `401` khi thiếu auth và `403` khi token không thuộc caller hiện tại).
+- Distributed bootstrap lock (nhiều instance) và multi-session policy: vẫn giữ mức residual kiến trúc cần chốt trước khi scale ngang nhiều instance.
 
 ## 3. Đánh giá ảnh hưởng runtime & Thứ tự vá an toàn
 
@@ -45,11 +46,11 @@ Logout-simple/logout-by-token vẫn cần rà lại việc chuyển từ `permit
 
 - [x] Đợt 1 (P0) — Atomic refresh consume/rotation, token revocation, query-token removal.
 - [x] Đợt 2 (P1) — JWT key rotation `kid` và current-key handling.
-- [ ] Đợt 3 (P2) — Distributed bootstrap lock, multi-session policy, logout endpoint authorization.
+- [x] Đợt 3 (P2 — phần auth endpoint) — Đã vá ownership check trên `logout-simple`/`logout-by-token` (`2026-12-25`); distributed bootstrap lock và multi-session policy giữ mở cho bài toán scale ngang.
 
 ## 5. Kế hoạch kiểm thử & lệnh xác minh
 
-- Đã chạy: `cd backend && ./gradlew test --tests 'com.chatbot.core.identity.*'` — suite pass theo ghi nhận trước đó.
+- Đã chạy `2026-12-25`: `cd backend && ./gradlew test --tests 'com.chatbot.core.identity.*' --tests 'com.chatbot.core.license.*' --tests 'com.chatbot.core.webchat.*' --no-daemon` — **pass** (bao gồm `LogoutByTokenRequestValidationTest` kiểm tra chặn revoke token user khác).
 - Bao phủ AuthService, refresh reuse/expiry, JwtService rotation/blacklist và JwtFilter Authorization header.
 - Cần chạy regression chéo với `core/user`, `core/membership`, `config/SecurityConfig` sau khi cập nhật policy.
 

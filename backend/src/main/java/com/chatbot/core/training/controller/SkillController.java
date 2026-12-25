@@ -32,9 +32,19 @@ public class SkillController {
         }
     }
 
+    private Long requireActiveMember() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
+                    "You are not an active member of this tenant");
+        }
+        return tenantId;
+    }
+
     @GetMapping("/agent/{agentId}")
     public ResponseEntity<ApiResponse<List<AgentSkillResponse>>> getAgentSkills(@PathVariable Long agentId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = requireActiveMember();
         List<AgentSkill> skills = skillAssessmentService.getAgentSkills(agentId, tenantId);
         return ResponseEntity.ok(ApiResponse.success(skills.stream().map(trainingMapper::toResponse).toList()));
     }

@@ -49,6 +49,7 @@ public class AiSuggestionController {
                     ErrorCode.CANNOT_ACCESS_TENANT, "Tenant context required");
         }
         Long currentUserId = currentUser.getUser().getId();
+        // Contract: frontend (AiAssistantPanel.vue) sends authStore.user.id as request.agentId
         if (request.agentId() != null
                 && !request.agentId().equals(currentUserId)
                 && !permissionValidator.isAdmin(currentUser.getUser().getEmail())) {

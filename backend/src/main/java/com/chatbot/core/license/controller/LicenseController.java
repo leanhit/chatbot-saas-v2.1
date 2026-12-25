@@ -497,6 +497,13 @@ public class LicenseController {
                 return ResponseEntity.badRequest()
                     .body(com.chatbot.shared.dto.ApiResponse.<Map<String, Object>>error("Activation token has expired"));
             }
+
+            // Reject replayed activation tokens
+            if (jwtService.isTokenBlacklisted(token)) {
+                log.warn("Activation token has already been used");
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(com.chatbot.shared.dto.ApiResponse.<Map<String, Object>>error("Activation token has already been used"));
+            }
             
             // Extract user info from token
             String userEmail = jwtService.extractEmailFromLicense(token);
@@ -533,14 +540,15 @@ public class LicenseController {
             
             // Actually activate the license
             LicenseResponse licenseResponse = licenseService.createLicense(licenseRequest);
+            // Consume token so it cannot be replayed
+            jwtService.revokeToken(token);
             
             log.info("License activated successfully for user: {} via callback", userEmail);
             
-            Map<String, Object> data = Map.of(
-                "license", licenseResponse,
-                "redirectUrl", redirectUrl,
-                "message", "License activated successfully"
-            );
+            Map<String, Object> data = new java.util.HashMap<>();
+            data.put("license", licenseResponse);
+            data.put("redirectUrl", redirectUrl);
+            data.put("message", "License activated successfully");
             
             return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(data, "License activated successfully"));
             

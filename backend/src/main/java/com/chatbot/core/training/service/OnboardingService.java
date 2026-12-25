@@ -45,14 +45,22 @@ public class OnboardingService {
     }
 
     public AgentOnboardingProgress startTask(Long agentId, Long taskId, Long tenantId) {
-        AgentOnboardingProgress progress = AgentOnboardingProgress.builder()
-            .agentId(agentId)
-            .taskId(taskId)
-            .status(AgentOnboardingProgress.CompletionStatus.IN_PROGRESS)
-            .startedAt(DateUtils.nowUtcLocalDateTime().toString())
-            .build();
-        progress.setTenantId(tenantId);
-        return onboardingProgressRepository.save(progress);
+        if (tenantId == null) {
+            throw new IllegalStateException("Tenant context not set");
+        }
+        onboardingTaskRepository.findByIdAndTenantId(taskId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Onboarding task not found for tenant"));
+        return onboardingProgressRepository.findByAgentIdAndTaskIdAndTenantId(agentId, taskId, tenantId)
+            .orElseGet(() -> {
+                AgentOnboardingProgress progress = AgentOnboardingProgress.builder()
+                    .agentId(agentId)
+                    .taskId(taskId)
+                    .status(AgentOnboardingProgress.CompletionStatus.IN_PROGRESS)
+                    .startedAt(DateUtils.nowUtcLocalDateTime().toString())
+                    .build();
+                progress.setTenantId(tenantId);
+                return onboardingProgressRepository.save(progress);
+            });
     }
 
     @Transactional

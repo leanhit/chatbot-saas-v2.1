@@ -271,12 +271,8 @@ public class GptProviderService implements ChatbotProviderService {
             }
 
             // Find conversations by external user ID and tenant
-            List<Conversation> conversations = conversationRepository.findByTenantId(tenantId);
-            
-            // Filter by external user ID
-            List<Conversation> userConversations = conversations.stream()
-                .filter(c -> senderId.equals(c.getExternalUserId()))
-                .collect(java.util.stream.Collectors.toList());
+            List<Conversation> userConversations =
+                conversationRepository.findByExternalUserIdAndTenantId(senderId, tenantId);
 
             if (userConversations.isEmpty()) {
                 log.debug("No conversation history found for sender: {}", senderId);

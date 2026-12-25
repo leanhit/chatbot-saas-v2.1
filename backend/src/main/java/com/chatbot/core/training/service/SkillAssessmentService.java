@@ -21,6 +21,12 @@ public class SkillAssessmentService {
     private final AgentAssignmentService agentAssignmentService;
 
     public AgentSkill updateSkill(Long agentId, String category, Integer score, Long tenantId) {
+        if (tenantId == null) {
+            throw new IllegalStateException("Tenant context not set");
+        }
+        if (score == null || score < 0 || score > 100) {
+            throw new IllegalArgumentException("Skill score must be between 0 and 100");
+        }
         AgentSkill.SkillCategory skillCategory = category != null
             ? AgentSkill.SkillCategory.valueOf(category.toUpperCase())
             : null;

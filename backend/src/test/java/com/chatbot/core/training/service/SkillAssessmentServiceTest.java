@@ -106,6 +106,14 @@ class SkillAssessmentServiceTest {
     }
 
     @Test
+    void updateSkillRejectsOutOfRangeScore() {
+        assertThrows(IllegalArgumentException.class, () -> service.updateSkill(1L, "TECHNICAL", -1, 1L));
+        assertThrows(IllegalArgumentException.class, () -> service.updateSkill(1L, "TECHNICAL", 101, 1L));
+        assertThrows(IllegalArgumentException.class, () -> service.updateSkill(1L, "TECHNICAL", null, 1L));
+        verify(agentSkillRepository, never()).save(any());
+    }
+
+    @Test
     void getAgentSkillsExplicitTenant() {
         when(agentSkillRepository.findByAgentIdAndTenantId(1L, 3L)).thenReturn(List.of());
         assertTrue(service.getAgentSkills(1L, 3L).isEmpty());

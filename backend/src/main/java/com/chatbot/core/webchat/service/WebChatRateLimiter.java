@@ -34,6 +34,9 @@ public class WebChatRateLimiter {
     @Value("${webchat.rate-limit.requests-per-minute:30}")
     private int requestsPerMinute;
 
+    @Value("${webchat.rate-limit.ip-requests-per-minute:120}")
+    private int ipRequestsPerMinute;
+
     /**
      * Kiểm tra và tăng counter cho visitor. Throw {@link RateLimitExceededException} nếu vượt limit.
      */
@@ -42,15 +45,30 @@ public class WebChatRateLimiter {
             throw new IllegalArgumentException("Web chat rate limit identity is required");
         }
         String key = "webchat:rl:" + connectionId + ":" + visitorId;
+        incrementAndCheck(key, requestsPerMinute, connectionId, "Too many messages, please slow down");
+    }
+
+    /**
+     * Kiểm tra giới hạn theo connection + IP để giảm thiểu bypass bằng cách đổi visitorId.
+     */
+    public void checkIpLimit(UUID connectionId, String clientIp) {
+        if (connectionId == null || clientIp == null || clientIp.isBlank()) {
+            return;
+        }
+        String key = "webchat:rl:ip:" + connectionId + ":" + clientIp.trim();
+        incrementAndCheck(key, ipRequestsPerMinute, connectionId, "Too many requests from this IP, please slow down");
+    }
+
+    private void incrementAndCheck(String key, int limit, UUID connectionId, String message) {
         try {
             Long count = redisTemplate.execute(
                     INCR_WITH_TTL, List.of(key), String.valueOf(WINDOW_SECONDS));
             if (count == null) {
                 throw new ServiceUnavailableException("Web chat rate limiter unavailable");
             }
-            if (count > requestsPerMinute) {
+            if (count > limit) {
                 log.warn("⚠️ [WebChat] Rate limit exceeded for connection {}", connectionId);
-                throw new RateLimitExceededException("Too many messages, please slow down");
+                throw new RateLimitExceededException(message);
             }
         } catch (RateLimitExceededException e) {
             throw e;

@@ -21,6 +21,9 @@ import com.chatbot.core.app.registry.service.AppRegistryService;
 import com.chatbot.core.app.subscription.dto.SubscriptionResponse;
 import com.chatbot.core.app.subscription.service.AppSubscriptionService;
 import com.chatbot.core.app.guard.service.AppGuardService;
+import com.chatbot.core.identity.security.CustomUserDetails;
+import com.chatbot.core.tenant.grpc.GrpcAuthInterceptor;
+import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -44,8 +47,40 @@ class AppServiceGrpcImpl extends AppServiceGrpc.AppServiceImplBase {
 
     private final AppGuardService guardService;
     
+    private boolean requireAuthenticated(StreamObserver<?> responseObserver) {
+        if (Boolean.TRUE.equals(GrpcAuthInterceptor.INTERNAL_SERVICE.get())
+                || GrpcAuthInterceptor.USER_DETAILS.get() != null) {
+            return true;
+        }
+        responseObserver.onError(Status.UNAUTHENTICATED
+                .withDescription("Authentication required")
+                .asRuntimeException());
+        return false;
+    }
+
+    private boolean requireMatchingUserOrInternal(long requestedUserId, StreamObserver<?> responseObserver) {
+        if (!requireAuthenticated(responseObserver)) {
+            return false;
+        }
+        if (Boolean.TRUE.equals(GrpcAuthInterceptor.INTERNAL_SERVICE.get())) {
+            return true;
+        }
+        CustomUserDetails userDetails = GrpcAuthInterceptor.USER_DETAILS.get();
+        if (userDetails != null && userDetails.getUser() != null
+                && Long.valueOf(requestedUserId).equals(userDetails.getUser().getId())) {
+            return true;
+        }
+        responseObserver.onError(Status.PERMISSION_DENIED
+                .withDescription("Cannot act on behalf of another user")
+                .asRuntimeException());
+        return false;
+    }
+
     @Override
     public void registerApp(RegisterAppRequest request, StreamObserver<RegisterAppResponse> responseObserver) {
+        if (!requireMatchingUserOrInternal(request.getUserId(), responseObserver)) {
+            return;
+        }
         try {
             // Convert gRPC request to DTO
             com.chatbot.core.app.registry.dto.RegisterAppRequest dto = convertToRegisterAppRequest(request);
@@ -63,14 +98,18 @@ class AppServiceGrpcImpl extends AppServiceGrpc.AppServiceImplBase {
                 .withDescription(e.getMessage())
                 .asRuntimeException());
         } catch (Exception e) {
+            logger.severe("AppService gRPC internal error: " + e.getClass().getSimpleName());
             responseObserver.onError(io.grpc.Status.INTERNAL
-                .withDescription(e.getMessage())
+                .withDescription("Internal server error")
                 .asRuntimeException());
         }
     }
     
     @Override
     public void getApp(GetAppRequest request, StreamObserver<GetAppResponse> responseObserver) {
+        if (!requireAuthenticated(responseObserver)) {
+            return;
+        }
         try {
             AppResponse appResponse = appRegistryService.getAppById(request.getAppId());
             GetAppResponse response = convertToGetAppGrpcResponse(appResponse);
@@ -86,14 +125,18 @@ class AppServiceGrpcImpl extends AppServiceGrpc.AppServiceImplBase {
                 .withDescription(e.getMessage())
                 .asRuntimeException());
         } catch (Exception e) {
+            logger.severe("AppService gRPC internal error: " + e.getClass().getSimpleName());
             responseObserver.onError(io.grpc.Status.INTERNAL
-                .withDescription(e.getMessage())
+                .withDescription("Internal server error")
                 .asRuntimeException());
         }
     }
     
     @Override
     public void searchApps(SearchAppsRequest request, StreamObserver<SearchAppsResponse> responseObserver) {
+        if (!requireAuthenticated(responseObserver)) {
+            return;
+        }
         try {
             List<AppResponse> apps = appRegistryService.searchApps(
                 request.getNameFilter(),
@@ -112,14 +155,18 @@ class AppServiceGrpcImpl extends AppServiceGrpc.AppServiceImplBase {
                 .withDescription(e.getMessage())
                 .asRuntimeException());
         } catch (Exception e) {
+            logger.severe("AppService gRPC internal error: " + e.getClass().getSimpleName());
             responseObserver.onError(io.grpc.Status.INTERNAL
-                .withDescription(e.getMessage())
+                .withDescription("Internal server error")
                 .asRuntimeException());
         }
     }
     
     @Override
     public void subscribeToApp(SubscribeAppRequest request, StreamObserver<SubscribeAppResponse> responseObserver) {
+        if (!requireMatchingUserOrInternal(request.getUserId(), responseObserver)) {
+            return;
+        }
         try {
             com.chatbot.core.app.subscription.dto.SubscribeAppRequest dto = convertToSubscribeAppRequest(request);
             SubscriptionResponse subscriptionResponse = subscriptionService.subscribeToApp(dto, request.getUserId());
@@ -133,14 +180,18 @@ class AppServiceGrpcImpl extends AppServiceGrpc.AppServiceImplBase {
                 .withDescription(e.getMessage())
                 .asRuntimeException());
         } catch (Exception e) {
+            logger.severe("AppService gRPC internal error: " + e.getClass().getSimpleName());
             responseObserver.onError(io.grpc.Status.INTERNAL
-                .withDescription(e.getMessage())
+                .withDescription("Internal server error")
                 .asRuntimeException());
         }
     }
     
     @Override
     public void getSubscription(GetSubscriptionRequest request, StreamObserver<GetSubscriptionResponse> responseObserver) {
+        if (!requireAuthenticated(responseObserver)) {
+            return;
+        }
         try {
             SubscriptionResponse subscriptionResponse = subscriptionService.getSubscriptionById(request.getSubscriptionId());
             GetSubscriptionResponse response = convertToGetSubscriptionGrpcResponse(subscriptionResponse);
@@ -156,14 +207,18 @@ class AppServiceGrpcImpl extends AppServiceGrpc.AppServiceImplBase {
                 .withDescription(e.getMessage())
                 .asRuntimeException());
         } catch (Exception e) {
+            logger.severe("AppService gRPC internal error: " + e.getClass().getSimpleName());
             responseObserver.onError(io.grpc.Status.INTERNAL
-                .withDescription(e.getMessage())
+                .withDescription("Internal server error")
                 .asRuntimeException());
         }
     }
     
     @Override
     public void evaluateGuard(EvaluateGuardRequest request, StreamObserver<EvaluateGuardResponse> responseObserver) {
+        if (!requireAuthenticated(responseObserver)) {
+            return;
+        }
         try {
             boolean result = guardService.evaluateGuard(request.getAppId(), request.getContext(), request.getRequestData());
             
@@ -183,8 +238,9 @@ class AppServiceGrpcImpl extends AppServiceGrpc.AppServiceImplBase {
                 .withDescription(e.getMessage())
                 .asRuntimeException());
         } catch (Exception e) {
+            logger.severe("AppService gRPC internal error: " + e.getClass().getSimpleName());
             responseObserver.onError(io.grpc.Status.INTERNAL
-                .withDescription(e.getMessage())
+                .withDescription("Internal server error")
                 .asRuntimeException());
         }
     }

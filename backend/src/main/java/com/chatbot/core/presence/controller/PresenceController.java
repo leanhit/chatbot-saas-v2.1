@@ -1,7 +1,10 @@
 package com.chatbot.core.presence.controller;
 
 import com.chatbot.core.presence.service.PresenceService;
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.tenant.service.TenantService;
+import com.chatbot.shared.exceptions.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -19,6 +22,7 @@ public class PresenceController {
 
     private final PresenceService presenceService;
     private final TenantService tenantService;
+    private final TenantPermissionValidator permissionValidator;
 
     /**
      * API Lấy danh sách thành viên đang Online (Load lần đầu)
@@ -31,11 +35,18 @@ public class PresenceController {
             if (tenantId == null) {
                 return ResponseEntity.notFound().build();
             }
+            String email = permissionValidator.getCurrentUserEmail();
+            if (email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+                throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
+                        "You are not an active member of this tenant");
+            }
 
             List<Map<String, Object>> onlineMembers = presenceService.getOnlineMembers(tenantId);
             log.info("📋 [Presence] Retrieved {} online members for tenant {}", onlineMembers.size(), tenantKey);
             
             return ResponseEntity.ok(ApiResponse.success(onlineMembers));
+        } catch (InsufficientPermissionException e) {
+            throw e;
         } catch (Exception e) {
             log.error("[Presence] Error getting online members: {}", e.getMessage(), e);
             return ResponseEntity.internalServerError().body(ApiResponse.error("Failed to get online members"));

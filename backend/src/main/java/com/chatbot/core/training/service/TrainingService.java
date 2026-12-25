@@ -248,7 +248,8 @@ public class TrainingService {
             // Get training progress
             List<AgentTrainingProgress> trainingProgress = trainingProgressRepository.findByAgentIdAndTenantId(agent.getId(), tenantId);
             if (!trainingProgress.isEmpty()) {
-                int totalProgress = trainingProgress.stream().mapToInt(AgentTrainingProgress::getProgress).sum();
+                int totalProgress = trainingProgress.stream()
+                    .mapToInt(p -> p.getProgress() != null ? p.getProgress() : 0).sum();
                 int avgProgress = totalProgress / trainingProgress.size();
                 trainingProgressVal = avgProgress;
                 
@@ -276,7 +277,8 @@ public class TrainingService {
             // Get average skill score
             List<AgentSkill> skills = agentSkillRepository.findByAgentIdAndTenantId(agent.getId(), tenantId);
             if (!skills.isEmpty()) {
-                int totalScore = skills.stream().mapToInt(AgentSkill::getScore).sum();
+                int totalScore = skills.stream()
+                    .mapToInt(s -> s.getScore() != null ? s.getScore() : 0).sum();
                 averageScoreVal = totalScore / skills.size();
             }
             
@@ -288,7 +290,8 @@ public class TrainingService {
                     .max((c1, c2) -> {
                         CertificationLevel level1 = certificationLevelRepository.findByIdAndTenantId(c1.getCertificationLevelId(), tenantId).orElse(null);
                         CertificationLevel level2 = certificationLevelRepository.findByIdAndTenantId(c2.getCertificationLevelId(), tenantId).orElse(null);
-                        if (level1 == null || level2 == null) return 0;
+                        if (level1 == null || level2 == null
+                                || level1.getDisplayOrder() == null || level2.getDisplayOrder() == null) return 0;
                         return Integer.compare(level1.getDisplayOrder(), level2.getDisplayOrder());
                     })
                     .orElse(null);
@@ -313,6 +316,10 @@ public class TrainingService {
     }
 
     private void updateSkillScore(Long agentId, AgentSkill.SkillCategory skillCategory, Integer quizScore, Long tenantId) {
+        if (quizScore == null) {
+            return;
+        }
+        int boundedQuizScore = Math.max(0, Math.min(100, quizScore));
         AgentSkill skill = agentSkillRepository
             .findByAgentIdAndSkillCategoryAndTenantId(agentId, skillCategory, tenantId)
             .orElse(AgentSkill.builder()
@@ -325,7 +332,7 @@ public class TrainingService {
 
         // Update score based on quiz result
         int currentScore = skill.getScore() != null ? skill.getScore() : 0;
-        int newScore = (currentScore + quizScore) / 2; // Average of current and new score
+        int newScore = (currentScore + boundedQuizScore) / 2; // Average of current and new score
         skill.setScore(newScore);
 
         // Update proficiency level based on score

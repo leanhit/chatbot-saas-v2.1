@@ -151,18 +151,18 @@ public class PresenceService {
             String role = memberOpt.map(m -> m.getRole() != null ? m.getRole().name() : "MEMBER")
                                   .orElse("MEMBER");
 
-            Map<String, Object> message = Map.of(
-                "type", "MEMBER_ONLINE",
-                "tenantId", tenantId,
-                "data", Map.of(
-                    "userId", userId,
-                    "email", email,
-                    "fullName", fullName,
-                    "role", role,
-                    "avatar", avatar,
-                    "timestamp", System.currentTimeMillis()
-                )
-            );
+            Map<String, Object> data = new HashMap<>();
+            data.put("userId", userId);
+            data.put("email", email);
+            data.put("fullName", fullName);
+            data.put("role", role);
+            data.put("avatar", avatar);
+            data.put("timestamp", System.currentTimeMillis());
+
+            Map<String, Object> message = new HashMap<>();
+            message.put("type", "MEMBER_ONLINE");
+            message.put("tenantId", tenantId);
+            message.put("data", data);
             return objectMapper.writeValueAsString(message);
         } catch (Exception e) {
             log.error("❌ [Presence] Error creating online message: {}", e.getMessage());

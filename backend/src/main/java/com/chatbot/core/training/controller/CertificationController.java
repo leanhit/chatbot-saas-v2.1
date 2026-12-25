@@ -36,9 +36,19 @@ public class CertificationController {
         }
     }
 
+    private Long requireActiveMember() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
+                    "You are not an active member of this tenant");
+        }
+        return tenantId;
+    }
+
     @GetMapping("/levels")
     public ResponseEntity<ApiResponse<List<CertificationLevelResponse>>> getAllCertificationLevels() {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = requireActiveMember();
         List<CertificationLevel> levels = certificationService.getAllCertificationLevels(tenantId);
         return ResponseEntity.ok(ApiResponse.success(levels.stream().map(trainingMapper::toResponse).toList()));
     }
@@ -76,7 +86,7 @@ public class CertificationController {
 
     @GetMapping("/agent/{agentId}")
     public ResponseEntity<ApiResponse<List<AgentCertificationResponse>>> getAgentCertifications(@PathVariable Long agentId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = requireActiveMember();
         List<AgentCertification> certifications = certificationService.getAgentCertifications(agentId, tenantId);
         return ResponseEntity.ok(ApiResponse.success(certifications.stream().map(trainingMapper::toResponse).toList()));
     }

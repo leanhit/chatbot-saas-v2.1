@@ -67,6 +67,9 @@ public class OrderLookupService {
             return null;
         }
 
+        if (tenantId == null) {
+            return null;
+        }
         log.info("📦 [Order Tool Calling] Looking up order code: '{}' for tenant: {}", orderCode, tenantId);
 
         // 1. Search DB for matching referenceCode scoped to tenant
@@ -74,6 +77,7 @@ public class OrderLookupService {
         if (paymentOpt.isPresent()) {
             SimplePayment payment = paymentOpt.get();
             String statusDesc = formatPaymentStatus(payment.getStatus());
+            long amount = payment.getAmount() != null ? payment.getAmount().longValue() : 0L;
             return String.format(
                 "[HỆ THỐNG TRA CỨU ĐƠN HÀNG - KẾT QUẢ THỰC TẾ]:\n" +
                 "- Mã đơn hàng: %s\n" +
@@ -82,18 +86,15 @@ public class OrderLookupService {
                 "- Ghi chú: %s",
                 orderCode,
                 statusDesc,
-                payment.getAmount().longValue(),
+                amount,
                 "Cập nhật trực tiếp từ hệ thống thanh toán & vận chuyển."
             );
         }
 
-        // 2. Mock/Simulated real-time logistics API result for valid order code format (e.g. GH12345, DH12345)
+        // 2. Do not fabricate logistics status when no matching order exists
         return String.format(
-            "[HỆ THỐNG TRA CỨU ĐƠN HÀNG - TRUY VẤN VẬN CHUYỂN]:\n" +
-            "- Mã đơn hàng: %s\n" +
-            "- Trạng thái vận chuyển: Đang giao hàng (Đơn vị: Giao Hàng Nhanh - GHN)\n" +
-            "- Vị trí hiện tại: Đã rời kho trung chuyển Hà Nội, đang vận chuyển tới trạm đích.\n" +
-            "- Dự kiến giao: Ngày mai (Trước 17:00)",
+            "[HỆ THỐNG TRA CỨU ĐƠN HÀNG]: Không tìm thấy đơn hàng với mã %s trong hệ thống. " +
+            "Hãy lịch sự thông báo cho người dùng và đề nghị kiểm tra lại mã đơn hoặc liên hệ nhân viên hỗ trợ.",
             orderCode
         );
     }
