@@ -251,7 +251,7 @@ export default {
     const isAdmin = ref(false)
     const checkAdminRole = () => {
       const user = JSON.parse(localStorage.getItem('user') || '{}')
-      isAdmin.value = user.systemRole === 'SYSTEM_ADMIN'
+      isAdmin.value = user.systemRole === 'ADMIN'
     }
 
     // Load payment history on mount

@@ -95,15 +95,15 @@ class MerchantApiKeyAuthorizationTest {
 
     @Test
     void systemAdminCanDeactivateExpiredKeys() {
-        authenticate("ROLE_SYSTEM_ADMIN");
+        authenticate("ROLE_ADMIN");
         when(repository.findActiveApiKeys(any())).thenReturn(List.of());
 
         assertEquals(HttpStatus.OK, controller.deactivateExpiredKeys().getStatusCode());
     }
 
     @Test
-    void platformAdminWithoutTenantOwnershipCannotRegenerateSecret() {
-        authenticate("ROLE_ADMIN");
+    void managerWithoutTenantOwnershipCannotRegenerateSecret() {
+        authenticate("ROLE_MANAGER");
         MerchantApiKey apiKey = new MerchantApiKey();
         apiKey.setTenantId(9L);
         when(repository.findById(4L)).thenReturn(Optional.of(apiKey));

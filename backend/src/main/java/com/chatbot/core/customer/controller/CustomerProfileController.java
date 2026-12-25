@@ -43,6 +43,16 @@ public class CustomerProfileController {
         return email;
     }
 
+    private Long requireActiveMember() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
+                    "Only active tenant members can access customer profiles");
+        }
+        return tenantId;
+    }
+
     private void requireTenantContext() {
         if (TenantContext.getTenantId() == null) {
             throw new InsufficientPermissionException(
@@ -61,35 +71,35 @@ public class CustomerProfileController {
 
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<CustomerProfileResponse>> getCustomerProfile(@PathVariable Long id) {
-        Long tenantId = TenantContext.getTenantId();
+        Long tenantId = requireActiveMember();
         CustomerProfileResponse profile = customerProfileService.getCustomerProfileById(id, tenantId);
         return ResponseEntity.ok(ApiResponse.success(profile));
     }
 
     @GetMapping("/external/{externalId}")
     public ResponseEntity<ApiResponse<CustomerProfileResponse>> getCustomerProfileByExternalId(@PathVariable String externalId) {
-        Long tenantId = TenantContext.getTenantId();
+        Long tenantId = requireActiveMember();
         CustomerProfileResponse profile = customerProfileService.getCustomerProfileByExternalId(externalId, tenantId);
         return ResponseEntity.ok(ApiResponse.success(profile));
     }
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<CustomerProfileResponse>>> getAllCustomerProfiles() {
-        Long tenantId = TenantContext.getTenantId();
+        Long tenantId = requireActiveMember();
         List<CustomerProfileResponse> profiles = customerProfileService.getAllCustomerProfiles(tenantId);
         return ResponseEntity.ok(ApiResponse.success(profiles));
     }
 
     @GetMapping("/status/{status}")
     public ResponseEntity<ApiResponse<List<CustomerProfileResponse>>> getCustomerProfilesByStatus(@PathVariable String status) {
-        Long tenantId = TenantContext.getTenantId();
+        Long tenantId = requireActiveMember();
         List<CustomerProfileResponse> profiles = customerProfileService.getCustomerProfilesByStatus(tenantId, status);
         return ResponseEntity.ok(ApiResponse.success(profiles));
     }
 
     @GetMapping("/tier/{tier}")
     public ResponseEntity<ApiResponse<List<CustomerProfileResponse>>> getCustomerProfilesByTier(@PathVariable String tier) {
-        Long tenantId = TenantContext.getTenantId();
+        Long tenantId = requireActiveMember();
         List<CustomerProfileResponse> profiles = customerProfileService.getCustomerProfilesByTier(tenantId, tier);
         return ResponseEntity.ok(ApiResponse.success(profiles));
     }
@@ -155,7 +165,7 @@ public class CustomerProfileController {
     public ResponseEntity<Void> updateConversationStats(
             @PathVariable Long id,
             @Valid @RequestBody UpdateStatsRequest request) {
-        Long tenantId = TenantContext.getTenantId();
+        Long tenantId = requireActiveMember();
         customerProfileService.updateConversationStats(
                 id, tenantId, request.messageCount(), request.responseTimeSeconds());
         // Phase 4: auto-upgrade tier after stats change (never downgrades)
@@ -171,7 +181,7 @@ public class CustomerProfileController {
 
     @GetMapping("/{id}/timeline")
     public ResponseEntity<ApiResponse<List<TimelineEventResponse>>> getCustomerTimeline(@PathVariable Long id) {
-        Long tenantId = TenantContext.getTenantId();
+        Long tenantId = requireActiveMember();
         List<TimelineEventResponse> timeline = customerTimelineService.getTimeline(id, tenantId);
         return ResponseEntity.ok(ApiResponse.success(timeline));
     }
@@ -180,7 +190,7 @@ public class CustomerProfileController {
 
     @GetMapping("/{id}/notes")
     public ResponseEntity<ApiResponse<List<CustomerNoteResponse>>> getCustomerNotes(@PathVariable Long id) {
-        Long tenantId = TenantContext.getTenantId();
+        Long tenantId = requireActiveMember();
         List<CustomerNoteResponse> notes = customerNoteService.getNotesForCustomer(id, tenantId)
             .stream().map(customerNoteMapper::toResponse).toList();
         return ResponseEntity.ok(ApiResponse.success(notes));
@@ -190,7 +200,7 @@ public class CustomerProfileController {
     public ResponseEntity<ApiResponse<CustomerNoteResponse>> createCustomerNote(
             @PathVariable Long id,
             @Valid @RequestBody CreateCustomerNoteRequest request) {
-        Long tenantId = TenantContext.getTenantId();
+        Long tenantId = requireActiveMember();
         CustomerNote note = customerNoteService.createNote(
             id, request.content(), request.authorId(), request.authorName(), tenantId);
         return ResponseEntity.ok(ApiResponse.success(customerNoteMapper.toResponse(note)));
@@ -198,6 +208,7 @@ public class CustomerProfileController {
 
     @DeleteMapping("/notes/{noteId}")
     public ResponseEntity<Void> deleteCustomerNote(@PathVariable Long noteId) {
+        requireOwnerOrEditor();
         Long tenantId = TenantContext.getTenantId();
         customerNoteService.deleteNote(noteId, tenantId);
         return ResponseEntity.ok().build();
@@ -209,6 +220,7 @@ public class CustomerProfileController {
     public ResponseEntity<ApiResponse<Map<String, Object>>> recalculateTier(
             @PathVariable Long id,
             @RequestParam(defaultValue = "false") boolean force) {
+        requireOwnerOrEditor();
         Long tenantId = TenantContext.getTenantId();
         try {
             var profile = customerSegmentationService.recalculateTier(id, tenantId, force);
@@ -225,6 +237,7 @@ public class CustomerProfileController {
     @PostMapping("/recalculate-tiers")
     public ResponseEntity<ApiResponse<Map<String, Object>>> recalculateAllTiers(
             @RequestParam(defaultValue = "false") boolean force) {
+        requireOwnerOrEditor();
         Long tenantId = TenantContext.getTenantId();
         int changed = customerSegmentationService.recalculateAllForTenant(tenantId, force);
         return ResponseEntity.ok(ApiResponse.success(Map.of("changed", changed)));

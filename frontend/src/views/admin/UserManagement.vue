@@ -371,8 +371,8 @@ export default {
     const getRoleClass = (role) => {
       const classes = {
         'USER': 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200',
-        'ADMIN': 'bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200',
-        'SYSTEM_ADMIN': 'bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200'
+        'MANAGER': 'bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200',
+        'ADMIN': 'bg-purple-100 dark:bg-purple-900 text-purple-800 dark:text-purple-200'
       }
       return classes[role] || 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200'
     }

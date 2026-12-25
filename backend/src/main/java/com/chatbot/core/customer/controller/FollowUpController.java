@@ -50,12 +50,14 @@ public class FollowUpController {
     public ResponseEntity<ApiResponse<List<FollowUpResponse>>> list(
             @RequestParam(required = false) Long customerProfileId,
             @RequestParam(required = false) FollowUpStatus status) {
+        requireActiveMember();
         return ResponseEntity.ok(ApiResponse.success(
                 followUpService.list(TenantContext.getTenantId(), customerProfileId, status)));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<FollowUpResponse>> get(@PathVariable Long id) {
+        requireActiveMember();
         return ResponseEntity.ok(ApiResponse.success(
                 followUpService.getById(id, TenantContext.getTenantId())));
     }

@@ -1,5 +1,9 @@
 package com.chatbot.core.penny.escalation;
 
+import com.chatbot.core.penny.repository.PennyBotRepository;
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.shared.exceptions.ErrorCode;
 import com.chatbot.shared.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,11 +38,39 @@ import com.chatbot.shared.dto.ApiResponse;
 @RequestMapping("/api/penny/bots/{botId}/escalation")
 @RequiredArgsConstructor
 @Slf4j
-@PreAuthorize("hasAnyRole('ADMIN', 'TENANT_ADMIN')")
+@PreAuthorize("isAuthenticated()")
 public class EscalationTicketController {
 
     private final EscalationTicketRepository escalationTicketRepository;
     private final com.chatbot.core.penny.escalation.mapper.EscalationTicketMapper escalationTicketMapper;
+    private final PennyBotRepository pennyBotRepository;
+    private final TenantPermissionValidator permissionValidator;
+
+    private Long requireActiveMember(UUID botId) {
+        Long tenantId = SecurityUtils.getCurrentTenantId()
+            .orElseThrow(() -> new IllegalStateException("Tenant ID not found in security context"));
+        String email = permissionValidator.getCurrentUserEmail();
+        if (email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
+                    "Only active tenant members can access escalation tickets");
+        }
+        pennyBotRepository.findByIdAndTenantId(botId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Bot not found for tenant"));
+        return tenantId;
+    }
+
+    private Long requireOwnerOrEditor(UUID botId) {
+        Long tenantId = SecurityUtils.getCurrentTenantId()
+            .orElseThrow(() -> new IllegalStateException("Tenant ID not found in security context"));
+        String email = permissionValidator.getCurrentUserEmail();
+        if (email == null || !permissionValidator.isOwnerOrEditor(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.INSUFFICIENT_PERMISSION,
+                    "Only tenant owner or editor can modify or delete escalation tickets");
+        }
+        pennyBotRepository.findByIdAndTenantId(botId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Bot not found for tenant"));
+        return tenantId;
+    }
 
     /**
      * Get all escalation tickets for a bot (paginated)
@@ -59,9 +91,7 @@ public class EscalationTicketController {
             : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        // Get tenant ID from security context
-        Long tenantId = SecurityUtils.getCurrentTenantId()
-            .orElseThrow(() -> new IllegalStateException("Tenant ID not found in security context"));
+        Long tenantId = requireActiveMember(botId);
         
         Page<EscalationTicket> tickets = escalationTicketRepository
             .findByBotIdAndTenantId(botId, tenantId, pageable);
@@ -80,8 +110,7 @@ public class EscalationTicketController {
         
         log.debug("📋 Fetching escalation tickets for bot: {} with status: {}", botId, status);
 
-        Long tenantId = SecurityUtils.getCurrentTenantId()
-            .orElseThrow(() -> new IllegalStateException("Tenant ID not found in security context"));
+        Long tenantId = requireActiveMember(botId);
         List<EscalationTicket> tickets = escalationTicketRepository
             .findByBotIdAndTenantIdAndStatus(botId, tenantId, status);
         
@@ -99,8 +128,8 @@ public class EscalationTicketController {
         
         log.debug("📖 Fetching escalation ticket: {} for bot: {}", id, botId);
         
-        return escalationTicketRepository.findById(id)
-            .filter(ticket -> ticket.getBotId().equals(botId))
+        Long tenantId = requireActiveMember(botId);
+        return escalationTicketRepository.findByIdAndBotIdAndTenantId(id, botId, tenantId)
             .map(ticket -> ResponseEntity.ok(ApiResponse.success(escalationTicketMapper.toResponse(ticket))))
             .orElse(ResponseEntity.notFound().build());
     }
@@ -116,8 +145,10 @@ public class EscalationTicketController {
         
         log.info("📝 Creating escalation ticket for bot: {}", botId);
         
+        Long tenantId = requireActiveMember(botId);
         EscalationTicket ticket = new EscalationTicket();
         ticket.setBotId(botId);
+        ticket.setTenantId(tenantId);
         ticket.setId(UUID.randomUUID());
         ticket.setUserId(request.userId());
         ticket.setConversationId(request.conversationId());
@@ -156,8 +187,8 @@ public class EscalationTicketController {
         
         log.info("✏️ Updating escalation ticket: {} for bot: {}", id, botId);
         
-        return escalationTicketRepository.findById(id)
-            .filter(ticket -> ticket.getBotId().equals(botId))
+        Long tenantId = requireOwnerOrEditor(botId);
+        return escalationTicketRepository.findByIdAndBotIdAndTenantId(id, botId, tenantId)
             .map(existingTicket -> {
                 // Update fields
                 existingTicket.setReason(request.reason());
@@ -190,8 +221,8 @@ public class EscalationTicketController {
         
         log.info("🗑️ Deleting escalation ticket: {} for bot: {}", id, botId);
         
-        return escalationTicketRepository.findById(id)
-            .filter(ticket -> ticket.getBotId().equals(botId))
+        Long tenantId = requireOwnerOrEditor(botId);
+        return escalationTicketRepository.findByIdAndBotIdAndTenantId(id, botId, tenantId)
             .map(ticket -> {
                 escalationTicketRepository.deleteById(id);
                 log.info("✅ Deleted escalation ticket: {}", id);
@@ -210,6 +241,7 @@ public class EscalationTicketController {
             @PathVariable UUID id,
             @RequestBody AssignEscalationTicketRequest request) {
         
+        Long tenantId = requireActiveMember(botId);
         String agentId = request.agentId();
         if (agentId == null || agentId.isBlank()) {
             return ResponseEntity.badRequest().build();
@@ -217,8 +249,7 @@ public class EscalationTicketController {
         
         log.info("👤 Assigning ticket {} to agent: {}", id, agentId);
         
-        return escalationTicketRepository.findById(id)
-            .filter(ticket -> ticket.getBotId().equals(botId))
+        return escalationTicketRepository.findByIdAndBotIdAndTenantId(id, botId, tenantId)
             .map(ticket -> {
                 ticket.markAsAssigned(agentId);
                 EscalationTicket saved = escalationTicketRepository.save(ticket);
@@ -238,12 +269,12 @@ public class EscalationTicketController {
             @PathVariable UUID id,
             @RequestBody ResolveEscalationTicketRequest request) {
         
+        Long tenantId = requireActiveMember(botId);
         String notes = request.notes();
         
         log.info("✅ Resolving ticket: {} for bot: {}", id, botId);
         
-        return escalationTicketRepository.findById(id)
-            .filter(ticket -> ticket.getBotId().equals(botId))
+        return escalationTicketRepository.findByIdAndBotIdAndTenantId(id, botId, tenantId)
             .map(ticket -> {
                 ticket.markAsResolved(notes);
                 EscalationTicket saved = escalationTicketRepository.save(ticket);
@@ -262,10 +293,10 @@ public class EscalationTicketController {
             @PathVariable UUID botId,
             @PathVariable UUID id) {
         
+        Long tenantId = requireActiveMember(botId);
         log.info("❌ Cancelling ticket: {} for bot: {}", id, botId);
         
-        return escalationTicketRepository.findById(id)
-            .filter(ticket -> ticket.getBotId().equals(botId))
+        return escalationTicketRepository.findByIdAndBotIdAndTenantId(id, botId, tenantId)
             .map(ticket -> {
                 ticket.cancel();
                 EscalationTicket saved = escalationTicketRepository.save(ticket);
@@ -285,8 +316,7 @@ public class EscalationTicketController {
         
         log.debug("📋 Fetching pending tickets for bot: {}", botId);
 
-        Long tenantId = SecurityUtils.getCurrentTenantId()
-            .orElseThrow(() -> new IllegalStateException("Tenant ID not found in security context"));
+        Long tenantId = requireActiveMember(botId);
         List<EscalationTicket> tickets = escalationTicketRepository
             .findPendingTickets(botId, tenantId);
         
@@ -303,8 +333,7 @@ public class EscalationTicketController {
         
         log.debug("📊 Fetching escalation stats for bot: {}", botId);
 
-        Long tenantId = SecurityUtils.getCurrentTenantId()
-            .orElseThrow(() -> new IllegalStateException("Tenant ID not found in security context"));
+        Long tenantId = requireActiveMember(botId);
         
         long totalTickets = escalationTicketRepository.countByBotIdAndTenantId(botId, tenantId);
         long pendingTickets = escalationTicketRepository.countByBotIdAndTenantIdAndStatus(botId, tenantId, "PENDING");

@@ -474,7 +474,7 @@ export default {
     const paymentStore = usePaymentStore()
     const toast = useToast()
     const { t, locale } = useI18n()
-    const isSystemAdmin = JSON.parse(localStorage.getItem('user') || '{}').systemRole === 'SYSTEM_ADMIN'
+    const isSystemAdmin = JSON.parse(localStorage.getItem('user') || '{}').systemRole === 'ADMIN'
 
     // SSE connection for automatic payment detection
     let eventSource = null

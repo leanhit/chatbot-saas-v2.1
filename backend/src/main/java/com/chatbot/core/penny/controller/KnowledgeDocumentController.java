@@ -3,9 +3,13 @@ package com.chatbot.core.penny.controller;
 import com.chatbot.core.penny.dto.KnowledgeDocumentResponse;
 import com.chatbot.core.penny.kb.KnowledgeChunkSearchService;
 import com.chatbot.core.penny.model.PennyKnowledgeDocument;
+import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.penny.service.DocumentProcessingService;
 import com.chatbot.core.penny.service.KnowledgeIndexRebuildService;
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.shared.exceptions.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -37,6 +41,8 @@ public class KnowledgeDocumentController {
     private final KnowledgeIndexRebuildService knowledgeIndexRebuildService;
     private final com.chatbot.core.penny.mapper.KnowledgeDocumentMapper knowledgeDocumentMapper;
     private final UploadSafetyValidator uploadSafetyValidator;
+    private final PennyBotRepository pennyBotRepository;
+    private final TenantPermissionValidator permissionValidator;
 
     private Long getTenantId() {
         Long tenantId = TenantContext.getTenantId();
@@ -46,26 +52,58 @@ public class KnowledgeDocumentController {
         return tenantId;
     }
 
+    private Long requireActiveMember(UUID botId) {
+        Long tenantId = getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
+                    "Only active tenant members can access knowledge documents");
+        }
+        if (botId != null) {
+            validateBotBelongsToTenant(botId, tenantId);
+        }
+        return tenantId;
+    }
+
+    private Long requireOwnerOrEditor(UUID botId) {
+        Long tenantId = getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (email == null || !permissionValidator.isOwnerOrEditor(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.INSUFFICIENT_PERMISSION,
+                    "Only tenant owner or editor can modify knowledge documents");
+        }
+        if (botId != null) {
+            validateBotBelongsToTenant(botId, tenantId);
+        }
+        return tenantId;
+    }
+
+    private void validateBotBelongsToTenant(UUID botId, Long tenantId) {
+        pennyBotRepository.findByIdAndTenantId(botId, tenantId)
+                .orElseThrow(() -> new IllegalArgumentException("Bot not found for tenant"));
+    }
+
     /**
      * Upload and process a knowledge document
      * POST /api/v1/penny/knowledge-base/upload
      */
     @PostMapping("/upload")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<UploadResponse>> uploadDocument(
             @RequestParam("file") MultipartFile file,
             @RequestParam("botId") UUID botId,
             @RequestParam("documentName") String documentName,
             @RequestParam(value = "uploadedBy", required = false) String uploadedBy) {
 
-        Long tenantId = getTenantId();
+        Long tenantId = requireOwnerOrEditor(botId);
+        String authenticatedUploader = permissionValidator.getCurrentUserEmail();
         try {
             log.info("Upload request: document={}, bot={}, tenant={}", documentName, botId, tenantId);
 
             uploadSafetyValidator.validateDocument(file, 50L * 1024 * 1024);
 
             PennyKnowledgeDocument document = documentProcessingService.processDocument(
-                file, botId, tenantId, documentName, uploadedBy);
+                file, botId, tenantId, documentName, authenticatedUploader);
 
             return ResponseEntity.ok(ApiResponse.success(new UploadResponse(
                 document.getId(),
@@ -90,11 +128,11 @@ public class KnowledgeDocumentController {
      * GET /api/v1/penny/knowledge-base/documents?botId={botId}&tenantId={tenantId}
      */
     @GetMapping("/documents")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<List<KnowledgeDocumentResponse>>> getDocuments(
             @RequestParam UUID botId) {
 
-        Long tenantId = getTenantId();
+        Long tenantId = requireActiveMember(botId);
         try {
             List<KnowledgeDocumentResponse> documents = documentProcessingService
                 .getDocumentsByBotAndTenant(botId, tenantId).stream()
@@ -112,9 +150,9 @@ public class KnowledgeDocumentController {
      * GET /api/v1/penny/knowledge-base/documents/{documentId}
      */
     @GetMapping("/documents/{documentId}")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<KnowledgeDocumentResponse>> getDocument(@PathVariable UUID documentId) {
-        Long tenantId = getTenantId();
+        Long tenantId = requireActiveMember(null);
         try {
             PennyKnowledgeDocument document = documentProcessingService.getDocument(documentId, tenantId);
             if (document == null) {
@@ -133,9 +171,9 @@ public class KnowledgeDocumentController {
      * DELETE /api/v1/penny/knowledge-base/documents/{documentId}
      */
     @DeleteMapping("/documents/{documentId}")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<SuccessResponse>> deleteDocument(@PathVariable UUID documentId) {
-        Long tenantId = getTenantId();
+        Long tenantId = requireOwnerOrEditor(null);
         try {
             documentProcessingService.deleteDocument(documentId, tenantId);
             return ResponseEntity.ok(ApiResponse.success(new SuccessResponse("Document deleted successfully")));
@@ -151,9 +189,9 @@ public class KnowledgeDocumentController {
      * DELETE /api/v1/penny/knowledge-base/documents/bot/{botId}
      */
     @DeleteMapping("/documents/bot/{botId}")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<SuccessResponse>> deleteDocumentsByBot(@PathVariable UUID botId) {
-        Long tenantId = getTenantId();
+        Long tenantId = requireOwnerOrEditor(botId);
         try {
             documentProcessingService.deleteDocumentsByBot(botId, tenantId);
             return ResponseEntity.ok(ApiResponse.success(new SuccessResponse("All documents for bot deleted successfully")));
@@ -169,12 +207,12 @@ public class KnowledgeDocumentController {
      * POST /api/v1/penny/knowledge-base/documents/{documentId}/reprocess
      */
     @PostMapping("/documents/{documentId}/reprocess")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<UploadResponse>> reprocessDocument(
             @PathVariable UUID documentId,
             @RequestParam("file") MultipartFile file) {
 
-        Long tenantId = getTenantId();
+        Long tenantId = requireOwnerOrEditor(null);
         try {
             uploadSafetyValidator.validateDocument(file, 50L * 1024 * 1024);
             PennyKnowledgeDocument document = documentProcessingService.reprocessDocument(documentId, file, tenantId);
@@ -200,11 +238,11 @@ public class KnowledgeDocumentController {
      * GET /api/v1/penny/knowledge-base/search?botId={botId}&q={query}
      */
     @GetMapping("/search")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<List<KnowledgeChunkSearchService.ChunkSource>>> searchChunks(
             @RequestParam UUID botId,
             @RequestParam String q) {
-        Long tenantId = getTenantId();
+        Long tenantId = requireActiveMember(botId);
         try {
             List<KnowledgeChunkSearchService.ChunkSource> results =
                     knowledgeChunkSearchService.searchWithSources(botId, tenantId, q);
@@ -221,10 +259,10 @@ public class KnowledgeDocumentController {
      * POST /api/v1/penny/knowledge-base/rebuild-embeddings?botId={botId}
      */
     @PostMapping("/rebuild-embeddings")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<KnowledgeIndexRebuildService.RebuildResult>> rebuildEmbeddings(
             @RequestParam UUID botId) {
-        Long tenantId = getTenantId();
+        Long tenantId = requireOwnerOrEditor(botId);
         try {
             KnowledgeIndexRebuildService.RebuildResult result =
                     knowledgeIndexRebuildService.rebuildMissingEmbeddings(botId, tenantId);
@@ -241,10 +279,10 @@ public class KnowledgeDocumentController {
      * GET /api/v1/penny/knowledge-base/missing-embeddings?botId={botId}
      */
     @GetMapping("/missing-embeddings")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<Map<String, Object>>> missingEmbeddings(
             @RequestParam UUID botId) {
-        Long tenantId = getTenantId();
+        Long tenantId = requireActiveMember(botId);
         long missing = knowledgeIndexRebuildService.countMissingEmbeddings(botId, tenantId);
         return ResponseEntity.ok(ApiResponse.success(Map.of("missingEmbeddings", missing)));
     }

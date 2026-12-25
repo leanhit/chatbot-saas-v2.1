@@ -25,6 +25,15 @@ public class AgentWorkloadController {
     private final IntelligentRoutingService routingService;
     private final TenantPermissionValidator permissionValidator;
 
+    private void requireActiveMember() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
+                    "Only active tenant members can view agent workloads");
+        }
+    }
+
     private void requireOwnerOrEditor() {
         Long tenantId = TenantContext.getTenantId();
         String email = permissionValidator.getCurrentUserEmail();
@@ -38,12 +47,14 @@ public class AgentWorkloadController {
     public ResponseEntity<ApiResponse<List<AgentWorkloadDto>>> getAgentWorkloads(
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String search) {
+        requireActiveMember();
         List<AgentWorkloadDto> workloads = routingService.getAgentWorkloads(status, search);
         return ResponseEntity.ok(ApiResponse.success(workloads));
     }
 
     @GetMapping("/agent-workloads/{agentId}")
     public ResponseEntity<ApiResponse<AgentWorkloadDto>> getAgentWorkload(@PathVariable Long agentId) {
+        requireActiveMember();
         AgentWorkloadDto workload = routingService.getAgentWorkloadById(agentId);
         return ResponseEntity.ok(ApiResponse.success(workload));
     }

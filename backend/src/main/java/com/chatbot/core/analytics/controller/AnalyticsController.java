@@ -6,7 +6,10 @@ import com.chatbot.core.analytics.model.FunnelStage;
 import com.chatbot.core.analytics.service.AnalyticsAggregationService;
 import com.chatbot.core.analytics.service.CustomerJourneyService;
 import com.chatbot.core.analytics.service.FunnelService;
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.shared.exceptions.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -33,44 +36,56 @@ public class AnalyticsController {
     private final AnalyticsAggregationService aggregationService;
     private final CustomerJourneyService journeyService;
     private final FunnelService funnelService;
+    private final TenantPermissionValidator permissionValidator;
     private final com.chatbot.core.analytics.mapper.AnalyticsSummaryMapper analyticsSummaryMapper;
     private final com.chatbot.core.analytics.mapper.FunnelStageMapper funnelStageMapper;
 
+    private Long requireActiveMember() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
+                    "Only active tenant members can access analytics");
+        }
+        return tenantId;
+    }
+
+    private Long requireOwnerOrEditor() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null || !permissionValidator.isOwnerOrEditor(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.INSUFFICIENT_PERMISSION,
+                    "Only tenant owners or editors can modify analytics configuration");
+        }
+        return tenantId;
+    }
+
     @GetMapping("/summary")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<List<AnalyticsSummaryResponse>>> getSummary(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
-        }
+        Long tenantId = requireActiveMember();
         List<AnalyticsSummaryResponse> summaries = aggregationService.getSummary(tenantId, from, to)
             .stream().map(analyticsSummaryMapper::toResponse).toList();
         return ResponseEntity.ok(ApiResponse.success(summaries));
     }
 
     @GetMapping("/summary/{date}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<AnalyticsSummaryResponse>> getSummaryForDate(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
-        }
+        Long tenantId = requireActiveMember();
         return aggregationService.getSummaryForDate(tenantId, date)
             .map(s -> ResponseEntity.ok(ApiResponse.success(analyticsSummaryMapper.toResponse(s))))
             .orElse(ResponseEntity.notFound().build());
     }
 
     @PostMapping("/aggregate/{date}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<AnalyticsSummaryResponse>> aggregateForDate(
             @PathVariable @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date) {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
-        }
+        Long tenantId = requireOwnerOrEditor();
         AnalyticsDailySummary summary = aggregationService.aggregateForDate(tenantId, date);
         return ResponseEntity.ok(ApiResponse.success(analyticsSummaryMapper.toResponse(summary)));
     }
@@ -78,45 +93,33 @@ public class AnalyticsController {
     // ---------- Customer journey ----------
 
     @GetMapping("/journey/{customerProfileId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<List<CustomerJourneyService.JourneyEvent>>> getCustomerJourney(@PathVariable Long customerProfileId) {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
-        }
+        Long tenantId = requireActiveMember();
         return ResponseEntity.ok(ApiResponse.success(journeyService.getJourney(customerProfileId, tenantId)));
     }
 
     // ---------- Funnel ----------
 
     @GetMapping("/funnel")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<List<FunnelService.FunnelStageResult>>> getFunnel() {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
-        }
+        Long tenantId = requireActiveMember();
         return ResponseEntity.ok(ApiResponse.success(funnelService.computeFunnel(tenantId)));
     }
 
     @GetMapping("/funnel/stages")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<List<com.chatbot.core.analytics.dto.FunnelStageResponse>>> listFunnelStages() {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
-        }
+        Long tenantId = requireActiveMember();
         return ResponseEntity.ok(ApiResponse.success(funnelService.listStages(tenantId).stream()
                 .map(funnelStageMapper::toResponse).toList()));
     }
 
     @PostMapping("/funnel/stages")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<com.chatbot.core.analytics.dto.FunnelStageResponse>> createFunnelStage(@Valid @RequestBody com.chatbot.core.analytics.dto.FunnelStageRequest request) {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
-        }
+        Long tenantId = requireOwnerOrEditor();
         FunnelStage stage = new FunnelStage();
         stage.setName(request.name());
         stage.setStageOrder(request.stageOrder());
@@ -127,12 +130,9 @@ public class AnalyticsController {
     }
 
     @PutMapping("/funnel/stages/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<com.chatbot.core.analytics.dto.FunnelStageResponse>> updateFunnelStage(@PathVariable Long id, @Valid @RequestBody com.chatbot.core.analytics.dto.FunnelStageRequest request) {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
-        }
+        Long tenantId = requireOwnerOrEditor();
         FunnelStage stage = new FunnelStage();
         stage.setName(request.name());
         stage.setStageOrder(request.stageOrder());
@@ -143,12 +143,9 @@ public class AnalyticsController {
     }
 
     @DeleteMapping("/funnel/stages/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<Map<String, Boolean>>> deleteFunnelStage(@PathVariable Long id) {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
-        }
+        Long tenantId = requireOwnerOrEditor();
         funnelService.deleteStage(id, tenantId);
         return ResponseEntity.ok(ApiResponse.success(Map.of("deleted", true)));
     }

@@ -34,7 +34,7 @@ public class MerchantApiKeyController {
      * Get merchant API keys for the current tenant
      */
     @GetMapping
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
+    @PreAuthorize("hasRole('ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
     @Operation(
         summary = "Get current tenant API keys",
         description = "Get merchant API keys for the current tenant owner or a system admin"
@@ -55,7 +55,7 @@ public class MerchantApiKeyController {
      * Get API keys for a specific tenant
      */
     @GetMapping("/tenant/{tenantId}")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @tenantSecurity.isTenantOwner(#tenantId)")
+    @PreAuthorize("hasRole('ADMIN') or @tenantSecurity.isTenantOwner(#tenantId)")
     @Operation(
         summary = "Get tenant API keys",
         description = "Get API keys for a tenant owner or a system admin"
@@ -72,7 +72,7 @@ public class MerchantApiKeyController {
      * Create new merchant API key
      */
     @PostMapping
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @tenantSecurity.isTenantOwner(#request.tenantId())")
+    @PreAuthorize("hasRole('ADMIN') or @tenantSecurity.isTenantOwner(#request.tenantId())")
     @Operation(
         summary = "Create API key",
         description = "Create a merchant API key for a tenant owned by the caller or by a system admin"
@@ -115,7 +115,7 @@ public class MerchantApiKeyController {
      * Update merchant API key
      */
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @merchantApiKeySecurity.isTenantOwner(#id)")
+    @PreAuthorize("hasRole('ADMIN') or @merchantApiKeySecurity.isTenantOwner(#id)")
     @Operation(
         summary = "Update API key",
         description = "Update an API key belonging to the caller's tenant or by a system admin"
@@ -150,7 +150,7 @@ public class MerchantApiKeyController {
      * Delete merchant API key
      */
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @merchantApiKeySecurity.isTenantOwner(#id)")
+    @PreAuthorize("hasRole('ADMIN') or @merchantApiKeySecurity.isTenantOwner(#id)")
     @Operation(
         summary = "Delete API key",
         description = "Delete an API key belonging to the caller's tenant or by a system admin"
@@ -171,7 +171,7 @@ public class MerchantApiKeyController {
      * Regenerate API secret
      */
     @PostMapping("/{id}/regenerate-secret")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @merchantApiKeySecurity.isTenantOwner(#id)")
+    @PreAuthorize("hasRole('ADMIN') or @merchantApiKeySecurity.isTenantOwner(#id)")
     @Operation(
         summary = "Regenerate API secret",
         description = "Regenerate a tenant API secret for its owner or by a system admin"
@@ -203,7 +203,7 @@ public class MerchantApiKeyController {
      * Regenerate webhook secret
      */
     @PostMapping("/{id}/regenerate-webhook-secret")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @merchantApiKeySecurity.isTenantOwner(#id)")
+    @PreAuthorize("hasRole('ADMIN') or @merchantApiKeySecurity.isTenantOwner(#id)")
     @Operation(
         summary = "Regenerate webhook secret",
         description = "Regenerate a tenant webhook secret for its owner or by a system admin"
@@ -235,10 +235,10 @@ public class MerchantApiKeyController {
      * Deactivate expired API keys
      */
     @PostMapping("/deactivate-expired")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(
         summary = "Deactivate expired API keys",
-        description = "Deactivate expired API keys across tenants - SYSTEM_ADMIN only"
+        description = "Deactivate expired API keys across tenants - ADMIN only"
     )
     public ResponseEntity<ApiResponse<Map<String, Object>>> deactivateExpiredKeys() {
         log.info("🔄 Deactivating expired API keys");

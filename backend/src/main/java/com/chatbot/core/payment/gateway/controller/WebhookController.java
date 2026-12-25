@@ -32,10 +32,10 @@ public class WebhookController {
      * Get all active webhooks
      */
     @GetMapping
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(
-        summary = "Get all webhooks (SYSTEM_ADMIN)",
-        description = "Get all active webhooks - SYSTEM_ADMIN only"
+        summary = "Get all webhooks (ADMIN)",
+        description = "Get all active webhooks - ADMIN only"
     )
     public ResponseEntity<ApiResponse<List<WebhookResponse>>> getWebhooks() {
         log.info("🔔 Fetching all webhooks");
@@ -49,10 +49,10 @@ public class WebhookController {
      * Create new webhook
      */
     @PostMapping
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(
-        summary = "Create webhook (SYSTEM_ADMIN)",
-        description = "Create a new webhook - SYSTEM_ADMIN only"
+        summary = "Create webhook (ADMIN)",
+        description = "Create a new webhook - ADMIN only"
     )
     public ResponseEntity<ApiResponse<WebhookResponse>> createWebhook(@Valid @RequestBody WebhookRequest request) {
         log.info("🔔 Creating new webhook: {}", request.name());
@@ -70,10 +70,10 @@ public class WebhookController {
      * Update webhook
      */
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(
-        summary = "Update webhook (SYSTEM_ADMIN)",
-        description = "Update an existing webhook - SYSTEM_ADMIN only"
+        summary = "Update webhook (ADMIN)",
+        description = "Update an existing webhook - ADMIN only"
     )
     public ResponseEntity<ApiResponse<WebhookResponse>> updateWebhook(@PathVariable Long id, @Valid @RequestBody WebhookRequest request) {
         log.info("🔔 Updating webhook: {}", id);
@@ -91,10 +91,10 @@ public class WebhookController {
      * Delete webhook by ID
      */
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(
-        summary = "Delete webhook by ID (SYSTEM_ADMIN)",
-        description = "Delete a webhook by ID - SYSTEM_ADMIN only"
+        summary = "Delete webhook by ID (ADMIN)",
+        description = "Delete a webhook by ID - ADMIN only"
     )
     public ResponseEntity<ApiResponse<Map<String, String>>> deleteWebhookById(@PathVariable Long id) {
         log.info("🗑️ Deleting webhook by ID: {}", id);
@@ -112,10 +112,10 @@ public class WebhookController {
      * Delete webhook by URL
      */
     @DeleteMapping
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(
-        summary = "Delete webhook by URL (SYSTEM_ADMIN)",
-        description = "Delete a webhook by URL - SYSTEM_ADMIN only"
+        summary = "Delete webhook by URL (ADMIN)",
+        description = "Delete a webhook by URL - ADMIN only"
     )
     public ResponseEntity<ApiResponse<Map<String, String>>> deleteWebhook(@RequestParam(required = false) String url) {
         log.info("🗑️ Deleting webhook by URL: {}", url);
@@ -135,10 +135,10 @@ public class WebhookController {
      * Test webhook endpoint
      */
     @PostMapping({"/{id}/test", "/test"})
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(
-        summary = "Test webhook (SYSTEM_ADMIN)",
-        description = "Test a webhook with sample payload - SYSTEM_ADMIN only"
+        summary = "Test webhook (ADMIN)",
+        description = "Test a webhook with sample payload - ADMIN only"
     )
     public ResponseEntity<ApiResponse<Map<String, String>>> testWebhook(
             @PathVariable(required = false) Long id,

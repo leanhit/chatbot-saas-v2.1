@@ -99,8 +99,8 @@ class InvoiceAuthorizationTest {
     }
 
     @Test
-    void platformAdminWithoutTenantOwnershipCannotReadTenantInvoices() {
-        authenticate("ROLE_ADMIN");
+    void managerWithoutTenantOwnershipCannotReadTenantInvoices() {
+        authenticate("ROLE_MANAGER");
         when(tenantSecurity.isTenantOwner(9L)).thenReturn(false);
 
         assertThrows(AccessDeniedException.class, () -> controller.getTenantInvoices(9L));
@@ -116,7 +116,7 @@ class InvoiceAuthorizationTest {
 
     @Test
     void systemAdminCanChangeInvoiceStatus() {
-        authenticate("ROLE_SYSTEM_ADMIN");
+        authenticate("ROLE_ADMIN");
         when(invoiceService.updateInvoiceStatus("INV-1", InvoiceStatus.PAID)).thenReturn(new Invoice());
 
         assertEquals(HttpStatus.OK, controller.updateInvoiceStatus(

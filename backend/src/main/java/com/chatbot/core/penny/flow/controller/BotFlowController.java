@@ -45,9 +45,18 @@ public class BotFlowController {
         return tenantId;
     }
 
+    private void requireActiveMember() {
+        Long tenantId = getTenantId();
+        String email = tenantPermissionValidator.getCurrentUserEmail();
+        if (email == null || !tenantPermissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException("Only active tenant members can access flows");
+        }
+    }
+
     private void requireEditor(Principal principal) {
         Long tenantId = getTenantId();
-        if (!tenantPermissionValidator.isOwnerOrEditor(tenantId, principal.getName())) {
+        String email = principal != null ? principal.getName() : tenantPermissionValidator.getCurrentUserEmail();
+        if (!tenantPermissionValidator.isOwnerOrEditor(tenantId, email)) {
             throw new InsufficientPermissionException("Only OWNER or EDITOR can modify flows");
         }
     }
@@ -55,7 +64,7 @@ public class BotFlowController {
     // ---------- CRUD ----------
 
     @PostMapping
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<BotFlow>> createFlow(
             @PathVariable UUID botId,
             @Valid @RequestBody CreateFlowRequest request,
@@ -70,21 +79,23 @@ public class BotFlowController {
     }
 
     @GetMapping
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<List<BotFlow>>> listFlows(@PathVariable UUID botId) {
+        requireActiveMember();
         return ResponseEntity.ok(ApiResponse.success(flowService.listFlows(botId)));
     }
 
     @GetMapping("/{flowId}")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<BotFlow>> getFlow(@PathVariable UUID botId, @PathVariable UUID flowId) {
+        requireActiveMember();
         return flowService.getFlow(flowId, botId)
                 .map(f -> ResponseEntity.ok(ApiResponse.success(f)))
                 .orElse(ResponseEntity.notFound().build());
     }
 
     @PutMapping("/{flowId}")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<BotFlow>> updateDraft(
             @PathVariable UUID botId, @PathVariable UUID flowId,
             @Valid @RequestBody UpdateFlowRequest request,
@@ -100,7 +111,7 @@ public class BotFlowController {
     }
 
     @DeleteMapping("/{flowId}")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<Void>> deleteFlow(
             @PathVariable UUID botId, @PathVariable UUID flowId, Principal principal) {
         requireEditor(principal);
@@ -113,9 +124,10 @@ public class BotFlowController {
     // ---------- Validate / Dry-run / Publish / Rollback ----------
 
     @PostMapping("/{flowId}/validate")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<FlowValidationService.ValidationResult>> validate(
             @PathVariable UUID botId, @PathVariable UUID flowId) {
+        requireActiveMember();
         try {
             return ResponseEntity.ok(ApiResponse.success(flowService.validate(flowId, botId)));
         } catch (IllegalArgumentException e) {
@@ -124,10 +136,11 @@ public class BotFlowController {
     }
 
     @PostMapping("/{flowId}/dry-run")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<FlowSandboxService.DryRunResult>> dryRun(
             @PathVariable UUID botId, @PathVariable UUID flowId,
             @Valid @RequestBody DryRunRequest request) {
+        requireActiveMember();
         try {
             return ResponseEntity.ok(ApiResponse.success(flowService.dryRun(flowId, botId, request.input())));
         } catch (IllegalArgumentException e) {
@@ -136,7 +149,7 @@ public class BotFlowController {
     }
 
     @PostMapping("/{flowId}/publish")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<BotFlow>> publish(
             @PathVariable UUID botId, @PathVariable UUID flowId, Principal principal) {
         requireEditor(principal);
@@ -150,7 +163,7 @@ public class BotFlowController {
     }
 
     @PostMapping("/{flowId}/rollback")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<BotFlow>> rollback(
             @PathVariable UUID botId, @PathVariable UUID flowId,
             @Valid @RequestBody RollbackRequest request, Principal principal) {
@@ -164,9 +177,10 @@ public class BotFlowController {
     }
 
     @GetMapping("/{flowId}/versions")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<List<BotFlowVersion>>> listVersions(
             @PathVariable UUID botId, @PathVariable UUID flowId) {
+        requireActiveMember();
         try {
             return ResponseEntity.ok(ApiResponse.success(flowService.listVersions(flowId, botId)));
         } catch (IllegalArgumentException e) {
@@ -177,9 +191,10 @@ public class BotFlowController {
     // ---------- Import / Export ----------
 
     @GetMapping("/{flowId}/export")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<Map<String, String>>> exportGraph(
             @PathVariable UUID botId, @PathVariable UUID flowId) {
+        requireActiveMember();
         try {
             return ResponseEntity.ok(ApiResponse.success(Map.of("graphJson", flowService.exportGraph(flowId, botId))));
         } catch (IllegalArgumentException e) {
@@ -188,7 +203,7 @@ public class BotFlowController {
     }
 
     @PostMapping("/{flowId}/import")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<BotFlow>> importGraph(
             @PathVariable UUID botId, @PathVariable UUID flowId,
             @Valid @RequestBody ImportGraphRequest request, Principal principal) {

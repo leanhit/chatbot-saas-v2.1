@@ -24,6 +24,15 @@ public class TransferController {
     private final TransferService transferService;
     private final TenantPermissionValidator permissionValidator;
 
+    private void requireActiveMember() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
+                    "Only active tenant members can access or handle transfers");
+        }
+    }
+
     private void requireOwnerOrEditor() {
         Long tenantId = TenantContext.getTenantId();
         String email = permissionValidator.getCurrentUserEmail();
@@ -35,42 +44,49 @@ public class TransferController {
 
     @PostMapping
     public ResponseEntity<ApiResponse<ConversationTransferResponse>> createTransfer(@Valid @RequestBody CreateTransferRequest request) {
+        requireActiveMember();
         ConversationTransferResponse transfer = transferService.createTransfer(request);
         return ResponseEntity.ok(ApiResponse.success(transfer));
     }
 
     @GetMapping("/{id}")
     public ResponseEntity<ApiResponse<ConversationTransferResponse>> getTransfer(@PathVariable Long id) {
+        requireActiveMember();
         ConversationTransferResponse transfer = transferService.getTransferById(id);
         return ResponseEntity.ok(ApiResponse.success(transfer));
     }
 
     @GetMapping
     public ResponseEntity<ApiResponse<List<ConversationTransferResponse>>> getAllTransfers() {
+        requireActiveMember();
         List<ConversationTransferResponse> transfers = transferService.getAllTransfers();
         return ResponseEntity.ok(ApiResponse.success(transfers));
     }
 
     @GetMapping("/conversation/{conversationId}")
     public ResponseEntity<ApiResponse<List<ConversationTransferResponse>>> getTransfersByConversation(@PathVariable Long conversationId) {
+        requireActiveMember();
         List<ConversationTransferResponse> transfers = transferService.getTransfersByConversation(conversationId);
         return ResponseEntity.ok(ApiResponse.success(transfers));
     }
 
     @GetMapping("/agent/{agentId}")
     public ResponseEntity<ApiResponse<List<ConversationTransferResponse>>> getTransfersByAgent(@PathVariable Long agentId) {
+        requireActiveMember();
         List<ConversationTransferResponse> transfers = transferService.getTransfersByAgent(agentId);
         return ResponseEntity.ok(ApiResponse.success(transfers));
     }
 
     @GetMapping("/pending")
     public ResponseEntity<ApiResponse<List<ConversationTransferResponse>>> getPendingTransfers() {
+        requireActiveMember();
         List<ConversationTransferResponse> transfers = transferService.getPendingTransfers();
         return ResponseEntity.ok(ApiResponse.success(transfers));
     }
 
     @PostMapping("/{id}/accept")
     public ResponseEntity<ApiResponse<ConversationTransferResponse>> acceptTransfer(@PathVariable Long id) {
+        requireActiveMember();
         ConversationTransferResponse transfer = transferService.acceptTransfer(id);
         return ResponseEntity.ok(ApiResponse.success(transfer));
     }
@@ -79,6 +95,7 @@ public class TransferController {
     public ResponseEntity<ApiResponse<ConversationTransferResponse>> rejectTransfer(
             @PathVariable Long id,
             @RequestBody(required = false) RejectTransferRequest request) {
+        requireActiveMember();
         String reason = request != null ? request.reason() : null;
         ConversationTransferResponse transfer = transferService.rejectTransfer(id, reason);
         return ResponseEntity.ok(ApiResponse.success(transfer));
@@ -86,6 +103,7 @@ public class TransferController {
 
     @PostMapping("/{id}/complete")
     public ResponseEntity<ApiResponse<ConversationTransferResponse>> completeTransfer(@PathVariable Long id) {
+        requireActiveMember();
         ConversationTransferResponse transfer = transferService.completeTransfer(id);
         return ResponseEntity.ok(ApiResponse.success(transfer));
     }

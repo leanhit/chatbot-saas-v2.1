@@ -26,7 +26,7 @@ import com.chatbot.shared.utils.DateUtils;
 @RestController
 @RequestMapping("/api/penny/admin")
 @Slf4j
-@PreAuthorize("hasAnyRole('ADMIN', 'TENANT_ADMIN', 'OWNER', 'EDITOR')")
+@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
 public class PennyMetricsEndpoint {
 
     private final PennyBotRepository pennyBotRepository;

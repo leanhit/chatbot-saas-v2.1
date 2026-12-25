@@ -10,6 +10,7 @@ import com.chatbot.core.membership.event.MemberDeactivatedEvent;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.repository.TenantRepository;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.core.tenant.service.TenantAuditLogService;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.tenant.exception.BusinessLogicException;
@@ -40,6 +41,7 @@ public class TenantMemberService {
     private final TenantRepository tenantRepo;
     private final TenantAuditLogService auditLogService;
     private final TenantPermissionValidator permissionValidator;
+    private final TenantAccessGuard tenantAccessGuard;
     private final UserRepository userRepository; // Added for application-level join
     private final AuthRepository authRepository;
     private final ApplicationEventPublisher eventPublisher;
@@ -209,12 +211,8 @@ public class TenantMemberService {
             if (actorMembership.isEmpty()) return false;
 
             TenantMember actor = actorMembership.get();
-            // Application-level join: fetch user by userId
-            User actorUser = userRepository.findById(actor.getUserId())
-                    .orElse(null);
-
-            // System ADMIN luôn có quyền
-            if (actorUser != null && actorUser.getSystemRole() == com.chatbot.core.identity.model.SystemRole.ADMIN) {
+            // System ADMIN break-glass đi qua TenantAccessGuard để ghi audit log
+            if (tenantAccessGuard.allowAdminBreakGlass(tenantId, actorEmail, "TENANT_MEMBER_MANAGE")) {
                 return true;
             }
             // OWNER của tenant có quyền quản lý member

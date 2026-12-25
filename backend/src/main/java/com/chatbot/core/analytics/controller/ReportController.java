@@ -8,7 +8,10 @@ import com.chatbot.core.analytics.dto.ReportScheduleRequest;
 import com.chatbot.core.analytics.dto.ReportScheduleResponse;
 import com.chatbot.core.analytics.service.ReportScheduleService;
 import com.chatbot.core.analytics.service.ReportService;
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.shared.exceptions.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -31,24 +34,43 @@ public class ReportController {
 
     private final ReportService reportService;
     private final ReportScheduleService scheduleService;
+    private final TenantPermissionValidator permissionValidator;
     private final com.chatbot.core.analytics.mapper.ReportMapper reportMapper;
+
+    private Long requireActiveMember() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
+                    "Only active tenant members can access reports");
+        }
+        return tenantId;
+    }
+
+    private Long requireOwnerOrEditor() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null || !permissionValidator.isOwnerOrEditor(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.INSUFFICIENT_PERMISSION,
+                    "Only tenant owners or editors can modify reports");
+        }
+        return tenantId;
+    }
 
     // ---------- Reports ----------
 
     @GetMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<List<com.chatbot.core.analytics.dto.CustomReportResponse>>> listReports() {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
+        Long tenantId = requireActiveMember();
         return ResponseEntity.ok(ApiResponse.success(reportService.listReports(tenantId).stream()
                 .map(reportMapper::toResponse).toList()));
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<CustomReportResponse>> createReport(@Valid @RequestBody CustomReportRequest request) {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
+        Long tenantId = requireOwnerOrEditor();
         CustomReport report = new CustomReport();
         report.setName(request.name());
         report.setDescription(request.description());
@@ -59,10 +81,9 @@ public class ReportController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<CustomReportResponse>> updateReport(@PathVariable Long id, @Valid @RequestBody CustomReportRequest request) {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
+        Long tenantId = requireOwnerOrEditor();
         CustomReport report = new CustomReport();
         report.setName(request.name());
         report.setDescription(request.description());
@@ -73,46 +94,41 @@ public class ReportController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<Map<String, Boolean>>> deleteReport(@PathVariable Long id) {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
+        Long tenantId = requireOwnerOrEditor();
         reportService.deleteReport(id, tenantId);
         return ResponseEntity.ok(ApiResponse.success(Map.of("deleted", true)));
     }
 
     @PostMapping("/{id}/generate")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<Map<String, Object>>> generateReport(@PathVariable Long id) {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
+        Long tenantId = requireActiveMember();
         return ResponseEntity.ok(ApiResponse.success(reportService.generateReport(id, tenantId)));
     }
 
     @GetMapping("/{id}/result")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getReportResult(@PathVariable Long id) {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
+        Long tenantId = requireActiveMember();
         return ResponseEntity.ok(ApiResponse.success(reportService.getLatestResult(id, tenantId)));
     }
 
     // ---------- Schedules ----------
 
     @GetMapping("/schedules")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<List<ReportScheduleResponse>>> listSchedules() {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
+        Long tenantId = requireActiveMember();
         return ResponseEntity.ok(ApiResponse.success(scheduleService.listSchedules(tenantId).stream()
                 .map(reportMapper::toResponse).toList()));
     }
 
     @PostMapping("/schedules")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<ReportScheduleResponse>> createSchedule(@Valid @RequestBody ReportScheduleRequest request) {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
+        Long tenantId = requireOwnerOrEditor();
         if (request.reportId() == null) {
             return ResponseEntity.badRequest().body(ApiResponse.error("reportId is required"));
         }
@@ -124,10 +140,9 @@ public class ReportController {
     }
 
     @PutMapping("/schedules/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<ReportScheduleResponse>> updateSchedule(@PathVariable Long id, @Valid @RequestBody ReportScheduleRequest request) {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
+        Long tenantId = requireOwnerOrEditor();
         ReportSchedule schedule = new ReportSchedule();
         schedule.setCronExpression(request.cronExpression());
         schedule.setEnabled(request.enabled());
@@ -135,10 +150,9 @@ public class ReportController {
     }
 
     @DeleteMapping("/schedules/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<Map<String, Boolean>>> deleteSchedule(@PathVariable Long id) {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context missing"));
+        Long tenantId = requireOwnerOrEditor();
         scheduleService.deleteSchedule(id, tenantId);
         return ResponseEntity.ok(ApiResponse.success(Map.of("deleted", true)));
     }

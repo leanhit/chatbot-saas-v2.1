@@ -40,8 +40,9 @@ export const useAuthStore = defineStore('auth', () => {
   // Getters
   const isLoggedIn = computed(() => !!token.value)
   const isAdmin = computed(() => user.value?.systemRole === 'ADMIN')
-  const isSystemAdmin = computed(() => user.value?.systemRole === 'SYSTEM_ADMIN')
-  const isAnyAdmin = computed(() => isAdmin.value || isSystemAdmin.value)
+  const isManager = computed(() => user.value?.systemRole === 'MANAGER')
+  const isSystemAdmin = computed(() => user.value?.systemRole === 'ADMIN')
+  const isAnyAdmin = computed(() => isAdmin.value || isManager.value)
   const userId = computed(() => user.value?.id)
   const currentUser = computed(() => user.value)
   // Actions

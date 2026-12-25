@@ -82,7 +82,7 @@ class PaymentSimulationAuthorizationTest {
         when(simplePaymentService.completePayment(eq("REF-42"), startsWith("SIM"))).thenReturn(false);
 
         mockMvc().perform(post("/api/simple-payment/test/simulate-payment")
-                .with(user("admin").roles("SYSTEM_ADMIN"))
+                .with(user("admin").roles("ADMIN"))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"referenceCode\":\"REF-42\",\"amount\":25.00}"))
             .andExpect(status().isConflict());

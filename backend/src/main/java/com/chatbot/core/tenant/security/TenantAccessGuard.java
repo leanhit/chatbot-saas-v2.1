@@ -41,11 +41,18 @@ public class TenantAccessGuard {
         }
     }
 
+    public boolean allowAdminBreakGlass(Long tenantId, String userEmail, String action) {
+        return allowSystemAdmin(tenantId, userEmail, action);
+    }
+
     private boolean allowSystemAdmin(Long tenantId, String userEmail, String action) {
+        if (tenantId == null || userEmail == null || userEmail.isBlank()) {
+            return false;
+        }
         if (!permissionValidator.isAdmin(userEmail)) {
             return false;
         }
-        auditLogService.logAction(tenantId, userEmail, "SYSTEM_ADMIN_TENANT_ACCESS", action);
+        auditLogService.logAction(tenantId, userEmail, "ADMIN_BREAK_GLASS_TENANT_ACCESS", action);
         return true;
     }
 

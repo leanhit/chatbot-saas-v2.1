@@ -6,6 +6,7 @@ import com.chatbot.spokes.facebook.connection.dto.FacebookConnectionResponse;
 import com.chatbot.spokes.facebook.connection.dto.UpdateFacebookConnectionRequest;
 import com.chatbot.spokes.facebook.connection.mapper.FacebookConnectionResponseMapper;
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
@@ -61,6 +62,7 @@ public class FacebookConnectionService {
     private final FacebookEventProducer facebookEventProducer;
     private final FacebookConnectionResponseMapper facebookConnectionResponseMapper;
     private final PackageLimitValidationService limitValidationService;
+    private final TenantAccessGuard tenantAccessGuard;
 
     public String createConnection(String ownerId, CreateFacebookConnectionRequest request) {
         assertCanCreateConnection(ownerId, request.botId());
@@ -422,29 +424,26 @@ public class FacebookConnectionService {
     
     private boolean hasAdminPrivileges(String userId) {
         try {
-            // Check system role first
-            User user = userRepository.findByEmail(userId)
-                    .orElse(null);
-            
-            if (user != null && user.getSystemRole() == com.chatbot.core.identity.model.SystemRole.ADMIN) {
+            Long tenantId = TenantContext.getTenantId();
+            if (tenantId == null) {
+                return false;
+            }
+
+            if (tenantAccessGuard.allowAdminBreakGlass(tenantId, userId, "FACEBOOK_CONNECTION_DELETE")) {
                 return true;
             }
-            
+
+            User user = userRepository.findByEmail(userId)
+                    .orElse(null);
             if (user == null) return false;
-            
-            // Check tenant role (current tenant context)
-            Long tenantId = TenantContext.getTenantId();
-            if (tenantId != null) {
-                TenantMember tenantMember = tenantMemberRepository
-                        .findByTenant_IdAndUserId(tenantId, user.getId())
-                        .orElse(null);
-                
-                return tenantMember != null &&
-                       tenantMember.getStatus() == MembershipStatus.ACTIVE &&
-                       tenantMember.getRole() == TenantRole.OWNER;
-            }
-            
-            return false;
+
+            TenantMember tenantMember = tenantMemberRepository
+                    .findByTenant_IdAndUserId(tenantId, user.getId())
+                    .orElse(null);
+
+            return tenantMember != null &&
+                   tenantMember.getStatus() == MembershipStatus.ACTIVE &&
+                   tenantMember.getRole() == TenantRole.OWNER;
         } catch (Exception e) {
             log.error("Error checking admin privileges for user: {}", userId, e);
             return false;
@@ -453,16 +452,16 @@ public class FacebookConnectionService {
     
     private boolean canCreateConnections(String userId, String botId) {
         try {
-            User user = userRepository.findByEmail(userId).orElse(null);
-            if (user == null) return false;
-            
-            // System ADMIN can create anywhere
-            if (user.getSystemRole() == com.chatbot.core.identity.model.SystemRole.ADMIN) {
-                return true;
-            }
-            
             Long tenantId = TenantContext.getTenantId();
             if (tenantId == null) return false;
+
+            // System ADMIN break-glass đi qua TenantAccessGuard để ghi audit log
+            if (tenantAccessGuard.allowAdminBreakGlass(tenantId, userId, "FACEBOOK_CONNECTION_CREATE")) {
+                return true;
+            }
+
+            User user = userRepository.findByEmail(userId).orElse(null);
+            if (user == null) return false;
             
             TenantMember member = tenantMemberRepository
                     .findByTenant_IdAndUserId(tenantId, user.getId())
@@ -502,13 +501,17 @@ public class FacebookConnectionService {
     
     private boolean canUpdateConnection(String userId, FacebookConnection connection) {
         try {
-            User user = userRepository.findByEmail(userId).orElse(null);
-            if (user == null) return false;
-            
-            // System ADMIN can update anything
-            if (user.getSystemRole() == com.chatbot.core.identity.model.SystemRole.ADMIN) {
+            Long auditTenantId = connection.getTenantId() != null
+                    ? connection.getTenantId()
+                    : TenantContext.getTenantId();
+
+            // System ADMIN break-glass đi qua TenantAccessGuard để ghi audit log
+            if (tenantAccessGuard.allowAdminBreakGlass(auditTenantId, userId, "FACEBOOK_CONNECTION_UPDATE")) {
                 return true;
             }
+
+            User user = userRepository.findByEmail(userId).orElse(null);
+            if (user == null) return false;
             
             // Owner can always update their own connections
             if (connection.getOwnerId().equals(userId)) {
@@ -701,16 +704,16 @@ public class FacebookConnectionService {
     
     private boolean canViewConnections(String userId) {
         try {
-            User user = userRepository.findByEmail(userId).orElse(null);
-            if (user == null) return false;
-            
-            // System ADMIN can view anything
-            if (user.getSystemRole() == com.chatbot.core.identity.model.SystemRole.ADMIN) {
-                return true;
-            }
-            
             Long tenantId = TenantContext.getTenantId();
             if (tenantId == null) return false;
+
+            // System ADMIN break-glass đi qua TenantAccessGuard để ghi audit log
+            if (tenantAccessGuard.allowAdminBreakGlass(tenantId, userId, "FACEBOOK_CONNECTION_VIEW")) {
+                return true;
+            }
+
+            User user = userRepository.findByEmail(userId).orElse(null);
+            if (user == null) return false;
             
             TenantMember member = tenantMemberRepository
                     .findByTenant_IdAndUserId(tenantId, user.getId())

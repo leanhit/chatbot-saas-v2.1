@@ -21,7 +21,7 @@ Trước rollout cần giữ V8 migration đồng bộ và chạy regression v�
 | Vấn đề | Vị trí | Trạng thái |
 |---|---|---|
 | Profile/timeline/stats dùng lookup cross-tenant hoặc check sau query | Customer profile/timeline/segmentation services | Tenant-first repository lookup. |
-| Profile/tag/note mutation thiếu owner/editor guard nhất quán | Customer profile/tag controllers and services | Đã bổ sung owner/editor guard. |
+| Profile/tag/note/feedback/follow-up/customer endpoints thiếu `isActiveMember`/`isOwnerOrEditor` nhất quán; `CustomerController` thiếu giới hạn `page`/`size` và allowlist `sort` | `CustomerController`, `CustomerProfileController`, `CustomerTagController`, `FeedbackController`, `FollowUpController` | **ĐÃ VÁ (`2026-12-25`)**: thêm `requireActiveMember()` cho toàn bộ read/agent-action endpoints, `requireOwnerOrEditor()` cho `FeedbackController` (`PUT`/`DELETE`/`satisfaction`) & `CustomerProfileController` (`DELETE /notes`, `recalculate-tier(s)`), derive `reviewedBy` từ user xác thực, giới hạn `size <= 100` và allowlist `sort` trong `CustomerController`. |
 | CSV export có thể tạo spreadsheet formula | Customer CSV export | Prefix apostrophe cho giá trị bắt đầu bằng `=,+,-,@`. |
 | Feedback mutation lookup cross-tenant | Feedback service/repository | Đã chuyển sang tenant-scoped lookup. |
 | Reminder có thể gửi cho agent tenant khác | Follow-up reminder service | Agent lookup đã thêm tenant ID. |
@@ -50,9 +50,8 @@ Không có stub được ghi trong đợt này; cần xác nhận lại các cal
 
 ## 5. Kế hoạch kiểm thử & lệnh xác minh
 
-- Đã chạy trước đó: `cd backend && ./gradlew test --tests 'com.chatbot.core.customer.*'`.
-- Follow-upReminderServiceTest đã rerun riêng, 4/4 pass.
-- Cần rerun suite sau khi chuẩn hóa trạng thái và xác nhận migration app/V8 trên dữ liệu target.
+- [x] Rerun `cd backend && ./gradlew test --tests 'com.chatbot.core.customer.*' --no-daemon` — **pass `2026-12-25` (17 suites, 96 tests, 0 failures/errors/skipped)**, gồm `CustomerControllerSecurityTest`.
+- Cần xác nhận migration `app/V8` trên dữ liệu target trước rollout.
 
 ## 6. Tiêu chí hoàn thành (Definition of Done)
 

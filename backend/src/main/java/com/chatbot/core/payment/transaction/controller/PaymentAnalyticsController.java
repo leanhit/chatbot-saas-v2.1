@@ -44,7 +44,7 @@ public class PaymentAnalyticsController {
      * Get payment dashboard analytics summary
      */
     @GetMapping("/dashboard")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
+    @PreAuthorize("hasRole('ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
     @Operation(summary = "Get payment dashboard analytics", description = "Summary of monthly/weekly revenue and payment trends")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getDashboardAnalytics() {
         log.info("📊 Fetching payment dashboard analytics");
@@ -112,7 +112,7 @@ public class PaymentAnalyticsController {
      * Get top users by payment expenditure
      */
     @GetMapping("/top-users")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
+    @PreAuthorize("hasRole('ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
     @Operation(summary = "Get top users by spending", description = "Get top spending users within date range")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getTopUsers(
             @RequestParam(defaultValue = "10") int limit,
@@ -173,7 +173,7 @@ public class PaymentAnalyticsController {
      * Get revenue summary for date range
      */
     @GetMapping("/revenue-summary")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
+    @PreAuthorize("hasRole('ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
     @Operation(summary = "Get revenue summary", description = "Revenue summary for specified date range")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getRevenueSummary(
             @RequestParam(required = false) String startDate,
@@ -212,7 +212,7 @@ public class PaymentAnalyticsController {
      * Get daily revenue breakdown
      */
     @GetMapping("/daily-revenue")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
+    @PreAuthorize("hasRole('ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
     @Operation(summary = "Get daily revenue", description = "Daily revenue breakdown for year and month")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getDailyRevenue(
             @RequestParam(required = false) Integer year,
@@ -255,7 +255,7 @@ public class PaymentAnalyticsController {
      * Get payment trends over N days
      */
     @GetMapping("/trends")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
+    @PreAuthorize("hasRole('ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
     @Operation(summary = "Get payment trends", description = "Payment trends over the specified number of days")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getPaymentTrends(@RequestParam(defaultValue = "30") int days) {
         log.info("📊 Fetching payment trends: days={}", days);
@@ -284,7 +284,7 @@ public class PaymentAnalyticsController {
      * Get performance by package
      */
     @GetMapping("/package-performance")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
+    @PreAuthorize("hasRole('ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
     @Operation(summary = "Get package performance", description = "Package performance breakdown for date range")
     public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getPackagePerformance(
             @RequestParam(required = false) String startDate,

@@ -2,6 +2,10 @@ package com.chatbot.core.ai.controller;
 
 import com.chatbot.core.ai.dto.SentimentResponse;
 import com.chatbot.core.ai.service.SentimentService;
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.shared.exceptions.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -22,10 +26,22 @@ public class SentimentController {
 
     private final SentimentService sentimentService;
     private final com.chatbot.core.ai.mapper.AiMapper aiMapper;
+    private final TenantPermissionValidator permissionValidator;
+
+    private void requireActiveMember() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(
+                    ErrorCode.CANNOT_ACCESS_TENANT,
+                    "Only active tenant members can access sentiment analysis");
+        }
+    }
 
     @PostMapping("/score/{conversationId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<?>> scoreConversation(@PathVariable Long conversationId) {
+        requireActiveMember();
         var result = sentimentService.scoreConversation(conversationId);
         if (result.isPresent()) {
             return ResponseEntity.ok(ApiResponse.success(aiMapper.toResponse(result.get())));
@@ -36,8 +52,9 @@ public class SentimentController {
     }
 
     @GetMapping("/conversation/{conversationId}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<SentimentResponse>> getLatestSentiment(@PathVariable Long conversationId) {
+        requireActiveMember();
         return sentimentService.getLatestSentiment(conversationId)
             .map(s -> ResponseEntity.ok(ApiResponse.success(aiMapper.toResponse(s))))
             .orElse(ResponseEntity.notFound().build());

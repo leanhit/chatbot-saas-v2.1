@@ -33,9 +33,9 @@
 | ID | Gói / Vị trí | Hiện trạng / tác động | Trạng thái |
 |---|---|---|---|
 | M-01 | `core/cache` (`CacheService.java`) | Dùng `redisTemplate.keys(pattern)` (chặn Redis prod), rò rỉ `RedisConnection` không đóng, fallback `hitRate = 0.85` giả. | **ĐÃ VÁ (`2026-12-25`)**: đổi sang `SCAN` (`count=200`) + try-with-resources, fallback `0.0`. |
-| M-02 | `core/analytics` (`AnalyticsController`, `ReportController`) | Service/repository (`ReportScheduleService`, `FunnelService`, `ReportService`) đã tenant-scope chặt, nhưng controller dựa vào `@PreAuthorize` role mà chưa check `isActiveMember`. | **Ghi nhận:** rà cùng mô hình role tenant vs platform; chưa sửa để tránh đổi hành vi auth ngoài dự kiến. |
+| M-02 | `core/analytics` (`AnalyticsController`, `ReportController`) | Service/repository (`ReportScheduleService`, `FunnelService`, `ReportService`) đã tenant-scope chặt, nhưng controller từng dùng `@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', ...)")` — trộn lẫn `SystemRole` với `TenantRole`. | **ĐÃ VÁ (`2026-12-25`)**: đổi `@PreAuthorize` sang `isAuthenticated()`, kiểm tra độc lập bằng `TenantPermissionValidator` (`requireActiveMember()` cho đọc/`generate`, `requireOwnerOrEditor()` cho `aggregate`/tạo/sửa/xóa report, schedule & funnel stage). |
 | M-03 | `core/metrics` | `MetricsTestController` đã có `@Profile` dev/test; `BusinessMetricsService` dùng tag `operation`, `type`, `component` hữu hạn. | **Đạt.** |
-| M-04 | `core/ai` (`AiSuggestionService`, `SentimentService`) | Tenant-scoped repository đầy đủ; `AiSuggestionController`/`SentimentController` dựa vào `@PreAuthorize` role. | **Đạt mức service.** |
+| M-04 | `core/ai` (`AiSuggestionController`, `SentimentController`) | Từng dùng `@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', 'AGENT')")` và `isAdmin(...)` trong `AiSuggestionController` (trộn `SystemRole` với `TenantRole`). | **ĐÃ VÁ (`2026-12-25`)**: đổi `@PreAuthorize` sang `isAuthenticated()`, thêm `requireActiveMember()` trên mọi endpoint, đổi `isAdmin(...)` sang `isOwnerOrEditor(tenantId, email)`. |
 
 ### 2.4 Stub / chưa hoàn thiện
 
@@ -64,6 +64,7 @@
   - `cd backend && ./gradlew test --tests 'com.chatbot.core.ai.*' --tests 'com.chatbot.core.app.*' --tests 'com.chatbot.core.analytics.*' --tests 'com.chatbot.core.notification.*' --tests 'com.chatbot.core.cache.*' --tests 'com.chatbot.core.metrics.*' --tests 'com.chatbot.core.logging.*' --no-daemon` — **pass (16 suites, 86 tests, 0 lỗi/skip)**, gồm test mới trong `NotificationAckRequestContractTest`.
   - Sau khi vá `C-02` & xác minh `H-02`: `cd backend && ./gradlew test --tests 'com.chatbot.core.app.*' --tests 'com.chatbot.core.ai.*' --no-daemon` — **pass (7 suites, 22 tests, 0 lỗi/skip)**, gồm `AppServiceGrpcAuthTest`.
 - `cd backend && ./gradlew test --tests 'com.chatbot.core.training.*' --tests 'com.chatbot.core.cache.*' --no-daemon` — **pass `2026-12-25` (7 suites, 38 tests, 0 lỗi/skip; `CacheServiceScanTest`: 3/3 pass)**, xác nhận dùng `SCAN` (không dùng `KEYS *`), đóng cursor/connection, bỏ qua `delete` khi rỗng và fallback `hitRate = 0.0`.
+- `cd backend && ./gradlew test --tests 'com.chatbot.core.ai.*' --tests 'com.chatbot.core.analytics.*' --no-daemon` — **pass `2026-12-25` (13 suites, 80 tests, 0 lỗi/skip)**, gồm `AiControllerSecurityTest` và `AnalyticsControllerSecurityTest` (xác nhận tách độc lập `TenantRole` khỏi `SystemRole`).
 
 ## 6. Tiêu chí hoàn thành (Definition of Done)
 

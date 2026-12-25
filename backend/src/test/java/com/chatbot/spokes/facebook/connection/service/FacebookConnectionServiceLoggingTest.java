@@ -3,13 +3,13 @@ package com.chatbot.spokes.facebook.connection.service;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
-import com.chatbot.core.identity.model.SystemRole;
 import com.chatbot.core.membership.model.MembershipStatus;
 import com.chatbot.core.membership.model.TenantMember;
 import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.penny.model.PennyBot;
 import com.chatbot.core.penny.service.PennyBotManager;
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.user.model.User;
@@ -39,6 +39,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class FacebookConnectionServiceLoggingTest {
@@ -60,7 +61,6 @@ class FacebookConnectionServiceLoggingTest {
         PennyBot bot = mock(PennyBot.class);
 
         when(userRepository.findByEmail(editorEmail)).thenReturn(Optional.of(editor));
-        when(editor.getSystemRole()).thenReturn(SystemRole.USER);
         when(editor.getId()).thenReturn(22L);
         when(tenantMemberRepository.findByTenant_IdAndUserId(11L, 22L))
                 .thenReturn(Optional.of(membership));
@@ -79,7 +79,8 @@ class FacebookConnectionServiceLoggingTest {
                 mock(FacebookErrorHandler.class),
                 mock(FacebookEventProducer.class),
                 mock(FacebookConnectionResponseMapper.class),
-                mock(PackageLimitValidationService.class));
+                mock(PackageLimitValidationService.class),
+                mock(TenantAccessGuard.class));
         TenantContext.setTenantId(11L);
 
         assertThrows(InsufficientPermissionException.class,
@@ -96,7 +97,6 @@ class FacebookConnectionServiceLoggingTest {
         TenantMember membership = mock(TenantMember.class);
 
         when(userRepository.findByEmail(ownerEmail)).thenReturn(Optional.of(owner));
-        when(owner.getSystemRole()).thenReturn(SystemRole.USER);
         when(owner.getId()).thenReturn(33L);
         when(tenantMemberRepository.findByTenant_IdAndUserId(11L, 33L))
                 .thenReturn(Optional.of(membership));
@@ -113,7 +113,8 @@ class FacebookConnectionServiceLoggingTest {
                 mock(FacebookErrorHandler.class),
                 mock(FacebookEventProducer.class),
                 mock(FacebookConnectionResponseMapper.class),
-                mock(PackageLimitValidationService.class));
+                mock(PackageLimitValidationService.class),
+                mock(TenantAccessGuard.class));
         TenantContext.setTenantId(11L);
 
         service.assertCanCreateConnection(ownerEmail, botId);
@@ -128,11 +129,11 @@ class FacebookConnectionServiceLoggingTest {
         PennyBotManager pennyBotManager = mock(PennyBotManager.class);
         UserRepository userRepository = mock(UserRepository.class);
         FacebookApiService facebookApiService = mock(FacebookApiService.class);
-        User user = mock(User.class);
+        TenantAccessGuard tenantAccessGuard = mock(TenantAccessGuard.class);
         PennyBot bot = mock(PennyBot.class);
 
-        when(userRepository.findByEmail(ownerEmail)).thenReturn(Optional.of(user));
-        when(user.getSystemRole()).thenReturn(SystemRole.ADMIN);
+        when(tenantAccessGuard.allowAdminBreakGlass(11L, ownerEmail, "FACEBOOK_CONNECTION_CREATE"))
+                .thenReturn(true);
         when(pennyBotManager.getBot(UUID.fromString(botId))).thenReturn(bot);
         when(bot.getBotName()).thenReturn("Test bot");
         when(connectionRepository.findByTenantIdAndPageIdAndIsActiveTrue(11L, "page-123"))
@@ -150,7 +151,8 @@ class FacebookConnectionServiceLoggingTest {
                 mock(FacebookErrorHandler.class),
                 mock(FacebookEventProducer.class),
                 mock(FacebookConnectionResponseMapper.class),
-                mock(PackageLimitValidationService.class));
+                mock(PackageLimitValidationService.class),
+                tenantAccessGuard);
         TenantContext.setTenantId(11L);
         CreateFacebookConnectionRequest request = CreateFacebookConnectionRequest.builder()
                 .botId(botId)
@@ -174,6 +176,7 @@ class FacebookConnectionServiceLoggingTest {
             assertFalse(appender.list.stream()
                     .map(ILoggingEvent::getFormattedMessage)
                     .anyMatch(message -> message.contains(secretToken)));
+            verify(tenantAccessGuard).allowAdminBreakGlass(11L, ownerEmail, "FACEBOOK_CONNECTION_CREATE");
         } finally {
             logger.detachAppender(appender);
             appender.stop();
@@ -213,7 +216,8 @@ class FacebookConnectionServiceLoggingTest {
                 errorHandler,
                 mock(FacebookEventProducer.class),
                 mock(FacebookConnectionResponseMapper.class),
-                mock(PackageLimitValidationService.class));
+                mock(PackageLimitValidationService.class),
+                mock(TenantAccessGuard.class));
 
         Logger logger = (Logger) LoggerFactory.getLogger(FacebookConnectionService.class);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();

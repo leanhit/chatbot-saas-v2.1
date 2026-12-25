@@ -1,8 +1,11 @@
 package com.chatbot.core.message.usage.controller;
 
 import com.chatbot.core.message.usage.service.UsageBillingService;
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.shared.dto.ApiResponse;
+import com.chatbot.shared.exceptions.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ResponseEntity;
@@ -18,6 +21,27 @@ import java.util.Map;
 public class UsageBillingController {
 
     private final UsageBillingService usageBillingService;
+    private final TenantPermissionValidator permissionValidator;
+
+    private Long requireActiveMember() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
+                    "Only active tenant members can view usage billing");
+        }
+        return tenantId;
+    }
+
+    private Long requireOwner() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null || !permissionValidator.isOwner(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.INSUFFICIENT_PERMISSION,
+                    "Only tenant owner can record billing usage events");
+        }
+        return tenantId;
+    }
 
     @GetMapping("/summary")
     @PreAuthorize("isAuthenticated()")
@@ -26,22 +50,16 @@ public class UsageBillingController {
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false)
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context not found"));
-        }
+        Long tenantId = requireActiveMember();
         return ResponseEntity.ok(ApiResponse.success(
                 usageBillingService.getSummary(tenantId, from, to)));
     }
 
     @PostMapping("/events")
-    @PreAuthorize("hasAuthority('TENANT_ADMIN') or hasAuthority('BOT_OWNER')")
+    @PreAuthorize("isAuthenticated()")
     public ResponseEntity<ApiResponse<Map<String, Boolean>>> recordEvent(
             @RequestBody UsageEventRequest request) {
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("Tenant context not found"));
-        }
+        Long tenantId = requireOwner();
         if (request.eventType() == null || request.idempotencyKey() == null) {
             return ResponseEntity.badRequest().body(ApiResponse.error("eventType and idempotencyKey are required"));
         }

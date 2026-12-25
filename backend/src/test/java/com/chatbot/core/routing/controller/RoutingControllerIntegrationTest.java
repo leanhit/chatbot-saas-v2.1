@@ -3,6 +3,8 @@ package com.chatbot.core.routing.controller;
 import com.chatbot.core.routing.dto.*;
 import com.chatbot.core.routing.model.*;
 import com.chatbot.core.routing.service.IntelligentRoutingService;
+import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.*;
 import org.mockito.Mock;
@@ -28,11 +30,18 @@ class RoutingControllerIntegrationTest {
     @Mock
     private IntelligentRoutingService routingService;
 
+    @Mock
+    private TenantPermissionValidator permissionValidator;
+
     @BeforeEach
     void setUp() {
         MockitoAnnotations.openMocks(this);
+        TenantContext.setTenantId(1L);
+        when(permissionValidator.getCurrentUserEmail()).thenReturn("admin@tenant1.test");
+        when(permissionValidator.isActiveMember(1L, "admin@tenant1.test")).thenReturn(true);
+        when(permissionValidator.isOwnerOrEditor(1L, "admin@tenant1.test")).thenReturn(true);
         objectMapper = new ObjectMapper();
-        IntelligentRoutingController controller = new IntelligentRoutingController(routingService);
+        IntelligentRoutingController controller = new IntelligentRoutingController(routingService, permissionValidator);
         validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
@@ -43,6 +52,7 @@ class RoutingControllerIntegrationTest {
 
     @AfterEach
     void tearDown() {
+        TenantContext.clear();
         validator.close();
     }
 

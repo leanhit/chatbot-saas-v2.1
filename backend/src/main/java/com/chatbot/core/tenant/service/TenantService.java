@@ -583,7 +583,7 @@ public class TenantService {
             if (!internalService && !permissionValidator.isAdmin(currentUserEmail)) {
                 throw new InsufficientPermissionException(
                         com.chatbot.shared.exceptions.ErrorCode.CANNOT_MANAGE_MEMBERS,
-                        "Only SYSTEM_ADMIN can change tenant status");
+                        "Only ADMIN can change tenant status");
             }
             tenantValidationService.validateStatusTransition(tenant.getStatus(), req.getStatus());
             tenant.setStatus(req.getStatus());

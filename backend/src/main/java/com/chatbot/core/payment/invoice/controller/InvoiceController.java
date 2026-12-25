@@ -32,7 +32,7 @@ public class InvoiceController {
      * Get invoice by invoice number
      */
     @GetMapping("/{invoiceNumber}")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @invoiceSecurity.canReadInvoice(#invoiceNumber, principal)")
+    @PreAuthorize("hasRole('ADMIN') or @invoiceSecurity.canReadInvoice(#invoiceNumber, principal)")
     @Operation(
         summary = "Get invoice by number",
         description = "Get a specific invoice by its invoice number"
@@ -56,7 +56,7 @@ public class InvoiceController {
      * Get invoices for current user
      */
     @GetMapping("/user/{userId}")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or #userId == @paymentContextService.extractUserId(principal) or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
+    @PreAuthorize("hasRole('ADMIN') or #userId == @paymentContextService.extractUserId(principal) or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
     @Operation(
         summary = "Get user invoices",
         description = "Get all invoices for a specific user"
@@ -77,7 +77,7 @@ public class InvoiceController {
      * Get invoices for tenant
      */
     @GetMapping("/tenant/{tenantId}")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN') or @tenantSecurity.isTenantOwner(#tenantId)")
+    @PreAuthorize("hasRole('ADMIN') or @tenantSecurity.isTenantOwner(#tenantId)")
     @Operation(
         summary = "Get tenant invoices",
         description = "Get all invoices for a specific tenant"
@@ -96,13 +96,13 @@ public class InvoiceController {
     }
 
     /**
-     * Update invoice status - SYSTEM_ADMIN only
+     * Update invoice status - ADMIN only
      */
     @PutMapping("/{invoiceNumber}/status")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(
-        summary = "Update invoice status (SYSTEM_ADMIN)",
-        description = "Update invoice status - SYSTEM_ADMIN only"
+        summary = "Update invoice status (ADMIN)",
+        description = "Update invoice status - ADMIN only"
     )
     public ResponseEntity<ApiResponse<InvoiceResponse>> updateInvoiceStatus(
             @PathVariable String invoiceNumber,
@@ -124,13 +124,13 @@ public class InvoiceController {
     }
 
     /**
-     * Delete invoice - SYSTEM_ADMIN only
+     * Delete invoice - ADMIN only
      */
     @DeleteMapping("/{invoiceNumber}")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(
-        summary = "Delete invoice (SYSTEM_ADMIN)",
-        description = "Delete an invoice - SYSTEM_ADMIN only"
+        summary = "Delete invoice (ADMIN)",
+        description = "Delete an invoice - ADMIN only"
     )
     public ResponseEntity<ApiResponse<Map<String, String>>> deleteInvoice(@PathVariable String invoiceNumber) {
         log.info("🗑️ Deleting invoice: {}", invoiceNumber);

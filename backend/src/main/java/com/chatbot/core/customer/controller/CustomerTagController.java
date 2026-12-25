@@ -44,10 +44,22 @@ public class CustomerTagController {
         }
     }
 
+    private Long requireActiveMember() {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null
+                || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(
+                    ErrorCode.CANNOT_ACCESS_TENANT,
+                    "Only active tenant members can view customer tags");
+        }
+        return tenantId;
+    }
+
     @GetMapping
     public ResponseEntity<ApiResponse<List<CustomerTagResponse>>> list() {
         return ResponseEntity.ok(ApiResponse.success(
-                customerTagService.listTags(TenantContext.getTenantId())));
+                customerTagService.listTags(requireActiveMember())));
     }
 
     @PostMapping
@@ -75,7 +87,7 @@ public class CustomerTagController {
     /** Filter customers theo tag */
     @GetMapping("/{id}/profiles")
     public ResponseEntity<ApiResponse<List<CustomerProfileResponse>>> profilesByTag(@PathVariable Long id) {
-        Long tenantId = TenantContext.getTenantId();
+        Long tenantId = requireActiveMember();
         List<CustomerProfileResponse> result = customerTagService.getProfilesByTag(id, tenantId)
                 .stream().map(customerProfileMapper::toResponse).toList();
         return ResponseEntity.ok(ApiResponse.success(result));

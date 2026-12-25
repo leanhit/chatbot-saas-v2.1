@@ -334,7 +334,7 @@ public class SimplePaymentController {
      * Refund payment (admin only)
      */
     @PostMapping("/admin/refund/{referenceCode}")
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(
         summary = "Request payment refund (system admin)",
         description = "Queue a completed payment refund for asynchronous processing"
@@ -499,10 +499,10 @@ public class SimplePaymentController {
      * Simulate bank payment for testing purposes.
      */
     @PostMapping({"/test/simulate-payment", "/simulate-payment"})
-    @PreAuthorize("hasRole('SYSTEM_ADMIN')")
+    @PreAuthorize("hasRole('ADMIN')")
     @Operation(
         summary = "Simulate bank payment",
-        description = "Simulate bank transfer payment completion for testing purposes (SYSTEM_ADMIN only)"
+        description = "Simulate bank transfer payment completion for testing purposes (ADMIN only)"
     )
     public ResponseEntity<ApiResponse<Map<String, Object>>> simulatePayment(
             @Valid @RequestBody PaymentSimulationRequest request) {

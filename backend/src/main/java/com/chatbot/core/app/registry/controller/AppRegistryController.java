@@ -59,7 +59,7 @@ class AppRegistryController {
     }
     
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN') or hasRole('APP_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     @Operation(
         summary = "Register a new application", 
         description = "Register a new application in the registry",
@@ -84,7 +84,7 @@ class AppRegistryController {
     }
     
     @GetMapping("/{id}")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get app by ID", description = "Retrieve application details by ID")
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AppResponse>> getAppById(
             @Parameter(description = "App ID") @PathVariable Long id) {
@@ -94,7 +94,7 @@ class AppRegistryController {
     }
     
     @GetMapping("/name/{name}")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get app by name", description = "Retrieve application details by name")
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AppResponse>> getAppByName(
             @Parameter(description = "App name") @PathVariable String name) {
@@ -104,7 +104,7 @@ class AppRegistryController {
     }
     
     @GetMapping
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Search apps", description = "Search applications with filters")
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<PageResponse<AppResponse>>> searchApps(
             @Parameter(description = "Search by name") @RequestParam(required = false) String name,
@@ -131,7 +131,7 @@ class AppRegistryController {
     }
     
     @GetMapping("/type/{appType}")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get apps by type", description = "Retrieve all applications of a specific type")
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<List<AppResponse>>> getAppsByType(
             @Parameter(description = "App type") @PathVariable String appType) {
@@ -141,7 +141,7 @@ class AppRegistryController {
     }
     
     @GetMapping("/active")
-    @PreAuthorize("hasRole('USER')")
+    @PreAuthorize("isAuthenticated()")
     @Operation(summary = "Get active apps", description = "Retrieve all active applications")
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<List<AppResponse>>> getActiveApps() {
         List<AppResponse> response = appRegistryService.getActiveApps();
@@ -157,7 +157,7 @@ class AppRegistryController {
     }
     
     @PutMapping("/{id}")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('APP_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     @Operation(summary = "Update app", description = "Update application details")
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AppResponse>> updateApp(
             @Parameter(description = "App ID") @PathVariable Long id,
@@ -173,7 +173,7 @@ class AppRegistryController {
     }
     
     @PatchMapping("/{id}/status")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('APP_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     @Operation(summary = "Update app status", description = "Update application status")
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AppResponse>> updateAppStatus(
             @Parameter(description = "App ID") @PathVariable Long id,
@@ -189,7 +189,7 @@ class AppRegistryController {
     }
     
     @PatchMapping("/{id}/activate")
-    @PreAuthorize("hasRole('ADMIN') or hasRole('APP_MANAGER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'MANAGER')")
     @Operation(summary = "Toggle app activation", description = "Activate or deactivate an application")
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<AppResponse>> toggleAppActivation(
             @Parameter(description = "App ID") @PathVariable Long id,

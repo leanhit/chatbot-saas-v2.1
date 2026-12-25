@@ -15,6 +15,7 @@ import com.chatbot.core.penny.dto.PennyBotResponse;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import com.chatbot.shared.constants.CacheConstants;
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -42,6 +43,7 @@ public class PennyBotService {
     private final UserRepository userRepository;
     private final TenantMemberRepository tenantMemberRepository;
     private final PackageLimitValidationService limitValidationService;
+    private final TenantAccessGuard tenantAccessGuard;
 
     /**
      * Convert tenantId to tenantKey using database lookup with caching
@@ -85,7 +87,7 @@ public class PennyBotService {
     @Transactional
     public PennyBotResponse createBot(String ownerId, PennyBotRequest request) {
         // Check create permissions
-        if (!canManageBots(ownerId)) {
+        if (!canManageBots(ownerId, request.tenantKey())) {
             throw new RuntimeException("Insufficient privileges to create bots. Only OWNER/ADMIN can create bots.");
         }
         
@@ -388,21 +390,28 @@ public class PennyBotService {
         return pennyBotRepository.findByTenantIdAndIsActiveTrue(tenantId).size();
     }
     
-    private boolean canManageBots(String userId) {
+    private boolean canManageBots(String userId, String tenantKey) {
         try {
+            Long contextTenantId = TenantContext.getTenantId();
+            Long auditTenantId = contextTenantId;
+            if (tenantKey != null && !tenantKey.isBlank()) {
+                auditTenantId = tenantRepository.findByTenantKey(tenantKey)
+                        .map(Tenant::getId)
+                        .orElse(contextTenantId);
+            }
+
+            // System ADMIN break-glass đi qua TenantAccessGuard để ghi audit log
+            if (tenantAccessGuard.allowAdminBreakGlass(auditTenantId, userId, "PENNY_BOT_CREATE")) {
+                return true;
+            }
+
             User user = userRepository.findByEmail(userId).orElse(null);
             if (user == null) return false;
             
-            // System ADMIN can manage any tenant
-            if (user.getSystemRole() == com.chatbot.core.identity.model.SystemRole.ADMIN) {
-                return true;
-            }
-            
-            Long tenantId = TenantContext.getTenantId();
-            if (tenantId == null) return false;
+            if (contextTenantId == null) return false;
             
             TenantMember member = tenantMemberRepository
-                    .findByTenant_IdAndUserId(tenantId, user.getId())
+                    .findByTenant_IdAndUserId(contextTenantId, user.getId())
                     .orElse(null);
             
             if (member == null || member.getStatus() != MembershipStatus.ACTIVE) {

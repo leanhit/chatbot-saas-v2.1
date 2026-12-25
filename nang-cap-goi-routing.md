@@ -22,7 +22,7 @@ Chưa ghi nhận Critical riêng; các High issues dưới đây liên quan đ�
 |---|---|---|
 | Transfer accept/cancel/reject có race trạng thái | `TransferService`, transfer repository | Pessimistic lock theo transfer tenant. |
 | Workload tăng/giảm có lost update | `AgentWorkloadRepository`/routing services | Lock theo tenant/agent. |
-| Routing/escalation thiếu tenant context hoặc target agent sai tenant | Intelligent routing/escalation | Tenant bắt buộc; target workload scoped tenant. |
+| `TransferController`, `AgentWorkloadController`, `IntelligentRoutingController`, `IntelligentEscalationController`, `IntelligentSupervisorController` thiếu `isActiveMember`/`isOwnerOrEditor` và trộn `SystemRole` với `TenantRole` (`@PreAuthorize("hasAnyRole('ADMIN', 'MANAGER', 'SUPERVISOR', ...)")`) | 5 controllers trong `core/routing/controller/` | **ĐÃ VÁ (`2026-12-25`)**: đổi `@PreAuthorize` trên 3 `Intelligent*Controller` sang `isAuthenticated()`, dùng độc lập `requireActiveMember()`/`requireOwnerOrEditor()` theo `TenantRole` trên cả 5 controller. |
 
 ### 2.3 Medium
 
@@ -47,9 +47,9 @@ Không có stub được ghi; migration rollout vẫn cần kiểm tra duplicate
 
 ## 5. Kế hoạch kiểm thử & lệnh xác minh
 
-- Đã chạy trước đó: `cd backend && ./gradlew test --tests 'com.chatbot.core.routing.*'` — 143 test pass.
-- Compile production và `git diff --check` pass theo lần xác minh trước.
-- Chạy lại nếu migration/entity changes tiếp tục phát sinh; regression phụ thuộc trực tiếp là `core/message`.
+- [x] Rerun `cd backend && ./gradlew test --tests 'com.chatbot.core.routing.*' --no-daemon` — **pass `2026-12-25` (19 suites, 145 tests, 0 failures/errors/skipped)**, gồm `RoutingControllerSecurityTest` phủ cả 5 controller.
+- Compile production và `git diff --check` pass (`2026-12-25`).
+- Đã tách độc lập `TenantRole` khỏi `SystemRole` trên cả 3 `Intelligent*Controller` (`@PreAuthorize("isAuthenticated()")` + `TenantPermissionValidator`).
 
 ## 6. Tiêu chí hoàn thành (Definition of Done)
 

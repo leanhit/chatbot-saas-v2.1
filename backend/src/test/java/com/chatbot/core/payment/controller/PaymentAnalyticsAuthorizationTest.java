@@ -65,8 +65,8 @@ class PaymentAnalyticsAuthorizationTest {
     }
 
     @Test
-    void platformAdminWithoutTenantMembershipCannotReadTenantAnalytics() {
-        authenticate("ROLE_ADMIN");
+    void managerWithoutTenantMembershipCannotReadTenantAnalytics() {
+        authenticate("ROLE_MANAGER");
         when(tenantSecurity.isTenantOwner(9L)).thenReturn(false);
 
         assertThrows(AccessDeniedException.class, () -> controller.getPaymentTrends(30));
@@ -74,7 +74,7 @@ class PaymentAnalyticsAuthorizationTest {
 
     @Test
     void systemAdminCanReadAnalyticsWithoutTenantMembership() {
-        authenticate("ROLE_SYSTEM_ADMIN");
+        authenticate("ROLE_ADMIN");
 
         assertEquals(HttpStatus.OK, controller.getPaymentTrends(30).getStatusCode());
         verifyNoInteractions(tenantSecurity);

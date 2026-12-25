@@ -8,6 +8,9 @@ import com.chatbot.core.penny.kb.dto.KnowledgeArticleResponse;
 import com.chatbot.core.penny.kb.KnowledgeBaseSearchService;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.penny.model.PennyBot;
+import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.shared.exceptions.ErrorCode;
 import com.chatbot.shared.security.SecurityUtils;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -37,7 +40,7 @@ import com.chatbot.shared.dto.ApiResponse;
 @RequestMapping("/api/penny/bots/{botId}/kb")
 @RequiredArgsConstructor
 @Slf4j
-@PreAuthorize("hasAnyRole('ADMIN', 'TENANT_ADMIN')")
+@PreAuthorize("isAuthenticated()")
 public class KnowledgeBaseController {
 
     private final KnowledgeArticleRepository knowledgeArticleRepository;
@@ -45,10 +48,35 @@ public class KnowledgeBaseController {
     private final EmbeddingService embeddingService;
     private final KnowledgeBaseSearchService knowledgeBaseSearchService;
     private final com.chatbot.core.penny.kb.mapper.KnowledgeArticleMapper knowledgeArticleMapper;
+    private final TenantPermissionValidator permissionValidator;
 
     private Long resolveTenantId(UUID botId) {
         return SecurityUtils.getCurrentTenantId()
             .orElseThrow(() -> new IllegalStateException("Tenant ID not found in security context"));
+    }
+
+    private Long requireActiveMember(UUID botId) {
+        Long tenantId = resolveTenantId(botId);
+        String email = permissionValidator.getCurrentUserEmail();
+        if (email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.CANNOT_ACCESS_TENANT,
+                    "Only active tenant members can access knowledge base");
+        }
+        pennyBotRepository.findByIdAndTenantId(botId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Bot not found for tenant"));
+        return tenantId;
+    }
+
+    private Long requireOwnerOrEditor(UUID botId) {
+        Long tenantId = resolveTenantId(botId);
+        String email = permissionValidator.getCurrentUserEmail();
+        if (email == null || !permissionValidator.isOwnerOrEditor(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.INSUFFICIENT_PERMISSION,
+                    "Only tenant owner or editor can modify knowledge base");
+        }
+        pennyBotRepository.findByIdAndTenantId(botId, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Bot not found for tenant"));
+        return tenantId;
     }
 
     /**
@@ -63,7 +91,7 @@ public class KnowledgeBaseController {
         log.info("📝 Creating knowledge article for bot: {}", botId);
         
         KnowledgeArticle article = toEntity(request);
-        Long tenantId = resolveTenantId(botId);
+        Long tenantId = requireOwnerOrEditor(botId);
         article.setBotId(botId);
         article.setTenantId(tenantId);
         article.setId(UUID.randomUUID()); // Generate new ID
@@ -108,8 +136,8 @@ public class KnowledgeBaseController {
             : Sort.by(sortBy).descending();
         Pageable pageable = PageRequest.of(page, size, sort);
 
-        // Get tenant ID from security context or bot fallback
-        Long tenantId = resolveTenantId(botId);
+        // Get tenant ID from security context and verify tenant membership + bot ownership
+        Long tenantId = requireActiveMember(botId);
         
         Page<KnowledgeArticleResponse> articles = knowledgeArticleRepository
             .findByBotIdAndTenantIdAndIsActiveTrue(botId, tenantId, pageable)
@@ -129,7 +157,7 @@ public class KnowledgeBaseController {
         
         log.debug("📖 Fetching knowledge article: {} for bot: {}", id, botId);
         
-        Long tenantId = resolveTenantId(botId);
+        Long tenantId = requireActiveMember(botId);
         return knowledgeArticleRepository.findByIdAndBotIdAndTenantId(id, botId, tenantId)
             .map(article -> ResponseEntity.ok(ApiResponse.success(knowledgeArticleMapper.toResponse(article))))
             .orElse(ResponseEntity.notFound().build());
@@ -147,7 +175,7 @@ public class KnowledgeBaseController {
         
         log.info("✏️ Updating knowledge article: {} for bot: {}", id, botId);
         
-        Long tenantId = resolveTenantId(botId);
+        Long tenantId = requireOwnerOrEditor(botId);
         return knowledgeArticleRepository.findByIdAndBotIdAndTenantId(id, botId, tenantId)
             .map(existingArticle -> {
                 // Update fields
@@ -194,7 +222,7 @@ public class KnowledgeBaseController {
         
         log.info("🗑️ Deleting knowledge article: {} for bot: {}", id, botId);
         
-        Long tenantId = resolveTenantId(botId);
+        Long tenantId = requireOwnerOrEditor(botId);
         return knowledgeArticleRepository.findByIdAndBotIdAndTenantId(id, botId, tenantId)
             .map(article -> {
                 knowledgeArticleRepository.deleteById(id);
@@ -215,7 +243,7 @@ public class KnowledgeBaseController {
         
         log.info("📥 Importing {} knowledge articles for bot: {}", articles.size(), botId);
 
-        Long tenantId = resolveTenantId(botId);
+        Long tenantId = requireOwnerOrEditor(botId);
         int successCount = 0;
         int failureCount = 0;
         
@@ -268,7 +296,7 @@ public class KnowledgeBaseController {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
         }
         
-        Long tenantId = resolveTenantId(botId);
+        Long tenantId = requireOwnerOrEditor(botId);
         return knowledgeArticleRepository.findByIdAndBotIdAndTenantId(id, botId, tenantId)
             .map(article -> {
                 try {
@@ -307,7 +335,7 @@ public class KnowledgeBaseController {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(ApiResponse.error("Request failed", result));
         }
 
-        Long tenantId = resolveTenantId(botId);
+        Long tenantId = requireActiveMember(botId);
         List<KnowledgeArticle> articles = knowledgeBaseSearchService.search(botId, tenantId, q);
         
         Map<String, Object> result = new HashMap<>();
@@ -328,7 +356,7 @@ public class KnowledgeBaseController {
         
         log.debug("📊 Fetching KB stats for bot: {}", botId);
 
-        Long tenantId = resolveTenantId(botId);
+        Long tenantId = requireActiveMember(botId);
         long totalArticles = knowledgeArticleRepository.countByBotIdAndTenantIdAndIsActiveTrue(botId, tenantId);
         
         Map<String, Object> stats = new HashMap<>();
