@@ -37,44 +37,7 @@ public class OllamaLlmProvider implements LlmProvider {
         String effectiveModel = resolveModelName(request);
         try {
             // Build request body
-            Map<String, Object> body = new HashMap<>();
-            body.put("model", effectiveModel);
-            body.put("stream", false);
-
-            // Build prompt
-            StringBuilder fullPrompt = new StringBuilder();
-            if (request.getSystemPrompt() != null && !request.getSystemPrompt().isEmpty()) {
-                fullPrompt.append("System: ").append(request.getSystemPrompt()).append("\n\n");
-            }
-
-            // Add conversation history
-            if (request.getConversationHistory() != null) {
-                for (LlmRequest.Message msg : request.getConversationHistory()) {
-                    fullPrompt.append(msg.getRole()).append(": ").append(msg.getContent()).append("\n");
-                }
-            }
-
-            // Add current user message
-            if (request.getUserMessage() != null) {
-                fullPrompt.append("User: ").append(request.getUserMessage());
-            }
-
-            body.put("prompt", fullPrompt.toString());
-
-            // Add options
-            Map<String, Object> options = new HashMap<>();
-            if (request.getTemperature() != null) {
-                options.put("temperature", request.getTemperature());
-            }
-            if (request.getTopP() != null) {
-                options.put("top_p", request.getTopP());
-            }
-            if (request.getMaxTokens() != null) {
-                options.put("num_predict", request.getMaxTokens());
-            }
-            if (!options.isEmpty()) {
-                body.put("options", options);
-            }
+            Map<String, Object> body = buildRequestBody(request, effectiveModel);
 
             // Make API call
             String url = String.format("%s/api/generate", baseUrl);
@@ -101,10 +64,8 @@ public class OllamaLlmProvider implements LlmProvider {
                 return LlmResponse.failure("Ollama API returned no response text");
             }
 
-            @SuppressWarnings("unchecked")
-            Map<String, Object> promptEvalCount = (Map<String, Object>) response.get("prompt_eval_count");
-            @SuppressWarnings("unchecked")
-            Map<String, Object> evalCount = (Map<String, Object>) response.get("eval_count");
+            Number promptEvalCount = (Number) response.get("prompt_eval_count");
+            Number evalCount = (Number) response.get("eval_count");
 
             log.info("Ollama response generated in {}ms, model: {}", processingTime, effectiveModel);
 
@@ -112,17 +73,69 @@ public class OllamaLlmProvider implements LlmProvider {
                 .success(true)
                 .text(text)
                 .model(effectiveModel)
-                .promptTokens(promptEvalCount != null ? ((Number) promptEvalCount).intValue() : null)
-                .completionTokens(evalCount != null ? ((Number) evalCount).intValue() : null)
-                .totalTokens(promptEvalCount != null && evalCount != null ? 
-                    ((Number) promptEvalCount).intValue() + ((Number) evalCount).intValue() : null)
+                .promptTokens(promptEvalCount != null ? promptEvalCount.intValue() : null)
+                .completionTokens(evalCount != null ? evalCount.intValue() : null)
+                .totalTokens(promptEvalCount != null && evalCount != null ?
+                    promptEvalCount.intValue() + evalCount.intValue() : null)
                 .processingTimeMs(processingTime)
                 .build();
 
         } catch (Exception e) {
             log.error("Ollama API error: {}", e.getMessage(), e);
-            return LlmResponse.failure("Ollama API error: " + e.getMessage());
+            return LlmResponse.failure("Ollama API request failed");
         }
+    }
+
+    /**
+     * Build Ollama /api/generate body using dedicated "system" field and
+     * allowlisted user/assistant history labels.
+     */
+    Map<String, Object> buildRequestBody(LlmRequest request, String effectiveModel) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("model", effectiveModel);
+        body.put("stream", false);
+
+        if (request.getSystemPrompt() != null && !request.getSystemPrompt().isEmpty()) {
+            body.put("system", request.getSystemPrompt());
+        }
+
+        StringBuilder conversation = new StringBuilder();
+        if (request.getConversationHistory() != null) {
+            for (LlmRequest.Message msg : request.getConversationHistory()) {
+                if (msg == null || msg.getRole() == null || msg.getContent() == null) {
+                    continue;
+                }
+                String role = msg.getRole().toLowerCase();
+                if ("user".equals(role)) {
+                    conversation.append("User: ").append(msg.getContent()).append("\n");
+                } else if ("assistant".equals(role)) {
+                    conversation.append("Assistant: ").append(msg.getContent()).append("\n");
+                } else {
+                    log.debug("Ignoring disallowed Ollama history role: {}", msg.getRole());
+                }
+            }
+        }
+
+        if (request.getUserMessage() != null) {
+            conversation.append("User: ").append(request.getUserMessage());
+        }
+
+        body.put("prompt", conversation.toString());
+
+        Map<String, Object> options = new HashMap<>();
+        if (request.getTemperature() != null) {
+            options.put("temperature", request.getTemperature());
+        }
+        if (request.getTopP() != null) {
+            options.put("top_p", request.getTopP());
+        }
+        if (request.getMaxTokens() != null) {
+            options.put("num_predict", request.getMaxTokens());
+        }
+        if (!options.isEmpty()) {
+            body.put("options", options);
+        }
+        return body;
     }
 
     @Override

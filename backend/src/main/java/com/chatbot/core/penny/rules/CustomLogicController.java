@@ -1,5 +1,6 @@
 package com.chatbot.core.penny.rules;
 
+import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.penny.rules.dto.BotpressImportRequest;
 import com.chatbot.core.penny.rules.dto.DiffCustomLogicRequest;
 import com.chatbot.core.penny.rules.dto.ImportCustomLogicRequest;
@@ -36,6 +37,7 @@ public class CustomLogicController {
     private final ImportExportChangelogRepository changelogRepository;
     private final ObjectMapper objectMapper;
     private final TenantPermissionValidator permissionValidator;
+    private final PennyBotRepository pennyBotRepository;
 
     /**
      * Import strategy enum
@@ -52,22 +54,41 @@ public class CustomLogicController {
                                 ResponseTemplateManager responseTemplateManager,
                                 ImportExportChangelogRepository changelogRepository,
                                 ObjectMapper objectMapper,
-                                TenantPermissionValidator permissionValidator) {
+                                TenantPermissionValidator permissionValidator,
+                                PennyBotRepository pennyBotRepository) {
         this.customLogicEngine = customLogicEngine;
         this.botRuleManager = botRuleManager;
         this.responseTemplateManager = responseTemplateManager;
         this.changelogRepository = changelogRepository;
         this.objectMapper = objectMapper;
         this.permissionValidator = permissionValidator;
+        this.pennyBotRepository = pennyBotRepository;
     }
 
-    private void requireOwnerOrEditor() {
+    private Long requireTenantAndActiveMember(UUID botUuid) {
+        Long tenantId = TenantContext.getTenantId();
+        String email = permissionValidator.getCurrentUserEmail();
+        if (tenantId == null || email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+            throw new InsufficientPermissionException(ErrorCode.INSUFFICIENT_PERMISSION,
+                    "Active tenant membership is required to access bot custom logic");
+        }
+        validateBotBelongsToTenant(botUuid, tenantId);
+        return tenantId;
+    }
+
+    private void requireOwnerOrEditor(UUID botUuid) {
         Long tenantId = TenantContext.getTenantId();
         String email = permissionValidator.getCurrentUserEmail();
         if (tenantId == null || email == null || !permissionValidator.isOwnerOrEditor(tenantId, email)) {
             throw new InsufficientPermissionException(ErrorCode.INSUFFICIENT_PERMISSION,
                     "Only tenant owner or editor can modify bot custom logic");
         }
+        validateBotBelongsToTenant(botUuid, tenantId);
+    }
+
+    private void validateBotBelongsToTenant(UUID botUuid, Long tenantId) {
+        pennyBotRepository.findByIdAndTenantId(botUuid, tenantId)
+            .orElseThrow(() -> new IllegalArgumentException("Bot not found or does not belong to your tenant"));
     }
 
     /**
@@ -110,6 +131,7 @@ public class CustomLogicController {
     @GetMapping
     public ResponseEntity<ApiResponse<Map<String, Object>>> getCustomLogicOverview(@PathVariable String botId) {
         UUID botUuid = UUID.fromString(botId);
+        requireTenantAndActiveMember(botUuid);
         
         CustomLogicEngine.CustomLogicStatistics stats = customLogicEngine.getCustomLogicStatistics(botUuid);
         
@@ -131,6 +153,7 @@ public class CustomLogicController {
     @GetMapping("/statistics")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getDetailedStatistics(@PathVariable String botId) {
         UUID botUuid = UUID.fromString(botId);
+        requireTenantAndActiveMember(botUuid);
         
         // Get rule statistics
         var ruleStats = botRuleManager.getRulesForBot(botUuid);
@@ -179,14 +202,9 @@ public class CustomLogicController {
             @PathVariable String botId,
             @RequestBody ToggleCustomLogicRequest request,
             Principal principal) {
-        requireOwnerOrEditor();
-        // Validate tenant context
+        UUID botUuid = UUID.fromString(botId);
+        requireOwnerOrEditor(botUuid);
         Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
-                "error", "Tenant context not found. Please provide X-Tenant-Key header"
-            )));
-        }
         
         Boolean enabled = request.enabled();
         if (enabled == null) {
@@ -195,7 +213,6 @@ public class CustomLogicController {
             )));
         }
         
-        UUID botUuid = UUID.fromString(botId);
         boolean success = customLogicEngine.toggleCustomLogic(botUuid, enabled);
         
         if (success) {
@@ -220,6 +237,7 @@ public class CustomLogicController {
             @RequestBody Map<String, Object> testData) {
         
         UUID botUuid = UUID.fromString(botId);
+        requireTenantAndActiveMember(botUuid);
         
         try {
             // Create mock request and context
@@ -285,7 +303,7 @@ public class CustomLogicController {
     @GetMapping("/export")
     public ResponseEntity<ApiResponse<Map<String, Object>>> exportCustomLogic(@PathVariable String botId, Principal principal) {
         UUID botUuid = UUID.fromString(botId);
-        Long tenantId = TenantContext.getTenantId();
+        Long tenantId = requireTenantAndActiveMember(botUuid);
         
         try {
             // Export rules
@@ -390,6 +408,7 @@ public class CustomLogicController {
             @RequestBody ImportCustomLogicRequest importData) {
         
         UUID botUuid = UUID.fromString(botId);
+        requireTenantAndActiveMember(botUuid);
         
         try {
             java.util.List<String> warnings = new java.util.ArrayList<>();
@@ -527,6 +546,7 @@ public class CustomLogicController {
             @RequestBody DiffCustomLogicRequest diffRequest) {
         
         UUID botUuid = UUID.fromString(botId);
+        requireTenantAndActiveMember(botUuid);
         
         try {
             @SuppressWarnings("unchecked")
@@ -729,16 +749,9 @@ public class CustomLogicController {
             @PathVariable String botId,
             @RequestBody ImportCustomLogicRequest importData,
             Principal principal) {
-        requireOwnerOrEditor();
-        // Validate tenant context
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
-                "error", "Tenant context not found. Please provide X-Tenant-Key header"
-            )));
-        }
-        
         UUID botUuid = UUID.fromString(botId);
+        requireOwnerOrEditor(botUuid);
+        Long tenantId = TenantContext.getTenantId();
         String createdBy = principal.getName();
         
         // Check for dry-run mode
@@ -788,7 +801,7 @@ public class CustomLogicController {
                             switch (strategy) {
                                 case OVERWRITE:
                                     if (!dryRun) {
-                                        botRuleManager.deleteRule(existingRule.getId(), createdBy);
+                                        botRuleManager.deleteRuleForBot(botUuid, existingRule.getId(), createdBy);
                                         botRuleManager.createRule(
                                             botUuid,
                                             ruleName,
@@ -823,7 +836,8 @@ public class CustomLogicController {
                                 case MERGE:
                                 default:
                                     if (!dryRun) {
-                                        botRuleManager.updateRule(
+                                        botRuleManager.updateRuleForBot(
+                                            botUuid,
                                             existingRule.getId(),
                                             ruleName,
                                             (String) ruleData.get("description"),
@@ -1084,16 +1098,9 @@ public class CustomLogicController {
             @PathVariable String botId,
             @RequestBody BotpressImportRequest botpressData,
             Principal principal) {
-        requireOwnerOrEditor();
-        // Validate tenant context
-        Long tenantId = TenantContext.getTenantId();
-        if (tenantId == null) {
-            return ResponseEntity.badRequest().body(ApiResponse.error("Request failed", Map.of(
-                "error", "Tenant context not found. Please provide X-Tenant-Key header"
-            )));
-        }
-        
         UUID botUuid = UUID.fromString(botId);
+        requireOwnerOrEditor(botUuid);
+        Long tenantId = TenantContext.getTenantId();
         String createdBy = principal.getName();
         
         try {
@@ -1288,6 +1295,7 @@ public class CustomLogicController {
     @GetMapping("/export/templates/csv")
     public ResponseEntity<byte[]> exportTemplatesToCSV(@PathVariable String botId) {
         UUID botUuid = UUID.fromString(botId);
+        requireTenantAndActiveMember(botUuid);
         
         try {
             List<ResponseTemplate> templates = responseTemplateManager.getTemplatesForBot(botUuid);
@@ -1343,7 +1351,7 @@ public class CustomLogicController {
     @GetMapping("/changelog")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getChangelog(@PathVariable String botId) {
         UUID botUuid = UUID.fromString(botId);
-        Long tenantId = TenantContext.getTenantId();
+        Long tenantId = requireTenantAndActiveMember(botUuid);
         
         try {
             List<ImportExportChangelog> changelogs = changelogRepository.findByBotIdOrderByPerformedAtDesc(botUuid);

@@ -39,37 +39,7 @@ public class OpenAiLlmProvider implements LlmProvider {
         String effectiveModel = resolveModelName(request);
         try {
             // Build messages
-            List<ChatCompletionMessageParam> messages = new ArrayList<>();
-
-            // Add system prompt if provided
-            if (request.getSystemPrompt() != null && !request.getSystemPrompt().isEmpty()) {
-                messages.add(ChatCompletionMessageParam.ofSystem(
-                    ChatCompletionSystemMessageParam.builder()
-                        .content(request.getSystemPrompt())
-                        .build()));
-            }
-
-            // Add conversation history if provided
-            if (request.getConversationHistory() != null) {
-                for (LlmRequest.Message msg : request.getConversationHistory()) {
-                    switch (msg.getRole().toLowerCase()) {
-                        case "system" -> messages.add(ChatCompletionMessageParam.ofSystem(
-                            ChatCompletionSystemMessageParam.builder().content(msg.getContent()).build()));
-                        case "user" -> messages.add(ChatCompletionMessageParam.ofUser(
-                            ChatCompletionUserMessageParam.builder().content(msg.getContent()).build()));
-                        case "assistant" -> messages.add(ChatCompletionMessageParam.ofAssistant(
-                            ChatCompletionAssistantMessageParam.builder().content(msg.getContent()).build()));
-                    }
-                }
-            }
-
-            // Add current user message
-            if (request.getUserMessage() != null) {
-                messages.add(ChatCompletionMessageParam.ofUser(
-                    ChatCompletionUserMessageParam.builder()
-                        .content(request.getUserMessage())
-                        .build()));
-            }
+            List<ChatCompletionMessageParam> messages = buildMessages(request);
 
             // Build completion params
             ChatCompletionCreateParams.Builder paramsBuilder = ChatCompletionCreateParams.builder()
@@ -111,8 +81,47 @@ public class OpenAiLlmProvider implements LlmProvider {
 
         } catch (Exception e) {
             log.error("OpenAI API error: {}", e.getMessage(), e);
-            return LlmResponse.failure("OpenAI API error: " + e.getMessage());
+            return LlmResponse.failure("OpenAI API request failed");
         }
+    }
+
+    /**
+     * Build OpenAI chat messages, ignoring untrusted "system" entries in
+     * conversation history so user/history payloads cannot override instructions.
+     */
+    List<ChatCompletionMessageParam> buildMessages(LlmRequest request) {
+        List<ChatCompletionMessageParam> messages = new ArrayList<>();
+
+        if (request.getSystemPrompt() != null && !request.getSystemPrompt().isEmpty()) {
+            messages.add(ChatCompletionMessageParam.ofSystem(
+                ChatCompletionSystemMessageParam.builder()
+                    .content(request.getSystemPrompt())
+                    .build()));
+        }
+
+        if (request.getConversationHistory() != null) {
+            for (LlmRequest.Message msg : request.getConversationHistory()) {
+                if (msg == null || msg.getRole() == null || msg.getContent() == null) {
+                    continue;
+                }
+                switch (msg.getRole().toLowerCase()) {
+                    case "user" -> messages.add(ChatCompletionMessageParam.ofUser(
+                        ChatCompletionUserMessageParam.builder().content(msg.getContent()).build()));
+                    case "assistant" -> messages.add(ChatCompletionMessageParam.ofAssistant(
+                        ChatCompletionAssistantMessageParam.builder().content(msg.getContent()).build()));
+                    default -> log.debug("Ignoring disallowed conversation history role: {}", msg.getRole());
+                }
+            }
+        }
+
+        if (request.getUserMessage() != null) {
+            messages.add(ChatCompletionMessageParam.ofUser(
+                ChatCompletionUserMessageParam.builder()
+                    .content(request.getUserMessage())
+                    .build()));
+        }
+
+        return messages;
     }
 
     @Override

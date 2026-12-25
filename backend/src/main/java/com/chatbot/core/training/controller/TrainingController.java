@@ -149,8 +149,8 @@ public class TrainingController {
         m.setSequenceOrder(r.sequenceOrder());
         m.setPassScoreThreshold(r.passScoreThreshold());
         m.setQuizQuestions(r.quizQuestions());
-        m.setExternalUrl(r.externalUrl());
-        m.setFileUrl(r.fileUrl());
+        m.setExternalUrl(TrainingUrlValidator.validateOptionalUrl(r.externalUrl(), "externalUrl"));
+        m.setFileUrl(TrainingUrlValidator.validateOptionalUrl(r.fileUrl(), "fileUrl"));
     }
 
     @DeleteMapping("/materials/{id}")
@@ -233,6 +233,9 @@ public class TrainingController {
         requireSelfAgentOrOwnerOrEditor(existing.getAgentId());
         // Field whitelist: only mutable progress fields may be updated;
         // id/agentId/trainingId/tenantId always come from the persisted entity.
+        if (request.quizScore() != null && (request.quizScore() < 0 || request.quizScore() > 100)) {
+            throw new IllegalArgumentException("quizScore must be between 0 and 100");
+        }
         existing.setStatus(request.status());
         existing.setProgress(request.progress());
         existing.setQuizScore(request.quizScore());
@@ -313,10 +316,12 @@ public class TrainingController {
         Long currentTenantId = tenantId();
         agentRepository.findByIdAndTenantId(request.agentId, currentTenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Agent not found for tenant"));
+        // Always derive issuer from the authenticated user instead of trusting client input.
+        String authenticatedIssuer = permissionValidator.getCurrentUserEmail();
         return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(certificationService.awardCertification(
                 request.agentId,
                 request.certificationLevelId,
-                request.issuedBy,
+                authenticatedIssuer,
                 currentTenantId
         ))));
     }

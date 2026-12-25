@@ -71,6 +71,7 @@ public class BotRuleController {
         validateOwnerOrEditor(tenantId, createdBy, "create rules");
         
         UUID botUuid = UUID.fromString(botId);
+        validateBotBelongsToTenant(botUuid, tenantId);
         
         try {
             BotRule rule = botRuleManager.createRule(
@@ -123,10 +124,13 @@ public class BotRuleController {
         String updatedBy = principal.getName();
         validateOwnerOrEditor(tenantId, updatedBy, "update rules");
 
+        UUID botUuid = UUID.fromString(botId);
+        validateBotBelongsToTenant(botUuid, tenantId);
         UUID ruleUuid = UUID.fromString(ruleId);
         
         try {
-            BotRule rule = botRuleManager.updateRule(
+            BotRule rule = botRuleManager.updateRuleForBot(
+                botUuid,
                 ruleUuid,
                 request.ruleName(),
                 request.description(),
@@ -239,9 +243,11 @@ public class BotRuleController {
         String deletedBy = principal.getName();
         validateOwnerOrEditor(tenantId, deletedBy, "delete rules");
 
+        UUID botUuid = UUID.fromString(botId);
+        validateBotBelongsToTenant(botUuid, tenantId);
         UUID ruleUuid = UUID.fromString(ruleId);
         
-        boolean success = botRuleManager.deleteRule(ruleUuid, deletedBy);
+        boolean success = botRuleManager.deleteRuleForBot(botUuid, ruleUuid, deletedBy);
         
         if (success) {
             return ResponseEntity.ok(ApiResponse.success(Map.of(
@@ -363,6 +369,7 @@ public class BotRuleController {
         validateOwnerOrEditor(tenantId, createdBy, "import rules");
         
         UUID botUuid = UUID.fromString(botId);
+        validateBotBelongsToTenant(botUuid, tenantId);
         
         try {
             if (file.isEmpty()) {

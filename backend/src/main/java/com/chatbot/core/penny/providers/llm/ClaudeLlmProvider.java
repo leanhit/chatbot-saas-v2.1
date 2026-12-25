@@ -43,44 +43,7 @@ public class ClaudeLlmProvider implements LlmProvider {
         String effectiveModel = resolveModelName(request);
         try {
             // Build request body
-            Map<String, Object> body = new HashMap<>();
-            body.put("model", effectiveModel);
-            body.put("max_tokens", request.getMaxTokens() != null ? request.getMaxTokens() : 1000);
-            
-            if (request.getTemperature() != null) {
-                body.put("temperature", request.getTemperature());
-            }
-            if (request.getTopP() != null) {
-                body.put("top_p", request.getTopP());
-            }
-
-            // Build messages
-            List<Map<String, String>> messages = new ArrayList<>();
-
-            // Add system prompt
-            if (request.getSystemPrompt() != null && !request.getSystemPrompt().isEmpty()) {
-                body.put("system", request.getSystemPrompt());
-            }
-
-            // Add conversation history
-            if (request.getConversationHistory() != null) {
-                for (LlmRequest.Message msg : request.getConversationHistory()) {
-                    Map<String, String> message = new HashMap<>();
-                    message.put("role", msg.getRole());
-                    message.put("content", msg.getContent());
-                    messages.add(message);
-                }
-            }
-
-            // Add current user message
-            if (request.getUserMessage() != null) {
-                Map<String, String> message = new HashMap<>();
-                message.put("role", "user");
-                message.put("content", request.getUserMessage());
-                messages.add(message);
-            }
-
-            body.put("messages", messages);
+            Map<String, Object> body = buildRequestBody(request, effectiveModel);
 
             // Make API call
             Map<String, Object> response = getWebClient(apiKey)
@@ -126,8 +89,57 @@ public class ClaudeLlmProvider implements LlmProvider {
 
         } catch (Exception e) {
             log.error("Claude API error: {}", e.getMessage(), e);
-            return LlmResponse.failure("Claude API error: " + e.getMessage());
+            return LlmResponse.failure("Claude API request failed");
         }
+    }
+
+    /**
+     * Build Anthropic Messages request body, isolating system prompt in the
+     * dedicated "system" field and allowing only user/assistant history roles.
+     */
+    Map<String, Object> buildRequestBody(LlmRequest request, String effectiveModel) {
+        Map<String, Object> body = new HashMap<>();
+        body.put("model", effectiveModel);
+        body.put("max_tokens", request.getMaxTokens() != null ? request.getMaxTokens() : 1000);
+
+        if (request.getTemperature() != null) {
+            body.put("temperature", request.getTemperature());
+        }
+        if (request.getTopP() != null) {
+            body.put("top_p", request.getTopP());
+        }
+
+        if (request.getSystemPrompt() != null && !request.getSystemPrompt().isEmpty()) {
+            body.put("system", request.getSystemPrompt());
+        }
+
+        List<Map<String, String>> messages = new ArrayList<>();
+        if (request.getConversationHistory() != null) {
+            for (LlmRequest.Message msg : request.getConversationHistory()) {
+                if (msg == null || msg.getRole() == null || msg.getContent() == null) {
+                    continue;
+                }
+                String role = msg.getRole().toLowerCase();
+                if (!"user".equals(role) && !"assistant".equals(role)) {
+                    log.debug("Ignoring disallowed Claude history role: {}", msg.getRole());
+                    continue;
+                }
+                Map<String, String> message = new HashMap<>();
+                message.put("role", role);
+                message.put("content", msg.getContent());
+                messages.add(message);
+            }
+        }
+
+        if (request.getUserMessage() != null) {
+            Map<String, String> message = new HashMap<>();
+            message.put("role", "user");
+            message.put("content", request.getUserMessage());
+            messages.add(message);
+        }
+
+        body.put("messages", messages);
+        return body;
     }
 
     @Override

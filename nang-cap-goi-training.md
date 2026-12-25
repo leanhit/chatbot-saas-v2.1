@@ -31,9 +31,9 @@ Các lỗi Critical/High về thiếu kiểm tra active membership ở toàn b�
 | Vấn đề | Vị trí | Trạng thái |
 |---|---|---|
 | Nguy cơ NPE khi `progress`, `score`, `displayOrder` hoặc `quizScore` là `null` | `TrainingService.java` | **ĐÃ VÁ (`2026-12-25`)**: null-safe ở `getAgentsWithTrainingStats()` và `updateSkillScore()` (clamp `0..100`). |
-| `CertificationController.awardCertification()` nhận `issuedBy` từ client thay vì tự lấy email người cấp | `CertificationController.java` | **Còn mở (nhỏ):** giữ nguyên signature để không đổi API contract; nên rà cùng frontend nếu muốn ép server-side. |
-| `TrainingController.updateProgress()` cho phép self-agent tự gửi `quizScore`/`COMPLETED` | `TrainingController.java` | **Còn mở (nhỏ):** cần quyết định nghiệp vụ chấm quiz phía server hay giữ client-reported cho tài liệu tự học. |
-| URL ngoài (`externalUrl`/`fileUrl`) chưa giới hạn scheme `http/https` | DTO/service training | **Còn mở (nhỏ):** cần xác thực scheme để tránh `javascript:` nếu frontend render trực tiếp. |
+| `CertificationController.awardCertification()` và `TrainingController.awardCertification()` nhận `issuedBy` từ client thay vì tự lấy email người cấp | `CertificationController.java`, `TrainingController.java` | **ĐÃ VÁ (`2026-12-25`)**: giữ tham số tùy chọn để không phá contract, nhưng luôn bỏ qua giá trị client gửi và lấy từ `permissionValidator.getCurrentUserEmail()`. |
+| `TrainingController.updateProgress()` cho phép self-agent tự gửi `quizScore`/`COMPLETED` | `TrainingController.java` | **Đã vá biên (`2026-12-25`)**: chặn `quizScore` ngoài `[0, 100]`; giữ luồng client-reported do chưa có ngân hàng đáp án chấm quiz phía server. |
+| URL ngoài (`externalUrl`/`fileUrl`) chưa giới hạn scheme `http/https` | `TrainingUrlValidator.java`, `TrainingController.java`, `OnboardingController.java` | **ĐÃ VÁ (`2026-12-25`)**: chỉ cho phép chuỗi rỗng, đường dẫn tương đối `/...` (chặn `//`) và URL `http`/`https` có host hợp lệ; chặn `javascript:`/`data:`. |
 
 ### 2.4 Stub / chưa hoàn thiện
 
@@ -54,7 +54,7 @@ Các lỗi Critical/High về thiếu kiểm tra active membership ở toàn b�
 
 ## 5. Kế hoạch kiểm thử & lệnh xác minh
 
-- [x] `cd backend && ./gradlew test --tests 'com.chatbot.core.training.*' --no-daemon` — **pass `2026-12-25` (6 suites, 32 tests, 0 lỗi/skip)**, bao gồm `TrainingControllerSecurityTest` và test mới trong `OnboardingServiceTest`, `SkillAssessmentServiceTest`.
+- [x] `cd backend && ./gradlew test --tests 'com.chatbot.core.training.*' --tests 'com.chatbot.core.cache.*' --no-daemon` — **pass `2026-12-25` (7 suites, 38 tests, 0 lỗi/skip; riêng `core.training.*` là 35 tests)**, bao gồm test mới cho `issuedBy`, `TrainingUrlValidator` và `quizScore` bounds trong `TrainingControllerSecurityTest`.
 - Chưa chạy integration/frontend test cho các thay đổi `403` mới trên các GET endpoint.
 
 ## 6. Tiêu chí hoàn thành (Definition of Done)

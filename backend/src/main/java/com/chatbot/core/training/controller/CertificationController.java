@@ -77,10 +77,13 @@ public class CertificationController {
     public ResponseEntity<ApiResponse<AgentCertificationResponse>> awardCertification(
             @RequestParam Long agentId,
             @RequestParam Long certificationLevelId,
-            @RequestParam String issuedBy) {
+            @RequestParam(required = false) String issuedBy) {
         requireOwnerOrEditor();
         Long tenantId = TenantContext.getTenantId();
-        AgentCertification certification = certificationService.awardCertification(agentId, certificationLevelId, issuedBy, tenantId);
+        // Always derive issuer from the authenticated user instead of trusting client input.
+        String authenticatedIssuer = permissionValidator.getCurrentUserEmail();
+        AgentCertification certification = certificationService.awardCertification(
+                agentId, certificationLevelId, authenticatedIssuer, tenantId);
         return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(certification)));
     }
 

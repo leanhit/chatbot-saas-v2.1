@@ -114,6 +114,8 @@ public class BotRule extends BaseEntity {
         lastExecutedAt = DateUtils.nowUtcLocalDateTime();
     }
 
+    private static final int MAX_TRIGGER_REGEX_LENGTH = 200;
+
     /**
      * Check if rule matches trigger
      */
@@ -122,9 +124,19 @@ public class BotRule extends BaseEntity {
             case INTENT:
                 return intent != null && intent.equals(triggerValue);
             case KEYWORD:
-                return message != null && message.toLowerCase().contains(triggerValue.toLowerCase());
+                return message != null && triggerValue != null
+                    && message.toLowerCase().contains(triggerValue.toLowerCase());
             case REGEX:
-                return message != null && message.matches(triggerValue);
+                if (message == null || triggerValue == null
+                        || triggerValue.isEmpty() || triggerValue.length() > MAX_TRIGGER_REGEX_LENGTH) {
+                    return false;
+                }
+                try {
+                    return message.matches(triggerValue);
+                } catch (java.util.regex.PatternSyntaxException e) {
+                    log.warn("⚠️ Invalid regex trigger for ruleId={}: {}", id, e.getMessage());
+                    return false;
+                }
             case CONDITION:
                 // Evaluate custom condition (would need expression evaluator)
                 return evaluateCondition(context);

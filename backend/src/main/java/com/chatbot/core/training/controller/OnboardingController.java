@@ -87,7 +87,7 @@ public class OnboardingController {
         task.setStatus(request.status());
         task.setEstimatedDurationMinutes(request.estimatedDurationMinutes());
         task.setInstructions(request.instructions());
-        task.setExternalUrl(request.externalUrl());
+        task.setExternalUrl(TrainingUrlValidator.validateOptionalUrl(request.externalUrl(), "externalUrl"));
         AgentOnboardingTask created = onboardingService.createOnboardingTask(task);
         return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(created)));
     }

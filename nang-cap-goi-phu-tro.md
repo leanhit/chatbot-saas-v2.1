@@ -39,7 +39,8 @@
 
 ### 2.4 Stub / chưa hoàn thiện
 
-- `core/cache`, `core/metrics`, `core/logging` chưa có unit test package riêng (đã verify compile và test cụm).
+- `core/metrics`, `core/logging` chưa có unit test package riêng (đã verify compile và test cụm).
+- `core/cache` đã có `CacheServiceScanTest.java` (`3/3` test pass `2026-12-25`).
 - `CacheService.clearAll()` gọi `flushDb()` — chỉ dùng cho bảo trì nội bộ.
 
 ## 3. Đánh giá ảnh hưởng runtime & Thứ tự vá an toàn
@@ -62,7 +63,7 @@
 - **Đã chạy `2026-12-25`:**
   - `cd backend && ./gradlew test --tests 'com.chatbot.core.ai.*' --tests 'com.chatbot.core.app.*' --tests 'com.chatbot.core.analytics.*' --tests 'com.chatbot.core.notification.*' --tests 'com.chatbot.core.cache.*' --tests 'com.chatbot.core.metrics.*' --tests 'com.chatbot.core.logging.*' --no-daemon` — **pass (16 suites, 86 tests, 0 lỗi/skip)**, gồm test mới trong `NotificationAckRequestContractTest`.
   - Sau khi vá `C-02` & xác minh `H-02`: `cd backend && ./gradlew test --tests 'com.chatbot.core.app.*' --tests 'com.chatbot.core.ai.*' --no-daemon` — **pass (7 suites, 22 tests, 0 lỗi/skip)**, gồm `AppServiceGrpcAuthTest`.
-- Chưa có unit test riêng cho `CacheService` (SCAN).
+- `cd backend && ./gradlew test --tests 'com.chatbot.core.training.*' --tests 'com.chatbot.core.cache.*' --no-daemon` — **pass `2026-12-25` (7 suites, 38 tests, 0 lỗi/skip; `CacheServiceScanTest`: 3/3 pass)**, xác nhận dùng `SCAN` (không dùng `KEYS *`), đóng cursor/connection, bỏ qua `delete` khi rỗng và fallback `hitRate = 0.0`.
 
 ## 6. Tiêu chí hoàn thành (Definition of Done)
 

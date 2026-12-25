@@ -176,7 +176,7 @@ public class PennyBotController {
         log.info("🔍 Getting bot details for ID: {} in tenant: {}", botId, tenantId);
         
         UUID botUuid = UUID.fromString(botId);
-        PennyBot bot = pennyBotManager.getBotForPublic(botUuid);
+        PennyBot bot = pennyBotManager.getBot(botUuid);
         
         Map<String, Object> botMap = new java.util.HashMap<>();
         botMap.put("botId", bot.getId().toString());
@@ -300,7 +300,7 @@ public class PennyBotController {
         
         log.info("💬 Chatting with Penny bot: {} by owner: {} in tenant: {} - Message: {} - TestMode: {}", botId, ownerId, tenantId, message, isTestMode);
         
-        PennyBot bot = pennyBotManager.getBotForPublic(botUuid);
+        PennyBot bot = pennyBotManager.getBot(botUuid);
         if (!bot.getOwnerId().equals(ownerId)) {
             throw new AccessDeniedException("Not authorized to chat with this bot");
         }
@@ -344,13 +344,15 @@ public class PennyBotController {
         
         log.info("💬 Public chat with Penny bot: {} - Message: {}", botId, message);
         
-        PennyBot bot = pennyBotManager.getBot(botUuid);
-        
         // Per-bot API keys take precedence; the shared env key is only a
         // backward-compatible fallback for bots without configured keys.
+        // Validate the key BEFORE resolving the bot or mutating TenantContext.
+        Long authorizedKeyTenantId = null;
         boolean authorized;
         if (pennyBotApiKeyService.hasActiveKeys(botUuid)) {
-            authorized = pennyBotApiKeyService.validatePublicKey(botUuid, apiKey);
+            java.util.Optional<Long> keyTenantId = pennyBotApiKeyService.resolveValidPublicKeyTenantId(botUuid, apiKey);
+            authorized = keyTenantId.isPresent();
+            authorizedKeyTenantId = keyTenantId.orElse(null);
         } else {
             authorized = isValidPublicApiKey(apiKey);
         }
@@ -358,12 +360,17 @@ public class PennyBotController {
             log.warn("⚠️ Invalid or missing API key for public chat with bot: {}", botId);
             throw new AccessDeniedException("Invalid or missing API key");
         }
-        
-        if (!bot. isActive() || !bot.isEnabled()) {
-            throw new IllegalStateException("Bot is not active. Please activate the bot first.");
-        }
-        
+
+        Long previousTenantId = TenantContext.getTenantId();
         try {
+            PennyBot bot = pennyBotManager.getBotForPublic(botUuid);
+            if (authorizedKeyTenantId != null && !authorizedKeyTenantId.equals(bot.getTenantId())) {
+                log.warn("⚠️ Public API key tenant mismatch for bot: {}", botId);
+                throw new AccessDeniedException("Invalid or missing API key");
+            }
+            if (!bot. isActive() || !bot.isEnabled()) {
+                throw new IllegalStateException("Bot is not active. Please activate the bot first.");
+            }
             String botResponse = pennyBotManager.processMessage(botUuid, message, "public", false);
             return ResponseEntity.ok(ApiResponse.success(Map.of(
                 "botId", botId,
@@ -374,7 +381,11 @@ public class PennyBotController {
                 "status", "success"
             )));
         } finally {
-            TenantContext.clear();
+            if (previousTenantId != null) {
+                TenantContext.setTenantId(previousTenantId);
+            } else {
+                TenantContext.clear();
+            }
         }
     }
     

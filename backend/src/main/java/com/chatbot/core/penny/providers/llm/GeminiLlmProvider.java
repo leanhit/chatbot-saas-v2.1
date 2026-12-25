@@ -41,59 +41,16 @@ public class GeminiLlmProvider implements LlmProvider {
         String effectiveModel = resolveModelName(request);
         try {
             // Build request body
-            Map<String, Object> body = new HashMap<>();
-            
-            // Build contents
-            List<Map<String, Object>> contents = new ArrayList<>();
+            Map<String, Object> body = buildRequestBody(request);
 
-            // Add system prompt and user message
-            StringBuilder fullPrompt = new StringBuilder();
-            if (request.getSystemPrompt() != null && !request.getSystemPrompt().isEmpty()) {
-                fullPrompt.append("System: ").append(request.getSystemPrompt()).append("\n\n");
-            }
-
-            // Add conversation history
-            if (request.getConversationHistory() != null) {
-                for (LlmRequest.Message msg : request.getConversationHistory()) {
-                    fullPrompt.append(msg.getRole()).append(": ").append(msg.getContent()).append("\n");
-                }
-            }
-
-            // Add current user message
-            if (request.getUserMessage() != null) {
-                fullPrompt.append("User: ").append(request.getUserMessage());
-            }
-
-            Map<String, Object> content = new HashMap<>();
-            List<Map<String, String>> parts = new ArrayList<>();
-            Map<String, String> part = new HashMap<>();
-            part.put("text", fullPrompt.toString());
-            parts.add(part);
-            content.put("parts", parts);
-            contents.add(content);
-
-            body.put("contents", contents);
-
-            // Add generation config
-            Map<String, Object> generationConfig = new HashMap<>();
-            if (request.getTemperature() != null) {
-                generationConfig.put("temperature", request.getTemperature());
-            }
-            if (request.getMaxTokens() != null) {
-                generationConfig.put("maxOutputTokens", request.getMaxTokens());
-            }
-            if (request.getTopP() != null) {
-                generationConfig.put("topP", request.getTopP());
-            }
-            body.put("generationConfig", generationConfig);
-
-            // Make API call
-            String url = String.format("%s/%s:generateContent?key=%s", API_BASE, effectiveModel, apiKey);
+            // Make API call with API key in header instead of URL query string
+            String url = String.format("%s/%s:generateContent", API_BASE, effectiveModel);
 
             @SuppressWarnings("unchecked")
             Map<String, Object> response = getWebClient()
                 .post()
                 .uri(url)
+                .header("x-goog-api-key", apiKey)
                 .bodyValue(body)
                 .retrieve()
                 .bodyToMono(Map.class)
@@ -139,8 +96,67 @@ public class GeminiLlmProvider implements LlmProvider {
 
         } catch (Exception e) {
             log.error("Gemini API error: {}", e.getMessage(), e);
-            return LlmResponse.failure("Gemini API error: " + e.getMessage());
+            return LlmResponse.failure("Gemini API request failed");
         }
+    }
+
+    /**
+     * Build Gemini request body using dedicated systemInstruction and structured
+     * user/model contents instead of concatenating raw prompt text.
+     */
+    Map<String, Object> buildRequestBody(LlmRequest request) {
+        Map<String, Object> body = new HashMap<>();
+
+        if (request.getSystemPrompt() != null && !request.getSystemPrompt().isEmpty()) {
+            body.put("systemInstruction", Map.of(
+                "parts", List.of(Map.of("text", request.getSystemPrompt()))
+            ));
+        }
+
+        List<Map<String, Object>> contents = new ArrayList<>();
+        if (request.getConversationHistory() != null) {
+            for (LlmRequest.Message msg : request.getConversationHistory()) {
+                if (msg == null || msg.getRole() == null || msg.getContent() == null) {
+                    continue;
+                }
+                String role = msg.getRole().toLowerCase();
+                String geminiRole;
+                if ("user".equals(role)) {
+                    geminiRole = "user";
+                } else if ("assistant".equals(role) || "model".equals(role)) {
+                    geminiRole = "model";
+                } else {
+                    log.debug("Ignoring disallowed Gemini history role: {}", msg.getRole());
+                    continue;
+                }
+                contents.add(Map.of(
+                    "role", geminiRole,
+                    "parts", List.of(Map.of("text", msg.getContent()))
+                ));
+            }
+        }
+
+        if (request.getUserMessage() != null) {
+            contents.add(Map.of(
+                "role", "user",
+                "parts", List.of(Map.of("text", request.getUserMessage()))
+            ));
+        }
+
+        body.put("contents", contents);
+
+        Map<String, Object> generationConfig = new HashMap<>();
+        if (request.getTemperature() != null) {
+            generationConfig.put("temperature", request.getTemperature());
+        }
+        if (request.getMaxTokens() != null) {
+            generationConfig.put("maxOutputTokens", request.getMaxTokens());
+        }
+        if (request.getTopP() != null) {
+            generationConfig.put("topP", request.getTopP());
+        }
+        body.put("generationConfig", generationConfig);
+        return body;
     }
 
     @Override
@@ -155,10 +171,10 @@ public class GeminiLlmProvider implements LlmProvider {
             return lastHealthResult;
         }
         try {
-            String url = String.format("%s?key=%s", API_BASE, apiKey);
             getWebClient()
                 .get()
-                .uri(url)
+                .uri(API_BASE)
+                .header("x-goog-api-key", apiKey)
                 .retrieve()
                 .bodyToMono(String.class)
                 .timeout(Duration.ofSeconds(5))

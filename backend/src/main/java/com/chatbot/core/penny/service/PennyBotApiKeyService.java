@@ -17,6 +17,7 @@ import java.time.LocalDateTime;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import com.chatbot.shared.utils.DateUtils;
 
@@ -112,8 +113,18 @@ public class PennyBotApiKeyService {
      */
     @Transactional
     public boolean validatePublicKey(UUID botId, String plaintextKey) {
+        return resolveValidPublicKeyTenantId(botId, plaintextKey).isPresent();
+    }
+
+    /**
+     * Validate a plaintext API key against a bot's active keys and return the
+     * bound tenantId so the caller can verify key-to-bot tenant binding before
+     * setting TenantContext.
+     */
+    @Transactional
+    public Optional<Long> resolveValidPublicKeyTenantId(UUID botId, String plaintextKey) {
         if (plaintextKey == null || plaintextKey.isBlank()) {
-            return false;
+            return Optional.empty();
         }
         String hash = sha256(plaintextKey);
         LocalDateTime now = DateUtils.nowUtcLocalDateTime();
@@ -127,12 +138,15 @@ public class PennyBotApiKeyService {
                 continue;
             }
             if (constantTimeEquals(key.getKeyHash(), hash)) {
+                if (key.getTenantId() == null) {
+                    return Optional.empty();
+                }
                 key.setLastUsedAt(now);
                 apiKeyRepository.save(key);
-                return true;
+                return Optional.of(key.getTenantId());
             }
         }
-        return false;
+        return Optional.empty();
     }
 
     /**

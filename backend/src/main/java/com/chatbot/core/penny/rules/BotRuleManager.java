@@ -19,6 +19,8 @@ import org.springframework.web.reactive.function.client.WebClient;
 import org.springframework.web.reactive.function.client.WebClientResponseException;
 import reactor.core.publisher.Mono;
 
+import java.net.InetAddress;
+import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -43,6 +45,8 @@ public class BotRuleManager {
     private static final int DEFAULT_MAX_ATTEMPTS = 3;
     private static final long DEFAULT_RETRY_DELAY_MS = 500;
     private static final long MAX_RETRY_DELAY_MS = 10_000;
+    private static final int MAX_SCRIPT_LENGTH = 500;
+    private static final int MAX_SCRIPT_RESULT_LENGTH = 2_000;
 
     public BotRuleManager(BotRuleRepository botRuleRepository,
                          ResponseTemplateRepository responseTemplateRepository,
@@ -94,18 +98,32 @@ public class BotRuleManager {
     }
 
     /**
+     * Update existing rule scoped to a specific bot
+     */
+    @Transactional
+    @CacheEvict(value = "botRules", key = "#botId")
+    public BotRule updateRuleForBot(UUID botId, UUID ruleId, String name, String description, String condition,
+                                    String action, Integer priority, Boolean isActive, String updatedBy) {
+        BotRule rule = botRuleRepository.findByIdAndBotId(ruleId, botId)
+                .orElseThrow(() -> new IllegalArgumentException("Rule not found for bot: " + ruleId));
+        return applyRuleUpdate(rule, name, description, condition, action, priority, isActive, updatedBy);
+    }
+
+    /**
      * Update existing rule
      */
     @Transactional
     @CacheEvict(value = "botRules", key = "#result.botId")
     public BotRule updateRule(UUID ruleId, String name, String description, String condition,
                              String action, Integer priority, Boolean isActive, String updatedBy) {
-        
         log.info("🔄 Updating rule: {}", ruleId);
-        
         BotRule rule = botRuleRepository.findById(ruleId)
                 .orElseThrow(() -> new IllegalArgumentException("Rule not found: " + ruleId));
-        
+        return applyRuleUpdate(rule, name, description, condition, action, priority, isActive, updatedBy);
+    }
+
+    private BotRule applyRuleUpdate(BotRule rule, String name, String description, String condition,
+                                    String action, Integer priority, Boolean isActive, String updatedBy) {
         // Update fields
         if (name != null && !name.trim().isEmpty()) {
             rule.setName(name);
@@ -125,13 +143,30 @@ public class BotRuleManager {
         if (isActive != null) {
             rule.setIsActive(isActive);
         }
-        
+
         rule.setUpdatedBy(updatedBy);
-        
+
         BotRule updatedRule = botRuleRepository.save(rule);
         log.info("✅ Rule updated successfully: {}", updatedRule.getId());
-        
+
         return updatedRule;
+    }
+
+    /**
+     * Delete rule scoped to a specific bot (soft delete)
+     */
+    @Transactional
+    @CacheEvict(value = "botRules", key = "#botId")
+    public boolean deleteRuleForBot(UUID botId, UUID ruleId, String deletedBy) {
+        log.info("🗑️ Soft deleting rule: {} for bot: {} by: {}", ruleId, botId, deletedBy);
+        try {
+            BotRule rule = botRuleRepository.findByIdAndBotId(ruleId, botId)
+                .orElseThrow(() -> new IllegalArgumentException("Rule not found for bot: " + ruleId));
+            return softDelete(rule, deletedBy);
+        } catch (Exception e) {
+            log.error("❌ Error soft deleting rule {} for bot {}: {}", ruleId, botId, e.getMessage(), e);
+            return false;
+        }
     }
 
     /**
@@ -145,19 +180,20 @@ public class BotRuleManager {
         try {
             BotRule rule = botRuleRepository.findById(ruleId)
                 .orElseThrow(() -> new IllegalArgumentException("Rule not found: " + ruleId));
-            
-            // Soft delete: set isActive = false and record deletion info
-            rule.setIsActive(false);
-            rule.setDeletedAt(com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime());
-            rule.setDeletedBy(deletedBy);
-            
-            botRuleRepository.save(rule);
-            log.info("✅ Rule soft deleted successfully: {}", ruleId);
-            return true;
+            return softDelete(rule, deletedBy);
         } catch (Exception e) {
             log.error("❌ Error soft deleting rule {}: {}", ruleId, e.getMessage(), e);
             return false;
         }
+    }
+
+    private boolean softDelete(BotRule rule, String deletedBy) {
+        rule.setIsActive(false);
+        rule.setDeletedAt(com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime());
+        rule.setDeletedBy(deletedBy);
+        botRuleRepository.save(rule);
+        log.info("✅ Rule soft deleted successfully: {}", rule.getId());
+        return true;
     }
 
     /**
@@ -291,6 +327,14 @@ public class BotRuleManager {
         }
 
         try {
+            validateWebhookUrl(webhookUrl);
+        } catch (IllegalArgumentException e) {
+            log.warn("⚠️ Blocked unsafe webhook URL for rule {}: {}", rule.getId(), e.getMessage());
+            return (String) actionData.getOrDefault("errorResponse",
+                "Rất tiếc, cấu hình webhook không hợp lệ.");
+        }
+
+        try {
             // Build payload from context
             Map<String, Object> payload = new java.util.HashMap<>();
             payload.put("userId", context.getUserId());
@@ -369,6 +413,61 @@ public class BotRuleManager {
             return (String) actionData.getOrDefault("errorResponse",
                 "Rất tiếc, có lỗi xảy ra khi xử lý yêu cầu. Vui lòng thử lại sau.");
         }
+    }
+
+    /**
+     * Validate webhook destination URL to block SSRF to loopback, link-local,
+     * private/site-local, multicast, or non-HTTP(S) schemes.
+     */
+    void validateWebhookUrl(String rawUrl) {
+        if (rawUrl == null || rawUrl.isBlank()) {
+            throw new IllegalArgumentException("Webhook URL is blank");
+        }
+        URI uri;
+        try {
+            uri = URI.create(rawUrl.trim());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("Invalid webhook URL", e);
+        }
+        String scheme = uri.getScheme();
+        if (scheme == null || (!"http".equalsIgnoreCase(scheme) && !"https".equalsIgnoreCase(scheme))) {
+            throw new IllegalArgumentException("Only http and https webhook URLs are allowed");
+        }
+        String host = uri.getHost();
+        if (host == null || host.isBlank()) {
+            throw new IllegalArgumentException("Webhook URL is missing a valid host");
+        }
+        try {
+            InetAddress[] addresses = InetAddress.getAllByName(host);
+            if (addresses.length == 0) {
+                throw new IllegalArgumentException("Could not resolve webhook host");
+            }
+            for (InetAddress address : addresses) {
+                if (isBlockedAddress(address)) {
+                    throw new IllegalArgumentException("Webhook URL points to a blocked internal address");
+                }
+            }
+        } catch (IllegalArgumentException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new IllegalArgumentException("Could not validate webhook URL host", e);
+        }
+    }
+
+    private boolean isBlockedAddress(InetAddress address) {
+        if (address.isAnyLocalAddress()
+                || address.isLoopbackAddress()
+                || address.isLinkLocalAddress()
+                || address.isSiteLocalAddress()
+                || address.isMulticastAddress()) {
+            return true;
+        }
+        byte[] raw = address.getAddress();
+        if (raw.length == 16) {
+            int first = raw[0] & 0xFF;
+            return (first & 0xFE) == 0xFC;
+        }
+        return false;
     }
 
     /**
@@ -459,6 +558,11 @@ public class BotRuleManager {
             return (String) actionData.getOrDefault("defaultResponse",
                 "Yêu cầu đang được xử lý...");
         }
+        if (script.length() > MAX_SCRIPT_LENGTH) {
+            log.warn("⚠️ Script rule {} exceeds max length ({} > {})", rule.getId(), script.length(), MAX_SCRIPT_LENGTH);
+            return (String) actionData.getOrDefault("errorResponse",
+                "Rất tiếc, lỗi xử lý kịch bản. Vui lòng liên hệ hỗ trợ.");
+        }
 
         try {
             // Build SpEL evaluation context with conversation variables
@@ -480,8 +584,13 @@ public class BotRuleManager {
             Object result = spelParser.parseExpression(script).getValue(evalContext);
             log.info("✅ Script executed for rule {}: result={}", rule.getId(), result);
 
-            return result != null ? result.toString() :
-                (String) actionData.getOrDefault("defaultResponse", "Yêu cầu đã được xử lý.");
+            if (result == null) {
+                return (String) actionData.getOrDefault("defaultResponse", "Yêu cầu đã được xử lý.");
+            }
+            String text = result.toString();
+            return text.length() > MAX_SCRIPT_RESULT_LENGTH
+                ? text.substring(0, MAX_SCRIPT_RESULT_LENGTH)
+                : text;
 
         } catch (Exception e) {
             log.error("❌ Script execution failed for rule {}: {}", rule.getId(), e.getMessage());
