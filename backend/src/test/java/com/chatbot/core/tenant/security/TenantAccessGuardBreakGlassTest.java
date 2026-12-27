@@ -35,6 +35,49 @@ class TenantAccessGuardBreakGlassTest {
     }
 
     @Test
+    void allowOwnerOrAdminBreakGlassAuditsAdminAccess() {
+        TenantPermissionValidator validator = mock(TenantPermissionValidator.class);
+        TenantAuditLogService auditLogService = mock(TenantAuditLogService.class);
+        TenantAccessGuard guard = new TenantAccessGuard(validator, auditLogService);
+        when(validator.isOwner(42L, "admin@platform.test")).thenReturn(false);
+        when(validator.isAdmin("admin@platform.test")).thenReturn(true);
+
+        assertTrue(guard.allowOwnerOrAdminBreakGlass(
+                42L, "admin@platform.test", "TENANT_DELETE"));
+
+        verify(auditLogService).logAction(
+                42L,
+                "admin@platform.test",
+                "ADMIN_BREAK_GLASS_TENANT_ACCESS",
+                "TENANT_DELETE");
+    }
+
+    @Test
+    void allowOwnerOrAdminBreakGlassDoesNotAuditTenantOwner() {
+        TenantPermissionValidator validator = mock(TenantPermissionValidator.class);
+        TenantAuditLogService auditLogService = mock(TenantAuditLogService.class);
+        TenantAccessGuard guard = new TenantAccessGuard(validator, auditLogService);
+        when(validator.isOwner(42L, "owner@tenant.test")).thenReturn(true);
+
+        assertTrue(guard.allowOwnerOrAdminBreakGlass(
+                42L, "owner@tenant.test", "TENANT_DELETE"));
+
+        verifyNoInteractions(auditLogService);
+    }
+
+    @Test
+    void allowOwnerOrAdminBreakGlassRejectsMissingTenantWithoutLookup() {
+        TenantPermissionValidator validator = mock(TenantPermissionValidator.class);
+        TenantAuditLogService auditLogService = mock(TenantAuditLogService.class);
+        TenantAccessGuard guard = new TenantAccessGuard(validator, auditLogService);
+
+        assertFalse(guard.allowOwnerOrAdminBreakGlass(
+                null, "admin@platform.test", "TENANT_DELETE"));
+
+        verifyNoInteractions(validator, auditLogService);
+    }
+
+    @Test
     void allowAdminBreakGlassReturnsFalseWithoutAuditForNonAdmin() {
         TenantPermissionValidator validator = mock(TenantPermissionValidator.class);
         TenantAuditLogService auditLogService = mock(TenantAuditLogService.class);

@@ -1,6 +1,6 @@
 # Bảng điều phối rà soát backend theo gói
 
-> Cập nhật: `2026-12-25`
+> Cập nhật: `2026-12-27`
 > Phạm vi: 30 package trong `backend/src/main/java/com/chatbot/`.
 > Đây là bảng trạng thái tổng thể duy nhất; tình trạng test phải ghi rõ nếu là test cũ, package test hiện tại, hay regression chéo.
 
@@ -8,11 +8,11 @@
 
 | # | Phạm vi | Kế hoạch | Trạng thái và bằng chứng | Còn mở |
 |---|---|---|---|---|
-| 1 | `core/tenant` | [nang-cap-goi-tenant.md](./nang-cap-goi-tenant.md) | Đã vá; `core.tenant.*` pass lượt chuẩn hóa. Tenant/membership cross-suite từng pass khi chạy riêng. | Regression sau thay đổi mới và preflight migration nếu schema có duplicate. |
-| 2 | `core/payment/transaction` | [nang-cap-simplepayment.md](./nang-cap-simplepayment.md) | `core.payment.*` + `PaymentSimulationAuthorizationTest` pass `2026-12-24` (33 suites, 130 tests, 0 lỗi/skip). | Bank adapter thật, external webhook consumer/dedup và rollout live. |
-| 3 | `core/payment` phần còn lại | [nang-cap-goi-payment-con-lai.md](./nang-cap-goi-payment-con-lai.md) | Merchant/discount/invoice đã vá; `core.payment.*` pass `2026-12-24` (33 suites, 130 tests). | Cross-regression tenant/user/message, migration preflight, adapter thật. |
-| 4 | `core/identity` | [nang-cap-goi-identity.md](./nang-cap-goi-identity.md) | Đã vá ownership check cho `logout-simple`/`logout-by-token` (`2026-12-25`); `core.identity.*` pass lại cùng `license`+`webchat`. | Distributed bootstrap lock & multi-session policy (khi scale ngang). |
-| 5 | `core/user` + `core/membership` + `core/license` + `core/config` | [nang-cap-goi-user-membership-license.md](./nang-cap-goi-user-membership-license.md) | Bốn package suites pass riêng lượt trước; `core.license.*` pass lại `2026-12-25` sau khi thêm `jti` + single-use replay protection & fix NPE `redirectUrl`. | Đồng bộ TTL blacklist nếu activation token > 24h; regression chéo tenant/identity. |
+| 1 | `core/tenant` | [nang-cap-goi-tenant.md](./nang-cap-goi-tenant.md) | Đã vá; regression chéo `core.tenant.*` pass `2026-12-27` (`211` tests, 0 lỗi/skip). | Preflight migration nếu schema có duplicate. |
+| 2 | `core/payment/transaction` | [nang-cap-simplepayment.md](./nang-cap-simplepayment.md) | `core.payment.*` + `PaymentSimulationAuthorizationTest` pass `2026-12-27` (`33 suites, 130 tests`, 0 lỗi/skip). | Bank adapter thật, external webhook consumer/dedup và rollout live. |
+| 3 | `core/payment` phần còn lại | [nang-cap-goi-payment-con-lai.md](./nang-cap-goi-payment-con-lai.md) | Merchant/discount/invoice đã vá; regression chéo `payment` (`33/130`), `message` (`119`), `tenant` (`211`), `user` (`12`) pass `2026-12-27`. | Migration preflight, bank adapter thật. |
+| 4 | `core/identity` | [nang-cap-goi-identity.md](./nang-cap-goi-identity.md) | Đã vá ownership check cho `logout-simple`/`logout-by-token` (`2026-12-25`); regression chéo `core.identity.*` pass `2026-12-27` (`121` tests, 0 lỗi/skip). | Distributed bootstrap lock & multi-session policy (khi scale ngang). |
+| 5 | `core/user` + `core/membership` + `core/license` + `core/config` | [nang-cap-goi-user-membership-license.md](./nang-cap-goi-user-membership-license.md) | `core.license.*` pass `2026-12-25`; regression chéo `user` (`12`), `membership` (`13`), `tenant` (`211`), `identity` (`121`) pass `2026-12-27`. | Đồng bộ TTL blacklist nếu activation token > 24h. |
 | 6 | `core/customer` | [nang-cap-goi-customer.md](./nang-cap-goi-customer.md) | Đã vá thêm `requireActiveMember`/`requireOwnerOrEditor` trên 5 controller (`Customer`, `CustomerProfile`, `CustomerTag`, `Feedback`, `FollowUp`), allowlist `sort`/`page`/`size` ở `CustomerController`, derive `reviewedBy` từ server (`2026-12-25`); `core.customer.*` pass `2026-12-25` (17 suites, 96 tests, 0 lỗi/skip). | Migration `app/V8` preflight trên dữ liệu cũ. |
 | 7 | `core/message` | [nang-cap-goi-message.md](./nang-cap-goi-message.md) | Đã vá usage billing (`message/V11`, `UsageBillingService`, `MessageUsageService`), WebSocket takeover (`WebSocketAuthInterceptor`, `TakeoverWebSocketHandler`, `RedisTakeoverMessageListener`) và `AgentService`/`AgentController`; `core.message.*` + `RedisTakeoverMessageListenerTest` pass `2026-12-24` (29 suites, 120 tests, 0 lỗi/skip). | `MEMBER` assignment mapping và preflight migration `V11` trên DB cũ. |
 | 8 | `core/penny` | [nang-cap-goi-penny.md](./nang-cap-goi-penny.md) | Đã hoàn tất Đợt 3 (`2026-12-25`): vá public key binding & khôi phục `TenantContext`, cô lập tenant trên `PennyBotController`/`BotRuleController`/`CustomLogicController`, SSRF/SpEL/regex trong `BotRuleManager`/`BotRule`, xác minh `FlowSandboxService`, và prompt-injection hardening trên 4 LLM providers + `SystemPromptBuilderService` (kèm sửa `ClassCastException` ở Ollama & chuyển Gemini key sang header). `core.penny.*` pass (69 suites, 289 tests); rerun `core.penny.rules.*` pass (23 suites, 73 tests); cross-regression `message` (28/119), `facebook` (47/146), `webchat`+`pennybot` (7/26) đều pass `2026-12-25`. | Regex backtracking timeout & egress firewall/redirect cho webhook rule ở deploy. |
@@ -25,18 +25,23 @@
 
 ## Regression đã chạy trong lượt chuẩn hóa
 
+- **Full backend test suite ngày `2026-12-27`:** `cd backend && ./gradlew test --no-daemon` — **BUILD SUCCESSFUL** (`3m 38s`): **`348` suites, `1539` tests, `0` failures, `0` errors, `0` skipped** (sau khi sửa `AbstractTestcontainersIntegrationTest.java`: `max_connections=300`, Hikari pool `5`/`1` cho 6 hub, `ddl-auto=update`, và cổng gRPC ephemeral `0`).
+- **Regression chéo ngày `2026-12-27` (chạy tách từng suite, tất cả `BUILD SUCCESSFUL`, 0 fail/skip):**
+  - `message ↔ payment`: `core.message.*` (`119 passed`), `core.payment.*` + `PaymentSimulationAuthorizationTest` (`33 suites, 130 tests`).
+  - `tenant ↔ identity/user/membership`: `core.tenant.*` (`211 passed`), `core.identity.*` (`121 passed`), `core.user.*` (`12 passed`), `core.membership.*` (`13 passed`).
+  - `webchat ↔ penny/message`: `core.webchat.*` + `spokes.webchat.*` + `spokes.pennybot.*` (`26 passed`), `core.penny.*` (`72 suites, 294 tests`).
 - **Chạy lại ngày `2026-12-24`–`2026-12-25` (tách từng suite):** break-glass batch (`core.tenant.security.*`, `spokes.facebook.connection.*`, `core.membership.*`, `PennyBotServiceBreakGlassTest`, `PennyBotServiceMultiTenantTest`: 12 suites, 34 tests — `2026-12-25`), `core.routing.*` rerun (19 suites, 145 tests — `2026-12-25`), `role_batch` (`penny.controller`/`escalation`/`flow`+`message.usage`+`app`: 13 suites, 32 tests — `2026-12-25`), `core.ai.*`+`core.analytics.*` (13 suites, 80 tests — `2026-12-25`), payment auth tests (4 suites — `2026-12-25`), `core.customer.*` (17 suites, 96 tests — `2026-12-25`), `core.training.*` + `core.cache.*` (7 suites, 38 tests — `2026-12-25`), cross-regression `core.message.*` (28 suites, 119 tests — `2026-12-25`), `spokes.facebook.*` (47 suites, 146 tests — `2026-12-25`), `core.webchat.*` + `spokes.webchat.*` + `spokes.pennybot.*` (7 suites, 26 tests — `2026-12-25`), `core.penny.*` (69 suites, 289 tests — `2026-12-25`) + rerun `core.penny.rules.*` (23 suites, 73 tests — `2026-12-25`), `identity`+`license`+`webchat` (24 suites, 147 tests — `2026-12-25`), `app`+`ai` (7 suites, 22 tests — `2026-12-25`), `ai`/`app`/`analytics`/`notification`/`cache`/`metrics`/`logging` (16 suites, 86 tests), `minio`/`pennybot`/`social`/`presence` (6 suites, 12 tests), `core.message.*` + `RedisTakeoverMessageListenerTest` lượt trước (29 suites, 120 tests), `spokes.marketplace.*` (1 suite, 3 tests), `core.payment.*` + `PaymentSimulationAuthorizationTest` lượt trước (33 suites, 130 tests) — tất cả **0 failures/errors/skipped**. Frontend `npm run build` pass (`2026-12-25`).
 - **Bổ sung gRPC resilience:** `GrpcResilienceConfigTest` (2 tests) pass; xác nhận retry `UNAVAILABLE` tối đa 3 lần và không retry `INVALID_ARGUMENT`/`PERMISSION_DENIED`.
 - **Pass riêng lượt chuẩn hóa trước:** `core.penny.*`, `core.user.*`, `core.membership.*`, `core.license.*`, `core.config.*`, `com.chatbot.config.*`, `com.chatbot.shared.*`, `core.tenant.*`.
 - Message suite lần chạy đầu báo 7 test fail: fixtures đang stub global `findById`/idempotency APIs thay vì tenant-scoped APIs hiện dùng trong service. Sau khi cập nhật fixture và thêm test xác nhận cùng idempotency key ở tenant khác vẫn được chấp nhận, suite chạy lại pass. Đây là test-fixture drift được phát hiện trong regression; không có production-code change trong lượt sửa này.
 - Các suite `core/tenant`, `core/user`, `core/membership`, `core/config`, `com.chatbot.config`, `com.chatbot.shared` có kết quả pass từ lượt chuẩn hóa trước.
-- Không chạy toàn bộ Gradle suite cùng lúc do giới hạn kết nối Testcontainers/PostgreSQL.
+- Đã khắc phục giới hạn chạy chung Testcontainers/PostgreSQL và gRPC port collision ở `AbstractTestcontainersIntegrationTest.java` ngày `2026-12-27`; toàn bộ suite nay chạy xanh trong một lệnh `./gradlew test`.
 
 ## Thứ tự tiếp tục và điều kiện đóng
 
-1. Hoàn tất regression chéo còn thiếu: `message` ↔ `payment`, `tenant` ↔ `identity/user/membership`, và webchat ↔ Penny/message.
+1. ~~Hoàn tất regression chéo còn thiếu: `message` ↔ `payment`, `tenant` ↔ `identity/user/membership`, và webchat ↔ Penny/message.~~ *(Đã pass `2026-12-27`: tổng `926` tests, 0 lỗi/skip.)*
 2. Audit các package đang `Chưa audit` theo đúng 4 nhóm rủi ro trong [quy-tac-ra-xoat.md](./quy-tac-ra-xoat.md); không đánh dấu “đã vá” chỉ dựa trên compile.
-3. Với migration unique/index, chạy preflight dữ liệu duplicate trước rollout; với public APIs, ghi rõ rate-limit/session/proxy assumptions.
+3. Với migration unique/index, chạy preflight dữ liệu duplicate trước rollout bằng bộ script chỉ đọc tại [backend/scripts/preflight/](./backend/scripts/preflight/README.md) (`user/V3`, `shared/V5`/`V8`, `tenant/V5`, `app/V7`/`V8`/`V9`, `config/V2`, `message/V11`); với public APIs, ghi rõ rate-limit/session/proxy assumptions.
 4. Chỉ đóng package khi test package + direct dependencies pass, residual risk có owner/decision, và tài liệu DoD được cập nhật.
 
 ## Ghi chú kiến trúc cần giữ trong phạm vi

@@ -54,8 +54,7 @@ Enum chuẩn: `com.chatbot.core.membership.model.TenantRole`
 - [x] Đã dọn toàn bộ `@PreAuthorize` cũ (`TENANT_ADMIN`, `BOT_OWNER`, `APP_MANAGER`, `OWNER`, `EDITOR`) ở:
   - `UsageBillingController`, `KnowledgeDocumentController`, `KnowledgeBaseController`, `BotFlowController`, `EscalationTicketController` (chuyển sang `isAuthenticated()` + `TenantPermissionValidator`; thêm `findByIdAndBotIdAndTenantId` cho `EscalationTicketRepository`).
   - `PennyMetricsEndpoint` (`hasAnyRole('ADMIN', 'MANAGER')`), `AppRegistryController` (`hasAnyRole('ADMIN', 'MANAGER')` cho ghi, `isAuthenticated()` cho đọc).
-- [x] Đã chuyển toàn bộ 3 bypass `SystemRole.ADMIN` trực tiếp qua `TenantAccessGuard.allowAdminBreakGlass(...)` để luôn ghi audit log `ADMIN_BREAK_GLASS_TENANT_ACCESS` (và từ chối khi thiếu `tenantId`/email):
-  - `FacebookConnectionService.java` (`hasAdminPrivileges`, `canCreateConnections`, `canUpdateConnection`, `canViewConnections`)
-  - `TenantMemberService.java` (`canManageMembers`, vẫn yêu cầu membership `ACTIVE` trong tenant trước khi check `ADMIN`)
-  - `PennyBotService.java` (`canManageBots`, ưu tiên `tenantId` suy ra từ `request.tenantKey()` khi ghi audit log)
-  *(Trong `backend/src/main/java/` hiện chỉ còn 2 tham chiếu `SystemRole.ADMIN` hợp lệ: `AuthService.java:83` bootstrap user đầu tiên và `TenantPermissionValidator.java:59` helper `isAdmin()`.)*
+- [x] Tenant-scoped `ADMIN` access now goes through `TenantAccessGuard.allowAdminBreakGlass(...)` or `allowOwnerOrAdminBreakGlass(...)`, which records `ADMIN_BREAK_GLASS_TENANT_ACCESS` and rejects missing tenant/email. Applied to membership/invitation/join-request operations, tenant update/delete/logo, gRPC tenant access, takeover overrides, Facebook token/replay access, and existing Facebook/Penny break-glass paths.
+- [x] Removed the unaudited `TenantPermissionValidator.isAdminOrOwner(...)` shortcut; `canAssignRole(...)` no longer grants system admins implicit tenant-role assignment. User-specific address routes no longer bypass ownership for system admins.
+- System-level `ADMIN` checks remain for explicitly global operations such as user management, tenant status administration, and gRPC system-admin endpoints; these are not tenant-data break-glass paths.
+- *(In `backend/src/main/java/`, only `AuthService.java` bootstrap and `TenantPermissionValidator.isAdmin()` inspect `SystemRole.ADMIN` directly; other call sites use the validator or audited guard.)*

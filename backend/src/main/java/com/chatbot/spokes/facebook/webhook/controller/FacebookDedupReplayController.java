@@ -3,6 +3,7 @@ package com.chatbot.spokes.facebook.webhook.controller;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.shared.dto.ApiResponse;
 import com.chatbot.shared.exceptions.ErrorCode;
 import com.chatbot.spokes.facebook.webhook.dto.FacebookDedupReplayRequest;
@@ -22,6 +23,7 @@ public class FacebookDedupReplayController {
 
     private final FacebookDedupReplayService replayService;
     private final TenantPermissionValidator permissionValidator;
+    private final TenantAccessGuard tenantAccessGuard;
 
     @PostMapping("/replay")
     public ResponseEntity<ApiResponse<Boolean>> replay(
@@ -29,7 +31,8 @@ public class FacebookDedupReplayController {
         Long tenantId = TenantContext.getTenantId();
         String email = permissionValidator.getCurrentUserEmail();
         if (tenantId == null
-                || !permissionValidator.isAdminOrOwner(tenantId, email)) {
+                || !tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                        tenantId, email, "FACEBOOK_WEBHOOK_DEDUP_REPLAY")) {
             throw new InsufficientPermissionException(
                     ErrorCode.INSUFFICIENT_PERMISSION,
                     "Only tenant owner or system admin can replay Facebook events");

@@ -2,6 +2,7 @@ package com.chatbot.spokes.facebook.token.controller;
 
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.spokes.facebook.token.service.FacebookTokenManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,16 +27,21 @@ class TokenHealthControllerTest {
     private MockMvc mockMvc;
     private FacebookTokenManager tokenManager;
     private TenantPermissionValidator permissionValidator;
+    private TenantAccessGuard tenantAccessGuard;
 
     @BeforeEach
     void setUp() {
         TenantContext.setTenantId(TENANT_ID);
         tokenManager = mock(FacebookTokenManager.class);
         permissionValidator = mock(TenantPermissionValidator.class);
+        tenantAccessGuard = mock(TenantAccessGuard.class);
         when(permissionValidator.getCurrentUserEmail()).thenReturn(OWNER_EMAIL);
-        when(permissionValidator.isAdminOrOwner(TENANT_ID, OWNER_EMAIL)).thenReturn(true);
+        when(tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                TENANT_ID, OWNER_EMAIL, "FACEBOOK_TOKEN_STATUS_READ")).thenReturn(true);
+        when(tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                TENANT_ID, OWNER_EMAIL, "FACEBOOK_TOKEN_HEALTH_READ")).thenReturn(true);
         mockMvc = MockMvcBuilders.standaloneSetup(
-                new TokenHealthController(tokenManager, permissionValidator)).build();
+                new TokenHealthController(tokenManager, permissionValidator, tenantAccessGuard)).build();
     }
 
     @AfterEach
@@ -72,7 +78,8 @@ class TokenHealthControllerTest {
 
     @Test
     void nonOwnerCannotViewPageTokenStatus() throws Exception {
-        when(permissionValidator.isAdminOrOwner(TENANT_ID, OWNER_EMAIL)).thenReturn(false);
+        when(tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                TENANT_ID, OWNER_EMAIL, "FACEBOOK_TOKEN_STATUS_READ")).thenReturn(false);
 
         mockMvc.perform(get("/api/facebook/tokens/status/{pageId}", "page-123"))
                 .andExpect(status().isForbidden());
@@ -90,7 +97,8 @@ class TokenHealthControllerTest {
 
     @Test
     void systemAdminCanForceRefreshWithoutExposingToken() throws Exception {
-        when(permissionValidator.isAdmin(OWNER_EMAIL)).thenReturn(true);
+        when(tenantAccessGuard.allowAdminBreakGlass(
+                TENANT_ID, OWNER_EMAIL, "FACEBOOK_TOKEN_REFRESH")).thenReturn(true);
         when(tokenManager.forceRefreshToken(TENANT_ID, "page-123")).thenReturn(true);
 
         mockMvc.perform(post("/api/facebook/tokens/refresh/{pageId}", "page-123"))
@@ -98,11 +106,14 @@ class TokenHealthControllerTest {
                 .andExpect(content().string(not(containsString(SECRET_TOKEN))));
 
         verify(tokenManager).forceRefreshToken(TENANT_ID, "page-123");
+        verify(tenantAccessGuard).allowAdminBreakGlass(
+                TENANT_ID, OWNER_EMAIL, "FACEBOOK_TOKEN_REFRESH");
     }
 
     @Test
     void validTokenDiagnosticIsSystemAdminOnlyAndDoesNotExposeTokenMetadata() throws Exception {
-        when(permissionValidator.isAdmin(OWNER_EMAIL)).thenReturn(true);
+        when(tenantAccessGuard.allowAdminBreakGlass(
+                TENANT_ID, OWNER_EMAIL, "FACEBOOK_TOKEN_READ")).thenReturn(true);
         when(tokenManager.getValidToken(TENANT_ID, "page-123")).thenReturn(SECRET_TOKEN);
 
         mockMvc.perform(get("/api/facebook/tokens/valid/{pageId}", "page-123"))

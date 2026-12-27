@@ -11,6 +11,7 @@ import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.profile.repository.TenantProfileRepository;
 import com.chatbot.core.tenant.service.TenantService;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.core.identity.model.SystemRole;
 import com.chatbot.core.identity.security.CustomUserDetails;
 import com.chatbot.core.user.model.User;
@@ -51,6 +52,8 @@ class TenantServiceGrpcImplTest {
     private TenantProfileRepository tenantProfileRepository;
     @Mock
     private TenantPermissionValidator permissionValidator;
+    @Mock
+    private TenantAccessGuard tenantAccessGuard;
 
     private TenantServiceGrpcImpl service;
     private Context previousGrpcContext;
@@ -58,7 +61,8 @@ class TenantServiceGrpcImplTest {
     @BeforeEach
     void setUp() {
         service = new TenantServiceGrpcImpl(
-                tenantRepository, tenantService, tenantProfileRepository, permissionValidator);
+                tenantRepository, tenantService, tenantProfileRepository,
+                permissionValidator, tenantAccessGuard);
         User user = User.builder()
                 .email("admin@test.com")
                 .systemRole(SystemRole.ADMIN)
@@ -67,6 +71,10 @@ class TenantServiceGrpcImplTest {
                 .withValue(GrpcAuthInterceptor.USER_DETAILS, new CustomUserDetails(user))
                 .attach();
         lenient().when(permissionValidator.isAdmin("admin@test.com")).thenReturn(true);
+        lenient().when(tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                org.mockito.ArgumentMatchers.anyLong(),
+                org.mockito.ArgumentMatchers.eq("admin@test.com"),
+                org.mockito.ArgumentMatchers.anyString())).thenReturn(true);
     }
 
     @AfterEach

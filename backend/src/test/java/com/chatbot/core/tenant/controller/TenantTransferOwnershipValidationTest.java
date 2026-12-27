@@ -6,6 +6,7 @@ import com.chatbot.core.tenant.mapper.TenantMapper;
 import com.chatbot.core.tenant.profile.service.TenantProfileService;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.shared.storage.UploadSafetyValidator;
 import com.chatbot.core.tenant.service.TenantService;
 import org.junit.jupiter.api.Test;
@@ -30,6 +31,7 @@ class TenantTransferOwnershipValidationTest {
                 mock(TenantRepository.class),
                 membershipFacade,
                 mock(TenantPermissionValidator.class),
+                mock(TenantAccessGuard.class),
                 mock(TenantMapper.class),
                 memberService,
                 mock(UploadSafetyValidator.class));

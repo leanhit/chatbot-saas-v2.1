@@ -1,6 +1,7 @@
 package com.chatbot.core.tenant.security;
 
 import com.chatbot.core.tenant.service.TenantService;
+import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -11,7 +12,8 @@ import org.springframework.stereotype.Component;
 public class TenantSecurityEvaluator {
 
     private final TenantService tenantService;
-    private final com.chatbot.core.tenant.service.TenantPermissionValidator permissionValidator;
+    private final TenantPermissionValidator permissionValidator;
+    private final TenantAccessGuard tenantAccessGuard;
 
     /**
      * Check if current user is member of tenant
@@ -61,7 +63,8 @@ public class TenantSecurityEvaluator {
     public boolean canManageTenant(Long tenantId) {
         try {
             String userEmail = permissionValidator.getCurrentUserEmail();
-            return permissionValidator.isAdminOrOwner(tenantId, userEmail);
+            return tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                    tenantId, userEmail, "TENANT_MANAGEMENT_ACCESS");
         } catch (Exception e) {
             log.error("Error checking tenant management permission", e);
             return false;

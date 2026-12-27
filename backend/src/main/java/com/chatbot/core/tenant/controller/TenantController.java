@@ -28,6 +28,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -48,6 +49,7 @@ public class TenantController {
     private final TenantRepository tenantRepository;
     private final TenantMembershipFacade tenantMembershipFacade;
     private final TenantPermissionValidator permissionValidator;
+    private final TenantAccessGuard tenantAccessGuard;
     private final TenantMapper tenantMapper;
     private final com.chatbot.core.membership.service.TenantMemberService tenantMemberService;
     private final UploadSafetyValidator uploadSafetyValidator;
@@ -280,7 +282,8 @@ public class TenantController {
             
             // Check authorization using centralized validator
             String currentUserEmail = permissionValidator.getCurrentUserEmail();
-            if (!permissionValidator.isAdminOrOwner(tenant.getId(), currentUserEmail)) {
+            if (!tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                    tenant.getId(), currentUserEmail, "TENANT_LOGO_UPDATE")) {
                 throw new ResponseStatusException(HttpStatus.FORBIDDEN, 
                     "You do not have permission to update this tenant logo");
             }
@@ -470,10 +473,6 @@ public class TenantController {
     @DeleteMapping("/{id}")
     @Operation(summary = "Delete tenant", description = "Soft-delete a tenant")
     public ResponseEntity<Void> deleteTenant(@PathVariable Long id) {
-        String currentUserEmail = permissionValidator.getCurrentUserEmail();
-        if (!permissionValidator.isAdminOrOwner(id, currentUserEmail)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Insufficient permission");
-        }
         tenantService.deleteTenant(id);
         return ResponseEntity.noContent().build();
     }
@@ -484,10 +483,6 @@ public class TenantController {
         Long id = tenantService.getTenantIdByKey(tenantKey);
         if (id == null) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Tenant not found");
-        }
-        String currentUserEmail = permissionValidator.getCurrentUserEmail();
-        if (!permissionValidator.isAdminOrOwner(id, currentUserEmail)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Insufficient permission");
         }
         tenantService.deleteTenant(id);
         return ResponseEntity.noContent().build();

@@ -34,7 +34,7 @@ import com.chatbot.shared.dto.ApiResponse;
  * KnowledgeBaseController — Admin REST API for managing knowledge base articles
  *
  * Provides CRUD operations for knowledge articles used in RAG pipeline.
- * Requires ADMIN or TENANT_ADMIN role.
+ * Reads require active tenant membership; writes require the tenant owner or editor.
  */
 @RestController
 @RequestMapping("/api/penny/bots/{botId}/kb")

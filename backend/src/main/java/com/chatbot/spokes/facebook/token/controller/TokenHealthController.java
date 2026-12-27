@@ -2,6 +2,7 @@ package com.chatbot.spokes.facebook.token.controller;
 
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.shared.dto.ApiResponse;
 import com.chatbot.shared.dto.PageResponse;
 import com.chatbot.spokes.facebook.connection.mapper.FacebookConnectionResponseMapper;
@@ -23,19 +24,22 @@ public class TokenHealthController {
 
     private final FacebookTokenManager tokenManager;
     private final TenantPermissionValidator permissionValidator;
+    private final TenantAccessGuard tenantAccessGuard;
 
     public TokenHealthController(
             FacebookTokenManager tokenManager,
-            TenantPermissionValidator permissionValidator) {
+            TenantPermissionValidator permissionValidator,
+            TenantAccessGuard tenantAccessGuard) {
         this.tokenManager = tokenManager;
         this.permissionValidator = permissionValidator;
+        this.tenantAccessGuard = tenantAccessGuard;
     }
 
     @GetMapping("/status")
     public ResponseEntity<ApiResponse<PageResponse<FacebookPageTokenHealth>>> getTokenHealth(
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        Long tenantId = authorizedTenant(false);
+        Long tenantId = authorizedTenant(false, "FACEBOOK_TOKEN_HEALTH_READ");
         if (tenantId == null) {
             return forbidden();
         }
@@ -59,7 +63,7 @@ public class TokenHealthController {
 
     @GetMapping("/status/{pageId}")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getTokenStatus(@PathVariable String pageId) {
-        Long tenantId = authorizedTenant(false);
+        Long tenantId = authorizedTenant(false, "FACEBOOK_TOKEN_STATUS_READ");
         if (tenantId == null) {
             return forbidden();
         }
@@ -83,7 +87,7 @@ public class TokenHealthController {
 
     @PostMapping("/refresh/{pageId}")
     public ResponseEntity<ApiResponse<Map<String, Object>>> forceRefreshToken(@PathVariable String pageId) {
-        Long tenantId = authorizedTenant(true);
+        Long tenantId = authorizedTenant(true, "FACEBOOK_TOKEN_REFRESH");
         if (tenantId == null) {
             return forbidden();
         }
@@ -103,7 +107,7 @@ public class TokenHealthController {
 
     @GetMapping("/valid/{pageId}")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getValidToken(@PathVariable String pageId) {
-        Long tenantId = authorizedTenant(true);
+        Long tenantId = authorizedTenant(true, "FACEBOOK_TOKEN_READ");
         if (tenantId == null) {
             return forbidden();
         }
@@ -117,15 +121,15 @@ public class TokenHealthController {
         return ResponseEntity.ok(ApiResponse.success(response));
     }
 
-    private Long authorizedTenant(boolean systemAdminOnly) {
+    private Long authorizedTenant(boolean systemAdminOnly, String action) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
             return null;
         }
         String email = permissionValidator.getCurrentUserEmail();
         boolean authorized = systemAdminOnly
-                ? permissionValidator.isAdmin(email)
-                : permissionValidator.isAdminOrOwner(tenantId, email);
+                ? tenantAccessGuard.allowAdminBreakGlass(tenantId, email, action)
+                : tenantAccessGuard.allowOwnerOrAdminBreakGlass(tenantId, email, action);
         return authorized ? tenantId : null;
     }
 

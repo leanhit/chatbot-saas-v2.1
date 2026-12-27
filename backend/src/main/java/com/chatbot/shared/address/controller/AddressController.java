@@ -51,9 +51,6 @@ public class AddressController {
 
     private void requireUserOwner(OwnerType type, Long ownerId) {
         User user = permissionValidator.getCurrentUser();
-        if (permissionValidator.isAdmin(user.getEmail())) {
-            return;
-        }
         if (type != OwnerType.USER || !Objects.equals(ownerId, user.getId())) {
             throw new InsufficientPermissionException(
                     ErrorCode.CANNOT_ACCESS_TENANT,

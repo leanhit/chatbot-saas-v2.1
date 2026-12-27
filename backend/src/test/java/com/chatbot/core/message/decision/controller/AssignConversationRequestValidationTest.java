@@ -8,6 +8,7 @@ import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.service.ConversationService;
 import com.chatbot.core.message.store.service.MessageService;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
@@ -49,7 +50,8 @@ class AssignConversationRequestValidationTest {
                     mock(ConversationService.class),
                     conversationRepository,
                     mock(TakeoverResponseMapper.class),
-                    permissionValidator);
+                    permissionValidator,
+                    mock(TenantAccessGuard.class));
             MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
                     .setValidator(validator)
                     .build();

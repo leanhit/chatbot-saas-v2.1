@@ -35,6 +35,7 @@ public abstract class AbstractTestcontainersIntegrationTest {
                 .withDatabaseName("chatbot_test")
                 .withUsername("test")
                 .withPassword("test")
+                .withCommand("postgres", "-c", "max_connections=300")
                 .withInitScript("init_schemas.sql");
         POSTGRES.start();
 
@@ -59,6 +60,21 @@ public abstract class AbstractTestcontainersIntegrationTest {
         registry.add("spring.datasource.password", () -> password);
         registry.add("spring.datasource.driver-class-name", () -> driver);
         registry.add("spring.jpa.properties.hibernate.dialect", () -> "org.hibernate.dialect.PostgreSQLDialect");
+        // Avoid create-drop across multiple cached Spring contexts sharing one Testcontainers DB
+        registry.add("spring.jpa.hibernate.ddl-auto", () -> "update");
+        registry.add("app.hibernate.ddl-auto", () -> "update");
+
+        // Cap per-context Hikari pools so multiple cached Spring contexts never exhaust Postgres connections
+        String[] pooledHubs = {"identity", "user", "tenant", "app", "config", "message"};
+        for (String hub : pooledHubs) {
+            registry.add("app.datasource." + hub + ".maximum-pool-size", () -> "5");
+            registry.add("app.datasource." + hub + ".minimum-idle", () -> "1");
+        }
+
+        // Use ephemeral gRPC ports so multiple cached Spring contexts never collide on 50051-50058
+        for (String hub : pooledHubs) {
+            registry.add(hub + ".grpc.server.port", () -> "0");
+        }
 
         registry.add("app.datasource.identity.jdbc-url", () -> jdbcUrl + sep + "currentSchema=identity_db,public");
         registry.add("app.datasource.identity.username", () -> username);

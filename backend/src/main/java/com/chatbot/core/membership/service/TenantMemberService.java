@@ -88,7 +88,10 @@ public class TenantMemberService {
         }
 
         // Kiểm tra actor có thể gán role này không (Dùng Validator chung)
-        if (!permissionValidator.canAssignRole(tenantId, actorEmail, newRole)) {
+        boolean canAssignRole = permissionValidator.canAssignRole(tenantId, actorEmail, newRole)
+                || tenantAccessGuard.allowAdminBreakGlass(
+                        tenantId, actorEmail, "TENANT_MEMBER_ROLE_ASSIGN");
+        if (!canAssignRole) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_ASSIGN_ROLE, "Cannot assign role higher than your current permissions");
         }
 

@@ -14,6 +14,7 @@ import com.chatbot.core.message.decision.dto.ActiveTakeoverResponse;
 import com.chatbot.core.message.decision.dto.AssignConversationRequest;
 import com.chatbot.core.message.decision.dto.TakeoverStatusResponse;
 import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.shared.exceptions.ErrorCode;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import com.chatbot.shared.exceptions.BaseException;
@@ -46,6 +47,7 @@ public class TakeoverController {
     private final ConversationRepository conversationRepo;
     private final TakeoverResponseMapper takeoverResponseMapper;
     private final com.chatbot.core.tenant.service.TenantPermissionValidator permissionValidator;
+    private final TenantAccessGuard tenantAccessGuard;
 
     // UI gửi tin nhắn → centralized xử lý qua TakeoverService
     @PostMapping("/send")
@@ -79,7 +81,8 @@ public class TakeoverController {
                 !conversation.getAgentAssignedId().equals(currentUserId)) {
                 // Conversation đã được gán cho agent khác
                 // Kiểm tra xem user hiện tại có phải Owner/Admin không (quyền tối cao)
-                boolean isManager = permissionValidator.isAdminOrOwner(conversation.getTenantId(), currentUserEmail);
+                boolean isManager = tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                        conversation.getTenantId(), currentUserEmail, "TAKEOVER_MESSAGE_OVERRIDE");
                 
                 if (!isManager) {
                     log.warn("🚫 [Reply Lock] Agent {} (ID: {}) attempted to send message to conversation {} assigned to agent {}", 
@@ -177,7 +180,8 @@ public class TakeoverController {
             // Check if user is trying to assign someone else
             if (agentId != null && !agentId.equals(permissionValidator.getCurrentUser().getId())) {
                 // Only Owner/Admin can assign others
-                if (!permissionValidator.isAdminOrOwner(conversation.getTenantId(), currentUserEmail)) {
+                if (!tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                        conversation.getTenantId(), currentUserEmail, "TAKEOVER_ASSIGN_AGENT")) {
                     throw new ConversationException(ErrorCode.INSUFFICIENT_PERMISSION, 
                         "Bạn không có quyền phân công conversation cho người khác");
                 }
@@ -187,7 +191,8 @@ public class TakeoverController {
             if (agentId == null) {
                 // Release assignment
                 if (conversation.getAgentAssignedId() != null && !conversation.getAgentAssignedId().equals(permissionValidator.getCurrentUser().getId())) {
-                    if (!permissionValidator.isAdminOrOwner(conversation.getTenantId(), currentUserEmail)) {
+                    if (!tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                            conversation.getTenantId(), currentUserEmail, "TAKEOVER_RELEASE_AGENT")) {
                         throw new ConversationException(ErrorCode.INSUFFICIENT_PERMISSION, 
                             "Bạn không có quyền giải phóng conversation của người khác");
                     }
@@ -313,7 +318,8 @@ public class TakeoverController {
             
             // Check if user has permission to release (must be assigned agent or Admin/Owner)
             if (conversation.getAgentAssignedId() != null && !conversation.getAgentAssignedId().equals(permissionValidator.getCurrentUser().getId())) {
-                if (!permissionValidator.isAdminOrOwner(conversation.getTenantId(), currentUserEmail)) {
+                if (!tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                        conversation.getTenantId(), currentUserEmail, "TAKEOVER_RELEASE_AGENT")) {
                     throw new ConversationException(ErrorCode.INSUFFICIENT_PERMISSION, 
                         "Bạn không có quyền giải phóng conversation của người khác");
                 }

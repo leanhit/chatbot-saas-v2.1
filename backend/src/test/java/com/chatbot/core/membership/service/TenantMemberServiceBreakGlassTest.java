@@ -61,7 +61,9 @@ class TenantMemberServiceBreakGlassTest {
         when(tenantAccessGuard.allowAdminBreakGlass(99L, adminEmail, "TENANT_MEMBER_MANAGE"))
                 .thenReturn(true);
         when(permissionValidator.canAssignRole(99L, adminEmail, TenantRole.EDITOR))
-                .thenReturn(true);
+                .thenReturn(false);
+        when(tenantAccessGuard.allowAdminBreakGlass(
+                99L, adminEmail, "TENANT_MEMBER_ROLE_ASSIGN")).thenReturn(true);
         when(memberRepo.findByTenantIdAndUserIdWithLock(99L, 20L))
                 .thenReturn(Optional.of(targetMembership));
 
@@ -79,6 +81,7 @@ class TenantMemberServiceBreakGlassTest {
         service.updateRole(99L, 20L, TenantRole.EDITOR);
 
         verify(tenantAccessGuard).allowAdminBreakGlass(99L, adminEmail, "TENANT_MEMBER_MANAGE");
+        verify(tenantAccessGuard).allowAdminBreakGlass(99L, adminEmail, "TENANT_MEMBER_ROLE_ASSIGN");
         verify(auditLogService).logAction(99L, adminEmail, "UPDATE_MEMBER_ROLE",
                 "Changed userId=20 role to EDITOR");
     }

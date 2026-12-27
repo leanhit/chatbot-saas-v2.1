@@ -3,6 +3,7 @@ package com.chatbot.spokes.facebook.webhook.controller;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.spokes.facebook.webhook.dto.FacebookDedupReplayRequest;
 import com.chatbot.spokes.facebook.webhook.service.FacebookDedupReplayService;
 import org.junit.jupiter.api.AfterEach;
@@ -23,6 +24,7 @@ class FacebookDedupReplayControllerTest {
 
     private FacebookDedupReplayService replayService;
     private TenantPermissionValidator permissionValidator;
+    private TenantAccessGuard tenantAccessGuard;
     private FacebookDedupReplayController controller;
 
     @BeforeEach
@@ -30,9 +32,12 @@ class FacebookDedupReplayControllerTest {
         TenantContext.setTenantId(TENANT_ID);
         replayService = mock(FacebookDedupReplayService.class);
         permissionValidator = mock(TenantPermissionValidator.class);
+        tenantAccessGuard = mock(TenantAccessGuard.class);
         when(permissionValidator.getCurrentUserEmail()).thenReturn(OWNER);
-        when(permissionValidator.isAdminOrOwner(TENANT_ID, OWNER)).thenReturn(true);
-        controller = new FacebookDedupReplayController(replayService, permissionValidator);
+        when(tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                TENANT_ID, OWNER, "FACEBOOK_WEBHOOK_DEDUP_REPLAY")).thenReturn(true);
+        controller = new FacebookDedupReplayController(
+                replayService, permissionValidator, tenantAccessGuard);
     }
 
     @AfterEach
@@ -53,7 +58,8 @@ class FacebookDedupReplayControllerTest {
 
     @Test
     void unauthorizedMemberCannotReplayDedup() {
-        when(permissionValidator.isAdminOrOwner(TENANT_ID, OWNER)).thenReturn(false);
+        when(tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                TENANT_ID, OWNER, "FACEBOOK_WEBHOOK_DEDUP_REPLAY")).thenReturn(false);
 
         assertThrows(InsufficientPermissionException.class,
                 () -> controller.replay(

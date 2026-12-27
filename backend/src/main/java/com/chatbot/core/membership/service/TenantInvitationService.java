@@ -22,6 +22,7 @@ import com.chatbot.core.membership.repository.TenantInvitationRepository;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.tenant.service.TenantAuditLogService;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.UserRepository;
 
@@ -47,6 +48,7 @@ public class TenantInvitationService {
     private final TenantNotificationService notificationService;
     private final TenantAuditLogService auditLogService;
     private final TenantPermissionValidator permissionValidator;
+    private final TenantAccessGuard tenantAccessGuard;
     private final ApplicationEventPublisher eventPublisher;
     private final MembershipMapper membershipMapper;
 
@@ -55,11 +57,15 @@ public class TenantInvitationService {
      */
     @Transactional(transactionManager = "tenantTransactionManager")
     public void inviteMember(Long tenantId, InviteMemberRequest request, User admin) {
-        if (!permissionValidator.isAdmin(admin.getEmail()) && !permissionValidator.isTenantAdmin(tenantId, admin.getEmail())) {
+        if (!tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                tenantId, admin.getEmail(), "TENANT_INVITATION_CREATE")) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.INVITATION_PERMISSION_DENIED, "Only Admin or Tenant Owner can invite members");
         }
 
-        if (!permissionValidator.canAssignRole(tenantId, admin.getEmail(), request.role())) {
+        boolean canAssignRole = permissionValidator.canAssignRole(tenantId, admin.getEmail(), request.role())
+                || tenantAccessGuard.allowAdminBreakGlass(
+                        tenantId, admin.getEmail(), "TENANT_INVITATION_ROLE_ASSIGN");
+        if (!canAssignRole) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_ASSIGN_ROLE, "You do not have permission to invite others with role " + request.role());
         }
 
@@ -117,7 +123,8 @@ public class TenantInvitationService {
     @Transactional(readOnly = true, transactionManager = "tenantTransactionManager")
     public List<InvitationResponse> listInvitations(Long tenantId) {
         String currentUserEmail = permissionValidator.getCurrentUserEmail();
-        if (!permissionValidator.isAdmin(currentUserEmail) && !permissionValidator.isTenantAdmin(tenantId, currentUserEmail)) {
+        if (!tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                tenantId, currentUserEmail, "TENANT_INVITATION_LIST")) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.INVITATION_PERMISSION_DENIED, "Only Admin or Tenant Owner can view invitation list");
         }
 
@@ -233,7 +240,8 @@ public class TenantInvitationService {
     @Transactional(transactionManager = "tenantTransactionManager")
     public void revokeInvitation(Long tenantId, Long invitationId) {
         String currentUserEmail = permissionValidator.getCurrentUserEmail();
-        if (!permissionValidator.isAdmin(currentUserEmail) && !permissionValidator.isTenantAdmin(tenantId, currentUserEmail)) {
+        if (!tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                tenantId, currentUserEmail, "TENANT_INVITATION_REVOKE")) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_REVOKE_INVITATION, "Only Admin or Tenant Owner can revoke invitations");
         }
 
@@ -262,7 +270,8 @@ public class TenantInvitationService {
         Tenant tenant = tenantRepo.findByTenantKey(tenantKey)
                 .orElseThrow(() -> new TenantNotFoundException("Tenant not found"));
 
-        if (!permissionValidator.isAdminOrOwner(tenant.getId(), currentUserEmail)) {
+        if (!tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                tenant.getId(), currentUserEmail, "TENANT_BULK_INVITATION_CREATE")) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.INVITATION_PERMISSION_DENIED, "Insufficient permission for bulk invitation");
         }
 

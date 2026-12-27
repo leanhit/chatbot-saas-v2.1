@@ -76,14 +76,6 @@ public class TenantPermissionValidator {
     }
 
     /**
-     * Kiểm tra user có phải ADMIN hoặc OWNER của tenant không.
-     */
-    public boolean isAdminOrOwner(Long tenantId, String userEmail) {
-        if (isAdmin(userEmail)) return true;
-        return isOwner(tenantId, userEmail);
-    }
-
-    /**
      * Kiểm tra user có phải TENANT ADMIN (admin trong tenant, không phải system admin) không.
      * TenantRole không có role ADMIN riêng — OWNER là tenant admin cao nhất,
      * nên method này tương đương isOwner() và dùng chung cache.
@@ -111,8 +103,6 @@ public class TenantPermissionValidator {
      * Áp dụng cho Update Role và Mời thành viên.
      */
     public boolean canAssignRole(Long tenantId, String actorEmail, TenantRole targetRole) {
-        if (isAdmin(actorEmail)) return true;
-
         Long userId = authRepository.findByEmail(actorEmail)
                 .map(User::getId)
                 .orElse(null);

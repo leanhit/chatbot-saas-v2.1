@@ -15,6 +15,7 @@ import com.chatbot.core.tenant.exception.BusinessLogicException;
 import com.chatbot.core.tenant.exception.TenantNotFoundException;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -38,6 +39,7 @@ public class TenantJoinRequestService {
     private final TenantAuditLogService auditLogService;
     private final UserRepository userRepo; // Added for application-level join
     private final TenantPermissionValidator permissionValidator;
+    private final TenantAccessGuard tenantAccessGuard;
     private final ApplicationEventPublisher eventPublisher;
     private final MembershipMapper membershipMapper;
 
@@ -87,7 +89,8 @@ public class TenantJoinRequestService {
 
     public List<MemberResponse> getPendingRequests(Long tenantId) {
         String currentUserEmail = permissionValidator.getCurrentUserEmail();
-        if (!permissionValidator.isAdmin(currentUserEmail) && !permissionValidator.isTenantAdmin(tenantId, currentUserEmail)) {
+        if (!tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                tenantId, currentUserEmail, "TENANT_JOIN_REQUEST_LIST")) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_VIEW_JOIN_REQUESTS, "Only Admin or Tenant Owner can view join request list");
         }
 
@@ -102,7 +105,8 @@ public class TenantJoinRequestService {
     @Transactional(transactionManager = "tenantTransactionManager")
     public void updateStatus(Long tenantId, Long requestId, MembershipStatus status) {
         String actorEmail = permissionValidator.getCurrentUserEmail();
-        if (!permissionValidator.isAdmin(actorEmail) && !permissionValidator.isTenantAdmin(tenantId, actorEmail)) {
+        if (!tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                tenantId, actorEmail, "TENANT_JOIN_REQUEST_UPDATE")) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_APPROVE_JOIN_REQUESTS, "Only Admin or Tenant Owner can approve join requests");
         }
 

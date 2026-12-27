@@ -5,6 +5,7 @@ import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.service.TenantService;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.core.identity.security.CustomUserDetails;
 import io.grpc.StatusRuntimeException;
 import com.chatbot.core.tenant.grpc.TenantServiceProto.*;
@@ -46,15 +47,18 @@ public class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBa
 
     private final com.chatbot.core.tenant.profile.repository.TenantProfileRepository tenantProfileRepository;
     private final TenantPermissionValidator permissionValidator;
+    private final TenantAccessGuard tenantAccessGuard;
 
     public TenantServiceGrpcImpl(TenantRepository tenantRepository,
                                  TenantService tenantService,
                                  com.chatbot.core.tenant.profile.repository.TenantProfileRepository tenantProfileRepository,
-                                 TenantPermissionValidator permissionValidator) {
+                                 TenantPermissionValidator permissionValidator,
+                                 TenantAccessGuard tenantAccessGuard) {
         this.tenantRepository = tenantRepository;
         this.tenantService = tenantService;
         this.tenantProfileRepository = tenantProfileRepository;
         this.permissionValidator = permissionValidator;
+        this.tenantAccessGuard = tenantAccessGuard;
     }
 
     // =========================================================================
@@ -93,7 +97,7 @@ public class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBa
             Tenant tenant = tenantRepository.findByTenantKey(request.getTenantKey()).orElse(null);
             boolean valid = tenant != null;
             if (tenant != null) {
-                requireTenantAccess(tenant.getId());
+                requireTenantAccess(tenant.getId(), "TENANT_VALIDATE");
             } else {
                 requireSystemAdmin();
             }
@@ -118,7 +122,9 @@ public class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBa
         try {
             boolean exists = tenantRepository.findByTenantKey(request.getTenantKey()).isPresent();
             if (exists) {
-                requireTenantAccess(tenantRepository.findByTenantKey(request.getTenantKey()).orElseThrow().getId());
+                requireTenantAccess(
+                        tenantRepository.findByTenantKey(request.getTenantKey()).orElseThrow().getId(),
+                        "TENANT_EXISTS_CHECK");
             } else {
                 requireSystemAdmin();
             }
@@ -138,7 +144,7 @@ public class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBa
         try {
             Tenant tenant = tenantRepository.findByTenantKey(request.getTenantKey())
                     .orElseThrow(() -> new TenantNotFoundException("Không tìm thấy tenant: " + request.getTenantKey()));
-            requireTenantAccess(tenant.getId());
+            requireTenantAccess(tenant.getId(), "TENANT_STATUS_READ");
             responseObserver.onNext(TenantStatusResponse.newBuilder()
                     .setTenantKey(request.getTenantKey())
                     .setStatus(tenant.getStatus().name())
@@ -161,7 +167,7 @@ public class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBa
         try {
             Tenant tenant = tenantRepository.findByTenantKey(request.getTenantKey())
                     .orElseThrow(() -> new TenantNotFoundException("Không tìm thấy tenant: " + request.getTenantKey()));
-            requireTenantAccess(tenant.getId());
+            requireTenantAccess(tenant.getId(), "TENANT_READ");
 
             String description = tenantProfileRepository.findById(tenant.getId())
                     .map(p -> p.getDescription() != null ? p.getDescription() : "")
@@ -307,7 +313,7 @@ public class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBa
         try {
             Tenant tenant = tenantRepository.findByTenantKey(request.getTenantKey())
                     .orElseThrow(() -> new TenantNotFoundException("Không tìm thấy tenant: " + request.getTenantKey()));
-            requireTenantAccess(tenant.getId());
+            requireTenantAccess(tenant.getId(), "TENANT_UPDATE");
 
             TenantBasicInfoRequest dtoRequest = new TenantBasicInfoRequest();
             dtoRequest.setName(request.getName());
@@ -355,7 +361,7 @@ public class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBa
         try {
             Tenant tenant = tenantRepository.findByTenantKey(request.getTenantKey())
                     .orElseThrow(() -> new TenantNotFoundException("Không tìm thấy tenant: " + request.getTenantKey()));
-            requireTenantAccess(tenant.getId());
+            requireTenantAccess(tenant.getId(), "TENANT_DELETE");
 
             if (isInternalService()) {
                 tenantService.deleteTenantAsInternal(tenant.getId());
@@ -477,7 +483,7 @@ public class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBa
         }
     }
 
-    private void requireTenantAccess(Long tenantId) {
+    private void requireTenantAccess(Long tenantId, String action) {
         if (Boolean.TRUE.equals(GrpcAuthInterceptor.INTERNAL_SERVICE.get())) {
             return;
         }
@@ -488,8 +494,7 @@ public class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBa
                     .asRuntimeException();
         }
         String email = userDetails.getUsername();
-        if (!permissionValidator.isAdmin(email)
-                && !permissionValidator.isOwner(tenantId, email)) {
+        if (!tenantAccessGuard.allowOwnerOrAdminBreakGlass(tenantId, email, action)) {
             throw io.grpc.Status.PERMISSION_DENIED
                     .withDescription("Tenant access denied")
                     .asRuntimeException();

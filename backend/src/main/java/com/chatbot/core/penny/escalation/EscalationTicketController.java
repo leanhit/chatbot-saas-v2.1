@@ -32,7 +32,7 @@ import com.chatbot.shared.dto.ApiResponse;
  * EscalationTicketController — Admin REST API for managing escalation tickets
  *
  * Provides CRUD operations for escalation tickets used in human handoff.
- * Requires ADMIN or TENANT_ADMIN role.
+ * Reads require active tenant membership; writes require the tenant owner or editor.
  */
 @RestController
 @RequestMapping("/api/penny/bots/{botId}/escalation")

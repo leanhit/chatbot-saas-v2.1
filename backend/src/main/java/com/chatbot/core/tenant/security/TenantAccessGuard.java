@@ -45,6 +45,14 @@ public class TenantAccessGuard {
         return allowSystemAdmin(tenantId, userEmail, action);
     }
 
+    public boolean allowOwnerOrAdminBreakGlass(Long tenantId, String userEmail, String action) {
+        if (tenantId == null || userEmail == null || userEmail.isBlank()) {
+            return false;
+        }
+        return permissionValidator.isOwner(tenantId, userEmail)
+                || allowSystemAdmin(tenantId, userEmail, action);
+    }
+
     private boolean allowSystemAdmin(Long tenantId, String userEmail, String action) {
         if (tenantId == null || userEmail == null || userEmail.isBlank()) {
             return false;

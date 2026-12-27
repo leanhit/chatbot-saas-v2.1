@@ -20,6 +20,7 @@ import com.chatbot.core.tenant.profile.model.TenantProfile;
 import com.chatbot.core.tenant.profile.repository.TenantProfileRepository;
 import com.chatbot.core.tenant.profile.service.TenantProfileService;
 import com.chatbot.core.tenant.repository.TenantRepository;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.core.user.repository.UserRepository;
@@ -56,6 +57,7 @@ class TenantServiceTest {
     @Mock private AddressService addressService;
     @Mock private TenantAuditLogService auditLogService;
     @Mock private TenantPermissionValidator permissionValidator;
+    @Mock private TenantAccessGuard tenantAccessGuard;
     @Mock private TenantValidationService tenantValidationService;
     @Mock private AgentProvisioningService agentProvisioningService;
     @Mock private PlatformTransactionManager tenantTransactionManager;
@@ -239,7 +241,7 @@ class TenantServiceTest {
     void deleteTenantRejectsNonAdminNonOwner() {
         when(tenantRepository.findById(1L)).thenReturn(Optional.of(tenant(1L, "acme", TenantStatus.ACTIVE)));
         when(permissionValidator.getCurrentUserEmail()).thenReturn("user@t.com");
-        when(permissionValidator.isAdminOrOwner(1L, "user@t.com")).thenReturn(false);
+        when(tenantAccessGuard.allowOwnerOrAdminBreakGlass(eq(1L), eq("user@t.com"), anyString())).thenReturn(false);
 
         assertThrows(InsufficientPermissionException.class, () -> service.deleteTenant(1L));
     }
@@ -249,7 +251,7 @@ class TenantServiceTest {
         Tenant t = tenant(1L, "acme", TenantStatus.ACTIVE);
         when(tenantRepository.findById(1L)).thenReturn(Optional.of(t));
         when(permissionValidator.getCurrentUserEmail()).thenReturn("admin@t.com");
-        when(permissionValidator.isAdminOrOwner(1L, "admin@t.com")).thenReturn(true);
+        when(tenantAccessGuard.allowOwnerOrAdminBreakGlass(eq(1L), eq("admin@t.com"), anyString())).thenReturn(true);
         when(tenantRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         service.deleteTenant(1L);
@@ -263,7 +265,7 @@ class TenantServiceTest {
         Tenant t = tenant(1L, "acme", TenantStatus.ACTIVE);
         when(tenantRepository.findById(1L)).thenReturn(Optional.of(t));
         when(permissionValidator.getCurrentUserEmail()).thenReturn("admin@t.com");
-        when(permissionValidator.isAdminOrOwner(1L, "admin@t.com")).thenReturn(true);
+        when(tenantAccessGuard.allowOwnerOrAdminBreakGlass(eq(1L), eq("admin@t.com"), anyString())).thenReturn(true);
         when(tenantRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         assertDoesNotThrow(() -> service.deleteTenant(1L));
         assertEquals(TenantStatus.DELETED, t.getStatus());
@@ -279,7 +281,7 @@ class TenantServiceTest {
 
         assertEquals(TenantStatus.DELETED, t.getStatus());
         verify(permissionValidator, never()).getCurrentUserEmail();
-        verify(permissionValidator, never()).isAdminOrOwner(any(), any());
+        verify(tenantAccessGuard, never()).allowOwnerOrAdminBreakGlass(any(), any(), anyString());
     }
 
     // ---------- updateBasicInfo ----------
@@ -295,7 +297,7 @@ class TenantServiceTest {
         Tenant t = tenant(1L, "acme", TenantStatus.ACTIVE);
         when(tenantRepository.findByTenantKey("acme")).thenReturn(Optional.of(t));
         when(permissionValidator.getCurrentUserEmail()).thenReturn("owner@t.com");
-        when(permissionValidator.isAdminOrOwner(1L, "owner@t.com")).thenReturn(true);
+        when(tenantAccessGuard.allowOwnerOrAdminBreakGlass(eq(1L), eq("owner@t.com"), anyString())).thenReturn(true);
         when(tenantRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
         TenantBasicInfoRequest req = new TenantBasicInfoRequest();
@@ -315,7 +317,7 @@ class TenantServiceTest {
         Tenant t = tenant(1L, "acme", TenantStatus.ACTIVE);
         when(tenantRepository.findByTenantKey("acme")).thenReturn(Optional.of(t));
         when(permissionValidator.getCurrentUserEmail()).thenReturn("admin@t.com");
-        when(permissionValidator.isAdminOrOwner(1L, "admin@t.com")).thenReturn(true);
+        when(tenantAccessGuard.allowOwnerOrAdminBreakGlass(eq(1L), eq("admin@t.com"), anyString())).thenReturn(true);
         when(permissionValidator.isAdmin("admin@t.com")).thenReturn(true);
         when(tenantRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -333,7 +335,7 @@ class TenantServiceTest {
         Tenant t = tenant(1L, "acme", TenantStatus.ACTIVE);
         when(tenantRepository.findByTenantKey("acme")).thenReturn(Optional.of(t));
         when(permissionValidator.getCurrentUserEmail()).thenReturn("owner@t.com");
-        when(permissionValidator.isAdminOrOwner(1L, "owner@t.com")).thenReturn(true);
+        when(tenantAccessGuard.allowOwnerOrAdminBreakGlass(eq(1L), eq("owner@t.com"), anyString())).thenReturn(true);
         when(permissionValidator.isAdmin("owner@t.com")).thenReturn(false);
 
         TenantBasicInfoRequest req = new TenantBasicInfoRequest();
@@ -359,14 +361,14 @@ class TenantServiceTest {
         assertEquals("Internal Update", t.getName());
         assertEquals(TenantStatus.SUSPENDED, t.getStatus());
         verify(permissionValidator, never()).getCurrentUserEmail();
-        verify(permissionValidator, never()).isAdminOrOwner(any(), any());
+        verify(tenantAccessGuard, never()).allowOwnerOrAdminBreakGlass(any(), any(), anyString());
     }
 
     @Test
     void updateBasicInfoRejectsNonPrivileged() {
         when(tenantRepository.findByTenantKey("acme")).thenReturn(Optional.of(tenant(1L, "acme", TenantStatus.ACTIVE)));
         when(permissionValidator.getCurrentUserEmail()).thenReturn("user@t.com");
-        when(permissionValidator.isAdminOrOwner(1L, "user@t.com")).thenReturn(false);
+        when(tenantAccessGuard.allowOwnerOrAdminBreakGlass(eq(1L), eq("user@t.com"), anyString())).thenReturn(false);
 
         assertThrows(InsufficientPermissionException.class,
             () -> service.updateBasicInfo("acme", new TenantBasicInfoRequest()));
@@ -379,7 +381,7 @@ class TenantServiceTest {
         Tenant t = tenant(1L, "acme", TenantStatus.ACTIVE);
         when(tenantRepository.findByTenantKey("acme")).thenReturn(Optional.of(t));
         when(permissionValidator.getCurrentUserEmail()).thenReturn("owner@t.com");
-        when(permissionValidator.isAdminOrOwner(1L, "owner@t.com")).thenReturn(true);
+        when(tenantAccessGuard.allowOwnerOrAdminBreakGlass(eq(1L), eq("owner@t.com"), anyString())).thenReturn(true);
         when(tenantProfileRepository.findByTenant_Id(1L)).thenReturn(Optional.empty());
         when(tenantProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 
@@ -397,7 +399,7 @@ class TenantServiceTest {
         TenantProfile profile = new TenantProfile();
         when(tenantRepository.findByTenantKey("acme")).thenReturn(Optional.of(t));
         when(permissionValidator.getCurrentUserEmail()).thenReturn("owner@t.com");
-        when(permissionValidator.isAdminOrOwner(1L, "owner@t.com")).thenReturn(true);
+        when(tenantAccessGuard.allowOwnerOrAdminBreakGlass(eq(1L), eq("owner@t.com"), anyString())).thenReturn(true);
         when(tenantProfileRepository.findByTenant_Id(1L)).thenReturn(Optional.of(profile));
         when(tenantProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
 

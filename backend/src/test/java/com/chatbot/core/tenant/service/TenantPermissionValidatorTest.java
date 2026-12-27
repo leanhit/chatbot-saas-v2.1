@@ -186,23 +186,12 @@ class TenantPermissionValidatorTest {
         assertFalse(validator.isTenantAdmin(1L, "ghost@test.com"));
     }
 
-    // ---------- isAdminOrOwner ----------
-
-    @Test
-    void isAdminOrOwnerShortCircuitsOnAdmin() {
-        when(userRepository.findByEmail("admin@test.com"))
-            .thenReturn(Optional.of(user(1L, SystemRole.ADMIN)));
-        assertTrue(validator.isAdminOrOwner(1L, "admin@test.com"));
-        verifyNoInteractions(authRepository);
-    }
-
     // ---------- canAssignRole ----------
 
     @Test
-    void canAssignRoleAdminCanAssignAnything() {
-        when(userRepository.findByEmail("admin@test.com"))
-            .thenReturn(Optional.of(user(1L, SystemRole.ADMIN)));
-        assertTrue(validator.canAssignRole(1L, "admin@test.com", TenantRole.OWNER));
+    void canAssignRoleDoesNotGrantSystemAdminImplicitTenantAccess() {
+        when(authRepository.findByEmail("admin@test.com")).thenReturn(Optional.empty());
+        assertFalse(validator.canAssignRole(1L, "admin@test.com", TenantRole.OWNER));
     }
 
     @Test
@@ -224,7 +213,6 @@ class TenantPermissionValidatorTest {
 
     @Test
     void canAssignRoleFalseForUnknownUser() {
-        when(userRepository.findByEmail("ghost@test.com")).thenReturn(Optional.empty());
         when(authRepository.findByEmail("ghost@test.com")).thenReturn(Optional.empty());
         assertFalse(validator.canAssignRole(1L, "ghost@test.com", TenantRole.EDITOR));
     }

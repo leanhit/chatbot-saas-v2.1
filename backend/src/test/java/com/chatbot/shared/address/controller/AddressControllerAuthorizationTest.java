@@ -36,11 +36,21 @@ class AddressControllerAuthorizationTest {
     void userAddressRoutesRejectAnotherUsersAddress() {
         when(permissionValidator.getCurrentUser()).thenReturn(
                 User.builder().id(10L).email("member@example.com").build());
-        when(permissionValidator.isAdmin("member@example.com")).thenReturn(false);
 
         assertThrows(InsufficientPermissionException.class,
                 () -> controller.getUserAddress(OwnerType.USER, 11L));
         verifyNoInteractions(addressService);
+    }
+
+    @Test
+    void systemAdminCannotUseUserAddressRouteToBypassOwnership() {
+        when(permissionValidator.getCurrentUser()).thenReturn(
+                User.builder().id(10L).email("admin@example.com").build());
+
+        assertThrows(InsufficientPermissionException.class,
+                () -> controller.getUserAddress(OwnerType.USER, 11L));
+        verifyNoInteractions(addressService);
+        verify(permissionValidator, never()).isAdmin(anyString());
     }
 
     @Test

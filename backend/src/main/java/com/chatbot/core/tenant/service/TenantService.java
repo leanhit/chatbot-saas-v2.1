@@ -14,6 +14,7 @@ import com.chatbot.core.tenant.dto.*;
 import com.chatbot.core.tenant.mapper.TenantMapper;
 import com.chatbot.core.tenant.model.*;
 import com.chatbot.core.tenant.repository.TenantRepository;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.membership.model.TenantMember;
@@ -63,6 +64,7 @@ public class TenantService {
     private final AddressService addressService;
     private final TenantAuditLogService auditLogService;
     private final TenantPermissionValidator permissionValidator;
+    private final TenantAccessGuard tenantAccessGuard;
     private final TenantValidationService tenantValidationService;
     private final AgentProvisioningService agentProvisioningService;
     private final TenantMapper tenantMapper;
@@ -507,7 +509,8 @@ public class TenantService {
 
         // Defense-in-depth: kiểm tra quyền ngay tại tầng service
         if (!internalService
-                && !permissionValidator.isAdminOrOwner(tenantId, currentUserEmail)) {
+                && !tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                        tenantId, currentUserEmail, "TENANT_DELETE")) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_DELETE_TENANT, "Only ADMIN or OWNER can delete tenant");
         }
 
@@ -572,7 +575,8 @@ public class TenantService {
                 .orElseThrow(() -> new TenantNotFoundException("Tenant not found with key: " + tenantKey));
 
         if (!internalService
-                && !permissionValidator.isAdminOrOwner(tenant.getId(), currentUserEmail)) {
+                && !tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                        tenant.getId(), currentUserEmail, "TENANT_BASIC_INFO_UPDATE")) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_MANAGE_MEMBERS, "You do not have permission to update tenant information");
         }
 
@@ -619,7 +623,8 @@ public class TenantService {
                 .orElseThrow(() -> new TenantNotFoundException("Tenant not found with key: " + tenantKey));
 
         String currentUserEmail = permissionValidator.getCurrentUserEmail();
-        if (!permissionValidator.isAdminOrOwner(tenant.getId(), currentUserEmail)) {
+        if (!tenantAccessGuard.allowOwnerOrAdminBreakGlass(
+                tenant.getId(), currentUserEmail, "TENANT_CONTACT_INFO_UPDATE")) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_MANAGE_MEMBERS, "You do not have permission to update tenant contact information");
         }
 

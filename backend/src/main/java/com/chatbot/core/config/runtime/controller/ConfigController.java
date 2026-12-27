@@ -19,6 +19,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import com.chatbot.core.tenant.infra.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.tenant.security.TenantAccessGuard;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.exceptions.ErrorCode;
 
@@ -34,20 +35,21 @@ public class ConfigController {
     private final RuntimeConfigService runtimeConfigService;
     private final ConfigCacheService configCacheService;
     private final TenantPermissionValidator permissionValidator;
+    private final TenantAccessGuard tenantAccessGuard;
 
     private void requireScopeAccess(Long tenantId, Long userId) {
         String email = permissionValidator.getCurrentUserEmail();
-        if (permissionValidator.isAdmin(email)) {
-            return;
-        }
+        boolean adminBreakGlass = tenantId != null
+                && tenantAccessGuard.allowAdminBreakGlass(
+                        tenantId, email, "RUNTIME_CONFIG_ACCESS");
         if (userId != null) {
             Long currentUserId = permissionValidator.getCurrentUser().getId();
-            if (!currentUserId.equals(userId)) {
+            if (!currentUserId.equals(userId) && !adminBreakGlass) {
                 throw new InsufficientPermissionException(
                         ErrorCode.CANNOT_ACCESS_TENANT, "Cannot access another user's configuration");
             }
         }
-        if (tenantId != null) {
+        if (tenantId != null && !adminBreakGlass) {
             if (!permissionValidator.isActiveMember(tenantId, email)) {
                 throw new InsufficientPermissionException(
                         ErrorCode.CANNOT_ACCESS_TENANT, "Tenant configuration access denied");
@@ -68,6 +70,13 @@ public class ConfigController {
         }
     )
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<ConfigResponse>> createConfig(@Valid @RequestBody ConfigRequest request) {
+        String email = permissionValidator.getCurrentUserEmail();
+        if (request.tenantId() != null
+                && !tenantAccessGuard.allowAdminBreakGlass(
+                        request.tenantId(), email, "RUNTIME_CONFIG_CREATE")) {
+            throw new InsufficientPermissionException(
+                    ErrorCode.CANNOT_ACCESS_TENANT, "Tenant configuration access denied");
+        }
         log.info("Creating config: {} with scope: {}", request.configKey(), request.configScope());
         ConfigResponse response = runtimeConfigService.createConfig(request);
         return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(response));
