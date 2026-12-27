@@ -4,7 +4,7 @@ import com.chatbot.core.customer.dto.CustomerResponse;
 import com.chatbot.core.customer.dto.CustomerStatsResponse;
 import com.chatbot.core.customer.service.CustomerService;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.shared.exceptions.ErrorCode;
 import io.swagger.v3.oas.annotations.Operation;

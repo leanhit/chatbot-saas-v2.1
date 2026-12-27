@@ -1,6 +1,6 @@
 package com.chatbot.spokes.facebook.menu.controller;
 
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.spokes.facebook.menu.dto.FacebookPersistentMenuRequest;
 import com.chatbot.spokes.facebook.menu.service.FacebookPersistentMenuService;

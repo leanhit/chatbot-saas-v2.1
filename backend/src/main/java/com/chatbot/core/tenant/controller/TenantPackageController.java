@@ -1,13 +1,13 @@
 package com.chatbot.core.tenant.controller;
 
 import com.chatbot.core.tenant.service.TenantPackageService;
-import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.payment.plan.model.Package;
 import com.chatbot.core.payment.plan.dto.PackageResponse;
 import com.chatbot.core.tenant.dto.TenantPackageInfo;
 import com.chatbot.core.tenant.dto.TenantPackageDetailResponse;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.shared.constants.ApiConstants;
 import com.chatbot.shared.dto.ApiResponse;
 import io.swagger.v3.oas.annotations.Operation;

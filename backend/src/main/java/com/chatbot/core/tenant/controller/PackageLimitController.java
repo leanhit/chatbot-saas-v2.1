@@ -28,7 +28,7 @@ public class PackageLimitController {
     @Operation(summary = "Get chatbot limit info", description = "Get current chatbot usage and limits for the authenticated tenant")
     public ResponseEntity<ApiResponse<PackageLimitValidationService.ChatbotLimitInfo>> getChatbotLimitInfo() {
         try {
-            Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+            Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
             if (tenantId == null) {
                 throw new RuntimeException("Tenant ID not found in context");
             }
@@ -51,7 +51,7 @@ public class PackageLimitController {
     @Operation(summary = "Get channel connection limit info", description = "Get current channel connection usage and limits for the authenticated tenant")
     public ResponseEntity<ApiResponse<PackageLimitValidationService.ChannelConnectionLimitInfo>> getChannelConnectionLimitInfo() {
         try {
-            Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+            Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
             if (tenantId == null) {
                 throw new RuntimeException("Tenant ID not found in context");
             }

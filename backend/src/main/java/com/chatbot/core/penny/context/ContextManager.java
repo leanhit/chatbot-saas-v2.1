@@ -206,7 +206,7 @@ public class ContextManager {
             .botId(request.getBotId())
             .userId(request.getUserId())
             .platform(request.getPlatform())
-            .tenantId(com.chatbot.core.tenant.infra.TenantContext.getTenantId())
+            .tenantId(com.chatbot.core.kernel.tenant.TenantContext.getTenantId())
             .createdAt(DateUtils.nowUtc())
             .lastUpdated(DateUtils.nowUtc())
             .messageCount(0)

@@ -1,6 +1,6 @@
 package com.chatbot.spokes.facebook.connection.model;
 
-import com.chatbot.core.tenant.infra.BaseTenantEntity;
+import com.chatbot.core.kernel.tenant.BaseTenantEntity;
 import com.chatbot.spokes.facebook.token.security.FacebookConnectionEncryptionMetadataListener;
 import com.chatbot.spokes.facebook.token.security.FacebookCredentialAttributeConverter;
 import com.fasterxml.jackson.annotation.JsonFormat;

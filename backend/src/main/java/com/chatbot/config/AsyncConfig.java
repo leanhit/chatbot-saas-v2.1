@@ -1,6 +1,6 @@
 package com.chatbot.config;
 
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

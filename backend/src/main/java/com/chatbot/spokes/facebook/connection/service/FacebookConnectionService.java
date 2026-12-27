@@ -5,8 +5,8 @@ import com.chatbot.spokes.facebook.connection.dto.CreateFacebookConnectionReques
 import com.chatbot.spokes.facebook.connection.dto.FacebookConnectionResponse;
 import com.chatbot.spokes.facebook.connection.dto.UpdateFacebookConnectionRequest;
 import com.chatbot.spokes.facebook.connection.mapper.FacebookConnectionResponseMapper;
-import com.chatbot.core.tenant.infra.TenantContext;
-import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.core.kernel.tenant.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;

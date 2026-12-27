@@ -7,7 +7,7 @@ import com.chatbot.core.routing.model.RoutingRule;
 import com.chatbot.core.routing.repository.AgentWorkloadRepository;
 import com.chatbot.core.routing.repository.IntelligentRoutingRuleRepository;
 import com.chatbot.core.routing.service.IntelligentRoutingService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 

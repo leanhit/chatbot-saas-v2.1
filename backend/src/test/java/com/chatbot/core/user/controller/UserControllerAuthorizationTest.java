@@ -4,7 +4,7 @@ import com.chatbot.core.identity.model.SystemRole;
 import com.chatbot.core.membership.model.MembershipStatus;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPackageService;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.user.mapper.UserMapper;

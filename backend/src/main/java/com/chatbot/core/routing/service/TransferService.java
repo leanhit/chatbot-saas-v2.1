@@ -34,7 +34,7 @@ public class TransferService {
         log.info("Creating transfer for conversation {} from agent {} to agent {}",
                 request.conversationId(), request.fromAgentId(), request.toAgentId());
 
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
 
         // Validate conversation exists (tenant-scoped)
         Conversation conversation = conversationRepository.findByIdAndTenantId(request.conversationId(), tenantId)
@@ -80,7 +80,7 @@ public class TransferService {
     }
 
     private ConversationTransfer findTransferForTenant(Long transferId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new RuntimeException("Tenant context not set");
         }
@@ -189,7 +189,7 @@ public class TransferService {
 
     @Transactional(readOnly = true)
     public List<ConversationTransferResponse> getTransfersByConversation(Long conversationId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<ConversationTransfer> transfers = transferRepository
                 .findByTenantIdAndConversationIdOrderByCreatedAtDesc(tenantId, conversationId);
         return transfers.stream().map(this::mapToDto).collect(Collectors.toList());
@@ -197,7 +197,7 @@ public class TransferService {
 
     @Transactional(readOnly = true)
     public List<ConversationTransferResponse> getTransfersByAgent(Long agentId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<ConversationTransfer> transfers = transferRepository
                 .findByTenantIdAndFromAgentIdOrderByCreatedAtDesc(tenantId, agentId);
         transfers.addAll(transferRepository.findByTenantIdAndToAgentIdOrderByCreatedAtDesc(tenantId, agentId));
@@ -209,7 +209,7 @@ public class TransferService {
 
     @Transactional(readOnly = true)
     public List<ConversationTransferResponse> getPendingTransfers() {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<ConversationTransfer> transfers = transferRepository
                 .findByTenantIdAndStatusOrderByCreatedAtDesc(tenantId, ConversationTransfer.TransferStatus.PENDING.name());
         return transfers.stream().map(this::mapToDto).collect(Collectors.toList());
@@ -219,7 +219,7 @@ public class TransferService {
 
     @Transactional(readOnly = true)
     public List<ConversationTransferResponse> getAllTransfers() {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<ConversationTransfer> transfers = transferRepository.findByTenantId(tenantId, PageRequest.of(0, MAX_LIST_SIZE));
         return transfers.stream()
                 .sorted((t1, t2) -> t2.getCreatedAt().compareTo(t1.getCreatedAt()))
@@ -231,7 +231,7 @@ public class TransferService {
     public TransferResult transferConversation(Long conversationId, Long fromAgentId, Long toAgentId, String reason) {
         log.info("Transferring conversation {} from agent {} to agent {}", conversationId, fromAgentId, toAgentId);
 
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
 
         try {
             // Validate conversation (tenant-scoped)
@@ -291,7 +291,7 @@ public class TransferService {
 
     private void updateAgentWorkload(Long agentId, int delta) {
         try {
-            Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+            Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
             AgentWorkload workload = agentWorkloadRepository.findByTenantIdAndAgentIdWithLock(tenantId, agentId)
                     .orElse(null);
             if (workload != null) {

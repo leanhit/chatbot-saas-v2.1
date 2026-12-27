@@ -5,7 +5,7 @@ import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepos
 import com.chatbot.spokes.facebook.exception.FacebookTokenException;
 import com.chatbot.spokes.facebook.handler.FacebookErrorHandler;
 import com.chatbot.spokes.facebook.service.FacebookTokenRefreshService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.spokes.facebook.user.dto.FacebookUserInfo;
 import com.chatbot.spokes.facebook.user.model.FacebookUser;
 import com.chatbot.spokes.facebook.user.repository.FacebookUserRepository;

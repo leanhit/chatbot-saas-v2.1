@@ -10,7 +10,7 @@ import com.chatbot.core.app.subscription.mapper.AppSubscriptionMapper;
 import com.chatbot.core.app.subscription.repository.AppSubscriptionRepository;
 import com.chatbot.core.app.registry.service.AppRegistryService;
 import com.chatbot.core.tenant.service.PackageLimitValidationService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import com.chatbot.shared.exceptions.ValidationException;
 import org.springframework.beans.factory.annotation.Autowired;

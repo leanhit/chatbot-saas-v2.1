@@ -2,9 +2,9 @@ package com.chatbot.core.customer.service;
 
 import com.chatbot.core.customer.dto.CustomerResponse;
 import com.chatbot.core.customer.dto.CustomerStatsResponse;
-import com.chatbot.core.tenant.infra.TenantContext;
-import com.chatbot.spokes.facebook.user.model.FacebookUser;
-import com.chatbot.spokes.facebook.user.repository.FacebookUserRepository;
+import com.chatbot.core.customer.port.ChannelCustomerProfile;
+import com.chatbot.core.customer.port.CustomerChannelGateway;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.customer.mapper.CustomerLegacyMapper;
 import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.AfterEach;
@@ -29,7 +29,7 @@ import static org.mockito.Mockito.*;
 @ExtendWith(MockitoExtension.class)
 class CustomerServiceTest {
 
-    @Mock private FacebookUserRepository facebookUserRepository;
+    @Mock private CustomerChannelGateway customerChannelGateway;
 
     @Spy private CustomerLegacyMapper customerLegacyMapper = new CustomerLegacyMapper();
 
@@ -43,14 +43,13 @@ class CustomerServiceTest {
         TenantContext.clear();
     }
 
-    private FacebookUser fbUser(String psid, String name, Integer odooPartnerId) {
-        FacebookUser u = new FacebookUser();
-        u.setPsid(psid);
-        u.setName(name);
-        u.setProfilePic("https://pic/" + psid);
-        u.setOdooPartnerId(odooPartnerId);
-        u.setTenantId(1L);
-        return u;
+    private ChannelCustomerProfile profile(String psid, String name, Integer odooPartnerId) {
+        return new ChannelCustomerProfile(
+                psid,
+                name,
+                "https://pic/" + psid,
+                odooPartnerId != null,
+                java.time.LocalDateTime.now());
     }
 
     private <T> T withTenant(java.util.function.Supplier<T> fn) {
@@ -62,14 +61,14 @@ class CustomerServiceTest {
         TenantContext.clear();
         Page<CustomerResponse> result = service.getCustomers(pageable);
         assertTrue(result.isEmpty());
-        verifyNoInteractions(facebookUserRepository);
+        verifyNoInteractions(customerChannelGateway);
     }
 
     @Test
     void getCustomersMapsUsersToDto() {
-        FacebookUser mapped = fbUser("psid-1", "Alice", 100);
-        FacebookUser unmapped = fbUser("psid-2", null, null);
-        when(facebookUserRepository.findByTenantId(1L, pageable))
+        ChannelCustomerProfile mapped = profile("psid-1", "Alice", 100);
+        ChannelCustomerProfile unmapped = profile("psid-2", null, null);
+        when(customerChannelGateway.findCustomers(1L, pageable))
             .thenReturn(new PageImpl<>(List.of(mapped, unmapped), pageable, 2));
 
         Page<CustomerResponse> result = withTenant(() -> service.getCustomers(pageable));
@@ -86,8 +85,8 @@ class CustomerServiceTest {
 
     @Test
     void getCustomerByPsidReturnsDto() {
-        when(facebookUserRepository.findByPsidAndTenantId("psid-1", 1L))
-            .thenReturn(Optional.of(fbUser("psid-1", "Bob", null)));
+        when(customerChannelGateway.findCustomerByExternalId(1L, "psid-1"))
+            .thenReturn(Optional.of(profile("psid-1", "Bob", null)));
 
         CustomerResponse dto = withTenant(() -> service.getCustomerByPsid("psid-1"));
 
@@ -97,7 +96,7 @@ class CustomerServiceTest {
 
     @Test
     void getCustomerByPsidThrowsWhenMissing() {
-        when(facebookUserRepository.findByPsidAndTenantId("nope", 1L)).thenReturn(Optional.empty());
+        when(customerChannelGateway.findCustomerByExternalId(1L, "nope")).thenReturn(Optional.empty());
         assertThrows(EntityNotFoundException.class,
             () -> withTenant(() -> service.getCustomerByPsid("nope")));
     }
@@ -110,31 +109,31 @@ class CustomerServiceTest {
 
     @Test
     void searchCustomersBlankKeywordFallsBackToAll() {
-        when(facebookUserRepository.findByTenantId(1L, pageable))
+        when(customerChannelGateway.findCustomers(1L, pageable))
             .thenReturn(new PageImpl<>(List.of(), pageable, 0));
 
         Page<CustomerResponse> result = withTenant(() -> service.searchCustomers("  ", pageable));
 
         assertTrue(result.isEmpty());
-        verify(facebookUserRepository).findByTenantId(1L, pageable);
-        verify(facebookUserRepository, never()).searchByTenantIdAndNameContaining(any(), any(), any());
+        verify(customerChannelGateway).findCustomers(1L, pageable);
+        verify(customerChannelGateway, never()).searchCustomers(any(), any(), any());
     }
 
     @Test
     void searchCustomersWithKeyword() {
-        when(facebookUserRepository.searchByTenantIdAndNameContaining(1L, "ali", pageable))
-            .thenReturn(new PageImpl<>(List.of(fbUser("p1", "Alice", null)), pageable, 1));
+        when(customerChannelGateway.searchCustomers(1L, "ali", pageable))
+            .thenReturn(new PageImpl<>(List.of(profile("p1", "Alice", null)), pageable, 1));
 
         Page<CustomerResponse> result = withTenant(() -> service.searchCustomers("  ali ", pageable));
 
         assertEquals(1, result.getTotalElements());
-        verify(facebookUserRepository).searchByTenantIdAndNameContaining(1L, "ali", pageable);
+        verify(customerChannelGateway).searchCustomers(1L, "ali", pageable);
     }
 
     @Test
     void getCustomersByStatusPendingUsesUnmappedQuery() {
-        when(facebookUserRepository.findByPageIdAndTenantIdAndOdooPartnerIdIsNull(isNull(), eq(1L), eq(pageable)))
-            .thenReturn(new PageImpl<>(List.of(fbUser("p1", "A", null)), pageable, 1));
+        when(customerChannelGateway.findUnmappedCustomers(1L, pageable))
+            .thenReturn(new PageImpl<>(List.of(profile("p1", "A", null)), pageable, 1));
 
         Page<CustomerResponse> result = withTenant(() -> service.getCustomersByStatus("pending", pageable));
 
@@ -143,17 +142,17 @@ class CustomerServiceTest {
 
     @Test
     void getCustomersByStatusOtherFallsBackToAll() {
-        when(facebookUserRepository.findByTenantId(1L, pageable))
+        when(customerChannelGateway.findCustomers(1L, pageable))
             .thenReturn(new PageImpl<>(List.of(), pageable, 0));
 
         withTenant(() -> service.getCustomersByStatus("COMPLETED", pageable));
 
-        verify(facebookUserRepository).findByTenantId(1L, pageable);
+        verify(customerChannelGateway).findCustomers(1L, pageable);
     }
 
     @Test
     void getCustomerStatsComputesCounts() {
-        when(facebookUserRepository.countByTenantId(1L)).thenReturn(7L);
+        when(customerChannelGateway.countCustomers(1L)).thenReturn(7L);
 
         CustomerStatsResponse stats = withTenant(() -> service.getCustomerStats());
 
@@ -168,7 +167,7 @@ class CustomerServiceTest {
         TenantContext.clear();
         CustomerStatsResponse stats = service.getCustomerStats();
         assertEquals(0, stats.totalCustomers());
-        verifyNoInteractions(facebookUserRepository);
+        verifyNoInteractions(customerChannelGateway);
     }
 
     @Test

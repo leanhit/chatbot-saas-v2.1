@@ -5,7 +5,7 @@ import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.penny.rules.dto.CreateResponseTemplateRequest;
 import com.chatbot.core.penny.rules.dto.QuickReplyResponse;
 import com.chatbot.core.penny.rules.dto.UpdateResponseTemplateRequest;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;

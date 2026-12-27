@@ -6,7 +6,7 @@ import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.model.Message;
 import com.chatbot.core.message.store.repository.ConversationUnreadCount;
 import com.chatbot.core.message.store.repository.MessageRepository;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Component;

@@ -10,7 +10,7 @@ import com.chatbot.core.customer.repository.CustomerProfileRepository;
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.model.ConversationStatus;
 import com.chatbot.core.message.store.repository.ConversationRepository;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.training.model.TrainingMaterial;
 import com.chatbot.core.training.repository.TrainingMaterialRepository;
 import org.junit.jupiter.api.*;

@@ -1,9 +1,9 @@
 package com.chatbot.spokes.facebook.adapter;
 
 import com.chatbot.core.message.store.model.Channel;
-import com.chatbot.shared.messenger.dto.InboundChannelMessage;
-import com.chatbot.shared.messenger.dto.OutboundChannelMessage;
-import com.chatbot.shared.messenger.dto.SendChannelMessageRequest;
+import com.chatbot.core.message.messenger.dto.InboundChannelMessage;
+import com.chatbot.core.message.messenger.dto.OutboundChannelMessage;
+import com.chatbot.core.message.messenger.dto.SendChannelMessageRequest;
 import com.chatbot.spokes.facebook.webhook.dto.FacebookKafkaEvent;
 import com.chatbot.spokes.facebook.webhook.dto.WebhookRequest;
 import org.junit.jupiter.api.Test;

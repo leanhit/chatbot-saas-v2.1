@@ -32,7 +32,7 @@ public class CertificationService {
     private final ObjectMapper objectMapper;
 
     public CertificationLevel createCertificationLevel(CertificationLevel level) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }

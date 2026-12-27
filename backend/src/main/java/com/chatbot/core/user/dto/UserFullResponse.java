@@ -1,6 +1,6 @@
 package com.chatbot.core.user.dto;
 
-import com.chatbot.shared.address.dto.AddressDetailResponse;
+import com.chatbot.core.address.dto.AddressDetailResponse;
 import lombok.Builder;
 
 import java.util.List;

@@ -1,7 +1,7 @@
 package com.chatbot.core.tenant.service;
 
-import com.chatbot.shared.address.model.OwnerType;
-import com.chatbot.shared.address.service.AddressService;
+import com.chatbot.core.address.model.OwnerType;
+import com.chatbot.core.address.service.AddressService;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import com.chatbot.core.tenant.exception.*;
 
@@ -14,7 +14,7 @@ import com.chatbot.core.tenant.dto.*;
 import com.chatbot.core.tenant.mapper.TenantMapper;
 import com.chatbot.core.tenant.model.*;
 import com.chatbot.core.tenant.repository.TenantRepository;
-import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.membership.model.TenantMember;
@@ -26,7 +26,7 @@ import com.chatbot.core.tenant.profile.service.TenantProfileService;
 import com.chatbot.core.membership.event.MemberActivatedEvent;
 import com.chatbot.core.message.store.service.AgentProvisioningService;
 
-import com.chatbot.shared.address.dto.AddressDetailResponse;
+import com.chatbot.core.address.dto.AddressDetailResponse;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

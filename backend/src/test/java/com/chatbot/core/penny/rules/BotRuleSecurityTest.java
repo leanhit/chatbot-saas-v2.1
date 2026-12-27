@@ -4,7 +4,7 @@ import com.chatbot.core.penny.context.ConversationContext;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.penny.rules.dto.CreateBotRuleRequest;
 import com.chatbot.core.penny.rules.dto.UpdateBotRuleRequest;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;

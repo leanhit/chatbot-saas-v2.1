@@ -3,7 +3,7 @@ package com.chatbot.core.routing.controller;
 import com.chatbot.core.routing.dto.*;
 import com.chatbot.core.routing.model.*;
 import com.chatbot.core.routing.service.IntelligentEscalationService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.*;
@@ -46,7 +46,7 @@ class EscalationControllerIntegrationTest {
         validator.afterPropertiesSet();
         mockMvc = MockMvcBuilders.standaloneSetup(controller)
                 .setValidator(validator)
-                .setControllerAdvice(new com.chatbot.shared.exceptions.GlobalExceptionHandler())
+                .setControllerAdvice(new com.chatbot.core.kernel.exceptions.GlobalExceptionHandler())
                 .build();
     }
 

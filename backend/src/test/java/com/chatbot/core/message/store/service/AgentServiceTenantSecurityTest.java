@@ -5,7 +5,7 @@ import com.chatbot.core.message.store.dto.AgentResponse;
 import com.chatbot.core.message.store.mapper.AgentMapper;
 import com.chatbot.core.message.store.model.Agent;
 import com.chatbot.core.message.store.repository.AgentRepository;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantAuditLogService;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.training.service.OnboardingService;

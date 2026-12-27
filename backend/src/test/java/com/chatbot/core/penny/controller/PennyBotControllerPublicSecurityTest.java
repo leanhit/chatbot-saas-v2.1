@@ -8,7 +8,7 @@ import com.chatbot.core.penny.rules.ResponseTemplateManager;
 import com.chatbot.core.penny.security.PennyRateLimiter;
 import com.chatbot.core.penny.service.PennyBotApiKeyService;
 import com.chatbot.core.penny.service.PennyBotManager;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

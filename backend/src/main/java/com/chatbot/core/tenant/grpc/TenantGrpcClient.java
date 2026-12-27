@@ -1,11 +1,11 @@
 package com.chatbot.core.tenant.grpc;
 
-import com.chatbot.core.grpc.resilience.GrpcResilienceConfig;
+import com.chatbot.core.kernel.grpc.resilience.GrpcResilienceConfig;
 import com.chatbot.core.tenant.exception.GrpcIntegrationException;
 import com.chatbot.core.tenant.grpc.TenantServiceProto.*;
 import com.chatbot.core.tenant.grpc.TenantServiceGrpc;
 import com.chatbot.config.GrpcTracingInterceptor;
-import com.chatbot.core.grpc.metrics.GrpcMetricsInterceptor;
+import com.chatbot.core.kernel.grpc.metrics.GrpcMetricsInterceptor;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.retry.Retry;
 import io.grpc.ManagedChannel;

@@ -5,10 +5,9 @@ import com.chatbot.core.penny.analytics.AnalyticsCollector;
 import com.chatbot.core.penny.model.PennyBot;
 import com.chatbot.core.penny.model.PennyBotType;
 import com.chatbot.core.penny.repository.PennyBotRepository;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.PackageLimitValidationService;
-import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
-import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
+import com.chatbot.core.penny.port.PennyConnectionPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.AccessDeniedException;
@@ -35,7 +34,7 @@ public class PennyBotCrudService {
     private final com.chatbot.core.penny.core.PennyMiddlewareEngine pennyMiddlewareEngine;
     private final com.chatbot.core.message.store.repository.ConversationRepository conversationRepository;
     private final com.chatbot.core.penny.security.InputSanitizer inputSanitizer;
-    private final FacebookConnectionRepository facebookConnectionRepository;
+    private final PennyConnectionPort pennyConnectionPort;
 
     /**
      * Create Penny Bot with tenant validation and type selection
@@ -400,13 +399,9 @@ public class PennyBotCrudService {
     private boolean hasActiveConnections(UUID botId) {
         try {
             Long tenantId = TenantContext.getTenantId();
-            List<FacebookConnection> activeConnections;
-            if (tenantId != null) {
-                activeConnections = facebookConnectionRepository.findAllByBotIdAndTenantIdAndIsActiveTrue(botId.toString(), tenantId);
-            } else {
-                activeConnections = facebookConnectionRepository.findAllByBotIdAndIsActiveTrue(botId.toString());
-            }
-            return !activeConnections.isEmpty();
+            List<UUID> activeConnectionIds =
+                    pennyConnectionPort.findActiveConnectionIds(botId.toString(), tenantId);
+            return !activeConnectionIds.isEmpty();
         } catch (Exception e) {
             log.warn("Error checking active connections for bot {}: {}", botId, e.getMessage());
             return false;
@@ -416,20 +411,12 @@ public class PennyBotCrudService {
     private boolean hasRecentConversations(UUID botId) {
         try {
             Long tenantId = TenantContext.getTenantId();
-            List<FacebookConnection> connections;
-            if (tenantId != null) {
-                connections = facebookConnectionRepository.findAllByBotIdAndTenantIdAndIsActiveTrue(botId.toString(), tenantId);
-            } else {
-                connections = facebookConnectionRepository.findAllByBotIdAndIsActiveTrue(botId.toString());
-            }
-            
-            if (connections.isEmpty()) {
+            List<UUID> connectionIds =
+                    pennyConnectionPort.findActiveConnectionIds(botId.toString(), tenantId);
+
+            if (connectionIds.isEmpty()) {
                 return false;
             }
-            
-            List<UUID> connectionIds = connections.stream()
-                .map(FacebookConnection::getId)
-                .toList();
                 
             java.time.LocalDateTime sevenDaysAgo = com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime().minusDays(7);
             return conversationRepository.existsByConnectionIdInAndUpdatedAtAfter(connectionIds, sevenDaysAgo);

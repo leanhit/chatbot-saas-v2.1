@@ -5,7 +5,7 @@ import com.chatbot.core.identity.grpc.IdentityServiceGrpcImpl;
 import io.grpc.Server;
 import io.grpc.ServerBuilder;
 import lombok.extern.slf4j.Slf4j;
-import com.chatbot.shared.grpc.GrpcFailureInterceptor;
+import com.chatbot.core.kernel.grpc.GrpcFailureInterceptor;
 import com.chatbot.config.GrpcTracingInterceptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;

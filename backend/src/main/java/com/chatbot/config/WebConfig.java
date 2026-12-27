@@ -6,7 +6,7 @@ import org.springframework.data.web.PageableHandlerMethodArgumentResolver;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
-import com.chatbot.core.tenant.guard.TenantContextInterceptor;
+import com.chatbot.core.kernel.tenant.TenantContextInterceptor;
 
 import java.util.List;
 

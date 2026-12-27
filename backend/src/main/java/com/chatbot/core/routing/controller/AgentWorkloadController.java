@@ -4,7 +4,7 @@ import com.chatbot.core.routing.dto.AgentWorkloadDto;
 import com.chatbot.core.routing.dto.AssignConversationRequest;
 import com.chatbot.core.routing.dto.RoutingAssignmentResult;
 import com.chatbot.core.routing.service.IntelligentRoutingService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.exceptions.ErrorCode;

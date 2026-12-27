@@ -2,7 +2,7 @@ package com.chatbot.spokes.minio.adapter;
 
 import com.chatbot.shared.exceptions.BaseException;
 import com.chatbot.shared.exceptions.ErrorCode;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.shared.storage.StorageService;
 import com.chatbot.spokes.minio.image.category.dto.CategoryRequest;
 import com.chatbot.spokes.minio.image.category.dto.CategoryResponse;

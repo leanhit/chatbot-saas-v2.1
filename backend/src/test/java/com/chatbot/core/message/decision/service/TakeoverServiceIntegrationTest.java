@@ -6,7 +6,7 @@ import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.model.ConversationStatus;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.service.MessageService;
-import com.chatbot.shared.messenger.ChannelMessengerService;
+import com.chatbot.core.message.messenger.ChannelMessengerService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

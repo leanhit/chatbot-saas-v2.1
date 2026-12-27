@@ -1,9 +1,9 @@
 package com.chatbot.spokes.facebook.outbound.service;
 
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.message.store.model.Channel;
 import com.chatbot.core.message.store.repository.MessageRepository;
-import com.chatbot.shared.messenger.dto.OutboundChannelMessage;
+import com.chatbot.core.message.messenger.dto.OutboundChannelMessage;
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
 import com.chatbot.spokes.facebook.handler.FacebookErrorHandler;

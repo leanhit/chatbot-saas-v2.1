@@ -9,7 +9,7 @@ import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.payment.plan.model.Package;
 import com.chatbot.core.payment.plan.repository.PackageRepository;
-import com.chatbot.core.cache.CacheService;
+import com.chatbot.core.kernel.cache.CacheService;
 import com.chatbot.shared.constants.CacheConstants;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -19,7 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.AuthRepository;
-import com.chatbot.shared.security.SecurityUtils;
+import com.chatbot.core.kernel.security.SecurityUtils;
 
 import java.time.Duration;
 import java.time.LocalDateTime;

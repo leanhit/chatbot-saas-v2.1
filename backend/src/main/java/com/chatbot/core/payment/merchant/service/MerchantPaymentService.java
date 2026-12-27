@@ -8,7 +8,7 @@ import com.chatbot.core.payment.merchant.model.MerchantPaymentSession;
 import com.chatbot.core.payment.merchant.model.MerchantPaymentSession.SessionStatus;
 import com.chatbot.core.payment.merchant.repository.MerchantApiKeyRepository;
 import com.chatbot.core.payment.merchant.repository.MerchantPaymentSessionRepository;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;

@@ -1,7 +1,7 @@
 package com.chatbot.core.membership.service;
 
 import com.chatbot.core.membership.exception.NotificationException;
-import com.chatbot.shared.messaging.MessagePublisher;
+import com.chatbot.core.notification.messaging.MessagePublisher;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 

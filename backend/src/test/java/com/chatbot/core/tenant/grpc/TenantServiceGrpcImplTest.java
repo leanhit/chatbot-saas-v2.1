@@ -11,7 +11,7 @@ import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.profile.repository.TenantProfileRepository;
 import com.chatbot.core.tenant.service.TenantService;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
-import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 import com.chatbot.core.identity.model.SystemRole;
 import com.chatbot.core.identity.security.CustomUserDetails;
 import com.chatbot.core.user.model.User;

@@ -1,6 +1,6 @@
 package com.chatbot.spokes.facebook.webhook.service;
 
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.spokes.facebook.webhook.repository.FacebookInboundDedupRepository;
 import com.chatbot.shared.utils.DateUtils;
 import lombok.RequiredArgsConstructor;

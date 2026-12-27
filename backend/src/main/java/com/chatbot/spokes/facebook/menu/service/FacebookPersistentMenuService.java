@@ -1,6 +1,6 @@
 package com.chatbot.spokes.facebook.menu.service;
 
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
 import com.chatbot.spokes.facebook.handler.FacebookErrorHandler;

@@ -2,7 +2,7 @@ package com.chatbot.core.routing.controller;
 
 import com.chatbot.core.routing.dto.*;
 import com.chatbot.core.routing.service.TransferService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.exceptions.ErrorCode;

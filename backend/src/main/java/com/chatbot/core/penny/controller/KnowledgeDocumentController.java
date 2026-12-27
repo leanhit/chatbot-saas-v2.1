@@ -7,7 +7,7 @@ import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.penny.service.DocumentProcessingService;
 import com.chatbot.core.penny.service.KnowledgeIndexRebuildService;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.shared.exceptions.ErrorCode;
 import lombok.RequiredArgsConstructor;

@@ -8,7 +8,7 @@ import com.chatbot.core.message.store.service.ConversationService;
 import com.chatbot.core.message.store.model.Message;
 import com.chatbot.core.message.store.model.Conversation;
 // ConversationStatus domain enum used via fully-qualified name to avoid shadowing gRPC ConversationStatus
-import com.chatbot.core.grpc.util.GrpcMapperUtil;
+import com.chatbot.core.kernel.grpc.util.GrpcMapperUtil;
 import com.chatbot.core.tenant.exception.TenantNotFoundException;
 import com.chatbot.core.tenant.service.TenantService;
 import io.grpc.stub.StreamObserver;

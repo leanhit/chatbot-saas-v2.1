@@ -3,7 +3,7 @@ package com.chatbot.core.message.store.controller;
 import com.chatbot.core.message.store.model.EscalationTier;
 import com.chatbot.core.message.store.repository.EscalationTierRepository;
 import com.chatbot.core.message.store.service.EscalationService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.exceptions.ErrorCode;

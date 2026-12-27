@@ -5,7 +5,7 @@ import com.chatbot.core.penny.context.ConversationContext;
 import com.chatbot.core.penny.dto.request.MiddlewareRequest;
 import com.chatbot.core.penny.model.PennyConversationContext;
 import com.chatbot.core.penny.repository.PennyConversationContextRepository;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

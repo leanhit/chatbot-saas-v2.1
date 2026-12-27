@@ -14,7 +14,7 @@ import com.chatbot.core.tenant.model.TenantWebhook;
 import com.chatbot.core.tenant.model.TenantWebhookDelivery;
 import com.chatbot.core.tenant.profile.dto.TenantProfileResponse;
 import com.chatbot.core.tenant.profile.model.TenantProfile;
-import com.chatbot.shared.address.dto.AddressDetailResponse;
+import com.chatbot.core.address.dto.AddressDetailResponse;
 import jakarta.validation.Validation;
 import jakarta.validation.ValidatorFactory;
 import org.junit.jupiter.api.Test;

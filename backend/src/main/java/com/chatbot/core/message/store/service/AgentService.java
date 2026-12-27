@@ -251,7 +251,7 @@ public class AgentService {
      * Get agent by ID as response DTO
      */
     public Optional<AgentResponse> getAgentDTOById(Long agentId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId != null) {
             return agentRepository.findByIdAndTenantId(agentId, tenantId)
                     .map(agentMapper::toResponse);
@@ -376,7 +376,7 @@ public class AgentService {
         if (status == Agent.AgentStatus.ONLINE) {
             assertOnboardingComplete(agentId);
         }
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         var agentOpt = tenantId != null
                 ? agentRepository.findByIdAndTenantId(agentId, tenantId)
                 : agentRepository.findById(agentId);
@@ -395,7 +395,7 @@ public class AgentService {
      */
     private void assertOnboardingComplete(Long agentId) {
         try {
-            Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+            Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
             if (tenantId == null) {
                 return; // no tenant context (e.g. system job) — skip gate
             }
@@ -469,7 +469,7 @@ public class AgentService {
     }
 
     private Optional<Agent> findScopedAgent(Long agentId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         return tenantId != null
                 ? agentRepository.findByIdAndTenantId(agentId, tenantId)
                 : agentRepository.findById(agentId);

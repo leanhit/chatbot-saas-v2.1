@@ -8,7 +8,7 @@ import com.chatbot.core.routing.model.RoutingRule;
 import com.chatbot.core.routing.repository.AgentWorkloadRepository;
 import com.chatbot.core.routing.repository.IntelligentRoutingRuleRepository;
 import com.chatbot.core.routing.repository.RoutingHistoryRepository;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.training.model.AgentSkill;
 import com.chatbot.core.training.repository.AgentSkillRepository;
 import org.junit.jupiter.api.BeforeEach;

@@ -4,7 +4,7 @@ import lombok.RequiredArgsConstructor;
 import com.chatbot.spokes.minio.image.category.dto.CategoryRequest;
 import com.chatbot.spokes.minio.image.category.dto.CategoryResponse;
 import com.chatbot.spokes.minio.image.category.service.CategoryService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.exceptions.ErrorCode;

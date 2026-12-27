@@ -1,6 +1,6 @@
 package com.chatbot.core.penny.routing.dto;
 
-import com.chatbot.spokes.facebook.webhook.service.ChatbotProviderService;
+import com.chatbot.core.penny.providers.port.ChatbotProviderPort;
 import com.chatbot.core.penny.routing.ProviderSelector;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -26,7 +26,7 @@ public class ProviderSelection {
     /**
      * Provider instance
      */
-    private ChatbotProviderService provider;
+    private ChatbotProviderPort provider;
     
     /**
      * Reason for selection

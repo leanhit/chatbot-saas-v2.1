@@ -10,7 +10,7 @@ import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.core.identity.security.CustomUserDetails;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.service.UserService;
-import com.chatbot.shared.address.service.AddressService;
+import com.chatbot.core.address.service.AddressService;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -95,7 +95,7 @@ public class AuthService implements UserDetailsService {
         
         // tạo address (không ảnh hưởng transaction chính)
         try {
-            addressService.getOrCreateUserAddress(com.chatbot.shared.address.model.OwnerType.USER, savedUser.getId());
+            addressService.getOrCreateUserAddress(com.chatbot.core.address.model.OwnerType.USER, savedUser.getId());
         } catch (Exception e) {
             log.error("Không thể tạo địa chỉ trống cho user {}: {}", savedUser.getId(), e.getMessage());
             throw new IdentityException(com.chatbot.shared.exceptions.ErrorCode.INTERNAL_ERROR, "Failed to create default address for user", e);

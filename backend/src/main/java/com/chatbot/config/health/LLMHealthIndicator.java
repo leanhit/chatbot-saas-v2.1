@@ -1,7 +1,7 @@
 package com.chatbot.config.health;
 
-import com.chatbot.spokes.pennybot.service.ClaudeProviderService;
-import com.chatbot.spokes.pennybot.service.GptProviderService;
+import com.chatbot.spokes.pennyllm.service.ClaudeProviderService;
+import com.chatbot.spokes.pennyllm.service.GptProviderService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.actuate.health.Health;

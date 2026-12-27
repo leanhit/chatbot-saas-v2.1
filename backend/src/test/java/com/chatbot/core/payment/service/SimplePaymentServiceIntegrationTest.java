@@ -11,7 +11,7 @@ import com.chatbot.core.payment.gateway.model.Webhook.WebhookEventType;
 import com.chatbot.core.payment.gateway.repository.WebhookDeliveryOutboxRepository;
 import com.chatbot.core.payment.gateway.repository.WebhookRepository;
 import com.chatbot.core.payment.transaction.service.SimplePaymentService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

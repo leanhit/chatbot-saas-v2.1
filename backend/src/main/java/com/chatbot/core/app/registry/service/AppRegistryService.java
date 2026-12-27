@@ -54,7 +54,7 @@ class AppRegistryService {
     public AppResponse getAppById(Long id) {
         AppRegistry app = appRegistryRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("App not found with id: " + id));
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId != null
                 && !Boolean.TRUE.equals(app.getIsPublic())
                 && (app.getTenantId() == null || !app.getTenantId().equals(tenantId))) {

@@ -7,7 +7,7 @@ import com.chatbot.core.routing.dto.EscalationResult;
 import com.chatbot.core.routing.model.EscalationRule;
 import com.chatbot.core.routing.repository.EscalationHistoryRepository;
 import com.chatbot.core.routing.repository.IntelligentEscalationRuleRepository;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

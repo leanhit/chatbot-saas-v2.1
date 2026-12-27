@@ -1,10 +1,10 @@
 package com.chatbot.core.tenant.service;
 
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.model.TenantWebhook;
 import com.chatbot.core.tenant.repository.TenantWebhookDeliveryRepository;
 import com.chatbot.core.tenant.repository.TenantWebhookRepository;
-import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;

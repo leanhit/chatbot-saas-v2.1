@@ -1,7 +1,7 @@
 package com.chatbot.spokes.facebook.user.model;
 
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
-import com.chatbot.core.tenant.infra.BaseTenantEntity;
+import com.chatbot.core.kernel.tenant.BaseTenantEntity;
 import jakarta.persistence.*;
 import lombok.*;
 import java.time.LocalDateTime;

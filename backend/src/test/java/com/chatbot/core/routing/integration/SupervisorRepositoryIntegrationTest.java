@@ -3,7 +3,7 @@ package com.chatbot.core.routing.integration;
 import com.chatbot.config.AbstractTestcontainersIntegrationTest;
 import com.chatbot.core.routing.model.SupervisorSession;
 import com.chatbot.core.routing.repository.SupervisorSessionRepository;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
 

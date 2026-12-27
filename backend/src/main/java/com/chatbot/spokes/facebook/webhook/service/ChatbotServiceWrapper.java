@@ -3,7 +3,8 @@ package com.chatbot.spokes.facebook.webhook.service;
 import lombok.extern.slf4j.Slf4j;
 
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
-import com.chatbot.spokes.facebook.webhook.service.ChatbotProviderFactory;
+import com.chatbot.core.penny.providers.port.ChatbotProviderFactory;
+import com.chatbot.core.penny.providers.port.ChatbotProviderPort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -32,7 +33,7 @@ public class ChatbotServiceWrapper {
      */
     public Map<String, Object> sendMessage(FacebookConnection connection, String senderId, String messageText) {
         try {
-            ChatbotProviderService provider = providerFactory.getProvider(
+            ChatbotProviderPort provider = providerFactory.getProvider(
                 connection.getChatbotProvider().name()
             );
             
@@ -56,7 +57,7 @@ public class ChatbotServiceWrapper {
      */
     public Map<String, Object> sendMessageToUser(FacebookConnection connection, String senderId, String messageText) {
         try {
-            ChatbotProviderService provider = providerFactory.getProvider(
+            ChatbotProviderPort provider = providerFactory.getProvider(
                 connection.getChatbotProvider().name()
             );
             
@@ -82,7 +83,7 @@ public class ChatbotServiceWrapper {
     public Map<String, Object> sendEvent(FacebookConnection connection, String senderId, 
                                        String eventName, Map<String, Object> payload) {
         try {
-            ChatbotProviderService provider = providerFactory.getProvider(
+            ChatbotProviderPort provider = providerFactory.getProvider(
                 connection.getChatbotProvider().name()
             );
             
@@ -104,7 +105,7 @@ public class ChatbotServiceWrapper {
      */
     public boolean healthCheck(FacebookConnection connection) {
         try {
-            ChatbotProviderService provider = providerFactory.getProvider(
+            ChatbotProviderPort provider = providerFactory.getProvider(
                 connection.getChatbotProvider().name()
             );
             

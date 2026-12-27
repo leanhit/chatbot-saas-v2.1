@@ -15,7 +15,7 @@ import com.chatbot.core.tenant.exception.BusinessLogicException;
 import com.chatbot.core.tenant.exception.TenantNotFoundException;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
-import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;

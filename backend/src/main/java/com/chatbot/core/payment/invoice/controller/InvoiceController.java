@@ -5,7 +5,7 @@ import com.chatbot.core.payment.invoice.dto.UpdateInvoiceStatusRequest;
 import com.chatbot.core.payment.invoice.model.Invoice;
 import com.chatbot.core.payment.invoice.model.Invoice.InvoiceStatus;
 import com.chatbot.core.payment.invoice.service.InvoiceService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -56,7 +56,7 @@ public class InvoiceController {
      * Get invoices for current user
      */
     @GetMapping("/user/{userId}")
-    @PreAuthorize("hasRole('ADMIN') or #userId == @paymentContextService.extractUserId(principal) or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
+    @PreAuthorize("hasRole('ADMIN') or #userId == @paymentContextService.extractUserId(principal) or @tenantSecurity.isTenantOwner(T(com.chatbot.core.kernel.tenant.TenantContext).getTenantId())")
     @Operation(
         summary = "Get user invoices",
         description = "Get all invoices for a specific user"

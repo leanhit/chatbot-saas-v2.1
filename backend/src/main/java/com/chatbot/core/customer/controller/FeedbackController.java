@@ -3,7 +3,7 @@ package com.chatbot.core.customer.controller;
 import com.chatbot.core.customer.dto.*;
 import com.chatbot.core.customer.service.FeedbackService;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.shared.exceptions.ErrorCode;
 import lombok.RequiredArgsConstructor;

@@ -1,0 +1,515 @@
+# Đánh giá cấu trúc package hiện tại
+
+> Ngày lập: 2026-12-27 (cập nhật sau đối chiếu code)
+> Phạm vi: `backend/src/main/java/com/chatbot/**` — **1.124 file Java**
+> - 3 tầng kiến trúc: `core` 865 / `spokes` 132 / `shared` 81 (= 1.078)
+> - Ngoài 3 tầng: `com.chatbot.config` 45 files + `ChatbotApplication.java` 1 file (= 46)
+
+---
+
+## 1. Kiến trúc tổng thể
+
+Chia 3 tầng theo mô hình **hub-and-spoke**:
+
+| Tầng | Package | Vai trò |
+|---|---|---|
+| Domain | `core/` — 24 package con trực tiếp | tenant, message, payment, penny, customer, routing, training, identity, membership, user... |
+| Adapter | `spokes/` — 6 package con trực tiếp | facebook, minio, social, marketplace, pennybot, webchat |
+| Kernel | `shared/` — 11 package con trực tiếp | exceptions, security, grpc, saga, messaging, dto... |
+
+> Số package đếm theo thư mục con trực tiếp dưới mỗi tầng (không tính sub-package lồng sâu).
+
+Mỗi domain theo convention `controller/service/repository/model/dto/mapper` nhất quán. Multi-DB tách `transactionManager` per domain — phù hợp hướng microservice-in-monolith.
+
+### Quy mô từng package (số file Java)
+
+| Files | Package |
+|---|---|
+| 134 | `core.penny` |
+| 108 | `core.tenant` |
+| 108 | `core.message` |
+| 107 | `core.payment` |
+| 91 | `spokes.facebook` |
+| 65 | `core.customer` |
+| 54 | `core.routing` |
+| 50 | `core.training` |
+| 41 | `core.identity` |
+| 30 | `core.membership`, `core.app` |
+| 26 | `core.analytics` |
+| 23 | `spokes.minio` |
+| 21 | `core.user` |
+| còn lại | < 20 files/package |
+
+---
+
+## 2. Điểm mạnh
+
+- **Phần lớn spokes phụ thuộc đúng chiều vào core**: `spokes.minio`→8 files, `spokes.pennyllm`→4, `spokes.social`→2, `spokes.marketplace`→2, `spokes.webchat`→1
+- **Ngoại lệ**: `spokes.facebook` có **91 files** — không hề "mỏng"; adapter này đang giữ cả connection, webhook, outbound, token và user processing. Cần xem xét tách nhỏ hoặc chấp nhận nó là spoke lớn nhất
+- Phần lớn `core.*` là hub được import nhiều — cho thấy phân chia domain hợp lý:
+  - `core.tenant`: **192** files import từ ngoài
+  - `core.message`: 48
+  - `core.user`: 37
+  - `core.identity`: 18
+  - `core.membership`: 15
+  - `core.notification`: 13
+  - `core.payment`: 11
+  - `core.penny`: 10
+- Convention package con đồng nhất, dễ onboard
+- Đã có audit docs per package (`nang-cap-goi-*.md`) — quy trình rà soát hệ thống
+
+---
+
+## 3. Vấn đề phát hiện
+
+### 3.1 `core.tenant` là god-package — rủi ro lớn nhất
+
+- 108 files, bị **192 files** import — mọi thứ phụ thuộc tenant (`TenantContext`, `TenantAccessGuard`, `PackageLimitValidationService`...)
+- Vừa là domain (entity/service/repository) vừa là infrastructure (`TenantContext` ThreadLocal, interceptors, filters trong `guard/`, `infra/`)
+- Mọi thay đổi nhỏ ở tenant có blast radius toàn hệ thống
+
+**Đề xuất**: tách `tenant.domain` (entity/repo/service) khỏi `tenant.kernel` (TenantContext, guards, filters) — kernel nên nằm ở `shared/security` hoặc `core.kernel` để giảm coupling.
+
+### 3.2 Layering violation: `core → spokes` — đúng 8 files
+
+Đã đếm chính xác bằng script quét `import com.chatbot.spokes.` và fully-qualified reference — **8 files**:
+
+```
+core/tenant/service/PackageLimitValidationService.java   ← import spokes repositories
+core/customer/service/CustomerService.java
+core/customer/mapper/CustomerLegacyMapper.java
+core/penny/routing/ProviderSelector.java
+core/penny/routing/dto/ProviderSelection.java
+core/penny/providers/adapters/ChatbotProviderWrapper.java
+core/penny/core/config/PennyConfig.java
+core/penny/service/PennyBotCrudService.java
+```
+
+Core không được biết spokes tồn tại — vi phạm nguyên tắc dependency inversion. Lưu ý: con số 8 là số **file/class** vi phạm trực tiếp; chưa tính các tham chiếu gián tiếp qua interface/DI.
+
+**Fix**: định nghĩa port/interface trong core (vd `ChannelConnectionCounter`, `SocialAccountGateway`), spokes implement. `PackageLimitValidationService` là ví dụ điển hình: cần interface `ChannelConnectionRegistry` trong `core.tenant` hoặc `core.kernel`, mỗi spoke tự implement count theo channel.
+
+### 3.3 Package quá lớn, đa trách nhiệm
+
+- **`core.penny` — 134 files**: đã có sub-domain `routing`, `kb`, `rules`, `providers` (llm adapters), `escalation`, `service`, `core/config` — vấn đề là ranh giới giữa chúng còn lỏng và `providers` import ngược spokes. Cần siết dependency giữa sub-domain, không phải chia lại từ đầu
+- **`core.payment` — 107 files**: đã có `transaction`, `invoice`, `gateway`, `merchant`, `plan`, `common` — cần rà soát ranh giới và cyclic deps giữa sub-domain
+- **`core.message` — 108 files**: đã có `store`, `decision`, `usage`, `grpc` — tương tự, đánh giá coupling giữa sub-domain trước khi tách
+- **`core.tenant` — 108 files**: xem 3.1
+
+### 3.4 `shared/` không phải kernel thuần — vi phạm 2 chiều
+
+`shared/address`, `shared/location`, `shared/messaging`, `shared/messenger`, `shared/saga` — address/location là domain logic hơn là shared kernel.
+
+Đã verify: **10 files trong `shared/` import trực tiếp `core.*`** (đặc biệt `shared/address`, `shared/messenger`) — shared đang phụ thuộc vào domain, ngược với định nghĩa kernel.
+
+**Đề xuất**: 
+- Chuyển `shared/address`, `shared/location` về `core/` (vd `core.address`) — chúng là domain, không phải kernel
+- Giữ trong `shared/` chỉ những gì thực sự generic và **không import core/spokes**: exceptions, dto, utils, security primitives, grpc base
+- `shared/messaging`, `shared/messenger`, `shared/saga` cần audit từng file: cái nào chỉ là transport/DTO thuần thì giữ, cái nào chứa business rule thì đưa về domain tương ứng
+
+### 3.5 Webchat bị chia 3 nơi
+
+- `core/webchat` (12 files) — admin/widget service
+- `spokes/webchat` (1 file)
+- WebSocket handling trong `core/message/decision/websocket`
+
+**Đề xuất**: consolidate về một chỗ — widget connection thuộc `core.webchat`, transport thuộc `core.message` hoặc `spokes.webchat` tùy vai trò.
+
+### 3.6 Naming gây nhầm
+
+- `spokes.pennyllm` (6 files) vs `core.penny` (134 files) — 2 package LLM khác nhau, tên đã được phân biệt
+- `core.app`, `core.config`, `core.grpc`, `core.cache`, `core.logging`, `core.metrics` — infrastructure nằm trong `core/`, lẽ ra thuộc `config/` (root) hoặc `shared/infrastructure`
+
+### 3.7 Không có rào chắn dependency
+
+Single Gradle module, không ArchUnit → vi phạm layering (mục 3.2) chỉ phát hiện khi audit thủ công. Cần test tự động chặn regression.
+
+---
+
+## 4. Khuyến nghị theo thứ tự ưu tiên
+
+| Ưu tiên | Việc | Effort | Impact |
+|---|---|---|---|
+| 1 | Thêm ArchUnit rules chặn `core→spokes`, `spokes→spokes`, `shared→core` | Thấp | Cao — ngăn regression ngay |
+| 2 | Tách `tenant.kernel` (context/guard/filter) khỏi tenant domain | Trung bình | Cao — giảm blast radius |
+| 3 | Đảo dependency `PackageLimitValidationService` + các core→spokes khác qua port/interface | Trung bình | Cao — đúng hexagonal |
+| 4 | Consolidate webchat về 1 chỗ | Thấp | Trung bình |
+| 5 | Siết ranh giới sub-domain trong `core.penny`/`payment`/`message` (đã có sub-package, chỉ cần chặn cyclic/cross-import) | Trung bình-Cao | Trung bình |
+| 6 | Dọn `shared/` — chuyển address/location về domain | Trung bình | Thấp-Trung bình |
+| 7 | Di chuyển infra packages (`core.app/config/grpc/cache/logging/metrics`) ra khỏi core | Trung bình | Thấp |
+
+---
+
+## 5. ArchUnit rules đề xuất
+
+```java
+// spokes chỉ phụ thuộc core + shared, không phụ thuộc lẫn nhau
+noClasses().that().resideInAPackage("..spokes..")
+    .should().dependOnClassesThat().resideInAPackage("..spokes..")
+    .allowEmptyShould(true);
+
+// core không phụ thuộc spokes (phải qua port/interface)
+noClasses().that().resideInAPackage("..core..")
+    .should().dependOnClassesThat().resideInAPackage("..spokes..")
+    .allowEmptyShould(true);
+
+// shared là kernel — không phụ thuộc core/spokes
+noClasses().that().resideInAPackage("..shared..")
+    .should().dependOnClassesThat().resideInAPackage("..core..")
+    .allowEmptyShould(true);
+
+noClasses().that().resideInAPackage("..shared..")
+    .should().dependOnClassesThat().resideInAPackage("..spokes..")
+    .allowEmptyShould(true);
+```
+
+Lưu ý: rules trên sẽ fail ngay với 8 vi phạm hiện tại — cần sửa code trước hoặc dùng `.ignoreDependency` tạm thời kèm TODO.
+
+---
+
+## 6. Kết luận
+
+Cấu trúc package **đúng hướng** (hub-and-spoke, domain convention nhất quán) nhưng đang ở giai đoạn "monolith lớn" với 3 nợ kỹ thuật chính:
+
+1. **`core.tenant` god-package** — blast radius toàn hệ thống
+2. **8 vi phạm layering `core→spokes`** — cần đảo qua port/interface
+3. **Package lớn đã có sub-domain nhưng coupling lỏng** (`penny` 134, `tenant`/`message`/`payment` ~108) — cần siết ranh giới, không chia lại từ đầu
+4. **`shared/` không phải kernel thuần** — 10 files import `core.*`, cần dọn về đúng vai trò
+
+Ưu tiên cao nhất: **ArchUnit rules** (ngăn regression, effort thấp) → **đảo dependency core→spokes** → **tách tenant kernel** → siết sub-domain package lớn.
+
+---
+
+# Kế hoạch chia lại package
+
+Nguyên tắc xuyên suốt:
+
+- **Không big-bang**: mỗi phase là một PR độc lập, compile + test pass trước khi merge
+- **Không đổi behavior**: đây là refactor cấu trúc, không sửa business logic
+- **ArchUnit đi trước**: bật rule sau khi vi phạm đã được sửa hoặc freeze bằng `ignoreDependency` có TODO
+- **Giữ nguyên API**: controller endpoint, DTO, DB schema không đổi — chỉ di chuyển class và đảo dependency qua interface
+
+---
+
+## Phase 0 — Nền móng: ArchUnit baseline (1-2 ngày)
+
+**Mục tiêu**: có rào chắn tự động trước khi đụng vào code.
+**Trạng thái triển khai (`2026-12-27`)**: đã hoàn tất. ArchUnit dependency và `ArchitectureTest` đã được thêm; rule `core→spokes` đã chuyển sang active không freeze sau khi Phase 1 sạch.
+
+### Bước 0.1 — Thêm dependency
+
+`backend/build.gradle`:
+
+```gradle
+testImplementation 'com.tngtech.archunit:archunit-junit5:1.3.0'
+```
+
+### Bước 0.2 — Viết `ArchitectureTest.java`
+
+`backend/src/test/java/com/chatbot/architecture/ArchitectureTest.java`:
+
+```java
+@AnalyzeClasses(packages = "com.chatbot", importOptions = ImportOption.DoNotIncludeTests.class)
+class ArchitectureTest {
+
+    // spokes không phụ thuộc lẫn nhau
+    @ArchTest
+    static final ArchRule spokesIndependent =
+        noClasses().that().resideInAPackage("..spokes..")
+            .should().dependOnClassesThat().resideInAPackage("..spokes..")
+            .allowEmptyShould(true);
+
+    // core không phụ thuộc spokes — freeze 8 vi phạm hiện tại
+    @ArchTest
+    static final ArchRule coreIndependentOfSpokes =
+        noClasses().that().resideInAPackage("..core..")
+            .should().dependOnClassesThat().resideInAPackage("..spokes..")
+            .allowEmptyShould(true)
+            .freeze(true);   // ArchUnit freeze: lưu violations.txt, chỉ fail khi THÊM vi phạm mới
+
+    // shared là kernel — không phụ thuộc core/spokes
+    @ArchTest
+    static final ArchRule sharedIsKernel =
+        noClasses().that().resideInAPackage("..shared..")
+            .should().dependOnClassesThat()
+            .resideInAnyPackage("..core..", "..spokes..")
+            .allowEmptyShould(true)
+            .freeze(true);   // freeze 10 vi phạm shared→core hiện tại
+}
+```
+
+`freeze(true)` lưu snapshot vi phạm vào `src/test/resources/archunit_store/` — CI fail nếu có vi phạm **mới**, pass với vi phạm cũ. Đây là cách đưa ArchUnit vào codebase đang nợ kỹ thuật mà không block ngay.
+
+### Bước 0.3 — Verify
+
+```bash
+./gradlew test --tests "com.chatbot.architecture.ArchitectureTest"
+```
+
+**Done khi**: test pass, `archunit_store/` được commit.
+
+---
+
+## Phase 1 — Đảo dependency `core → spokes` (3-5 ngày)
+
+**Mục tiêu**: 8 files vi phạm → 0, xóa freeze rule.
+**Trạng thái triển khai (`2026-12-27`)**: đã hoàn tất cho 8 file vi phạm bằng port/adapters:
+- `ChannelConnectionCounter/Registry` cho tenant channel limits.
+- `CustomerChannelGateway` cho customer/Facebook.
+- `ChatbotProviderPort/Factory` cho Penny.
+- `PennyConnectionPort` cho bot/Facebook connections.
+
+### Nguyên tắc
+
+Core định nghĩa **port interface**, spokes implement. Core chỉ biết interface; Spring inject implementation từ spokes.
+
+### Bước 1.1 — `PackageLimitValidationService` (tenant)
+
+File: `core/tenant/service/PackageLimitValidationService.java`
+
+Hiện import trực tiếp:
+- `spokes.facebook.connection.repository.FacebookConnectionRepository` (+ model)
+- `spokes.social.repository.SocialChannelAccountRepository` (+ model)
+- `spokes.marketplace.repository.MarketplaceChannelAccountRepository` (+ model)
+- `core.webchat.repository.WebWidgetConnectionRepository` (web widget — đã là core, OK)
+
+**Thiết kế port**:
+
+```java
+// core/tenant/port/ChannelConnectionCounter.java (mới)
+public interface ChannelConnectionCounter {
+    ChannelType channelType();
+    long countActiveConnections(Long tenantId);
+}
+```
+
+```java
+// core/tenant/port/ChannelConnectionRegistry.java (mới)
+public interface ChannelConnectionRegistry {
+    List<ChannelConnectionCounter> counters();
+}
+```
+
+Mỗi spoke tạo 1 implementation, vd:
+
+```java
+// spokes/facebook/connection/FacebookChannelConnectionCounter.java (mới)
+@Component
+public class FacebookChannelConnectionCounter implements ChannelConnectionCounter {
+    private final FacebookConnectionRepository repo;
+    public ChannelType channelType() { return ChannelType.FACEBOOK; }
+    public long countActiveConnections(Long tenantId) { ... }
+}
+```
+
+Tương tự: `ZaloChannelConnectionCounter`, `InstagramChannelConnectionCounter` (có thể gộp trong `SocialChannelConnectionCounter` switch theo channel), `Shopee/Lazada/TikTok` trong marketplace.
+
+`PackageLimitValidationService` inject `ChannelConnectionRegistry` thay vì 3 repositories — xóa toàn bộ import `spokes.*`.
+
+**Lưu ý**: `ChannelType` enum hiện nằm ở đâu cần kiểm tra — nếu đang ở `spokes.*` thì move enum sang `core.tenant.port` hoặc `shared.constants` trước.
+
+### Bước 1.2 — `core/customer` (2 files)
+
+`CustomerService.java`, `CustomerLegacyMapper.java` — kiểm tra import spokes nào (có thể là facebook/social profile mapping). Tương tự: định nghĩa port `CustomerChannelProfileGateway` trong `core.customer.port`, spokes implement.
+
+### Bước 1.3 — `core/penny` (5 files)
+
+- `routing/ProviderSelector.java` + `routing/dto/ProviderSelection.java` — đang reference `spokes.pennyllm`? Kiểm tra: nếu pennybot là LLM provider adapter thì định nghĩa `LlmProviderPort` trong `core.penny.providers.port`, `spokes.pennyllm` implement.
+- `providers/adapters/ChatbotProviderWrapper.java` — wrapper gọi chatbot API; nếu nó gọi `spokes.facebook` outbound thì chuyển call qua port `MessageChannelGateway` trong core.
+- `core/config/PennyConfig.java` — config class import spokes? Có thể đang reference bean class; chuyển sang `@ConditionalOnClass` hoặc interface.
+- `service/PennyBotCrudService.java` — kiểm tra import cụ thể.
+
+### Bước 1.4 — Xóa freeze
+
+Sau khi 8 files sạch: bỏ `.freeze(true)` ở `coreIndependentOfSpokes`, regenerate `archunit_store`.
+
+**Done khi**: `ArchitectureTest` pass không freeze, `git grep "import com.chatbot.spokes" backend/src/main/java/com/chatbot/core` = 0.
+
+**Rủi ro**: 
+- Circular dependency khi spokes implement port của core mà core service lại được spokes dùng — kiểm tra bằng `./gradlew compileJava` sau mỗi bước
+- `PackageLimitValidationService` được gọi trong transaction — đảm bảo port call không phá transaction boundary (counter chỉ đọc, OK)
+
+---
+
+## Phase 2 — Tách `tenant.kernel` (2-3 ngày)
+
+**Mục tiêu**: giảm blast radius của `core.tenant` (108 files, 192 importers).
+**Trạng thái triển khai (`2026-12-27`)**: đã tách `TenantContext`, `BaseTenantEntity`, `TenantContextFilter`, `TenantContextInterceptor`, `TenantAccessGuard` và `TenantSecurityEvaluator` sang `core/kernel/tenant`; imports đã được cập nhật mechanical. Domain tenant chưa đạt mục ~60-70 vì các service/repository/controller vẫn còn trong package cũ.
+
+### Bước 2.1 — Phân loại file trong `core/tenant`
+
+Chạy script liệt kê theo sub-package hiện có:
+
+```
+core/tenant/
+├── controller/ service/ repository/ model/ dto/ mapper/   ← domain
+├── guard/ infra/ security/                                 ← kernel (context, filter, interceptor)
+├── grpc/ event/ scheduler/ config/                         ← infra
+└── port/ (mới, từ Phase 1)
+```
+
+### Bước 2.2 — Move kernel sang `core/kernel/tenant`
+
+Tạo package mới `com.chatbot.core.kernel.tenant` chứa:
+- `TenantContext` (ThreadLocal)
+- `TenantContextInterceptor` / filter
+- `TenantAccessGuard`, `TenantSecurityEvaluator`
+- `BaseTenantEntity` (nếu chỉ là infra concern)
+
+**Lý do đặt trong `core.kernel` thay vì `shared`**: kernel này phụ thuộc JPA/Spring và domain tenant — `shared` phải là pure kernel (Phase 4 mới dọn shared). `core.kernel` là "platform services trong core" — mọi domain được dùng, không domain nào bị kernel phụ thuộc ngược.
+
+### Bước 2.3 — Update imports hàng loạt
+
+```bash
+# ví dụ
+grep -rl "com.chatbot.core.tenant.infra.TenantContext" backend/src/main/java | xargs sed -i 's/com.chatbot.core.tenant.infra.TenantContext/com.chatbot.core.kernel.tenant.TenantContext/g'
+```
+
+~192 files import tenant — đa số chỉ cần `TenantContext`/`TenantAccessGuard`, mechanical replace được.
+
+### Bước 2.4 — Thêm ArchUnit rule mới
+
+```java
+// kernel không phụ thuộc domain cụ thể (chỉ được phụ thuộc shared + jpa)
+noClasses().that().resideInAPackage("..core.kernel..")
+    .should().dependOnClassesThat()
+    .resideInAnyPackage("..core.tenant..", "..core.penny..", "..core.payment..", ...)
+```
+
+**Done khi**: `core.tenant` chỉ còn domain (entity/service/repo/controller ~60-70 files), kernel ở `core.kernel.tenant`, mọi test pass.
+
+**Rủi ro**: 
+- `TenantAccessGuard` có thể đang được tenant service dùng → nếu guard move sang kernel mà kernel không được depend tenant domain, phải kiểm tra guard có import tenant entity không. Nếu có, tách guard làm 2 phần: pure check (kernel) + audit write (tenant service)
+- Flyway/entity scan: `@Entity` move package vẫn được scan nếu basePackages đúng — kiểm tra `application.yml` `spring.jpa` / auto-config
+
+---
+
+## Phase 3 — Dọn `shared/` về đúng kernel (3-4 ngày)
+
+**Mục tiêu**: `shared/` chỉ chứa code không depend `core`/`spokes`.
+**Trạng thái triển khai (`2026-12-27`)**: đã move `address`/`location` sang `core/address`/`core/location`, messenger sang `core/message/messenger`, infrastructure sang `core/kernel/infrastructure`, security/grpc sang `core/kernel/security`/`core/kernel/grpc`, messaging sang `core/notification/messaging`, và exception handler sang `core/kernel/exceptions`. Regenerate import scan: không còn file trong `shared/` import trực tiếp `core.*`/`spokes.*`; ArchUnit shared rules pass.
+
+### Bước 3.1 — Audit 10 files `shared → core`
+
+```bash
+grep -rln "com.chatbot.core\." backend/src/main/java/com/chatbot/shared
+```
+
+Phân loại từng file:
+- **Transport/DTO thuần** (chỉ import `core.*.dto` hoặc constant) → giữ, hoặc move DTO về shared
+- **Chứa business rule** → move về domain tương ứng trong `core/`
+
+### Bước 3.2 — Move domain packages ra khỏi shared
+
+| Package | Hành động |
+|---|---|
+| `shared/address` | → `core/address` (là domain: address book của customer/tenant) |
+| `shared/location` | → `core/location` hoặc merge vào `core/address` |
+| `shared/messaging` | Audit: nếu là Kafka/queue wrapper thuần → giữ; nếu chứa routing rule → về `core/message` |
+| `shared/messenger` | Tương tự — kiểm tra import `core.*` |
+| `shared/saga` | Nếu là saga orchestration framework thuần → giữ; nếu gắn domain → về `core/` |
+
+### Bước 3.3 — Xóa freeze `sharedIsKernel`
+
+Sau khi shared sạch: bỏ `.freeze(true)`, regenerate store.
+
+**Done khi**: `git grep "com.chatbot.core\." backend/src/main/java/com/chatbot/shared` = 0.
+
+---
+
+## Phase 4 — Siết sub-domain trong package lớn (tuần tự, mỗi package 1 PR)
+
+Không move package — chỉ chặn cross-import giữa sub-domain bằng ArchUnit.
+**Trạng thái triển khai (`2026-12-27`)**: baseline rules đã được thêm cho Penny, Payment, Message và Tenant. Các rule đang chạy qua freeze snapshot, vì coupling hiện tại chưa được refactor; rule mới/mới xuất hiện sẽ fail CI.
+
+### Bước 4.1 — `core.penny` (134 files)
+
+Sub-domain hiện có: `routing`, `kb`, `rules`, `providers`, `escalation`, `service`, `core/config`, `controller`...
+
+```java
+@ArchTest
+static final ArchRule pennySubDomains =
+    noClasses().that().resideInAPackage("..core.penny.rules..")
+        .should().dependOnClassesThat()
+        .resideInAnyPackage("..core.penny.providers..", "..core.penny.escalation..");
+// + freeze violations hiện tại
+```
+
+Sau đó dần đảo các cross-import qua interface trong `core.penny.port`.
+
+### Bước 4.2 — `core.payment` (107 files)
+
+Sub-domain: `transaction`, `invoice`, `gateway`, `merchant`, `plan`, `common`. Tương tự Phase 4.1 — rule `payment.transaction` không depend `payment.invoice` trực tiếp (phải qua event/service port).
+
+### Bước 4.3 — `core.message` (108 files)
+
+Sub-domain: `store`, `decision`, `usage`, `grpc`. Kiểm tra `decision` ↔ `store` coupling trước.
+
+### Bước 4.4 — `core.tenant` domain còn lại
+
+Sau Phase 2, tenant domain ~60 files — đánh giá có cần tách `tenant.membership` (join/invite) ra `core.membership` không (hiện `core.membership` đã tồn tại riêng — kiểm tra overlap).
+
+---
+
+## Phase 5 — Dọn dẹp nhỏ (mỗi mục 1 PR nhỏ)
+
+| # | Việc | Files ảnh hưởng |
+|---|---|---|
+| 5.1 | Consolidate webchat: `core/webchat` (domain) + `spokes/webchat` (adapter) + `core/message/decision/websocket` (transport) — định nghĩa rõ: connection/widget config ở `core.webchat`, WS transport ở `core.message`, public widget API ở `core.webchat` và adapter transport ở `spokes.webchat` | ~15 files — **boundary đã khóa; không move public API** |
+| 5.2 | Rename `spokes.pennyllm` → `spokes/pennyllm` để phân biệt với `core.penny` | 6 files + imports — **đã hoàn tất (`2026-12-27`)** |
+| 5.3 | Move infra ra khỏi core: `core.cache`, `core.logging`, `core.metrics`, `core.grpc` → `core/kernel/*`; giữ `core.app` và `core.config` là domain/service riêng | 18 files — **đã hoàn tất cho cache/logging/metrics/gRPC (`2026-12-27`)** |
+| 5.4 | Fix lint warnings tồn đọng: unused imports (`BaseTenantEntity`, `FbAutoConnectService`, `FacebookConnectionService`), deprecated `ObjectMapper.DefaultTyping.EVERYTHING` → `RedisCacheTypeValidator` (đã fix 2 chỗ, kiểm tra còn sót) | ~7 files |
+
+---
+
+## Phase 6 — Verify tổng thể
+
+**Trạng thái triển khai (`2026-12-27`)**:
+- `ArchitectureTest`: **14 rules pass**.
+- `./gradlew build -x test`: **BUILD SUCCESSFUL**.
+- `./gradlew test --no-daemon`: **BUILD SUCCESSFUL — 349 suites, 1.553 tests, 0 failures, 0 errors, 0 skipped**.
+- Webchat core/adapter suites: **23 tests pass**.
+- Sau khi move `cache/logging/metrics/gRPC` vào `core/kernel`, full suite rerun: **349 suites, 1.553 tests, 0 failures, 0 errors, 0 skipped**.
+- `git diff --check`: sạch.
+- Move infra package 5.3 vẫn là việc riêng cần chạy sau khi merge/refactor package; full test suite đã pass.
+
+```bash
+# 1. ArchUnit sạch hoàn toàn (không freeze)
+./gradlew test --tests "com.chatbot.architecture.*"
+
+# 2. Full build
+./gradlew build -x test
+
+# 3. Full test suite (hoặc ít nhất các module bị move nhiều)
+./gradlew test
+
+# 4. Boot smoke test
+./gradlew bootRun &  # check context load, Flyway migrate OK
+```
+
+**Done khi**: toàn bộ ArchUnit rules pass không freeze, không regression test, app boot được.
+
+---
+
+## Thứ tự merge đề xuất
+
+```
+Phase 0 (ArchUnit baseline)
+   └─→ Phase 1 (đảo core→spokes)     ─┐
+   └─→ Phase 3 (dọn shared)           ─┤ có thể song song, khác package
+   └─→ Phase 2 (tenant kernel)        ─┘ phụ thuộc Phase 1 (port interfaces)
+            └─→ Phase 4 (sub-domain)   ── tuần tự từng package
+                 └─→ Phase 5 (cleanup) ── bất kỳ lúc nào sau Phase 0
+```
+
+Phase 1 và Phase 3 độc lập nhau → có thể 2 người/2 PR song song. Phase 2 nên sau Phase 1 vì port interfaces đặt ở `core.kernel`/`core.tenant.port` sẽ move cùng kernel.
+
+## Metrics theo dõi
+
+| Metric | Hiện tại | Mục tiêu sau Phase 6 |
+|---|---|---|
+| Files `core→spokes` | 8 | 0 |
+| Files `shared→core` | 10 | 0 |
+| `core.tenant` files | 108 | ~60-70 (kernel tách ra) |
+| ArchUnit frozen rules | 0 | 0 (tất cả rules active) |
+| `spokes→spokes` deps | ? (cần đo Phase 0) | 0 |

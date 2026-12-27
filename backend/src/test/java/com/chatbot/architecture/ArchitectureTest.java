@@ -1,0 +1,148 @@
+package com.chatbot.architecture;
+
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.junit.AnalyzeClasses;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchRule;
+import com.tngtech.archunit.library.freeze.FreezingArchRule;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+
+@AnalyzeClasses(packages = "com.chatbot", importOptions = ImportOption.DoNotIncludeTests.class)
+class ArchitectureTest {
+
+    @ArchTest
+    static final ArchRule facebookIndependent =
+            noClasses().that().resideInAPackage("..spokes.facebook..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "..spokes.minio..", "..spokes.social..",
+                            "..spokes.marketplace..", "..spokes.pennyllm..",
+                            "..spokes.webchat..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule minioIndependent =
+            noClasses().that().resideInAPackage("..spokes.minio..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "..spokes.facebook..", "..spokes.social..",
+                            "..spokes.marketplace..", "..spokes.pennyllm..",
+                            "..spokes.webchat..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule socialIndependent =
+            FreezingArchRule.freeze(
+                    noClasses().that().resideInAPackage("..spokes.social..")
+                            .should().dependOnClassesThat().resideInAnyPackage(
+                                    "..spokes.facebook..", "..spokes.minio..",
+                                    "..spokes.marketplace..", "..spokes.pennyllm..",
+                                    "..spokes.webchat..")
+                            .allowEmptyShould(true));
+
+    @ArchTest
+    static final ArchRule marketplaceIndependent =
+            noClasses().that().resideInAPackage("..spokes.marketplace..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "..spokes.facebook..", "..spokes.minio..",
+                            "..spokes.social..", "..spokes.pennyllm..",
+                            "..spokes.webchat..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule pennyllmIndependent =
+            FreezingArchRule.freeze(
+                    noClasses().that().resideInAPackage("..spokes.pennyllm..")
+                            .should().dependOnClassesThat().resideInAnyPackage(
+                                    "..spokes.facebook..", "..spokes.minio..",
+                                    "..spokes.social..", "..spokes.marketplace..",
+                                    "..spokes.webchat..")
+                            .allowEmptyShould(true));
+
+    @ArchTest
+    static final ArchRule webchatIndependent =
+            noClasses().that().resideInAPackage("..spokes.webchat..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "..spokes.facebook..", "..spokes.minio..",
+                            "..spokes.social..", "..spokes.marketplace..",
+                            "..spokes.pennyllm..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule coreIndependentOfSpokes =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core..")
+                    .should().dependOnClassesThat().resideInAPackage("com.chatbot.spokes..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule sharedIndependentOfCore =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.shared..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule sharedIndependentOfSpokes =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.shared..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.spokes..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule pennySubDomainIsolation =
+            FreezingArchRule.freeze(
+                    noClasses()
+                            .that().resideInAnyPackage(
+                                    "com.chatbot.core.penny.rules..",
+                                    "com.chatbot.core.penny.kb..",
+                                    "com.chatbot.core.penny.escalation..",
+                                    "com.chatbot.core.penny.providers..")
+                            .should().dependOnClassesThat()
+                            .resideInAnyPackage(
+                                    "com.chatbot.core.penny.rules..",
+                                    "com.chatbot.core.penny.kb..",
+                                    "com.chatbot.core.penny.escalation..",
+                                    "com.chatbot.core.penny.providers..")
+                            .allowEmptyShould(true));
+
+    @ArchTest
+    static final ArchRule paymentSubDomainIsolation =
+            FreezingArchRule.freeze(
+                    noClasses()
+                            .that().resideInAPackage("com.chatbot.core.payment.transaction..")
+                            .should().dependOnClassesThat()
+                            .resideInAnyPackage(
+                                    "com.chatbot.core.payment.invoice..",
+                                    "com.chatbot.core.payment.gateway..",
+                                    "com.chatbot.core.payment.merchant..",
+                                    "com.chatbot.core.payment.plan..")
+                            .allowEmptyShould(true));
+
+    @ArchTest
+    static final ArchRule messageSubDomainIsolation =
+            FreezingArchRule.freeze(
+                    noClasses()
+                            .that().resideInAPackage("com.chatbot.core.message.decision..")
+                            .should().dependOnClassesThat()
+                            .resideInAPackage("com.chatbot.core.message.store..")
+                            .allowEmptyShould(true));
+
+    @ArchTest
+    static final ArchRule tenantSubDomainIsolation =
+            FreezingArchRule.freeze(
+                    noClasses()
+                            .that().resideInAPackage("com.chatbot.core.tenant.profile..")
+                            .should().dependOnClassesThat()
+                            .resideInAPackage("com.chatbot.core.tenant.professional..")
+                            .allowEmptyShould(true));
+
+    @ArchTest
+    static final ArchRule webchatDomainIsolation =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.webchat..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.spokes.webchat..")
+                    .allowEmptyShould(true);
+}

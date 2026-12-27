@@ -11,7 +11,7 @@ import com.chatbot.core.penny.model.PennyBot;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.shared.exceptions.ErrorCode;
-import com.chatbot.shared.security.SecurityUtils;
+import com.chatbot.core.kernel.security.SecurityUtils;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

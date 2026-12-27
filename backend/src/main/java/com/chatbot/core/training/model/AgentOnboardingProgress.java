@@ -1,6 +1,6 @@
 package com.chatbot.core.training.model;
 
-import com.chatbot.core.tenant.infra.BaseTenantEntity;
+import com.chatbot.core.kernel.tenant.BaseTenantEntity;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;

@@ -1,4 +1,4 @@
-package com.chatbot.shared.security;
+package com.chatbot.core.kernel.security;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;

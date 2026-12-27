@@ -1,6 +1,6 @@
 package com.chatbot.spokes.minio.image.fileMetadata.service;
 
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.shared.storage.UploadSafetyValidator;
 import com.chatbot.spokes.minio.image.category.service.CategoryService;

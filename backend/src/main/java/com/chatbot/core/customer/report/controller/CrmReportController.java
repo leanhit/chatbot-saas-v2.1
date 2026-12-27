@@ -6,7 +6,7 @@ import com.chatbot.core.customer.report.dto.LeadConversionResponse;
 import com.chatbot.core.customer.report.dto.ResponseTimesResponse;
 import com.chatbot.core.customer.report.service.CrmReportService;
 import com.chatbot.core.customer.report.service.CrmReportService.Period;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.dto.ApiResponse;

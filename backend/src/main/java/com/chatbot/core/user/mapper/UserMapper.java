@@ -5,7 +5,7 @@ import com.chatbot.core.user.dto.UserProfileResponse;
 import com.chatbot.core.user.dto.UserSummaryResponse;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.profile.UserProfile;
-import com.chatbot.shared.address.dto.AddressDetailResponse;
+import com.chatbot.core.address.dto.AddressDetailResponse;
 import org.springframework.stereotype.Component;
 
 import java.util.List;

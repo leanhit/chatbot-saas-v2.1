@@ -13,7 +13,7 @@ import com.chatbot.core.penny.providers.llm.LlmResponse;
 import com.chatbot.core.penny.providers.llm.LlmRoutingService;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.penny.service.AiUsageLogService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

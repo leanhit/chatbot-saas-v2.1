@@ -10,7 +10,7 @@ import com.chatbot.core.message.store.service.ConversationResponseEnricher;
 import com.chatbot.core.message.store.service.ConversationService;
 import com.chatbot.core.message.store.service.ConversationStatisticsService;
 import com.chatbot.core.message.store.service.SLAMonitorService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 // import io.swagger.v3.oas.annotations.responses.ApiResponse; // Use fully qualified name to avoid conflict
@@ -507,7 +507,7 @@ public class ConversationController {
             Principal principal) {
         try {
             String ownerId = principal.getName();
-            Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+            Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
             org.springframework.data.domain.Pageable pageable = org.springframework.data.domain.PageRequest.of(0, limit);
             List<ActivityResponse> activities = conversationStatisticsService.getRecentActivity(ownerId, tenantId, pageable);
             return ResponseEntity.ok(com.chatbot.shared.dto.ApiResponse.success(activities));

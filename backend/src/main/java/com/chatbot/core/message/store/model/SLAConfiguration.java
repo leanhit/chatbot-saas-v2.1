@@ -1,6 +1,6 @@
 package com.chatbot.core.message.store.model;
 
-import com.chatbot.core.tenant.infra.BaseTenantEntity;
+import com.chatbot.core.kernel.tenant.BaseTenantEntity;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;

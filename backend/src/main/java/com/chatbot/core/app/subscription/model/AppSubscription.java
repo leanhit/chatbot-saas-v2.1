@@ -1,6 +1,6 @@
 package com.chatbot.core.app.subscription.model;
 
-import com.chatbot.core.tenant.infra.BaseTenantEntity;
+import com.chatbot.core.kernel.tenant.BaseTenantEntity;
 import com.chatbot.shared.utils.DateUtils;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;

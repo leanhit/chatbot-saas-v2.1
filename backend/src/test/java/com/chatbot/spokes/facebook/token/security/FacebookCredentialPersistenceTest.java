@@ -1,6 +1,6 @@
 package com.chatbot.spokes.facebook.token.security;
 
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import org.h2.jdbcx.JdbcDataSource;
 import org.junit.jupiter.api.AfterEach;

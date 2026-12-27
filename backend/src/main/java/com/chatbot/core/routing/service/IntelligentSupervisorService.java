@@ -35,7 +35,7 @@ public class IntelligentSupervisorService {
         log.info("Starting supervisor session for supervisor: {}, conversation: {}",
                 request.supervisorId(), request.conversationId());
 
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
@@ -58,7 +58,7 @@ public class IntelligentSupervisorService {
                 .notes(request.notes())
                 .build();
 
-        session.setTenantId(com.chatbot.core.tenant.infra.TenantContext.getTenantId());
+        session.setTenantId(com.chatbot.core.kernel.tenant.TenantContext.getTenantId());
         SupervisorSession saved = supervisorSessionRepository.save(session);
 
         log.info("Supervisor session started successfully with ID: {}", saved.getId());
@@ -157,7 +157,7 @@ public class IntelligentSupervisorService {
 
     @Transactional(readOnly = true)
     public List<SupervisorSessionResponse> getAllSupervisorSessions(Map<String, String> params) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> sessions = supervisorSessionRepository
                 .findByTenantIdOrderByJoinedAtDesc(tenantId);
         return sessions.stream()
@@ -173,7 +173,7 @@ public class IntelligentSupervisorService {
 
     @Transactional(readOnly = true)
     public List<SupervisorSessionResponse> getSupervisorSessionsBySupervisor(Long supervisorId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> sessions = supervisorSessionRepository
                 .findByTenantIdAndSupervisorIdOrderByJoinedAtDesc(tenantId, supervisorId);
         return sessions.stream()
@@ -183,7 +183,7 @@ public class IntelligentSupervisorService {
 
     @Transactional(readOnly = true)
     public List<SupervisorSessionResponse> getSupervisorSessionsByConversation(Long conversationId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> sessions = supervisorSessionRepository
                 .findByTenantIdAndConversationIdOrderByJoinedAtDesc(tenantId, conversationId);
         return sessions.stream()
@@ -193,7 +193,7 @@ public class IntelligentSupervisorService {
 
     @Transactional(readOnly = true)
     public List<SupervisorSessionResponse> getActiveSupervisorSessions() {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> sessions = supervisorSessionRepository
                 .findByTenantIdAndSessionStatus(tenantId, SupervisorSession.SessionStatus.ACTIVE);
         return sessions.stream()
@@ -203,7 +203,7 @@ public class IntelligentSupervisorService {
 
     @Transactional(readOnly = true)
     public SupervisorSessionResponse getActiveSessionForSupervisorAndConversation(Long supervisorId, Long conversationId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         return supervisorSessionRepository
                 .findFirstByTenantIdAndSupervisorIdAndConversationIdAndSessionStatusOrderByJoinedAtDesc(
                         tenantId, supervisorId, conversationId, SupervisorSession.SessionStatus.ACTIVE)
@@ -213,7 +213,7 @@ public class IntelligentSupervisorService {
 
     @Transactional(readOnly = true)
     public long getActiveSessionCount(Long supervisorId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         return supervisorSessionRepository.countByTenantIdAndSupervisorIdAndSessionStatus(
                 tenantId, supervisorId, SupervisorSession.SessionStatus.ACTIVE);
     }
@@ -260,7 +260,7 @@ public class IntelligentSupervisorService {
     }
 
     private SupervisorSession findSessionForCurrentTenant(Long sessionId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
@@ -293,7 +293,7 @@ public class IntelligentSupervisorService {
     public SupervisorTakeoverResult takeoverConversation(Long supervisorId, Long conversationId, SupervisorSession.SessionType sessionType) {
         log.info("Supervisor {} taking over conversation {} with session type {}", supervisorId, conversationId, sessionType);
         
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         
         // Check if there's already an active session for this supervisor and conversation
         SupervisorSession existingSession = supervisorSessionRepository
@@ -398,7 +398,7 @@ public class IntelligentSupervisorService {
     
     @Transactional(readOnly = true)
     public boolean isConversationTakenOver(Long conversationId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> activeSessions = supervisorSessionRepository
                 .findByTenantIdAndSessionStatus(tenantId, SupervisorSession.SessionStatus.ACTIVE);
         
@@ -408,7 +408,7 @@ public class IntelligentSupervisorService {
     
     @Transactional(readOnly = true)
     public List<SupervisorSessionResponse> getActiveSessionsForConversation(Long conversationId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> sessions = supervisorSessionRepository
                 .findByTenantIdAndConversationIdOrderByJoinedAtDesc(tenantId, conversationId);
         
@@ -424,7 +424,7 @@ public class IntelligentSupervisorService {
     public SupervisorSessionResponse createSupervisorSession(Long supervisorId, Long conversationId, SupervisorSession.SessionType sessionType) {
         log.info("Creating supervisor session for supervisor {} and conversation {} with type {}", supervisorId, conversationId, sessionType);
 
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
 
         // Check if active session already exists for this supervisor+conversation
         supervisorSessionRepository.findByTenantIdAndSupervisorIdAndConversationId(tenantId, supervisorId, conversationId)
@@ -492,7 +492,7 @@ public class IntelligentSupervisorService {
 
     @Transactional(readOnly = true)
     public List<SupervisorSessionResponse> getActiveSessionsBySupervisor(Long supervisorId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> sessions = supervisorSessionRepository.findByTenantIdAndSupervisorIdAndSessionStatus(
                 tenantId, supervisorId, SupervisorSession.SessionStatus.ACTIVE);
         return sessions.stream().map(this::mapToDto).collect(Collectors.toList());
@@ -500,20 +500,20 @@ public class IntelligentSupervisorService {
 
     @Transactional(readOnly = true)
     public List<SupervisorSessionResponse> getSessionsByConversation(Long conversationId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> sessions = supervisorSessionRepository.findByTenantIdAndConversationId(tenantId, conversationId);
         return sessions.stream().map(this::mapToDto).collect(Collectors.toList());
     }
 
     @Transactional(readOnly = true)
     public Long getActiveSessionCount() {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         return supervisorSessionRepository.countByTenantIdAndSessionStatus(tenantId, SupervisorSession.SessionStatus.ACTIVE);
     }
 
     @Transactional(readOnly = true)
     public List<SupervisorSessionResponse> getAllActiveSessions() {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> sessions = supervisorSessionRepository.findByTenantIdAndSessionStatus(
                 tenantId, SupervisorSession.SessionStatus.ACTIVE);
         return sessions.stream().map(this::mapToDto).collect(Collectors.toList());

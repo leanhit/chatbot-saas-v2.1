@@ -5,7 +5,7 @@ import com.chatbot.core.message.store.model.Channel;
 import com.chatbot.core.message.store.model.Message;
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
-import com.chatbot.shared.messenger.dto.OutboundChannelMessage;
+import com.chatbot.core.message.messenger.dto.OutboundChannelMessage;
 import com.chatbot.spokes.facebook.outbound.model.FacebookOutboundMessage;
 import com.chatbot.spokes.facebook.outbound.service.FacebookOutboundService;
 import com.chatbot.spokes.facebook.metrics.FacebookMetricsService;
@@ -22,7 +22,7 @@ import com.chatbot.core.message.store.service.ErrorWorkflow;
 import com.chatbot.core.message.store.service.ConversationEndWorkflow;
 import com.chatbot.core.message.decision.service.TakeoverService;
 import com.chatbot.core.message.decision.model.TakeoverMessage;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 

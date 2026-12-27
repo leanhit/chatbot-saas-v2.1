@@ -6,7 +6,7 @@ import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.service.ConversationService;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.service.MessageService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.scheduling.annotation.Scheduled;

@@ -21,8 +21,8 @@ import java.util.Properties;
 @Configuration
 @EnableJpaRepositories(
     basePackages = {
-        "com.chatbot.shared.address.repository",
-        "com.chatbot.shared.infrastructure.repository"
+        "com.chatbot.core.address.repository",
+        "com.chatbot.core.kernel.infrastructure.repository"
     },
     entityManagerFactoryRef = "sharedEntityManagerFactory",
     transactionManagerRef = "sharedTransactionManager"
@@ -53,8 +53,8 @@ public class HubDatabaseConfig {
         LocalContainerEntityManagerFactoryBean em = new LocalContainerEntityManagerFactoryBean();
         em.setDataSource(sharedDataSource);
         em.setPackagesToScan(
-            "com.chatbot.shared.address.model",
-            "com.chatbot.shared.infrastructure.model"
+            "com.chatbot.core.address.model",
+            "com.chatbot.core.kernel.infrastructure.model"
         );
 
         HibernateJpaVendorAdapter vendorAdapter = new HibernateJpaVendorAdapter();

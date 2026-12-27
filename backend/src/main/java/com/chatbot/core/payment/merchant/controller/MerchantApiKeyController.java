@@ -34,7 +34,7 @@ public class MerchantApiKeyController {
      * Get merchant API keys for the current tenant
      */
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.tenant.infra.TenantContext).getTenantId())")
+    @PreAuthorize("hasRole('ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.kernel.tenant.TenantContext).getTenantId())")
     @Operation(
         summary = "Get current tenant API keys",
         description = "Get merchant API keys for the current tenant owner or a system admin"
@@ -42,7 +42,7 @@ public class MerchantApiKeyController {
     public ResponseEntity<ApiResponse<List<MerchantApiKeyResponse>>> getAllApiKeys() {
         log.info("🔑 Fetching all merchant API keys");
         
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             return ResponseEntity.status(403).build();
         }

@@ -1,6 +1,6 @@
 # Kế hoạch sửa lỗi và hoàn thiện cụm kênh tích hợp
 
-> Phạm vi: `spokes/minio`, `core/webchat`, `spokes/webchat`, `spokes/pennybot`, `spokes/marketplace`, `spokes/social`, `core/presence` (56 file).
+> Phạm vi: `spokes/minio`, `core/webchat`, `spokes/webchat`, `spokes/pennyllm`, `spokes/marketplace`, `spokes/social`, `core/presence` (56 file).
 > Ngày cập nhật: `2026-12-25`
 > Điểm chạm chéo: `core/tenant`, `core/message`, `core/penny`, `shared/storage`, cấu hình CORS và reverse proxy.
 
@@ -8,7 +8,7 @@
 
 Toàn bộ 7 package trong cụm kênh tích hợp đã được rà soát mã nguồn và vá các lỗi Critical/High quan trọng:
 - Đợt trước: `core/webchat`, `spokes/webchat` (23 tests) và `spokes/marketplace` (3 tests).
-- Đợt `2026-12-25`: **`spokes/minio`** (SSRF, path traversal, cross-tenant file read, thiếu magic-bytes validation), **`spokes/pennybot`** (leak lịch sử LLM cross-tenant, bịa trạng thái đơn hàng GHN), **`core/presence`** (GET online members không kiểm tra quyền, NPE `Map.of` khi `avatar == null`) và **`spokes/social`** (GET accounts thiếu check active membership).
+- Đợt `2026-12-25`: **`spokes/minio`** (SSRF, path traversal, cross-tenant file read, thiếu magic-bytes validation), **`spokes/pennyllm`** (leak lịch sử LLM cross-tenant, bịa trạng thái đơn hàng GHN), **`core/presence`** (GET online members không kiểm tra quyền, NPE `Map.of` khi `avatar == null`) và **`spokes/social`** (GET accounts thiếu check active membership).
 Còn lại các mục thiết kế public webchat (`M-01`/`M-02`) và một số stub/hardening nhỏ ở provider AI.
 
 ## 2. Danh sách lỗi chi tiết
@@ -63,13 +63,13 @@ Còn lại các mục thiết kế public webchat (`M-01`/`M-02`) và một số
 ## 4. Kế hoạch hoàn thiện theo đợt
 
 - [x] Đợt 1 (P0) — Public webchat (`H-01`..`H-04`).
-- [x] Đợt 2 (P0/P1) — Audit & vá `spokes/minio`, `spokes/pennybot`, `spokes/social`, `core/presence` (`C-01`..`C-04`, `H-05`..`H-10`).
+- [x] Đợt 2 (P0/P1) — Audit & vá `spokes/minio`, `spokes/pennyllm`, `spokes/social`, `core/presence` (`C-01`..`C-04`, `H-05`..`H-10`).
 - [ ] Đợt 3 (P2) — Chốt `M-01`/`M-02` (IP rate limit & session binding webchat), dọn `M-03`/`M-04` và kiểm tra tính public của bucket ảnh.
 
 ## 5. Kế hoạch kiểm thử & lệnh xác minh
 
 - **Đã chạy `2026-12-25`:**
-  - `cd backend && ./gradlew test --tests 'com.chatbot.spokes.minio.*' --tests 'com.chatbot.spokes.pennybot.*' --tests 'com.chatbot.spokes.social.*' --tests 'com.chatbot.core.presence.*' --no-daemon` — **pass (6 suites, 12 tests, 0 lỗi/skip)**.
+  - `cd backend && ./gradlew test --tests 'com.chatbot.spokes.minio.*' --tests 'com.chatbot.spokes.pennyllm.*' --tests 'com.chatbot.spokes.social.*' --tests 'com.chatbot.core.presence.*' --no-daemon` — **pass (6 suites, 12 tests, 0 lỗi/skip)**.
 - **Đã chạy `2026-12-24`:**
   - `com.chatbot.core.webchat.*` (5 suites, 16 tests), `com.chatbot.spokes.webchat.*` (1 suite, 7 tests), `com.chatbot.spokes.marketplace.*` (1 suite, 3 tests) — tất cả pass.
 - Còn mở: regression E2E với MinIO thật và frontend upload/avatar.

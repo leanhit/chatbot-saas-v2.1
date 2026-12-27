@@ -4,7 +4,7 @@ import com.chatbot.core.message.store.model.Channel;
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.model.ConversationStatus;
 import com.chatbot.core.message.store.model.Message;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.spokes.facebook.outbound.model.FacebookOutboundMessage;
 import com.chatbot.spokes.facebook.webhook.model.FacebookInboundDedup;
 import org.h2.jdbcx.JdbcDataSource;

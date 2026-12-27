@@ -6,7 +6,7 @@ import com.chatbot.core.penny.rules.dto.DiffCustomLogicRequest;
 import com.chatbot.core.penny.rules.dto.ImportCustomLogicRequest;
 import com.chatbot.core.penny.rules.dto.ToggleCustomLogicRequest;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;

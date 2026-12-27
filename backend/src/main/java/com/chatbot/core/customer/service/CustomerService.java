@@ -3,9 +3,8 @@ package com.chatbot.core.customer.service;
 import com.chatbot.core.customer.dto.CustomerResponse;
 import com.chatbot.core.customer.dto.CustomerStatsResponse;
 import com.chatbot.core.customer.mapper.CustomerLegacyMapper;
-import com.chatbot.core.tenant.infra.TenantContext;
-import com.chatbot.spokes.facebook.user.model.FacebookUser;
-import com.chatbot.spokes.facebook.user.repository.FacebookUserRepository;
+import com.chatbot.core.kernel.tenant.TenantContext;
+import com.chatbot.core.customer.port.CustomerChannelGateway;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +23,7 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class CustomerService {
 
-    private final FacebookUserRepository facebookUserRepository;
+    private final CustomerChannelGateway customerChannelGateway;
     private final CustomerLegacyMapper customerLegacyMapper;
 
     @Transactional(readOnly = true)
@@ -35,7 +34,7 @@ public class CustomerService {
             return Page.empty(pageable);
         }
 
-        Page<FacebookUser> usersPage = facebookUserRepository.findByTenantId(tenantId, pageable);
+        var usersPage = customerChannelGateway.findCustomers(tenantId, pageable);
         return usersPage.map(customerLegacyMapper::toResponse);
     }
 
@@ -46,7 +45,7 @@ public class CustomerService {
             throw new RuntimeException("No tenant ID found in context");
         }
 
-        FacebookUser user = facebookUserRepository.findByPsidAndTenantId(psid, tenantId)
+        var user = customerChannelGateway.findCustomerByExternalId(tenantId, psid)
                 .orElseThrow(() -> new EntityNotFoundException("Customer not found with PSID: " + psid));
 
         return customerLegacyMapper.toResponse(user);
@@ -63,7 +62,7 @@ public class CustomerService {
             return getCustomers(pageable);
         }
 
-        Page<FacebookUser> usersPage = facebookUserRepository.searchByTenantIdAndNameContaining(tenantId, keyword.trim(), pageable);
+        var usersPage = customerChannelGateway.searchCustomers(tenantId, keyword.trim(), pageable);
         return usersPage.map(customerLegacyMapper::toResponse);
     }
 
@@ -75,7 +74,7 @@ public class CustomerService {
         }
 
         if ("PENDING".equalsIgnoreCase(status)) {
-            Page<FacebookUser> unmapped = facebookUserRepository.findByPageIdAndTenantIdAndOdooPartnerIdIsNull(null, tenantId, pageable);
+            var unmapped = customerChannelGateway.findUnmappedCustomers(tenantId, pageable);
             return unmapped.map(customerLegacyMapper::toResponse);
         }
 
@@ -90,7 +89,7 @@ public class CustomerService {
             return customerLegacyMapper.toStatsResponse(0, 0, 0, 0);
         }
 
-        long total = facebookUserRepository.countByTenantId(tenantId);
+        long total = customerChannelGateway.countCustomers(tenantId);
         long completed = 0; // Odoo mapped users or completed processing
         long pending = total - completed;
         long capturedPhones = 0;

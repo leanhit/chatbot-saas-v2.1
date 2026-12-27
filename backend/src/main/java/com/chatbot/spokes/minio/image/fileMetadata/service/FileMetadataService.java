@@ -2,7 +2,7 @@ package com.chatbot.spokes.minio.image.fileMetadata.service;
 
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.AuthRepository;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.spokes.minio.image.category.model.Category;
 import com.chatbot.spokes.minio.image.category.service.CategoryService;
 import com.chatbot.spokes.minio.image.fileMetadata.dto.FileRequest;
@@ -95,7 +95,7 @@ public class FileMetadataService {
 
     @Transactional(readOnly = true)
     public Page<FileResponse> getAllFiles(Pageable pageable) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }

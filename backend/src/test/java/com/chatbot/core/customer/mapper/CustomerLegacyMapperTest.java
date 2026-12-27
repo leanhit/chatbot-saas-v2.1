@@ -2,7 +2,7 @@ package com.chatbot.core.customer.mapper;
 
 import com.chatbot.core.customer.dto.CustomerResponse;
 import com.chatbot.core.customer.dto.CustomerStatsResponse;
-import com.chatbot.spokes.facebook.user.model.FacebookUser;
+import com.chatbot.core.customer.port.ChannelCustomerProfile;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;
@@ -17,10 +17,12 @@ class CustomerLegacyMapperTest {
     @Test
     void mapsFacebookUserStatusFallbackNameAndUpdateTime() {
         LocalDateTime lastInteraction = LocalDateTime.of(2026, 12, 1, 9, 0);
-        FacebookUser user = new FacebookUser();
-        user.setPsid("psid-123456");
-        user.setProfilePic("https://example.test/avatar.png");
-        user.setLastInteraction(lastInteraction);
+        ChannelCustomerProfile user = new ChannelCustomerProfile(
+                "psid-123456",
+                null,
+                "https://example.test/avatar.png",
+                false,
+                lastInteraction);
 
         CustomerResponse response = mapper.toResponse(user);
 
@@ -33,10 +35,13 @@ class CustomerLegacyMapperTest {
         assertNull(response.primaryPhone());
         assertNull(response.email());
 
-        user.setName("Alice");
-        user.setOdooPartnerId(100);
-        user.setUpdatedAt(lastInteraction.plusHours(1));
-        CustomerResponse mapped = mapper.toResponse(user);
+        ChannelCustomerProfile completed = new ChannelCustomerProfile(
+                "psid-123456",
+                "Alice",
+                "https://example.test/avatar.png",
+                true,
+                lastInteraction.plusHours(1));
+        CustomerResponse mapped = mapper.toResponse(completed);
         assertEquals("Alice", mapped.displayName());
         assertEquals("COMPLETED", mapped.status());
         assertEquals(lastInteraction.plusHours(1), mapped.updatedAt());

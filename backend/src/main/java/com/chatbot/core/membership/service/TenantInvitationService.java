@@ -22,7 +22,7 @@ import com.chatbot.core.membership.repository.TenantInvitationRepository;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.tenant.service.TenantAuditLogService;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
-import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.UserRepository;
 

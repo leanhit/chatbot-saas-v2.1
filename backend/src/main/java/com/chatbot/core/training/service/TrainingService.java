@@ -63,7 +63,7 @@ public class TrainingService {
     private static final int MAX_LIST_SIZE = 200;
 
     public List<TrainingMaterial> getAllMaterials() {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
@@ -71,7 +71,7 @@ public class TrainingService {
     }
 
     public List<TrainingMaterial> getMaterialsByCategory(Long categoryId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
@@ -79,7 +79,7 @@ public class TrainingService {
     }
 
     public Optional<TrainingMaterial> getMaterialById(Long id) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
@@ -88,7 +88,7 @@ public class TrainingService {
     }
 
     public TrainingMaterial createTrainingMaterial(TrainingMaterial trainingMaterial) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
@@ -100,7 +100,7 @@ public class TrainingService {
     }
 
     public void deleteMaterial(Long id) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
@@ -116,7 +116,7 @@ public class TrainingService {
 
     // Training Categories
     public List<TrainingCategory> getAllCategories() {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
@@ -124,7 +124,7 @@ public class TrainingService {
     }
 
     public Optional<TrainingCategory> getCategoryById(Long id) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
@@ -133,7 +133,7 @@ public class TrainingService {
     }
 
     public TrainingCategory createCategory(TrainingCategory category) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
@@ -145,7 +145,7 @@ public class TrainingService {
     }
 
     public void deleteCategory(Long id) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }

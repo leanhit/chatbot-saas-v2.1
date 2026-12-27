@@ -6,7 +6,7 @@ import com.chatbot.spokes.facebook.connection.service.FacebookConnectionService;
 import com.chatbot.spokes.facebook.autoconnect.dto.AutoConnectResponse;
 import com.chatbot.spokes.facebook.autoconnect.dto.ConnectionError;
 import com.chatbot.spokes.facebook.webhook.service.FacebookApiGraphService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

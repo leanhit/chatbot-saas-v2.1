@@ -9,7 +9,7 @@ import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.AuthRepository;
-import com.chatbot.core.cache.CacheService;
+import com.chatbot.core.kernel.cache.CacheService;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

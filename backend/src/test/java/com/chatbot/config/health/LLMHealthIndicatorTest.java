@@ -1,7 +1,7 @@
 package com.chatbot.config.health;
 
-import com.chatbot.spokes.pennybot.service.ClaudeProviderService;
-import com.chatbot.spokes.pennybot.service.GptProviderService;
+import com.chatbot.spokes.pennyllm.service.ClaudeProviderService;
+import com.chatbot.spokes.pennyllm.service.GptProviderService;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.actuate.health.Status;
 import org.springframework.test.util.ReflectionTestUtils;

@@ -1,10 +1,10 @@
 package com.chatbot.core.tenant.controller;
 
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.dto.TenantAuditLogResponse;
 import com.chatbot.core.tenant.model.TenantAuditLog;
 import com.chatbot.core.tenant.repository.TenantAuditLogRepository;
-import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

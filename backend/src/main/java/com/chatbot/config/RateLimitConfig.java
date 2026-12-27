@@ -1,6 +1,6 @@
 package com.chatbot.config;
 
-import com.chatbot.shared.security.RateLimitingFilter;
+import com.chatbot.core.kernel.security.RateLimitingFilter;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;

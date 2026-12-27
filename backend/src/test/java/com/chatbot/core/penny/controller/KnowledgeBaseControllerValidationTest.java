@@ -6,7 +6,7 @@ import com.chatbot.core.penny.kb.KnowledgeBaseSearchService;
 import com.chatbot.core.penny.kb.mapper.KnowledgeArticleMapper;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
-import com.chatbot.shared.security.SecurityUtils;
+import com.chatbot.core.kernel.security.SecurityUtils;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 import org.springframework.test.web.servlet.MockMvc;

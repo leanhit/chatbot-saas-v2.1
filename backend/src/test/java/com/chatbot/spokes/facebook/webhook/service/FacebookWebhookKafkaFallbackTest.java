@@ -5,7 +5,7 @@ import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepos
 import com.chatbot.spokes.facebook.metrics.FacebookMetricsService;
 import com.chatbot.spokes.facebook.webhook.dto.WebhookRequest;
 import com.chatbot.spokes.facebook.webhook.processor.FacebookEventProcessor;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 

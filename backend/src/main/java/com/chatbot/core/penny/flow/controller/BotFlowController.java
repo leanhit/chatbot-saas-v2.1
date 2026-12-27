@@ -5,7 +5,7 @@ import com.chatbot.core.penny.flow.model.BotFlowVersion;
 import com.chatbot.core.penny.flow.service.BotFlowService;
 import com.chatbot.core.penny.flow.service.FlowSandboxService;
 import com.chatbot.core.penny.flow.service.FlowValidationService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.dto.ApiResponse;

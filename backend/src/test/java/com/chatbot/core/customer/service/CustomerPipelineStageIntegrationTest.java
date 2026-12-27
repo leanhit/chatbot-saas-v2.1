@@ -5,7 +5,7 @@ import com.chatbot.core.customer.dto.UpdateCustomerStageRequest;
 import com.chatbot.core.customer.model.CustomerPipelineStage;
 import com.chatbot.core.customer.model.CustomerProfile;
 import com.chatbot.core.customer.repository.CustomerProfileRepository;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

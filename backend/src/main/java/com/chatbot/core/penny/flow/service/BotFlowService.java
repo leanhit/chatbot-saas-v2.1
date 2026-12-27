@@ -6,7 +6,7 @@ import com.chatbot.core.penny.flow.model.BotFlowVersion;
 import com.chatbot.core.penny.flow.repository.BotFlowRepository;
 import com.chatbot.core.penny.flow.repository.BotFlowVersionRepository;
 import com.chatbot.core.penny.repository.PennyBotRepository;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantAuditLogService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;

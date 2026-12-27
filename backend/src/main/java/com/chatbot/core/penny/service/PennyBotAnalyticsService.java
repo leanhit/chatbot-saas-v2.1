@@ -1,6 +1,6 @@
 package com.chatbot.core.penny.service;
 
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.penny.model.PennyBot;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

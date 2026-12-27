@@ -2,7 +2,7 @@ package com.chatbot.core.customer.controller;
 
 import com.chatbot.core.customer.dto.ImportResultResponse;
 import com.chatbot.core.customer.service.CustomerImportService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.dto.ApiResponse;

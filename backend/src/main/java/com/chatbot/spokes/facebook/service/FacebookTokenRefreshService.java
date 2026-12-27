@@ -5,7 +5,7 @@ import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepos
 import com.chatbot.spokes.facebook.exception.FacebookTokenException;
 import com.chatbot.spokes.facebook.handler.FacebookErrorHandler;
 import com.chatbot.spokes.facebook.metrics.FacebookMetricsService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.beans.factory.annotation.Qualifier;

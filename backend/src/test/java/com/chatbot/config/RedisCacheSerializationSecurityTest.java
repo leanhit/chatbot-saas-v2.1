@@ -1,7 +1,7 @@
 package com.chatbot.config;
 
-import com.chatbot.shared.address.dto.AddressDetailResponse;
-import com.chatbot.shared.address.model.OwnerType;
+import com.chatbot.core.address.dto.AddressDetailResponse;
+import com.chatbot.core.address.model.OwnerType;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.exc.InvalidTypeIdException;

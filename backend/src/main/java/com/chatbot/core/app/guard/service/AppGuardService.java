@@ -54,7 +54,7 @@ class AppGuardService {
     public AppGuard getGuardById(Long id) {
         AppGuard guard = appGuardRepository.findById(id)
             .orElseThrow(() -> new ResourceNotFoundException("Guard not found with id: " + id));
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId != null && !tenantId.equals(guard.getTenantId())) {
             throw new ResourceNotFoundException("Guard not found with id: " + id);
         }
@@ -63,7 +63,7 @@ class AppGuardService {
     
     @Transactional(readOnly = true, transactionManager = "tenantTransactionManager")
     public List<AppGuard> getGuardsByAppId(Long appId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new ValidationException("Tenant context required");
         }
@@ -72,7 +72,7 @@ class AppGuardService {
     
     @Transactional(readOnly = true, transactionManager = "tenantTransactionManager")
     public List<AppGuard> getActiveGuardsByAppId(Long appId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new ValidationException("Tenant context required");
         }

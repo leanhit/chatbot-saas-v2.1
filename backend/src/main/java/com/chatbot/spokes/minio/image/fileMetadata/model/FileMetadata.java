@@ -1,7 +1,7 @@
 package com.chatbot.spokes.minio.image.fileMetadata.model;
 
 import com.chatbot.spokes.minio.image.category.model.Category;
-import com.chatbot.core.tenant.infra.BaseTenantEntity;
+import com.chatbot.core.kernel.tenant.BaseTenantEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.Getter;

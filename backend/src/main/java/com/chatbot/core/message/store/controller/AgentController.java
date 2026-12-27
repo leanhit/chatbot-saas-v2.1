@@ -11,7 +11,7 @@ import com.chatbot.core.message.store.model.Agent;
 import com.chatbot.core.message.store.service.AgentConversationStatsService;
 import com.chatbot.core.message.store.service.AgentProvisioningService;
 import com.chatbot.core.message.store.service.AgentService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.UserRepository;

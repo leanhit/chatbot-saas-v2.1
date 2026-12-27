@@ -1,7 +1,7 @@
 package com.chatbot.core.payment.merchant.security;
 
 import com.chatbot.core.payment.merchant.repository.MerchantApiKeyRepository;
-import com.chatbot.core.tenant.security.TenantSecurityEvaluator;
+import com.chatbot.core.kernel.tenant.TenantSecurityEvaluator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 

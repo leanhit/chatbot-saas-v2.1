@@ -1,6 +1,6 @@
 package com.chatbot.core.penny.routing;
 
-import com.chatbot.spokes.facebook.webhook.service.ChatbotProviderService;
+import com.chatbot.core.penny.providers.port.ChatbotProviderPort;
 import com.chatbot.core.penny.context.ConversationContext;
 import com.chatbot.core.penny.routing.dto.IntentAnalysisResult;
 import com.chatbot.core.penny.routing.dto.ProviderSelection;
@@ -25,12 +25,12 @@ public class ProviderSelector {
     @Value("${penny.provider.fallback.enabled:true}")
     private boolean fallbackEnabled;
 
-    private final List<ChatbotProviderService> providers;
+    private final List<ChatbotProviderPort> providers;
     private final Map<String, ProviderHealth> providerHealthMap = new ConcurrentHashMap<>();
-    private final Map<String, ChatbotProviderService> providerInstanceMap = new ConcurrentHashMap<>();
+    private final Map<String, ChatbotProviderPort> providerInstanceMap = new ConcurrentHashMap<>();
     private final Random random = new Random();
 
-    public ProviderSelector(List<ChatbotProviderService> providers) {
+    public ProviderSelector(List<ChatbotProviderPort> providers) {
         this.providers = providers;
     }
 
@@ -40,7 +40,7 @@ public class ProviderSelector {
      */
     @jakarta.annotation.PostConstruct
     public void initProviderMap() {
-        for (ChatbotProviderService provider : providers) {
+        for (ChatbotProviderPort provider : providers) {
             String type = provider.getProviderType();
             if (type != null) {
                 providerInstanceMap.put(type.toUpperCase(), provider);
@@ -307,12 +307,12 @@ public class ProviderSelector {
      * Get provider instance from the injected provider map.
      * Returns null and logs a warning if no matching provider is registered.
      */
-    private ChatbotProviderService getProviderInstance(ProviderType type) {
+    private ChatbotProviderPort getProviderInstance(ProviderType type) {
         if (type == null) {
             log.warn("⚠️ Cannot get provider instance: ProviderType is null");
             return null;
         }
-        ChatbotProviderService instance = providerInstanceMap.get(type.name());
+        ChatbotProviderPort instance = providerInstanceMap.get(type.name());
         if (instance == null) {
             log.warn("⚠️ No ChatbotProviderService registered for ProviderType: {}. Available: {}",
                 type, providerInstanceMap.keySet());

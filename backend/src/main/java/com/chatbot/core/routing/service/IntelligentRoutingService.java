@@ -40,7 +40,7 @@ public class IntelligentRoutingService {
     @Transactional
     public RoutingRuleConfigResponse createRoutingRule(CreateRoutingRuleRequest request) {
         log.info("Creating routing rule: {}", request.name());
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
@@ -75,7 +75,7 @@ public class IntelligentRoutingService {
     public RoutingRuleConfigResponse updateRoutingRule(Long id, UpdateRoutingRuleRequest request) {
         log.info("Updating routing rule with ID: {}", id);
 
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         RoutingRule routingRule = routingRuleRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new RuntimeException("Routing rule not found or access denied"));
 
@@ -110,7 +110,7 @@ public class IntelligentRoutingService {
     @Transactional
     public void deleteRoutingRule(Long id) {
         log.info("Deleting routing rule with ID: {}", id);
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         RoutingRule routingRule = routingRuleRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new RuntimeException("Routing rule not found or access denied"));
         routingRuleRepository.delete(routingRule);
@@ -119,7 +119,7 @@ public class IntelligentRoutingService {
 
     @Transactional(readOnly = true)
     public RoutingRuleConfigResponse getRoutingRuleById(Long id) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         RoutingRule routingRule = routingRuleRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new RuntimeException("Routing rule not found or access denied"));
         return mapToDto(routingRule);
@@ -127,7 +127,7 @@ public class IntelligentRoutingService {
 
     @Transactional(readOnly = true)
     public List<RoutingRuleConfigResponse> getAllRoutingRules() {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<RoutingRule> rules = routingRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(tenantId);
         return rules.stream()
                 .map(this::mapToDto)
@@ -136,7 +136,7 @@ public class IntelligentRoutingService {
 
     @Transactional(readOnly = true)
     public List<RoutingRuleConfigResponse> getRoutingRulesByType(RoutingRule.RoutingRuleType ruleType) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<RoutingRule> rules = routingRuleRepository.findByTenantIdAndRuleTypeAndIsActiveTrue(tenantId, ruleType);
         return rules.stream()
                 .map(this::mapToDto)
@@ -145,7 +145,7 @@ public class IntelligentRoutingService {
 
     @Transactional(readOnly = true)
     public List<RoutingRuleConfigResponse> getRoutingRulesByTargetType(RoutingRule.TargetType targetType) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<RoutingRule> rules = routingRuleRepository.findByTenantIdAndTargetTypeAndIsActiveTrue(tenantId, targetType);
         return rules.stream()
                 .map(this::mapToDto)
@@ -154,7 +154,7 @@ public class IntelligentRoutingService {
 
     @Transactional(readOnly = true)
     public RoutingRuleConfigResponse getDefaultRoutingRule() {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<RoutingRule> defaultRules = routingRuleRepository.findByTenantIdAndIsActiveTrueAndIsDefaultTrue(tenantId);
         if (!defaultRules.isEmpty()) {
             return mapToDto(defaultRules.get(0));
@@ -204,7 +204,7 @@ public class IntelligentRoutingService {
         }
         
         // Get tenant context
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             log.error("TenantContext.getTenantId() returned null - tenant context not set");
             return RoutingAssignmentResult.builder()
@@ -492,7 +492,7 @@ public class IntelligentRoutingService {
 
     private void assignConversationToAgent(Long conversationId, Long agentId) {
         try {
-            Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+            Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
             Conversation conversation = tenantId != null
                     ? conversationRepository.findByIdAndTenantId(conversationId, tenantId).orElse(null)
                     : null;
@@ -522,7 +522,7 @@ public class IntelligentRoutingService {
     private Long routeBySkill(RoutingRule rule, Map<String, Object> context) {
         log.info("Applying skill-based routing for rule {}", rule.getName());
 
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         Long targetSkillId = rule.getTargetSkillId();
         Long targetTeamId = rule.getTargetTeamId();
 
@@ -622,7 +622,7 @@ public class IntelligentRoutingService {
     private Long routeByPriority(RoutingRule rule, Map<String, Object> context) {
         log.info("Applying priority-based routing for rule {}", rule.getName());
         
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         Long targetTeamId = rule.getTargetTeamId();
         
         // Find available agents ordered by priority score
@@ -652,7 +652,7 @@ public class IntelligentRoutingService {
     private Long routeByRoundRobin(RoutingRule rule) {
         log.info("Applying round-robin routing for rule {}", rule.getName());
         
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         Long targetTeamId = rule.getTargetTeamId();
         
         // Find all available agents in the team (if teamId specified) or all available agents
@@ -704,7 +704,7 @@ public class IntelligentRoutingService {
     private Long routeByLeastBusy(RoutingRule rule) {
         log.info("Applying least-busy routing for rule {}", rule.getName());
         
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         Long targetTeamId = rule.getTargetTeamId();
         
         // Find available agents ordered by workload (ascending)
@@ -734,7 +734,7 @@ public class IntelligentRoutingService {
         // Custom routing logic based on rule conditions
         log.info("Applying custom routing for rule {}", rule.getName());
         
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         Long targetTeamId = rule.getTargetTeamId();
         
         // Custom routing can use conditions to determine selection criteria
@@ -792,7 +792,7 @@ public class IntelligentRoutingService {
     private Long applyFallbackLogic(RoutingRule rule, String routingType) {
         log.info("Applying fallback logic for {} routing", routingType);
 
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
 
         // Fallback 1: Try target agent if specified
         if (rule.getTargetAgentId() != null) {
@@ -843,7 +843,7 @@ public class IntelligentRoutingService {
     private void saveRoutingHistory(Long conversationId, Long assignedAgentId, Long assignedTeamId, 
                                     RoutingRule rule, Map<String, Object> context) {
         try {
-            Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+            Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
             
             RoutingHistory history = RoutingHistory.builder()
                     .tenantId(tenantId)
@@ -867,7 +867,7 @@ public class IntelligentRoutingService {
     
     @Transactional(readOnly = true)
     public List<RoutingAssignmentResult> getRoutingHistory(Long conversationId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<RoutingHistory> historyList = routingHistoryRepository
                 .findByTenantIdAndConversationIdOrderByCreatedAtDesc(tenantId, conversationId);
         
@@ -887,7 +887,7 @@ public class IntelligentRoutingService {
 
     @Transactional(readOnly = true)
     public List<AgentWorkloadDto> getAgentWorkloads(String status, String search) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<AgentWorkload> workloads;
         
         if (status != null && !status.isEmpty()) {
@@ -924,7 +924,7 @@ public class IntelligentRoutingService {
 
     @Transactional(readOnly = true)
     public AgentWorkloadDto getAgentWorkloadById(Long agentId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         AgentWorkload workload = agentWorkloadRepository.findByTenantIdAndAgentId(tenantId, agentId)
                 .orElseThrow(() -> new RuntimeException("Agent workload not found for agent ID: " + agentId));
         
@@ -933,7 +933,7 @@ public class IntelligentRoutingService {
 
     @Transactional
     public RoutingAssignmentResult assignConversationToAgent(Long conversationId, Long agentId, String reason) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         
         // Get conversation (tenant-scoped)
         Conversation conversation = conversationRepository.findByIdAndTenantId(conversationId, tenantId)

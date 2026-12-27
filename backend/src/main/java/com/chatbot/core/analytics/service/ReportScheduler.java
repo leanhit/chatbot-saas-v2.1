@@ -4,7 +4,7 @@ import com.chatbot.core.analytics.model.CustomReport;
 import com.chatbot.core.analytics.model.ReportSchedule;
 import com.chatbot.core.analytics.repository.CustomReportRepository;
 import com.chatbot.core.analytics.repository.ReportScheduleRepository;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;

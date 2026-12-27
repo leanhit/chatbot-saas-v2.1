@@ -8,7 +8,7 @@ import com.chatbot.core.penny.model.PennyBotType;
 import com.chatbot.core.penny.model.PennyKnowledgeDocument;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.penny.repository.PennyKnowledgeDocumentRepository;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.config.AbstractTestcontainersIntegrationTest;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -85,7 +85,7 @@ public class SkillAssessmentService {
     }
 
     public List<AgentSkill> getAgentSkills(Long agentId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
@@ -93,7 +93,7 @@ public class SkillAssessmentService {
     }
 
     public List<AgentTrainingProgress> getAgentTrainingProgress(Long agentId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }

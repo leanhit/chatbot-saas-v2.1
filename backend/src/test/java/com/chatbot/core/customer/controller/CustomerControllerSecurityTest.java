@@ -6,7 +6,7 @@ import com.chatbot.core.customer.mapper.CustomerNoteMapper;
 import com.chatbot.core.customer.mapper.CustomerProfileMapper;
 import com.chatbot.core.customer.service.*;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

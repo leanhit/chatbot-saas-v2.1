@@ -332,7 +332,7 @@ public class RoutingRuleService {
      */
     @Transactional
     public RoutingRule updateRoutingRule(Long ruleId, RoutingRule updatedRule) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
@@ -358,7 +358,7 @@ public class RoutingRuleService {
      */
     @Transactional
     public void deleteRoutingRule(Long ruleId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }

@@ -1,7 +1,7 @@
 package com.chatbot.core.message.store.controller;
 
 import com.chatbot.core.message.store.service.AIEscalationService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;

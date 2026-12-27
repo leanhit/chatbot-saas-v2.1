@@ -1,7 +1,7 @@
 package com.chatbot.core.penny.providers.adapters;
 
-import com.chatbot.spokes.facebook.webhook.service.ChatbotProviderFactory;
-import com.chatbot.spokes.facebook.webhook.service.ChatbotProviderService;
+import com.chatbot.core.penny.providers.port.ChatbotProviderFactory;
+import com.chatbot.core.penny.providers.port.ChatbotProviderPort;
 import com.chatbot.core.penny.context.ConversationContext;
 import com.chatbot.core.penny.dto.request.MiddlewareRequest;
 import com.chatbot.core.penny.providers.MiddlewareProvider;
@@ -34,7 +34,7 @@ public class ChatbotProviderWrapper implements MiddlewareProvider {
             String providerType = determineProviderType(context, request);
             
             // Get provider from factory
-            ChatbotProviderService provider = providerFactory.getProvider(providerType);
+            ChatbotProviderPort provider = providerFactory.getProvider(providerType);
             
             if (provider == null) {
                 throw new IllegalArgumentException("Provider not found: " + providerType);
@@ -89,7 +89,7 @@ public class ChatbotProviderWrapper implements MiddlewareProvider {
             
             for (String providerType : providerTypes) {
                 try {
-                    ChatbotProviderService provider = providerFactory.getProvider(providerType);
+                    ChatbotProviderPort provider = providerFactory.getProvider(providerType);
                     if (provider != null) {
                         boolean isHealthy = provider.healthCheck("health-check-bot");
                         providerHealth.put(providerType, isHealthy);

@@ -1,7 +1,7 @@
 package com.chatbot.core.message.store.service;
 
 import com.chatbot.core.message.store.model.Conversation;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.message.store.model.ConversationStatus;
 import com.chatbot.core.message.store.model.SLAConfiguration;
 import com.chatbot.core.message.store.repository.ConversationRepository;
@@ -396,7 +396,7 @@ public class SLAMonitorService {
      */
     @Transactional
     public SLAConfiguration updateSLAConfiguration(Long configId, SLAConfiguration updatedConfig) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
@@ -419,7 +419,7 @@ public class SLAMonitorService {
      */
     @Transactional
     public void deleteSLAConfiguration(Long configId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }

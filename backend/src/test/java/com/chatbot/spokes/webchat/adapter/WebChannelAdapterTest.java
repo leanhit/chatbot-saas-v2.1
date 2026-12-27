@@ -2,9 +2,9 @@ package com.chatbot.spokes.webchat.adapter;
 
 import com.chatbot.core.message.store.model.Channel;
 import com.chatbot.core.webchat.dto.WebChatMessageRequest;
-import com.chatbot.shared.messenger.dto.InboundChannelMessage;
-import com.chatbot.shared.messenger.dto.OutboundChannelMessage;
-import com.chatbot.shared.messenger.dto.SendChannelMessageRequest;
+import com.chatbot.core.message.messenger.dto.InboundChannelMessage;
+import com.chatbot.core.message.messenger.dto.OutboundChannelMessage;
+import com.chatbot.core.message.messenger.dto.SendChannelMessageRequest;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;

@@ -6,7 +6,7 @@ import com.chatbot.core.training.service.OnboardingService;
 import com.chatbot.core.message.store.model.Agent;
 import com.chatbot.core.message.store.repository.AgentRepository;
 import com.chatbot.core.user.model.User;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.exceptions.ErrorCode;
@@ -97,7 +97,7 @@ public class OnboardingController {
             @RequestParam Long agentId,
             @RequestParam Long taskId) {
         requireSelfAgentOrOwnerOrEditor(agentId);
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         AgentOnboardingProgress progress = onboardingService.startTask(agentId, taskId, tenantId);
         return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(progress)));
     }
@@ -108,7 +108,7 @@ public class OnboardingController {
             @RequestParam Long taskId,
             @RequestParam(required = false) String notes) {
         requireSelfAgentOrOwnerOrEditor(agentId);
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         AgentOnboardingProgress progress = onboardingService.completeTask(agentId, taskId, tenantId, notes);
         return ResponseEntity.ok(ApiResponse.success(trainingMapper.toResponse(progress)));
     }
@@ -126,7 +126,7 @@ public class OnboardingController {
             @RequestParam Long taskId,
             @RequestParam(required = false) String comments) {
         requireOwnerOrEditor();
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         Long supervisorId = permissionValidator.getCurrentUser() != null
                 ? permissionValidator.getCurrentUser().getId() : null;
         onboardingService.approveTask(agentId, taskId, supervisorId, comments, tenantId);
@@ -139,7 +139,7 @@ public class OnboardingController {
             @RequestParam Long taskId,
             @RequestParam(required = false) String comments) {
         requireOwnerOrEditor();
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         Long supervisorId = permissionValidator.getCurrentUser() != null
                 ? permissionValidator.getCurrentUser().getId() : null;
         onboardingService.rejectTask(agentId, taskId, supervisorId, comments, tenantId);

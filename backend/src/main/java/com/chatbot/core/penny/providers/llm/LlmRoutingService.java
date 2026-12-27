@@ -3,7 +3,7 @@ package com.chatbot.core.penny.providers.llm;
 import com.chatbot.core.penny.model.LlmProviderType;
 import com.chatbot.core.penny.model.PennyBot;
 import com.chatbot.core.message.usage.service.UsageBillingService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.micrometer.core.instrument.MeterRegistry;

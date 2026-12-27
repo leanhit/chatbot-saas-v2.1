@@ -1,11 +1,11 @@
 package com.chatbot.core.tenant.service;
 
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.dto.TenantApiKeyCreatedResponse;
 import com.chatbot.core.tenant.mapper.TenantApiKeyMapper;
 import com.chatbot.core.tenant.model.TenantApiKey;
 import com.chatbot.core.tenant.repository.TenantApiKeyRepository;
-import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

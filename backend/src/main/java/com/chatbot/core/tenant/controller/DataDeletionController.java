@@ -1,11 +1,11 @@
 package com.chatbot.core.tenant.controller;
 
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.dto.CreateDataDeletionRequest;
 import com.chatbot.core.tenant.dto.DataDeletionRequestResponse;
 import com.chatbot.core.tenant.model.DataDeletionRequest;
 import com.chatbot.core.tenant.service.DataDeletionService;
-import com.chatbot.core.tenant.security.TenantAccessGuard;
+import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.shared.dto.ApiResponse;
 import lombok.RequiredArgsConstructor;

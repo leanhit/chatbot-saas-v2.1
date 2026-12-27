@@ -69,7 +69,7 @@
 - [x] `cd backend && ./gradlew test --tests 'com.chatbot.core.penny.*' --no-daemon` — **pass `2026-12-25` (69 suites, 289 tests, 0 failures/errors/skipped)**, bao gồm `BotRuleSecurityTest`, `PennyBotControllerPublicSecurityTest`, `LlmProviderPromptSafetyTest`.
 - [x] `cd backend && ./gradlew test --tests 'com.chatbot.core.penny.rules.*' --no-daemon` — **pass `2026-12-25` (23 suites, 73 tests, 0 failures/errors/skipped)** sau khi vá `CustomLogicController` + `CustomLogicControllerSecurityTest`.
 - [x] `git diff --check` — **pass (sạch)**.
-- [x] Cross-package regression sau đợt vá `2026-12-25` (tách từng suite): `core.message.*` (28 suites, 119 tests), `spokes.facebook.*` (47 suites, 146 tests), `core.webchat.*` + `spokes.webchat.*` + `spokes.pennybot.*` (7 suites, 26 tests) — tất cả **0 failures/errors/skipped**.
+- [x] Cross-package regression sau đợt vá `2026-12-25` (tách từng suite): `core.message.*` (28 suites, 119 tests), `spokes.facebook.*` (47 suites, 146 tests), `core.webchat.*` + `spokes.webchat.*` + `spokes.pennyllm.*` (7 suites, 26 tests) — tất cả **0 failures/errors/skipped**.
 - Residual triển khai còn mở: kiểm tra egress firewall/redirect cho webhook rule và regex backtracking timeout.
 
 ## 6. Tiêu chí hoàn thành (Definition of Done)

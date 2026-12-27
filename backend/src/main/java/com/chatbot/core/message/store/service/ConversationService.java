@@ -13,9 +13,9 @@ import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.message.store.model.Channel;
-import com.chatbot.core.tenant.infra.TenantContext;
-import com.chatbot.shared.messenger.ChannelMessengerService;
-import com.chatbot.shared.messenger.ChannelUserInfo;
+import com.chatbot.core.kernel.tenant.TenantContext;
+import com.chatbot.core.message.messenger.ChannelMessengerService;
+import com.chatbot.core.message.messenger.ChannelUserInfo;
 import com.chatbot.core.membership.service.TenantMemberService;
 import com.chatbot.core.membership.model.TenantRole;
 

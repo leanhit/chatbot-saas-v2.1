@@ -7,7 +7,7 @@ import com.chatbot.core.customer.dto.CustomerTagResponse;
 import com.chatbot.core.customer.dto.UpdateCustomerTagRequest;
 import com.chatbot.core.customer.mapper.CustomerProfileMapper;
 import com.chatbot.core.customer.service.CustomerTagService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.shared.dto.ApiResponse;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

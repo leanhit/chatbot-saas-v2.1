@@ -3,7 +3,7 @@ package com.chatbot.core.training.service;
 import com.chatbot.core.training.model.AgentSkill;
 import com.chatbot.core.training.repository.AgentSkillRepository;
 import com.chatbot.core.training.repository.AgentTrainingProgressRepository;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

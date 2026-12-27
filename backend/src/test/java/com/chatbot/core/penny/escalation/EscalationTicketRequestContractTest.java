@@ -8,7 +8,7 @@ import com.chatbot.core.penny.escalation.mapper.EscalationTicketMapper;
 import com.chatbot.core.penny.model.PennyBot;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
-import com.chatbot.shared.security.SecurityUtils;
+import com.chatbot.core.kernel.security.SecurityUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;

@@ -51,7 +51,7 @@ public class PromptTemplateService {
                                     List<Map<String, String>> conversationHistory) {
 
         // Load bot config
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         Optional<PennyBot> botOpt = tenantId == null
             ? Optional.empty()
             : pennyBotRepository.findByIdAndTenantId(botId, tenantId);

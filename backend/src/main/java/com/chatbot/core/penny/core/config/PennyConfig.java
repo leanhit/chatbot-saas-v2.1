@@ -1,6 +1,6 @@
 package com.chatbot.core.penny.core.config;
 
-import com.chatbot.spokes.facebook.webhook.service.ChatbotProviderService;
+import com.chatbot.core.penny.providers.port.ChatbotProviderPort;
 import com.chatbot.core.penny.analytics.AnalyticsCollector;
 import com.chatbot.core.penny.context.ContextManager;
 import com.chatbot.core.penny.context.storage.DatabaseContextStorage;
@@ -113,7 +113,7 @@ public class PennyConfig {
     @Bean
     @ConditionalOnMissingBean
     public ProviderSelector providerSelector(PennyProperties properties,
-                                             List<com.chatbot.spokes.facebook.webhook.service.ChatbotProviderService> chatbotProviders) {
+                                             List<ChatbotProviderPort> chatbotProviders) {
         log.info("🎯 Initializing Provider Selector with {} providers...", chatbotProviders.size());
 
         ProviderSelector providerSelector = new ProviderSelector(chatbotProviders);
@@ -202,7 +202,7 @@ public class PennyConfig {
      */
     @Bean
     @ConditionalOnProperty(prefix = "penny.provider", name = "health.monitor.enabled", havingValue = "true")
-    public ProviderHealthMonitor providerHealthMonitor(List<ChatbotProviderService> providers,
+    public ProviderHealthMonitor providerHealthMonitor(List<ChatbotProviderPort> providers,
                                                      ProviderSelector providerSelector) {
         log.info("🏥 Initializing Provider Health Monitor...");
         
@@ -217,10 +217,10 @@ public class PennyConfig {
      * Provider Health Monitor Service
      */
     public static class ProviderHealthMonitor {
-        private final List<ChatbotProviderService> providers;
+        private final List<ChatbotProviderPort> providers;
         private final ProviderSelector providerSelector;
         
-        public ProviderHealthMonitor(List<ChatbotProviderService> providers,
+        public ProviderHealthMonitor(List<ChatbotProviderPort> providers,
                                    ProviderSelector providerSelector) {
             this.providers = providers;
             this.providerSelector = providerSelector;
@@ -230,7 +230,7 @@ public class PennyConfig {
          * Check health of all providers
          */
         public void checkAllProviders() {
-            for (ChatbotProviderService provider : providers) {
+            for (ChatbotProviderPort provider : providers) {
                 try {
                     boolean isHealthy = provider.healthCheck("test-bot-id");
                     String providerType = provider.getProviderType();

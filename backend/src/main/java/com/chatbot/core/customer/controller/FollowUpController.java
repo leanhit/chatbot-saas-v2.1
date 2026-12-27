@@ -5,7 +5,7 @@ import com.chatbot.core.customer.dto.FollowUpResponse;
 import com.chatbot.core.customer.dto.UpdateFollowUpRequest;
 import com.chatbot.core.customer.model.FollowUpStatus;
 import com.chatbot.core.customer.service.FollowUpService;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.TenantPermissionValidator;
 import com.chatbot.core.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.dto.ApiResponse;

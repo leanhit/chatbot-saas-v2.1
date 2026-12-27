@@ -1,6 +1,6 @@
 package com.chatbot.core.penny.routing;
 
-import com.chatbot.spokes.facebook.webhook.service.ChatbotProviderService;
+import com.chatbot.core.penny.providers.port.ChatbotProviderPort;
 import com.chatbot.core.penny.context.ConversationContext;
 import com.chatbot.core.penny.routing.dto.IntentAnalysisResult;
 import com.chatbot.core.penny.routing.dto.ProviderSelection;
@@ -23,26 +23,26 @@ import static org.mockito.Mockito.*;
  */
 class ProviderSelectorTest {
 
-    private ChatbotProviderService botpressProvider;
-    private ChatbotProviderService pennybotProvider;
-    private ChatbotProviderService gptProvider;
+    private ChatbotProviderPort botpressProvider;
+    private ChatbotProviderPort pennybotProvider;
+    private ChatbotProviderPort gptProvider;
 
     @BeforeEach
     void setUp() {
-        botpressProvider = mock(ChatbotProviderService.class);
+        botpressProvider = mock(ChatbotProviderPort.class);
         when(botpressProvider.getProviderType()).thenReturn("BOTPRESS");
 
-        pennybotProvider = mock(ChatbotProviderService.class);
+        pennybotProvider = mock(ChatbotProviderPort.class);
         when(pennybotProvider.getProviderType()).thenReturn("PENNYBOT");
 
-        gptProvider = mock(ChatbotProviderService.class);
+        gptProvider = mock(ChatbotProviderPort.class);
         when(gptProvider.getProviderType()).thenReturn("GPT");
     }
 
     /**
      * Helper: create a ProviderSelector with @Value fields set via reflection
      */
-    private ProviderSelector createSelector(List<ChatbotProviderService> providers) {
+    private ProviderSelector createSelector(List<ChatbotProviderPort> providers) {
         ProviderSelector selector = new ProviderSelector(providers);
         ReflectionTestUtils.setField(selector, "selectionStrategy", "hybrid");
         ReflectionTestUtils.setField(selector, "fallbackEnabled", true);
@@ -88,7 +88,7 @@ class ProviderSelectorTest {
         @DisplayName("should skip providers with null type")
         void shouldSkipProvidersWithNullType() {
             // Given
-            ChatbotProviderService nullTypeProvider = mock(ChatbotProviderService.class);
+            ChatbotProviderPort nullTypeProvider = mock(ChatbotProviderPort.class);
             when(nullTypeProvider.getProviderType()).thenReturn(null);
 
             ProviderSelector selector = createSelector(
@@ -102,7 +102,7 @@ class ProviderSelectorTest {
         @DisplayName("should normalize provider type to uppercase")
         void shouldNormalizeToUppercase() {
             // Given - provider returns lowercase type
-            ChatbotProviderService lowercaseProvider = mock(ChatbotProviderService.class);
+            ChatbotProviderPort lowercaseProvider = mock(ChatbotProviderPort.class);
             when(lowercaseProvider.getProviderType()).thenReturn("botpress");
 
             ProviderSelector selector = createSelector(List.of(lowercaseProvider));

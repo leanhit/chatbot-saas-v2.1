@@ -9,7 +9,7 @@ import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.message.store.service.ConversationService;
 import com.chatbot.core.message.store.service.MessageService;
 import com.chatbot.core.penny.service.PennyBotManager;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.webchat.dto.WebChatMessageRequest;
 import com.chatbot.core.webchat.dto.WebChatMessageResponse;
 import com.chatbot.core.webchat.mapper.WebChatMapper;

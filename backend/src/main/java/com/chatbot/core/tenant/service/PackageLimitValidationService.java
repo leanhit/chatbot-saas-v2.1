@@ -5,12 +5,7 @@ import com.chatbot.core.payment.plan.service.PackageService;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.tenant.exception.BusinessLogicException;
 import com.chatbot.core.tenant.repository.TenantRepository;
-import com.chatbot.core.webchat.repository.WebWidgetConnectionRepository;
-import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
-import com.chatbot.spokes.marketplace.model.MarketplaceChannelAccount;
-import com.chatbot.spokes.marketplace.repository.MarketplaceChannelAccountRepository;
-import com.chatbot.spokes.social.model.SocialChannelAccount;
-import com.chatbot.spokes.social.repository.SocialChannelAccountRepository;
+import com.chatbot.core.tenant.port.ChannelConnectionRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -25,10 +20,7 @@ public class PackageLimitValidationService {
     private final PackageService packageService;
     private final PennyBotRepository pennyBotRepository;
     private final TenantRepository tenantRepository;
-    private final FacebookConnectionRepository facebookConnectionRepository;
-    private final SocialChannelAccountRepository socialChannelAccountRepository;
-    private final MarketplaceChannelAccountRepository marketplaceChannelAccountRepository;
-    private final WebWidgetConnectionRepository webWidgetConnectionRepository;
+    private final ChannelConnectionRegistry channelConnectionRegistry;
     
     /**
      * Check if tenant can create more chatbots based on their Simple Payment package
@@ -204,27 +196,7 @@ public class PackageLimitValidationService {
         if (channel == null) {
             return 0;
         }
-        return switch (channel.toUpperCase()) {
-            case "FACEBOOK" -> facebookConnectionRepository.countByTenantIdAndIsActiveTrue(tenantId);
-            case "ZALO", "INSTAGRAM" -> {
-                try {
-                    yield socialChannelAccountRepository.countByTenantIdAndChannelAndActiveTrue(
-                            tenantId, SocialChannelAccount.Channel.valueOf(channel.toUpperCase()));
-                } catch (IllegalArgumentException e) {
-                    yield 0;
-                }
-            }
-            case "WEB" -> webWidgetConnectionRepository.countByTenantIdAndIsActiveTrue(tenantId);
-            case "SHOPEE", "LAZADA", "TIKTOK", "OTHER" -> {
-                try {
-                    yield marketplaceChannelAccountRepository.countByTenantIdAndProviderAndActiveTrue(
-                            tenantId, MarketplaceChannelAccount.Provider.valueOf(channel.toUpperCase()));
-                } catch (IllegalArgumentException e) {
-                    yield 0;
-                }
-            }
-            default -> 0;
-        };
+        return channelConnectionRegistry.countActiveConnections(tenantId, channel);
     }
 
     /**

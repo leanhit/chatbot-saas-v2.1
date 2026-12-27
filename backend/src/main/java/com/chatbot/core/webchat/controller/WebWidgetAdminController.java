@@ -1,6 +1,6 @@
 package com.chatbot.core.webchat.controller;
 
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import com.chatbot.core.webchat.dto.CreateWebWidgetRequest;
 import com.chatbot.core.webchat.dto.WebWidgetResponse;

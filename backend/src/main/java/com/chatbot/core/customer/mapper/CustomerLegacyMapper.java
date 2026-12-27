@@ -2,7 +2,7 @@ package com.chatbot.core.customer.mapper;
 
 import com.chatbot.core.customer.dto.CustomerResponse;
 import com.chatbot.core.customer.dto.CustomerStatsResponse;
-import com.chatbot.spokes.facebook.user.model.FacebookUser;
+import com.chatbot.core.customer.port.ChannelCustomerProfile;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDateTime;
@@ -10,24 +10,20 @@ import java.time.LocalDateTime;
 @Component
 public class CustomerLegacyMapper {
 
-    public CustomerResponse toResponse(FacebookUser user) {
+    public CustomerResponse toResponse(ChannelCustomerProfile user) {
         if (user == null) {
             return null;
         }
-        String status = user.getOdooPartnerId() != null ? "COMPLETED" : "PENDING";
-        LocalDateTime updateTime = user.getUpdatedAt() != null
-                ? user.getUpdatedAt()
-                : user.getLastInteraction() != null
-                    ? user.getLastInteraction()
-                    : user.getCreatedAt();
-        String displayName = user.getName() != null
-                ? user.getName()
-                : "Customer " + user.getPsid().substring(0, Math.min(6, user.getPsid().length()));
+        String status = user.completed() ? "COMPLETED" : "PENDING";
+        LocalDateTime updateTime = user.updatedAt();
+        String displayName = user.displayName() != null
+                ? user.displayName()
+                : "Customer " + user.externalId().substring(0, Math.min(6, user.externalId().length()));
 
         return new CustomerResponse(
-                user.getPsid(),
+                user.externalId(),
                 displayName,
-                user.getProfilePic(),
+                user.profilePicture(),
                 null,
                 null,
                 0,

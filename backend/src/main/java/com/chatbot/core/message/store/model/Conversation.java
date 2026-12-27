@@ -2,7 +2,7 @@ package com.chatbot.core.message.store.model;
 
 import com.chatbot.core.message.store.converter.ConversationStatusConverter;
 import com.chatbot.core.message.store.model.Channel;
-import com.chatbot.core.tenant.infra.BaseTenantEntity;
+import com.chatbot.core.kernel.tenant.BaseTenantEntity;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.*;

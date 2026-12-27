@@ -36,7 +36,7 @@ public class IntelligentEscalationService {
     public EscalationRuleResponse createEscalationRule(CreateEscalationRuleRequest request) {
         log.info("Creating escalation rule: {}", request.name());
 
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
@@ -58,7 +58,7 @@ public class IntelligentEscalationService {
                 .isActive(request. isActive())
                 .build();
 
-        escalationRule.setTenantId(com.chatbot.core.tenant.infra.TenantContext.getTenantId());
+        escalationRule.setTenantId(com.chatbot.core.kernel.tenant.TenantContext.getTenantId());
         EscalationRule saved = escalationRuleRepository.save(escalationRule);
 
         log.info("Escalation rule created successfully with ID: {}", saved.getId());
@@ -69,7 +69,7 @@ public class IntelligentEscalationService {
     public EscalationRuleResponse updateEscalationRule(Long id, UpdateEscalationRuleRequest request) {
         log.info("Updating escalation rule with ID: {}", id);
 
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         EscalationRule escalationRule = escalationRuleRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new RuntimeException("Escalation rule not found or access denied"));
 
@@ -108,7 +108,7 @@ public class IntelligentEscalationService {
     @Transactional
     public void deleteEscalationRule(Long id) {
         log.info("Deleting escalation rule with ID: {}", id);
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         EscalationRule escalationRule = escalationRuleRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new RuntimeException("Escalation rule not found or access denied"));
         escalationRuleRepository.delete(escalationRule);
@@ -117,7 +117,7 @@ public class IntelligentEscalationService {
 
     @Transactional(readOnly = true)
     public EscalationRuleResponse getEscalationRuleById(Long id) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         EscalationRule escalationRule = escalationRuleRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new RuntimeException("Escalation rule not found or access denied"));
         return mapToDto(escalationRule);
@@ -125,7 +125,7 @@ public class IntelligentEscalationService {
 
     @Transactional(readOnly = true)
     public List<EscalationRuleResponse> getAllEscalationRules() {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<EscalationRule> rules = escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(tenantId);
         return rules.stream()
                 .map(this::mapToDto)
@@ -134,7 +134,7 @@ public class IntelligentEscalationService {
 
     @Transactional(readOnly = true)
     public List<EscalationRuleResponse> getEscalationRulesByTriggerType(EscalationRule.TriggerType triggerType) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<EscalationRule> rules = escalationRuleRepository.findByTenantIdAndTriggerTypeAndIsActiveTrue(tenantId, triggerType);
         return rules.stream()
                 .map(this::mapToDto)
@@ -143,7 +143,7 @@ public class IntelligentEscalationService {
 
     @Transactional(readOnly = true)
     public List<EscalationRuleResponse> getEscalationRulesByAction(EscalationRule.EscalationAction action) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<EscalationRule> rules = escalationRuleRepository.findByTenantIdAndEscalationActionAndIsActiveTrue(tenantId, action);
         return rules.stream()
                 .map(this::mapToDto)
@@ -176,7 +176,7 @@ public class IntelligentEscalationService {
     public EscalationResult evaluateEscalation(Long conversationId, EscalationContext context) {
         log.info("Evaluating escalation for conversation {} with context: {}", conversationId, context);
         
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         
         // Get all active escalation rules ordered by priority
         List<EscalationRule> rules = escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(tenantId);
@@ -301,7 +301,7 @@ public class IntelligentEscalationService {
     private EscalationResult executeEscalation(EscalationRule rule, Long conversationId, EscalationContext context) {
         log.info("Executing escalation rule {} for conversation {}", rule.getName(), conversationId);
 
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         Long escalatedToAgentId = null;
         Long escalatedToTeamId = null;
         boolean escalatedToSupervisor = rule.getEscalateToSupervisor();
@@ -357,7 +357,7 @@ public class IntelligentEscalationService {
 
     private void assignConversationToAgent(Long conversationId, Long agentId) {
         try {
-            Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+            Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
             Conversation conversation = tenantId != null
                     ? conversationRepository.findByIdAndTenantId(conversationId, tenantId).orElse(null)
                     : null;
@@ -373,7 +373,7 @@ public class IntelligentEscalationService {
 
     private void moveConversationToQueue(Long conversationId) {
         try {
-            Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+            Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
             Conversation conversation = tenantId != null
                     ? conversationRepository.findByIdAndTenantId(conversationId, tenantId).orElse(null)
                     : null;
@@ -398,7 +398,7 @@ public class IntelligentEscalationService {
      */
     private void assignConversationToTeam(Long conversationId, Long teamId) {
         try {
-            Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+            Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
             Conversation conversation = tenantId != null
                     ? conversationRepository.findByIdAndTenantId(conversationId, tenantId).orElse(null)
                     : null;
@@ -417,7 +417,7 @@ public class IntelligentEscalationService {
 
     private void sendEscalationNotification(Long conversationId, EscalationRule rule) {
         try {
-            Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+            Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
 
             Map<String, Object> notification = new HashMap<>();
             notification.put("type", "ESCALATION_ACTION_NOTIFICATION");
@@ -438,7 +438,7 @@ public class IntelligentEscalationService {
     private boolean notifySupervisor(Long conversationId, EscalationRule rule) {
         try {
             // Get tenant ID from context
-            Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+            Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
             
             // Create notification payload
             Map<String, Object> notification = new HashMap<>();
@@ -466,7 +466,7 @@ public class IntelligentEscalationService {
                                        EscalationRule rule, boolean escalatedToSupervisor, boolean supervisorNotified,
                                        EscalationContext context) {
         try {
-            Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+            Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
 
             EscalationHistory history = EscalationHistory.builder()
                     .tenantId(tenantId)
@@ -492,7 +492,7 @@ public class IntelligentEscalationService {
     
     @Transactional(readOnly = true)
     public List<EscalationResult> getEscalationHistory(Long conversationId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<EscalationHistory> historyList = escalationHistoryRepository.findByTenantIdAndConversationId(tenantId, conversationId);
 
         return historyList.stream()

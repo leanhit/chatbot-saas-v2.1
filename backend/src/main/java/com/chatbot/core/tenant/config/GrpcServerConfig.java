@@ -3,7 +3,7 @@ package com.chatbot.core.tenant.config;
 import com.chatbot.core.tenant.grpc.TenantServiceGrpcImpl;
 import com.chatbot.core.tenant.grpc.GrpcAuthInterceptor;
 import com.chatbot.config.GrpcTracingInterceptor;
-import com.chatbot.core.grpc.metrics.GrpcMetricsInterceptor;
+import com.chatbot.core.kernel.grpc.metrics.GrpcMetricsInterceptor;
 import io.grpc.Server;
 import io.grpc.ServerBuilder;
 import io.grpc.ServerInterceptors;

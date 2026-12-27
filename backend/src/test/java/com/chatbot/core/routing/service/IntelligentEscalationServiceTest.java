@@ -8,7 +8,7 @@ import com.chatbot.core.routing.model.EscalationHistory;
 import com.chatbot.core.routing.model.EscalationRule;
 import com.chatbot.core.routing.repository.EscalationHistoryRepository;
 import com.chatbot.core.routing.repository.IntelligentEscalationRuleRepository;
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

@@ -305,7 +305,7 @@ public class EscalationService {
      */
     @Transactional
     public EscalationTier updateEscalationTier(Long tierId, EscalationTier updatedTier) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }
@@ -329,7 +329,7 @@ public class EscalationService {
      */
     @Transactional
     public void deleteEscalationTier(Long tierId) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }

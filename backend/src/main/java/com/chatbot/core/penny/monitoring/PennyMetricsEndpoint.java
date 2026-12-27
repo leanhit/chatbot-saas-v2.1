@@ -3,7 +3,7 @@ package com.chatbot.core.penny.monitoring;
 import com.chatbot.core.penny.kb.KnowledgeArticleRepository;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.penny.routing.ProviderSelector;
-import com.chatbot.shared.security.SecurityUtils;
+import com.chatbot.core.kernel.security.SecurityUtils;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -93,7 +93,7 @@ public class PennyMetricsEndpoint {
         metrics.put("botId", botId);
         
         // Bot info
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId != null) {
             pennyBotRepository.findByIdAndTenantId(botId, tenantId).ifPresent(bot -> {
             metrics.put("botName", bot.getBotName());

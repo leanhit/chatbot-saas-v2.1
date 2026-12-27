@@ -1,6 +1,6 @@
 package com.chatbot.spokes.facebook.webhook.service;
 
-import com.chatbot.core.tenant.infra.TenantContext;
+import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.spokes.facebook.webhook.repository.FacebookInboundDedupRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;

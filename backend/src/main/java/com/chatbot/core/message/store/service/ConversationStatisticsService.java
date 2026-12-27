@@ -8,8 +8,8 @@ import com.chatbot.core.message.store.dto.ActivityResponse;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.message.store.mapper.ConversationStatisticsMapper;
-import com.chatbot.core.tenant.infra.TenantContext;
-import com.chatbot.shared.messenger.ChannelMessengerService;
+import com.chatbot.core.kernel.tenant.TenantContext;
+import com.chatbot.core.message.messenger.ChannelMessengerService;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;

@@ -32,7 +32,7 @@ public class OnboardingService {
     }
 
     public AgentOnboardingTask createOnboardingTask(AgentOnboardingTask task) {
-        Long tenantId = com.chatbot.core.tenant.infra.TenantContext.getTenantId();
+        Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
             throw new IllegalStateException("Tenant context not set");
         }

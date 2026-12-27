@@ -100,7 +100,7 @@ August 19, 2026
 **Purpose**: Migrate services to use DTOs and events instead of direct repository access.
 
 **Files Modified**:
-- `com.chatbot.spokes.pennybot.service.PennyBotProviderService`
+- `com.chatbot.spokes.pennyllm.service.PennyBotProviderService`
 
 **Changes**:
 - Replaced `FacebookConnectionRepository` with `FacebookConnectionQueryService`
