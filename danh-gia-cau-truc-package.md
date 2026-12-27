@@ -1,8 +1,8 @@
 # Đánh giá cấu trúc package hiện tại
 
 > Ngày lập: 2026-12-27 (cập nhật sau đối chiếu code)
-> Phạm vi: `backend/src/main/java/com/chatbot/**` — **1.124 file Java**
-> - 3 tầng kiến trúc: `core` 865 / `spokes` 132 / `shared` 81 (= 1.078)
+> Phạm vi: `backend/src/main/java/com/chatbot/**` — **1.135 file Java**
+> - 3 tầng kiến trúc sau refactor: `core` 922 / `spokes` 134 / `shared` 33 (= 1.089)
 > - Ngoài 3 tầng: `com.chatbot.config` 45 files + `ChatbotApplication.java` 1 file (= 46)
 
 ---
@@ -14,8 +14,8 @@ Chia 3 tầng theo mô hình **hub-and-spoke**:
 | Tầng | Package | Vai trò |
 |---|---|---|
 | Domain | `core/` — 24 package con trực tiếp | tenant, message, payment, penny, customer, routing, training, identity, membership, user... |
-| Adapter | `spokes/` — 6 package con trực tiếp | facebook, minio, social, marketplace, pennybot, webchat |
-| Kernel | `shared/` — 11 package con trực tiếp | exceptions, security, grpc, saga, messaging, dto... |
+| Adapter | `spokes/` — 6 package con trực tiếp | facebook, minio, social, marketplace, pennyllm, webchat |
+| Kernel | `shared/` — 33 files còn lại | exceptions, dto, utils, storage và các phần generic chưa dọn |
 
 > Số package đếm theo thư mục con trực tiếp dưới mỗi tầng (không tính sub-package lồng sâu).
 
@@ -69,6 +69,7 @@ Mỗi domain theo convention `controller/service/repository/model/dto/mapper` nh
 - Mọi thay đổi nhỏ ở tenant có blast radius toàn hệ thống
 
 **Đề xuất**: tách `tenant.domain` (entity/repo/service) khỏi `tenant.kernel` (TenantContext, guards, filters) — kernel nên nằm ở `shared/security` hoặc `core.kernel` để giảm coupling.
+**Trạng thái triển khai**: tenant kernel đã tách sang `core.kernel.tenant`; tenant domain/service/repository/controller vẫn lớn và chưa đạt 60-70 files.
 
 ### 3.2 Layering violation: `core → spokes` — đúng 8 files
 
@@ -88,6 +89,7 @@ core/penny/service/PennyBotCrudService.java
 Core không được biết spokes tồn tại — vi phạm nguyên tắc dependency inversion. Lưu ý: con số 8 là số **file/class** vi phạm trực tiếp; chưa tính các tham chiếu gián tiếp qua interface/DI.
 
 **Fix**: định nghĩa port/interface trong core (vd `ChannelConnectionCounter`, `SocialAccountGateway`), spokes implement. `PackageLimitValidationService` là ví dụ điển hình: cần interface `ChannelConnectionRegistry` trong `core.tenant` hoặc `core.kernel`, mỗi spoke tự implement count theo channel.
+**Trạng thái triển khai**: 8 vi phạm đã đảo qua port/adapters; `coreIndependentOfSpokes` là rule ArchUnit active.
 
 ### 3.3 Package quá lớn, đa trách nhiệm
 
@@ -106,6 +108,7 @@ Core không được biết spokes tồn tại — vi phạm nguyên tắc depen
 - Chuyển `shared/address`, `shared/location` về `core/` (vd `core.address`) — chúng là domain, không phải kernel
 - Giữ trong `shared/` chỉ những gì thực sự generic và **không import core/spokes**: exceptions, dto, utils, security primitives, grpc base
 - `shared/messaging`, `shared/messenger`, `shared/saga` cần audit từng file: cái nào chỉ là transport/DTO thuần thì giữ, cái nào chứa business rule thì đưa về domain tương ứng
+**Trạng thái triển khai**: address/location/messenger/messaging/infrastructure/security/grpc/exceptions đã move; shared còn 33 files và rules `shared→core/spokes` pass.
 
 ### 3.5 Webchat bị chia 3 nơi
 
@@ -118,11 +121,13 @@ Core không được biết spokes tồn tại — vi phạm nguyên tắc depen
 ### 3.6 Naming gây nhầm
 
 - `spokes.pennyllm` (6 files) vs `core.penny` (134 files) — 2 package LLM khác nhau, tên đã được phân biệt
-- `core.app`, `core.config`, `core.grpc`, `core.cache`, `core.logging`, `core.metrics` — infrastructure nằm trong `core/`, lẽ ra thuộc `config/` (root) hoặc `shared/infrastructure`
+- `core.app`, `core.config` — domain/service vẫn có ownership hợp lệ trong core
+- `core.cache`, `core.logging`, `core.metrics`, `core.grpc` đã move sang `core/kernel/*`
 
 ### 3.7 Không có rào chắn dependency
 
-Single Gradle module, không ArchUnit → vi phạm layering (mục 3.2) chỉ phát hiện khi audit thủ công. Cần test tự động chặn regression.
+Single Gradle module đã có ArchUnit. Các rule cho `core→spokes`, `shared→core/spokes`, spoke-to-spoke và sub-domain đều tồn tại; sub-domain coupling và một số spoke cũ vẫn dùng freeze snapshot.
+`social → marketplace` đã được tách bằng `ChannelCredentialEncryptionService` trong `core/kernel/security`; `pennyllm → facebook` đã dùng `PennyConnectionPort`. Cả hai rule spoke independence đã active không freeze.
 
 ---
 
@@ -470,6 +475,7 @@ Sau Phase 2, tenant domain ~60 files — đánh giá có cần tách `tenant.mem
 - `./gradlew test --no-daemon`: **BUILD SUCCESSFUL — 349 suites, 1.553 tests, 0 failures, 0 errors, 0 skipped**.
 - Webchat core/adapter suites: **23 tests pass**.
 - Sau khi move `cache/logging/metrics/gRPC` vào `core/kernel`, full suite rerun: **349 suites, 1.553 tests, 0 failures, 0 errors, 0 skipped**.
+- Sau khi fix 2 vi phạm `spokes→spokes`, full suite rerun: **349 suites, 1.553 tests, 0 failures, 0 errors, 0 skipped**.
 - `git diff --check`: sạch.
 - Move infra package 5.3 vẫn là việc riêng cần chạy sau khi merge/refactor package; full test suite đã pass.
 

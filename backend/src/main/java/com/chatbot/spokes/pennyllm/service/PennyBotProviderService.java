@@ -5,8 +5,7 @@ import com.chatbot.core.penny.providers.port.ChatbotProviderPort;
 import com.chatbot.spokes.pennyllm.config.DefaultMessageConfig;
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.repository.ConversationRepository;
-import com.chatbot.spokes.facebook.dto.FacebookConnectionPayload;
-import com.chatbot.spokes.facebook.service.FacebookConnectionQueryService;
+import com.chatbot.core.penny.port.PennyConnectionPort;
 import com.chatbot.core.penny.kb.KnowledgeBaseSearchService;
 import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.kernel.tenant.TenantContext;
@@ -47,8 +46,7 @@ public class PennyBotProviderService implements ChatbotProviderPort {
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
     
-    // DECOUPLED: Using DTO-based query service instead of direct repository access
-    private final FacebookConnectionQueryService facebookConnectionQueryService;
+    private final PennyConnectionPort pennyConnectionPort;
 
     // LLM Client for Smart AI Fallback
     private final LLMClient llmClient;
@@ -361,9 +359,10 @@ public class PennyBotProviderService implements ChatbotProviderPort {
             log.debug("Checking active conversations for bot: {}", botId);
             
             // Query conversation repository for active conversations with this botId
-            java.util.List<FacebookConnectionPayload> connections = facebookConnectionQueryService.getActiveConnectionsByBotId(botId);
+            java.util.List<UUID> connectionIds =
+                    pennyConnectionPort.findActiveConnectionIds(botId, TenantContext.getTenantId());
             
-            if (connections.isEmpty()) {
+            if (connectionIds.isEmpty()) {
                 log.debug("No active connections found for bot: {}", botId);
                 return false;
             }
@@ -371,9 +370,9 @@ public class PennyBotProviderService implements ChatbotProviderPort {
             // Check if any connection has recent activity
             java.time.LocalDateTime oneHourAgo = com.chatbot.shared.utils.DateUtils.nowUtcLocalDateTime().minusHours(1);
             
-            for (FacebookConnectionPayload connection : connections) {
+            for (UUID connectionId : connectionIds) {
                 java.util.Optional<Conversation> recentConversation = conversationRepository
-                    .findByExternalUserIdAndConnectionId("", connection.id())
+                    .findByExternalUserIdAndConnectionId("", connectionId)
                     .stream()
                     .filter(c -> c.getUpdatedAt().isAfter(oneHourAgo))
                     .findFirst();

@@ -31,13 +31,12 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule socialIndependent =
-            FreezingArchRule.freeze(
-                    noClasses().that().resideInAPackage("..spokes.social..")
-                            .should().dependOnClassesThat().resideInAnyPackage(
-                                    "..spokes.facebook..", "..spokes.minio..",
-                                    "..spokes.marketplace..", "..spokes.pennyllm..",
-                                    "..spokes.webchat..")
-                            .allowEmptyShould(true));
+            noClasses().that().resideInAPackage("..spokes.social..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "..spokes.facebook..", "..spokes.minio..",
+                            "..spokes.marketplace..", "..spokes.pennyllm..",
+                            "..spokes.webchat..")
+                    .allowEmptyShould(true);
 
     @ArchTest
     static final ArchRule marketplaceIndependent =
@@ -50,13 +49,12 @@ class ArchitectureTest {
 
     @ArchTest
     static final ArchRule pennyllmIndependent =
-            FreezingArchRule.freeze(
-                    noClasses().that().resideInAPackage("..spokes.pennyllm..")
-                            .should().dependOnClassesThat().resideInAnyPackage(
-                                    "..spokes.facebook..", "..spokes.minio..",
-                                    "..spokes.social..", "..spokes.marketplace..",
-                                    "..spokes.webchat..")
-                            .allowEmptyShould(true));
+            noClasses().that().resideInAPackage("..spokes.pennyllm..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "..spokes.facebook..", "..spokes.minio..",
+                            "..spokes.social..", "..spokes.marketplace..",
+                            "..spokes.webchat..")
+                    .allowEmptyShould(true);
 
     @ArchTest
     static final ArchRule webchatIndependent =

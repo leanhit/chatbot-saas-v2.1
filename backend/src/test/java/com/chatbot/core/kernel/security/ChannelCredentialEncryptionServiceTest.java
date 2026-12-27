@@ -1,4 +1,4 @@
-package com.chatbot.spokes.marketplace.service;
+package com.chatbot.core.kernel.security;
 
 import org.junit.jupiter.api.Test;
 
@@ -6,13 +6,13 @@ import java.util.Base64;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class MarketplaceCredentialEncryptionServiceTest {
+class ChannelCredentialEncryptionServiceTest {
 
     @Test
     void encryptAndDecryptRoundTrip() {
         String key = Base64.getEncoder().encodeToString(new byte[32]);
-        MarketplaceCredentialEncryptionService service =
-                new MarketplaceCredentialEncryptionService(key);
+        ChannelCredentialEncryptionService service =
+                new ChannelCredentialEncryptionService(key);
 
         String encrypted = service.encrypt("access-token");
 
@@ -23,8 +23,8 @@ class MarketplaceCredentialEncryptionServiceTest {
 
     @Test
     void missingKeyFailsClosed() {
-        MarketplaceCredentialEncryptionService service =
-                new MarketplaceCredentialEncryptionService("");
+        ChannelCredentialEncryptionService service =
+                new ChannelCredentialEncryptionService("");
 
         assertThrows(IllegalStateException.class,
                 () -> service.encrypt("secret"));
@@ -33,8 +33,8 @@ class MarketplaceCredentialEncryptionServiceTest {
     @Test
     void invalidKeyLengthFailsClosed() {
         String key = Base64.getEncoder().encodeToString(new byte[16]);
-        MarketplaceCredentialEncryptionService service =
-                new MarketplaceCredentialEncryptionService(key);
+        ChannelCredentialEncryptionService service =
+                new ChannelCredentialEncryptionService(key);
 
         assertThrows(IllegalStateException.class,
                 () -> service.encrypt("secret"));

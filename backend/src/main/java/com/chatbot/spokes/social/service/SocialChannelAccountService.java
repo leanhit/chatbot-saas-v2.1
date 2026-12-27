@@ -1,8 +1,8 @@
 package com.chatbot.spokes.social.service;
 
 import com.chatbot.core.kernel.tenant.TenantContext;
+import com.chatbot.core.kernel.security.ChannelCredentialEncryptionService;
 import com.chatbot.core.tenant.service.PackageLimitValidationService;
-import com.chatbot.spokes.marketplace.service.MarketplaceCredentialEncryptionService;
 import com.chatbot.spokes.social.dto.SocialChannelAccountDtos.CreateRequest;
 import com.chatbot.spokes.social.dto.SocialChannelAccountDtos.Response;
 import com.chatbot.spokes.social.dto.SocialChannelAccountDtos.RotateRequest;
@@ -21,7 +21,7 @@ import java.util.UUID;
 public class SocialChannelAccountService {
 
     private final SocialChannelAccountRepository repository;
-    private final MarketplaceCredentialEncryptionService encryptionService;
+    private final ChannelCredentialEncryptionService encryptionService;
     private final PackageLimitValidationService limitValidationService;
 
     @Transactional

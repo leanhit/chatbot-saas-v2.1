@@ -1,6 +1,7 @@
 package com.chatbot.spokes.marketplace.service;
 
 import com.chatbot.core.kernel.tenant.TenantContext;
+import com.chatbot.core.kernel.security.ChannelCredentialEncryptionService;
 import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import com.chatbot.spokes.marketplace.dto.MarketplaceChannelAccountDtos.CreateRequest;
 import com.chatbot.spokes.marketplace.dto.MarketplaceChannelAccountDtos.Response;
@@ -20,7 +21,7 @@ import java.util.UUID;
 public class MarketplaceChannelAccountService {
 
     private final MarketplaceChannelAccountRepository repository;
-    private final MarketplaceCredentialEncryptionService encryptionService;
+    private final ChannelCredentialEncryptionService encryptionService;
     private final PackageLimitValidationService limitValidationService;
 
     @Transactional

@@ -1,8 +1,8 @@
 package com.chatbot.spokes.social.service;
 
 import com.chatbot.core.kernel.tenant.TenantContext;
+import com.chatbot.core.kernel.security.ChannelCredentialEncryptionService;
 import com.chatbot.core.tenant.service.PackageLimitValidationService;
-import com.chatbot.spokes.marketplace.service.MarketplaceCredentialEncryptionService;
 import com.chatbot.spokes.social.dto.SocialChannelAccountDtos;
 import com.chatbot.spokes.social.model.SocialChannelAccount;
 import com.chatbot.spokes.social.repository.SocialChannelAccountRepository;
@@ -23,7 +23,7 @@ import static org.mockito.Mockito.*;
 class SocialChannelAccountServiceTest {
 
     @Mock private SocialChannelAccountRepository repository;
-    @Mock private MarketplaceCredentialEncryptionService encryptionService;
+    @Mock private ChannelCredentialEncryptionService encryptionService;
     @Mock private PackageLimitValidationService limitValidationService;
 
     @AfterEach

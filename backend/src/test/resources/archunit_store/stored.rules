@@ -1,7 +1,5 @@
 #
 #Sun Dec 27 10:22:20 UTC 2026
-no\ classes\ that\ reside\ in\ a\ package\ '..spokes.pennyllm..'\ should\ depend\ on\ classes\ that\ reside\ in\ any\ package\ ['..spokes.facebook..',\ '..spokes.minio..',\ '..spokes.social..',\ '..spokes.marketplace..',\ '..spokes.webchat..']=f25dcf4d-2b99-4639-8e3e-b7ae0d6d43ca
-no\ classes\ that\ reside\ in\ a\ package\ '..spokes.social..'\ should\ depend\ on\ classes\ that\ reside\ in\ any\ package\ ['..spokes.facebook..',\ '..spokes.minio..',\ '..spokes.marketplace..',\ '..spokes.pennyllm..',\ '..spokes.webchat..']=c0b416e9-84c5-41b4-9a5b-326a6a5a8707
 no\ classes\ that\ reside\ in\ a\ package\ 'com.chatbot.core.message.decision..'\ should\ depend\ on\ classes\ that\ reside\ in\ a\ package\ 'com.chatbot.core.message.store..'=c8f60b98-cb08-42cc-a98b-03f51fff4c2c
 no\ classes\ that\ reside\ in\ a\ package\ 'com.chatbot.core.payment.transaction..'\ should\ depend\ on\ classes\ that\ reside\ in\ any\ package\ ['com.chatbot.core.payment.invoice..',\ 'com.chatbot.core.payment.gateway..',\ 'com.chatbot.core.payment.merchant..',\ 'com.chatbot.core.payment.plan..']=b39ebcff-db81-482d-95c1-8a25d636f58c
 no\ classes\ that\ reside\ in\ a\ package\ 'com.chatbot.core.tenant.profile..'\ should\ depend\ on\ classes\ that\ reside\ in\ a\ package\ 'com.chatbot.core.tenant.professional..'=53a42533-d339-4a3a-9d61-eaa577c0c9de

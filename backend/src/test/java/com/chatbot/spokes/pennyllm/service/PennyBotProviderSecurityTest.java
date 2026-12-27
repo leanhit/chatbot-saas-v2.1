@@ -6,7 +6,7 @@ import com.chatbot.core.message.store.service.LLMClient;
 import com.chatbot.core.penny.kb.KnowledgeBaseSearchService;
 import com.chatbot.core.penny.service.AiUsageLogService;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.spokes.facebook.service.FacebookConnectionQueryService;
+import com.chatbot.core.penny.port.PennyConnectionPort;
 import com.chatbot.spokes.pennyllm.config.DefaultMessageConfig;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -36,7 +36,7 @@ class PennyBotProviderSecurityTest {
                 mock(DefaultMessageConfig.class),
                 conversationRepository,
                 mock(MessageRepository.class),
-                mock(FacebookConnectionQueryService.class),
+                mock(PennyConnectionPort.class),
                 llmClient,
                 mock(KnowledgeBaseSearchService.class),
                 mock(OrderLookupService.class),
