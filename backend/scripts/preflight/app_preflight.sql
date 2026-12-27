@@ -6,12 +6,11 @@ SELECT
     'app/V7__license_activation_unique_constraints.sql' AS migration,
     'WARN' AS severity,
     COUNT(*)::bigint AS issue_count,
-    'Duplicate active non-expired license groups per user_id; V7 DELETES rows except MIN(id) — back up first' AS note
+    'Duplicate active (is_active = true) license groups per user_id; V7 DELETES rows except MIN(id) — back up first' AS note
 FROM (
     SELECT user_id
     FROM licenses
     WHERE is_active = true
-      AND (expires_at IS NULL OR expires_at > CURRENT_TIMESTAMP)
     GROUP BY user_id
     HAVING COUNT(*) > 1
 ) d
@@ -55,35 +54,53 @@ SELECT
     COUNT(*)::bigint,
     'Rows with NULL tenant_id or external_id (unique index treats NULLs as distinct unless NULLS NOT DISTINCT)'
 FROM customer_profiles
-WHERE tenant_id IS NULL OR external_id IS NULL
+WHERE tenant_id IS NULL OR external_id IS NULL;
 
-UNION ALL
-
+-- app/V9 creates conversation_transfers and agent_workload IF NOT EXISTS in chatbot_app_db.
+-- Only scan for duplicates when the tables already exist in chatbot_app_db.
+SELECT (to_regclass('public.conversation_transfers') IS NOT NULL) AS has_transfers \gset
+\if :has_transfers
 SELECT
-    'conversation_transfers_dup_pending',
-    'app/V9__routing_transfer_workload_constraints.sql',
-    'BLOCKER',
-    COUNT(*)::bigint,
-    'Duplicate PENDING (tenant_id, conversation_id) groups (no auto-dedupe in V9)'
+    'conversation_transfers_dup_pending' AS check_name,
+    'app/V9__routing_transfer_workload_constraints.sql' AS migration,
+    'BLOCKER' AS severity,
+    COUNT(*)::bigint AS issue_count,
+    'Duplicate PENDING (tenant_id, conversation_id) groups (no auto-dedupe in V9)' AS note
 FROM (
     SELECT tenant_id, conversation_id
     FROM conversation_transfers
     WHERE status = 'PENDING'
     GROUP BY tenant_id, conversation_id
     HAVING COUNT(*) > 1
-) d
-
-UNION ALL
-
+) d;
+\else
 SELECT
-    'agent_workload_dup_tenant_agent',
-    'app/V9__routing_transfer_workload_constraints.sql',
-    'BLOCKER',
-    COUNT(*)::bigint,
-    'Duplicate (tenant_id, agent_id) groups (no auto-dedupe in V9)'
+    'conversation_transfers_table_pending' AS check_name,
+    'app/V9__routing_transfer_workload_constraints.sql' AS migration,
+    'INFO' AS severity,
+    0::bigint AS issue_count,
+    'Table does not exist yet in chatbot_app_db; app/V9 will create it before indexing' AS note;
+\endif
+
+SELECT (to_regclass('public.agent_workload') IS NOT NULL) AS has_workload \gset
+\if :has_workload
+SELECT
+    'agent_workload_dup_tenant_agent' AS check_name,
+    'app/V9__routing_transfer_workload_constraints.sql' AS migration,
+    'BLOCKER' AS severity,
+    COUNT(*)::bigint AS issue_count,
+    'Duplicate (tenant_id, agent_id) groups (no auto-dedupe in V9)' AS note
 FROM (
     SELECT tenant_id, agent_id
     FROM agent_workload
     GROUP BY tenant_id, agent_id
     HAVING COUNT(*) > 1
 ) d;
+\else
+SELECT
+    'agent_workload_table_pending' AS check_name,
+    'app/V9__routing_transfer_workload_constraints.sql' AS migration,
+    'INFO' AS severity,
+    0::bigint AS issue_count,
+    'Table does not exist yet in chatbot_app_db; app/V9 will create it before indexing' AS note;
+\endif

@@ -19,6 +19,7 @@ services:
       - DB_USER=${DB_USER:-chatbot_user}
       - DB_PASSWORD=${DB_PASSWORD:?DB_PASSWORD must be set}
       - JWT_SECRET=${JWT_SECRET:?JWT_SECRET must be set}
+      - INTERNAL_API_KEY=${INTERNAL_API_KEY:?INTERNAL_API_KEY must be set}
       # RS256 is the default algorithm (application.properties) -> RSA keys are mandatory.
       # Values: base64 body of PKCS#8 private key / X.509 public key (PEM headers optional).
       - JWT_ALGORITHM=${JWT_ALGORITHM:-RS256}

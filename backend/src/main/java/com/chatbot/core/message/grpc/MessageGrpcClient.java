@@ -36,6 +36,9 @@ public class MessageGrpcClient {
     @Value("${grpc.security.tls.enabled:false}")
     private boolean tlsEnabled;
 
+    @Value("${message.grpc.client.health-check-on-startup:${message.grpc.server.enabled:false}}")
+    private boolean healthCheckOnStartup;
+
     private ManagedChannel channel;
     private MessageServiceGrpc.MessageServiceBlockingStub blockingStub;
 
@@ -66,8 +69,11 @@ public class MessageGrpcClient {
 
             log.info("Message gRPC client initialized: {}:{}", host, port);
 
-            // Test connection
-            testConnection();
+            if (healthCheckOnStartup) {
+                testConnection();
+            } else {
+                log.info("Skipping Message gRPC startup health check (message.grpc.server.enabled=false)");
+            }
             
         } catch (Exception e) {
             log.error("Failed to initialize Message gRPC client: {}", e.getMessage());

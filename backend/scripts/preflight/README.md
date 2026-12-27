@@ -50,6 +50,7 @@ Script trả mã thoát:
   - `runtime_configs` scope `TENANT`/`USER` nhưng ID tương ứng bị `NULL` (`config/V2`)
 - **`INFO`**: số liệu tham khảo để theo dõi sau rollout (`SYSTEM_ADMIN` sẽ được đổi sang `ADMIN`, số bản ghi có key `NULL`).
 
-## Lưu ý riêng cho `app/V7__license_activation_unique_constraints.sql`
+## Ghi chú về `app/V7` và `app/V9` (đã sửa `2026-12-27`)
 
-PostgreSQL từ chối hàm không `IMMUTABLE` (như `CURRENT_TIMESTAMP`) bên trong mệnh đề `WHERE` của partial index (`ERROR: functions in index predicate must be marked IMMUTABLE`). Nên thử áp dụng `app/V7` trên bản sao PostgreSQL thực tế cùng phiên bản production trước khi rollout; nếu `app/V7` chưa từng chạy trên DB đích, cần cân nhắc chuyển sang predicate chỉ dùng cột cố định (`WHERE is_active = true`) hoặc `status`.
+- **`app/V7__license_activation_unique_constraints.sql`:** đã bỏ `CURRENT_TIMESTAMP` khỏi mệnh đề `WHERE` của partial unique index (`uk_active_license_per_user`) để tương thích PostgreSQL (chỉ giữ `WHERE is_active = true`, khớp với `LicenseService.revokeLicenseForUser`).
+- **`app/V9__routing_transfer_workload_constraints.sql`:** đã bổ sung `CREATE TABLE IF NOT EXISTS` cho `conversation_transfers` và `agent_workload` khớp `AppHubConfig` (trước đây hai bảng này chỉ có trong `message/V1__baseline.sql` bên `chatbot_message_db`). `app_preflight.sql` dùng `\gset` + `\if` của `psql` nên chạy an toàn cả trước và sau khi bảng tồn tại.
