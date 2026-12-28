@@ -468,7 +468,7 @@ Sau Phase 2, tenant domain ~60 files — đánh giá có cần tách `tenant.mem
 
 | # | Việc | Files ảnh hưởng |
 |---|---|---|
-| 5.1 | Consolidate webchat: `core/webchat` (domain) + `spokes/webchat` (adapter) + `core/message/store/takeover/websocket` (transport, đã move từ `decision`) — định nghĩa rõ: connection/widget config ở `core.webchat`, WS transport ở `core.message`, public widget API ở `core.webchat` và adapter transport ở `spokes.webchat` | ~15 files — **boundary đã khóa; không move public API** |
+| 5.1 | Consolidate webchat: `core/webchat` (domain) + `spokes/webchat` (adapter) + `core/message/store/takeover/websocket` (transport, đã move từ `decision`) — định nghĩa rõ: connection/widget config ở `core.webchat`, WS transport ở `core.message`, public widget API ở `core.webchat` và adapter transport ở `spokes.webchat` | ~15 files — **hoàn tất (`2026-12-28`)**: boundary đúng sẵn, `WebChatChannelConnectionCounter` move vào `webchat.service`, không move public API |
 | 5.2 | Rename `spokes.pennyllm` → `spokes/pennyllm` để phân biệt với `core.penny` | 6 files + imports — **đã hoàn tất (`2026-12-27`)** |
 | 5.3 | Move infra ra khỏi core: `core.cache`, `core.logging`, `core.metrics`, `core.grpc` → `core/kernel/*`; giữ `core.app` và `core.config` là domain/service riêng | 18 files — **đã hoàn tất cho cache/logging/metrics/gRPC (`2026-12-27`)** |
 | 5.4 | Fix lint warnings tồn đọng: unused imports và deprecated API; Redis typing đã dùng `RedisCacheTypeValidator` allowlist | ~7 files — **sweep hoàn tất (`2026-12-28`)**: xóa ~90 unused imports (main + test), `DefaultTyping.EVERYTHING` còn lại là pattern đúng với validator allowlist |

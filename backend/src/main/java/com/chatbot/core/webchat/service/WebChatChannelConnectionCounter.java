@@ -1,4 +1,4 @@
-package com.chatbot.core.webchat;
+package com.chatbot.core.webchat.service;
 
 import com.chatbot.core.tenant.port.ChannelConnectionCounter;
 import com.chatbot.core.webchat.repository.WebWidgetConnectionRepository;
