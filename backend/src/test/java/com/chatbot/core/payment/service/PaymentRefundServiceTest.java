@@ -5,13 +5,13 @@ import com.chatbot.core.payment.common.audit.PaymentAuditService;
 import com.chatbot.core.payment.common.event.PaymentRefundedEvent;
 import com.chatbot.core.payment.common.metrics.PaymentMetricsService;
 import com.chatbot.core.payment.invoice.model.Invoice;
-import com.chatbot.core.payment.invoice.repository.InvoiceRepository;
 import com.chatbot.core.payment.transaction.model.PaymentRefundOutbox;
 import com.chatbot.core.payment.transaction.model.PaymentStatus;
 import com.chatbot.core.payment.transaction.model.SimplePayment;
 import com.chatbot.core.payment.transaction.repository.PaymentRefundOutboxRepository;
 import com.chatbot.core.payment.transaction.repository.SimplePaymentRepository;
 import com.chatbot.core.payment.transaction.service.PaymentRefundService;
+import com.chatbot.core.payment.transaction.port.RefundInvoiceUpdater;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -39,7 +39,7 @@ class PaymentRefundServiceTest {
     private PaymentRefundOutboxRepository refundOutboxRepository;
     private PaymentAuditService auditService;
     private PaymentMetricsService metricsService;
-    private InvoiceRepository invoiceRepository;
+    private RefundInvoiceUpdater refundInvoiceUpdater;
     private ApplicationEventPublisher eventPublisher;
     private PaymentRefundService refundService;
     private SimplePayment payment;
@@ -51,14 +51,14 @@ class PaymentRefundServiceTest {
         refundOutboxRepository = mock(PaymentRefundOutboxRepository.class);
         auditService = mock(PaymentAuditService.class);
         metricsService = mock(PaymentMetricsService.class);
-        invoiceRepository = mock(InvoiceRepository.class);
+        refundInvoiceUpdater = mock(RefundInvoiceUpdater.class);
         eventPublisher = mock(ApplicationEventPublisher.class);
         refundService = new PaymentRefundService(
             paymentRepository,
             refundOutboxRepository,
             auditService,
             metricsService,
-            invoiceRepository,
+            refundInvoiceUpdater,
             eventPublisher
         );
 
@@ -80,8 +80,10 @@ class PaymentRefundServiceTest {
         when(paymentRepository.save(payment)).thenAnswer(invocation -> invocation.getArgument(0));
         when(refundOutboxRepository.save(any(PaymentRefundOutbox.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
-        when(invoiceRepository.findByPaymentReferenceAndTenantId("PAY-1", 4L))
-            .thenReturn(Optional.of(invoice));
+        org.mockito.Mockito.doAnswer(invocation -> {
+            invoice.setStatus(Invoice.InvoiceStatus.REFUNDED);
+            return null;
+        }).when(refundInvoiceUpdater).markRefunded("PAY-1", 4L);
     }
 
     @Test
@@ -101,7 +103,7 @@ class PaymentRefundServiceTest {
             eq("PAY-1"), eq(3L), eq(4L), eq(AuditAction.PAYMENT_REFUND_REQUESTED),
             eq("COMPLETED"), eq("REFUND_PENDING"), eq(new BigDecimal("250")),
             any(String.class), isNull());
-        verify(invoiceRepository, never()).findByPaymentReferenceAndTenantId("PAY-1", 4L);
+        verify(refundInvoiceUpdater, never()).markRefunded("PAY-1", 4L);
         verify(eventPublisher, never()).publishEvent(any(PaymentRefundedEvent.class));
         verify(metricsService, never()).incrementPaymentRefunded();
     }
@@ -180,7 +182,7 @@ class PaymentRefundServiceTest {
         assertEquals(Invoice.InvoiceStatus.REFUNDED, invoice.getStatus());
         assertEquals("COMPLETED", outbox.getStatus());
         verify(eventPublisher).publishEvent(any(PaymentRefundedEvent.class));
-        verify(invoiceRepository).save(invoice);
+        verify(refundInvoiceUpdater).markRefunded("PAY-1", 4L);
     }
 
     @Test

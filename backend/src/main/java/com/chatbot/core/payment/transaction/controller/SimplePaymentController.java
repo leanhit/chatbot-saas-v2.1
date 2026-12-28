@@ -34,7 +34,7 @@ import com.chatbot.core.payment.transaction.service.PaymentSseService;
 import org.springframework.http.MediaType;
 import com.chatbot.shared.dto.ApiResponse;
 import jakarta.validation.Valid;
-import com.chatbot.core.payment.gateway.config.PaymentBankConfig;
+import com.chatbot.core.payment.transaction.port.PaymentGatewayPort;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 
@@ -53,7 +53,7 @@ public class SimplePaymentController {
     private final PaymentRetryService paymentRetryService;
     private final TenantPermissionValidator tenantPermissionValidator;
     @Autowired
-    private PaymentBankConfig paymentBankConfig;
+    private PaymentGatewayPort paymentGatewayPort;
     @org.springframework.beans.factory.annotation.Value("${simplepayment.payment.simulation-enabled:false}")
     private boolean paymentSimulationEnabled;
 
@@ -224,10 +224,11 @@ public class SimplePaymentController {
     public ResponseEntity<ApiResponse<Map<String, String>>> getBankInfo() {
         log.info("🏦 Fetching bank information");
         Map<String, String> bankInfo = new HashMap<>();
-        bankInfo.put("bankName", paymentBankConfig.getBankName());
-        bankInfo.put("accountNumber", paymentBankConfig.getAccountNumber());
-        bankInfo.put("accountName", paymentBankConfig.getAccountName());
-        bankInfo.put("branch", paymentBankConfig.getBranch());
+        PaymentGatewayPort.BankInfo bank = paymentGatewayPort.getBankInfo();
+        bankInfo.put("bankName", bank.bankName());
+        bankInfo.put("accountNumber", bank.accountNumber());
+        bankInfo.put("accountName", bank.accountName());
+        bankInfo.put("branch", bank.branch());
         return ResponseEntity.ok(ApiResponse.success(bankInfo));
     }
 

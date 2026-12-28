@@ -1,6 +1,7 @@
 package com.chatbot.core.payment.plan.service;
 
 import com.chatbot.core.payment.plan.model.Package;
+import com.chatbot.core.payment.transaction.port.PaymentPlanPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -11,7 +12,7 @@ import java.util.Optional;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class PackageValidationService {
+public class PackageValidationService implements PaymentPlanPort {
 
     private final PackageService packageService;
 

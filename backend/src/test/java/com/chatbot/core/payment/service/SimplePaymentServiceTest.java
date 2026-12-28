@@ -6,10 +6,9 @@ import com.chatbot.core.payment.transaction.repository.SimplePaymentRepository;
 import com.chatbot.core.payment.transaction.service.SimplePaymentService;
 import com.chatbot.core.payment.common.audit.PaymentAuditService;
 import com.chatbot.core.payment.common.metrics.PaymentMetricsService;
-import com.chatbot.core.payment.gateway.service.QRCodeService;
-import com.chatbot.core.payment.gateway.service.BankApiService;
+import com.chatbot.core.payment.transaction.port.PaymentGatewayPort;
 import com.chatbot.core.payment.transaction.mapper.DepositMapper;
-import com.chatbot.core.payment.plan.service.PackageValidationService;
+import com.chatbot.core.payment.transaction.port.PaymentPlanPort;
 import com.chatbot.core.payment.transaction.dto.DepositRequest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,10 +35,9 @@ public class SimplePaymentServiceTest {
     @Mock private PaymentAuditService paymentAuditService;
     @Mock private PaymentMetricsService paymentMetricsService;
     @Mock private ApplicationEventPublisher eventPublisher;
-    @Mock private QRCodeService qrCodeService;
-    @Mock private BankApiService bankApiService;
+    @Mock private PaymentGatewayPort paymentGatewayPort;
     @Mock private DepositMapper depositMapper;
-    @Mock private PackageValidationService packageValidationService;
+    @Mock private PaymentPlanPort paymentPlanPort;
 
     @InjectMocks
     private SimplePaymentService simplePaymentService;
@@ -95,7 +93,7 @@ public class SimplePaymentServiceTest {
     void createDepositDoesNotPublishCompletionEvent() {
         when(paymentRepository.save(any(SimplePayment.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
-        when(qrCodeService.generateQRCode(any(), any(), any())).thenReturn("qr-payload");
+        when(paymentGatewayPort.generateQRCode(any(), any(), any())).thenReturn("qr-payload");
 
         simplePaymentService.createDeposit(
             DepositRequest.builder().amount(new BigDecimal("50000")).build(),
@@ -113,8 +111,8 @@ public class SimplePaymentServiceTest {
 
     @Test
     void createDepositRejectsPackagePriceMismatchBeforeCreatingPayment() {
-        when(packageValidationService.isValidPackage("pro")).thenReturn(true);
-        when(packageValidationService.isPaymentAmountValid("pro", new BigDecimal("50000")))
+        when(paymentPlanPort.isValidPackage("pro")).thenReturn(true);
+        when(paymentPlanPort.isPaymentAmountValid("pro", new BigDecimal("50000")))
             .thenReturn(false);
 
         assertThrows(IllegalArgumentException.class, () ->
@@ -144,7 +142,7 @@ public class SimplePaymentServiceTest {
     void createDepositAcceptsConfiguredAmountBoundaries() {
         when(paymentRepository.save(any(SimplePayment.class)))
             .thenAnswer(invocation -> invocation.getArgument(0));
-        when(qrCodeService.generateQRCode(any(), any(), any())).thenReturn("qr-payload");
+        when(paymentGatewayPort.generateQRCode(any(), any(), any())).thenReturn("qr-payload");
 
         simplePaymentService.createDeposit(
             DepositRequest.builder().amount(new BigDecimal("10000")).build(), 1L, 1L);
@@ -258,14 +256,13 @@ public class SimplePaymentServiceTest {
     void reconciliationDoesNotCompletePaymentWhenBankAmountDiffers() {
         when(paymentRepository.findActivePendingPayments(any()))
             .thenReturn(List.of(testPayment));
-        when(bankApiService.findCompletedTransactionByReference("REF-123"))
-            .thenReturn(java.util.Optional.of(new BankApiService.BankTransactionDetails(
+        when(paymentGatewayPort.findCompletedTransactionByReference("REF-123"))
+            .thenReturn(java.util.Optional.of(new PaymentGatewayPort.CompletedBankTransaction(
                 "BANK-2",
                 "REF-123",
                 new BigDecimal("99999"),
                 "mismatch",
-                "COMPLETED",
-                LocalDateTime.now()
+                "COMPLETED"
             )));
 
         simplePaymentService.checkPendingPayments();

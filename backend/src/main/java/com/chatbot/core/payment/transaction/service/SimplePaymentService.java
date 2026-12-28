@@ -27,9 +27,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import com.chatbot.shared.utils.DateUtils;
-import com.chatbot.core.payment.gateway.service.QRCodeService;
-import com.chatbot.core.payment.gateway.service.BankApiService;
-import com.chatbot.core.payment.plan.service.PackageValidationService;
+import com.chatbot.core.payment.transaction.port.PaymentGatewayPort;
+import com.chatbot.core.payment.transaction.port.PaymentPlanPort;
 
 @Service
 @RequiredArgsConstructor
@@ -40,9 +39,8 @@ public class SimplePaymentService {
     private final PaymentAuditService paymentAuditService;
     private final PaymentMetricsService paymentMetricsService;
     private final ApplicationEventPublisher eventPublisher;
-    private final QRCodeService qrCodeService;
-    private final BankApiService bankApiService;
-    private final PackageValidationService packageValidationService;
+    private final PaymentGatewayPort paymentGatewayPort;
+    private final PaymentPlanPort paymentPlanPort;
     @Value("${simplepayment.payment.min-amount:10000}")
     private BigDecimal minimumPaymentAmount = new BigDecimal("10000");
     @Value("${simplepayment.payment.max-amount:50000000}")
@@ -84,10 +82,10 @@ public class SimplePaymentService {
             throw new IllegalArgumentException("Unsupported payment currency");
         }
         if (request.targetPackageId() != null) {
-            if (!packageValidationService.isValidPackage(request.targetPackageId())) {
+            if (!paymentPlanPort.isValidPackage(request.targetPackageId())) {
                 throw new IllegalArgumentException("Target package is missing or inactive");
             }
-            if (!packageValidationService.isPaymentAmountValid(
+            if (!paymentPlanPort.isPaymentAmountValid(
                     request.targetPackageId(), request.amount())) {
                 throw new IllegalArgumentException("Deposit amount does not match the target package price");
             }
@@ -112,7 +110,7 @@ public class SimplePaymentService {
 
         SimplePayment savedPayment = paymentRepository.save(payment);
 
-        String qrContent = qrCodeService.generateQRCode(
+        String qrContent = paymentGatewayPort.generateQRCode(
             request.amount(), referenceCode, request.description());
         savedPayment.setQrContent(qrContent);
         savedPayment = paymentRepository.save(savedPayment);
@@ -301,7 +299,7 @@ public class SimplePaymentService {
 
         for (SimplePayment payment : pendingPayments) {
             try {
-                var transaction = bankApiService.findCompletedTransactionByReference(
+                var transaction = paymentGatewayPort.findCompletedTransactionByReference(
                     payment.getReferenceCode());
                 if (transaction.isPresent()
                         && transaction.get().amount() != null

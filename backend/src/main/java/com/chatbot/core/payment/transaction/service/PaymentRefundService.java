@@ -17,8 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
-import com.chatbot.core.payment.invoice.repository.InvoiceRepository;
-import com.chatbot.core.payment.invoice.model.Invoice;
+import com.chatbot.core.payment.transaction.port.RefundInvoiceUpdater;
 
 import com.chatbot.shared.utils.DateUtils;
 
@@ -35,7 +34,7 @@ public class PaymentRefundService {
     private final PaymentRefundOutboxRepository refundOutboxRepository;
     private final PaymentAuditService paymentAuditService;
     private final PaymentMetricsService paymentMetricsService;
-    private final InvoiceRepository invoiceRepository;
+    private final RefundInvoiceUpdater refundInvoiceUpdater;
     private final ApplicationEventPublisher eventPublisher;
 
     @Transactional("paymentTransactionManager")
@@ -133,12 +132,8 @@ public class PaymentRefundService {
 
         payment.setStatus(PaymentStatus.REFUNDED);
         paymentRepository.save(payment);
-        invoiceRepository.findByPaymentReferenceAndTenantId(
-            payment.getReferenceCode(), payment.getTenantId())
-            .ifPresent(invoice -> {
-                invoice.setStatus(Invoice.InvoiceStatus.REFUNDED);
-                invoiceRepository.save(invoice);
-            });
+        refundInvoiceUpdater.markRefunded(
+            payment.getReferenceCode(), payment.getTenantId());
 
         eventPublisher.publishEvent(new PaymentRefundedEvent(
             this,
