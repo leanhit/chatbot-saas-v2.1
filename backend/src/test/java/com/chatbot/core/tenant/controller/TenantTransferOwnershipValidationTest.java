@@ -5,7 +5,7 @@ import com.chatbot.core.membership.service.TenantMembershipFacade;
 import com.chatbot.core.tenant.mapper.TenantMapper;
 import com.chatbot.core.tenant.profile.service.TenantProfileService;
 import com.chatbot.core.tenant.repository.TenantRepository;
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 import com.chatbot.shared.storage.UploadSafetyValidator;
 import com.chatbot.core.tenant.service.TenantService;

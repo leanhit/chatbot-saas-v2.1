@@ -1,8 +1,8 @@
 package com.chatbot.core.penny.controller;
 
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
-import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.penny.security.PennyRateLimiter;
 import com.chatbot.core.penny.service.PennyBotApiKeyService;
 import com.chatbot.core.penny.service.PennyBotManager;

@@ -4,7 +4,7 @@ import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.model.TenantAuditLog;
 import com.chatbot.core.tenant.repository.TenantAuditLogRepository;
 import com.chatbot.core.kernel.tenant.TenantAccessGuard;
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

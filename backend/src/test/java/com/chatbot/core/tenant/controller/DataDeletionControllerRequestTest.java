@@ -6,7 +6,7 @@ import com.chatbot.core.tenant.mapper.DataDeletionRequestMapper;
 import com.chatbot.core.tenant.model.DataDeletionRequest;
 import com.chatbot.core.tenant.service.DataDeletionService;
 import com.chatbot.core.kernel.tenant.TenantAccessGuard;
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;

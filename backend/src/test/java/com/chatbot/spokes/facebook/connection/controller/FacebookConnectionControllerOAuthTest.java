@@ -1,7 +1,7 @@
 package com.chatbot.spokes.facebook.connection.controller;
 
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import com.chatbot.spokes.facebook.connection.dto.CreateFacebookConnectionRequest;
 import com.chatbot.spokes.facebook.connection.dto.UpdateFacebookConnectionRequest;
 import com.chatbot.spokes.facebook.connection.service.FacebookConnectionService;

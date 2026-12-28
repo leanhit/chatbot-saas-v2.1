@@ -24,7 +24,7 @@ import com.chatbot.core.membership.model.TenantMember;
 import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.membership.model.MembershipStatus;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
-import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.spokes.facebook.handler.FacebookErrorHandler;
 
 import org.springframework.data.domain.Page;
@@ -405,7 +405,7 @@ public class FacebookConnectionService {
     public void deleteConnection(String id, String ownerId) {
         // Check admin permissions (System ADMIN or Tenant ADMIN/OWNER)
         if (!hasAdminPrivileges(ownerId)) {
-            throw new com.chatbot.core.tenant.exception.InsufficientPermissionException("Admin privileges required to delete connections.");
+            throw new com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException("Admin privileges required to delete connections.");
         }
         
         UUID connectionId = UUID.fromString(id);

@@ -3,6 +3,8 @@ package com.chatbot.core.tenant.controller;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.tenant.dto.*;
 import com.chatbot.core.membership.dto.TransferOwnershipRequest;
+import com.chatbot.core.membership.dto.BulkInvitationRequest;
+import com.chatbot.core.membership.dto.BulkInviteResult;
 import com.chatbot.core.tenant.mapper.TenantMapper;
 import com.chatbot.core.tenant.service.TenantService;
 import com.chatbot.core.tenant.profile.service.TenantProfileService;
@@ -27,7 +29,7 @@ import java.util.List;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -447,10 +449,10 @@ public class TenantController {
      */
     @PostMapping("/key/{tenantKey}/invitations/bulk")
     @Operation(summary = "Bulk invite users", description = "Send multiple invitations to users for a tenant")
-    public ResponseEntity<ApiResponse<List<InvitationResponse>>> bulkInvite(
+    public ResponseEntity<ApiResponse<List<BulkInviteResult>>> bulkInvite(
             @PathVariable String tenantKey,
             @Valid @RequestBody BulkInvitationRequest request) {
-        List<InvitationResponse> results = tenantMembershipFacade.bulkInviteUsers(tenantKey, request.invitations());
+        List<BulkInviteResult> results = tenantMembershipFacade.bulkInviteUsers(tenantKey, request.invitations());
         return ResponseEntity.ok(ApiResponse.success(results));
     }
 

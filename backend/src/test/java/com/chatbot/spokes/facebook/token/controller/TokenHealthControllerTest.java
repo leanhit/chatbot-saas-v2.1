@@ -1,7 +1,7 @@
 package com.chatbot.spokes.facebook.token.controller;
 
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 import com.chatbot.spokes.facebook.token.service.FacebookTokenManager;
 import org.junit.jupiter.api.AfterEach;

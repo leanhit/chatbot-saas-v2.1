@@ -1,5 +1,6 @@
 package com.chatbot.core.message.store.takeover.controller;
 
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import com.chatbot.core.message.store.takeover.model.TakeoverMessage;
 import com.chatbot.core.message.store.takeover.mapper.TakeoverResponseMapper;
 import com.chatbot.core.message.store.takeover.service.TakeoverService;
@@ -46,7 +47,7 @@ public class TakeoverController {
     private final ConversationService conversationService;
     private final ConversationRepository conversationRepo;
     private final TakeoverResponseMapper takeoverResponseMapper;
-    private final com.chatbot.core.tenant.service.TenantPermissionValidator permissionValidator;
+    private final com.chatbot.core.kernel.tenant.TenantPermissionValidator permissionValidator;
     private final TenantAccessGuard tenantAccessGuard;
 
     // UI gửi tin nhắn → centralized xử lý qua TakeoverService

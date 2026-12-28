@@ -2,9 +2,9 @@ package com.chatbot.core.kernel.tenant;
 
 import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 
-import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.service.TenantAuditLogService;
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;

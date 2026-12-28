@@ -1,9 +1,9 @@
 package com.chatbot.spokes.facebook.autoconnect.controller;
 import lombok.extern.slf4j.Slf4j;
 
-import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import com.chatbot.spokes.facebook.autoconnect.dto.CreateFbAutoConnectRequest;
 import com.chatbot.spokes.facebook.autoconnect.dto.FacebookOAuthStartResponse;
 import com.chatbot.spokes.facebook.autoconnect.service.FbAutoConnectService;

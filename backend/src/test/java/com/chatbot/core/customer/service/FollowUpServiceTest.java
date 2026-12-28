@@ -10,7 +10,7 @@ import com.chatbot.core.customer.repository.CustomerProfileRepository;
 import com.chatbot.core.customer.repository.FollowUpRepository;
 import com.chatbot.core.message.store.repository.AgentRepository;
 import com.chatbot.core.tenant.service.TenantAuditLogService;
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

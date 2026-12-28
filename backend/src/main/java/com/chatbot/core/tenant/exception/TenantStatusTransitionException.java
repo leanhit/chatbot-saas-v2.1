@@ -1,5 +1,6 @@
 package com.chatbot.core.tenant.exception;
 
+import com.chatbot.core.kernel.tenant.exception.TenantException;
 import com.chatbot.shared.exceptions.ErrorCode;
 
 public class TenantStatusTransitionException extends TenantException {

@@ -1,5 +1,6 @@
 package com.chatbot.core.tenant.service;
 
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.dto.TenantApiKeyCreatedResponse;
 import com.chatbot.core.tenant.mapper.TenantApiKeyMapper;

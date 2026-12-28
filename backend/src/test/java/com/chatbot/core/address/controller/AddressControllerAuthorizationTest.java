@@ -1,11 +1,11 @@
 package com.chatbot.core.address.controller;
 
-import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.kernel.tenant.TenantAccessGuard;
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.address.dto.AddressDetailResponse;
 import com.chatbot.core.address.model.OwnerType;

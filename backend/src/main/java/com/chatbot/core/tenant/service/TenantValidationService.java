@@ -1,6 +1,7 @@
 package com.chatbot.core.tenant.service;
 
-import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.exception.TenantStatusTransitionException;
 import com.chatbot.core.membership.model.MembershipStatus;
 import com.chatbot.core.membership.repository.TenantMemberRepository;

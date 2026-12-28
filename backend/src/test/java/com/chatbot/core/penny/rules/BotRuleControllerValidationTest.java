@@ -1,7 +1,7 @@
 package com.chatbot.core.penny.rules;
 
 import com.chatbot.core.penny.repository.PennyBotRepository;
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;

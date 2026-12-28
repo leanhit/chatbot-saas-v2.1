@@ -1,8 +1,8 @@
 package com.chatbot.spokes.marketplace.controller;
 
-import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import com.chatbot.shared.dto.ApiResponse;
 import com.chatbot.spokes.marketplace.dto.MarketplaceChannelAccountDtos.*;
 import com.chatbot.spokes.marketplace.service.MarketplaceChannelAccountService;

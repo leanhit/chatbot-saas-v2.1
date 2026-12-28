@@ -1,5 +1,6 @@
 package com.chatbot.core.tenant.service;
 
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import com.chatbot.core.membership.model.MembershipStatus;
 import com.chatbot.core.membership.model.TenantMember;
 import com.chatbot.core.membership.model.TenantRole;
@@ -9,7 +10,7 @@ import com.chatbot.core.tenant.mapper.TenantMapper;
 import com.chatbot.core.tenant.dto.CreateTenantRequest;
 import com.chatbot.core.tenant.dto.TenantBasicInfoRequest;
 import com.chatbot.core.tenant.dto.TenantContactInfoRequest;
-import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.exception.InvalidTenantKeyException;
 import com.chatbot.core.tenant.exception.TenantNotFoundException;
 import com.chatbot.core.tenant.exception.TenantStatusTransitionException;

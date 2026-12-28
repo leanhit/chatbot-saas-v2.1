@@ -1,5 +1,7 @@
 package com.chatbot.core.tenant.service;
 
+import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import com.chatbot.core.address.model.OwnerType;
 import com.chatbot.core.address.service.AddressService;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;

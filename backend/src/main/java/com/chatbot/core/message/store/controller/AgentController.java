@@ -1,5 +1,6 @@
 package com.chatbot.core.message.store.controller;
 
+import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.membership.model.MembershipStatus;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.message.store.dto.AgentConversationStatsResponse;
@@ -12,7 +13,7 @@ import com.chatbot.core.message.store.service.AgentConversationStatsService;
 import com.chatbot.core.message.store.service.AgentProvisioningService;
 import com.chatbot.core.message.store.service.AgentService;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.UserRepository;
 import io.swagger.v3.oas.annotations.Operation;
@@ -324,7 +325,7 @@ public class AgentController {
     private void requireActiveMember(Long tenantId) {
         String email = permissionValidator.getCurrentUserEmail();
         if (!permissionValidator.isActiveMember(tenantId, email)) {
-            throw new com.chatbot.core.tenant.exception.InsufficientPermissionException(
+            throw new com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException(
                     com.chatbot.shared.exceptions.ErrorCode.CANNOT_MANAGE_MEMBERS,
                     "You are not an active member of this tenant");
         }

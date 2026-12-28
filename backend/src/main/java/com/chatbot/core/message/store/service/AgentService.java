@@ -7,7 +7,7 @@ import com.chatbot.core.message.store.model.Agent;
 import com.chatbot.core.message.store.repository.AgentRepository;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import com.chatbot.core.tenant.service.TenantAuditLogService;
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

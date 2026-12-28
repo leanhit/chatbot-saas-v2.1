@@ -1,5 +1,7 @@
 package com.chatbot.core.penny.rules;
 
+import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import com.chatbot.core.penny.model.PennyBot;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.penny.rules.dto.CreateResponseTemplateRequest;
@@ -28,11 +30,11 @@ public class ResponseTemplateController {
 
     private final ResponseTemplateManager responseTemplateManager;
     private final PennyBotRepository pennyBotRepository;
-    private final com.chatbot.core.tenant.service.TenantPermissionValidator permissionValidator;
+    private final com.chatbot.core.kernel.tenant.TenantPermissionValidator permissionValidator;
 
     public ResponseTemplateController(ResponseTemplateManager responseTemplateManager,
                                       PennyBotRepository pennyBotRepository,
-                                      com.chatbot.core.tenant.service.TenantPermissionValidator permissionValidator) {
+                                      com.chatbot.core.kernel.tenant.TenantPermissionValidator permissionValidator) {
         this.responseTemplateManager = responseTemplateManager;
         this.pennyBotRepository = pennyBotRepository;
         this.permissionValidator = permissionValidator;
@@ -42,7 +44,7 @@ public class ResponseTemplateController {
         Long tenantId = TenantContext.getTenantId();
         String email = permissionValidator.getCurrentUserEmail();
         if (tenantId == null || email == null || !permissionValidator.isOwnerOrEditor(tenantId, email)) {
-            throw new com.chatbot.core.tenant.exception.InsufficientPermissionException(
+            throw new com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException(
                     com.chatbot.shared.exceptions.ErrorCode.INSUFFICIENT_PERMISSION,
                     "Only tenant owner or editor can modify response templates");
         }

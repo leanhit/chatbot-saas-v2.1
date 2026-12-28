@@ -1,7 +1,7 @@
 package com.chatbot.spokes.facebook.token.controller;
 
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 import com.chatbot.shared.dto.ApiResponse;
 import com.chatbot.shared.dto.PageResponse;

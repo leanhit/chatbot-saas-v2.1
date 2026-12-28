@@ -1,11 +1,11 @@
-package com.chatbot.core.tenant.service;
+package com.chatbot.core.kernel.tenant;
 
 import com.chatbot.core.identity.model.SystemRole;
 import com.chatbot.core.membership.model.MembershipStatus;
 import com.chatbot.core.membership.model.TenantMember;
 import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
-import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.core.user.repository.UserRepository;

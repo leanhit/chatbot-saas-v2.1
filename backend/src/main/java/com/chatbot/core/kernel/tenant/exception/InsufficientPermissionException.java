@@ -1,4 +1,4 @@
-package com.chatbot.core.tenant.exception;
+package com.chatbot.core.kernel.tenant.exception;
 
 import com.chatbot.shared.exceptions.ErrorCode;
 

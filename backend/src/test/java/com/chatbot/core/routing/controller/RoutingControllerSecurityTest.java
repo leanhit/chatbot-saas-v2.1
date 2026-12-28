@@ -9,9 +9,9 @@ import com.chatbot.core.routing.service.IntelligentEscalationService;
 import com.chatbot.core.routing.service.IntelligentRoutingService;
 import com.chatbot.core.routing.service.IntelligentSupervisorService;
 import com.chatbot.core.routing.service.TransferService;
-import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 

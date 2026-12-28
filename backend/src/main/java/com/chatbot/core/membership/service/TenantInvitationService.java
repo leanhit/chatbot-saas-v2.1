@@ -4,7 +4,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.chatbot.core.tenant.dto.BulkInvitationRequest;
+import com.chatbot.core.membership.dto.BulkInvitationRequest;
 import com.chatbot.core.membership.dto.InviteMemberRequest;
 import com.chatbot.core.membership.dto.InvitationResponse;
 import com.chatbot.core.membership.event.MemberActivatedEvent;
@@ -12,7 +12,7 @@ import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.exception.TenantNotFoundException;
 import com.chatbot.core.tenant.exception.BusinessLogicException;
-import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.membership.model.TenantInvitation;
 import com.chatbot.core.membership.model.TenantMember;
 import com.chatbot.core.membership.model.InvitationStatus;
@@ -21,7 +21,7 @@ import com.chatbot.core.membership.mapper.MembershipMapper;
 import com.chatbot.core.membership.repository.TenantInvitationRepository;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.tenant.service.TenantAuditLogService;
-import com.chatbot.core.tenant.service.TenantPermissionValidator;
+import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.UserRepository;
@@ -264,7 +264,7 @@ public class TenantInvitationService {
      * Bulk invite members.
      */
     @Transactional(transactionManager = "tenantTransactionManager")
-    public List<com.chatbot.core.tenant.dto.InvitationResponse> bulkInviteUsers(String tenantKey, List<BulkInvitationRequest.Invitation> invitations) {
+    public List<com.chatbot.core.membership.dto.BulkInviteResult> bulkInviteUsers(String tenantKey, List<BulkInvitationRequest.Invitation> invitations) {
         String currentUserEmail = permissionValidator.getCurrentUserEmail();
 
         Tenant tenant = tenantRepo.findByTenantKey(tenantKey)
@@ -278,7 +278,7 @@ public class TenantInvitationService {
         User adminUser = userRepo.findByEmail(currentUserEmail)
                 .orElseThrow(() -> new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.INVITATION_PERMISSION_DENIED, "User not found"));
 
-        List<com.chatbot.core.tenant.dto.InvitationResponse> results = new java.util.ArrayList<>();
+        List<com.chatbot.core.membership.dto.BulkInviteResult> results = new java.util.ArrayList<>();
         for (BulkInvitationRequest.Invitation invite : invitations) {
             try {
                 InviteMemberRequest request = InviteMemberRequest.builder()
@@ -286,12 +286,12 @@ public class TenantInvitationService {
                         .role(com.chatbot.core.membership.model.TenantRole.valueOf(invite.role().toUpperCase()))
                         .build();
                 inviteMember(tenant.getId(), request, adminUser);
-                results.add(new com.chatbot.core.tenant.dto.InvitationResponse(invite.email(), "SENT"));
+                results.add(new com.chatbot.core.membership.dto.BulkInviteResult(invite.email(), "SENT"));
                 auditLogService.logAction(tenant.getId(), currentUserEmail, "BULK_INVITE",
                         "Invited " + invite.email());
             } catch (Exception e) {
                 log.error("[TenantInvitationService] Bulk invite failed for {}: {}", invite.email(), e.getMessage());
-                results.add(new com.chatbot.core.tenant.dto.InvitationResponse(invite.email(), "FAILED: " + e.getMessage()));
+                results.add(new com.chatbot.core.membership.dto.BulkInviteResult(invite.email(), "FAILED: " + e.getMessage()));
             }
         }
         return results;

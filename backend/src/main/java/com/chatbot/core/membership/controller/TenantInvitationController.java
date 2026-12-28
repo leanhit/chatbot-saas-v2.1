@@ -5,7 +5,7 @@ import com.chatbot.core.membership.dto.InviteMemberRequest;
 import com.chatbot.core.membership.dto.InvitationResponse;
 import com.chatbot.core.user.model.User;
 
-import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.exceptions.ErrorCode;
 
 import org.springframework.web.bind.annotation.*;

@@ -1,4 +1,4 @@
-package com.chatbot.core.tenant.dto;
+package com.chatbot.core.membership.dto;
 
 import lombok.Builder;
 import jakarta.validation.constraints.Email;

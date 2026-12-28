@@ -460,6 +460,7 @@ Sub-domain: `store`, `decision`, `usage`, `grpc`. Kiểm tra `decision` ↔ `sto
 ### Bước 4.4 — `core.tenant` domain còn lại
 
 Sau Phase 2, tenant domain ~60 files — đánh giá có cần tách `tenant.membership` (join/invite) ra `core.membership` không (hiện `core.membership` đã tồn tại riêng — kiểm tra overlap).
+**Hoàn tất (`2026-12-28`)**: overlap thực tế nhỏ — membership domain đã nằm ở `core.membership`; chỉ có DTO mồ côi ở `tenant.dto`. Đã move: `BulkInvitationRequest` → `membership.dto`, `InvitationResponse`(minimal email/status) → `membership.dto.BulkInviteResult` (tránh trùng tên với `membership.dto.InvitationResponse`). Đồng thời move authz kernel: `TenantPermissionValidator` → `core.kernel.tenant`, `TenantException` + `InsufficientPermissionException` → `core.kernel.tenant.exception` (validator được ~40 files ở spokes/core dùng — đúng chất kernel). Tenant + membership + kernel.tenant + ArchitectureTest pass.
 
 ---
 

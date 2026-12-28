@@ -2,7 +2,7 @@ package com.chatbot.core.payment.service;
 
 import com.chatbot.core.membership.model.MembershipStatus;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
-import com.chatbot.core.tenant.exception.InsufficientPermissionException;
+import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.payment.transaction.service.PaymentContextService;
 import com.chatbot.core.user.model.User;

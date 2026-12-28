@@ -119,7 +119,7 @@ public class TenantMembershipFacade {
     /**
      * Bulk invite members.
      */
-    public List<com.chatbot.core.tenant.dto.InvitationResponse> bulkInviteUsers(String tenantKey, List<com.chatbot.core.tenant.dto.BulkInvitationRequest.Invitation> invitations) {
+    public List<com.chatbot.core.membership.dto.BulkInviteResult> bulkInviteUsers(String tenantKey, List<com.chatbot.core.membership.dto.BulkInvitationRequest.Invitation> invitations) {
         return invitationService.bulkInviteUsers(tenantKey, invitations);
     }
 
