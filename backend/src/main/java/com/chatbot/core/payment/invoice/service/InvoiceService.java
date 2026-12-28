@@ -6,10 +6,8 @@ import com.chatbot.core.payment.common.event.PaymentCompletedEvent;
 import com.chatbot.core.payment.invoice.model.Invoice;
 import com.chatbot.core.payment.invoice.model.Invoice.InvoiceStatus;
 import com.chatbot.core.payment.invoice.repository.InvoiceRepository;
-import com.chatbot.core.payment.transaction.repository.SimplePaymentRepository;
-import com.chatbot.core.payment.transaction.model.PaymentStatus;
-import com.chatbot.core.payment.plan.service.PackageService;
-import com.chatbot.core.payment.plan.model.Package;
+import com.chatbot.core.payment.invoice.port.InvoicePaymentPort;
+import com.chatbot.core.payment.invoice.port.InvoicePlanPort;
 import com.chatbot.core.user.repository.UserRepository;
 import com.chatbot.core.user.repository.UserProfileRepository;
 import lombok.RequiredArgsConstructor;
@@ -33,10 +31,10 @@ public class InvoiceService {
 
     private final InvoiceRepository invoiceRepository;
     private final PaymentAuditService paymentAuditService;
-    private final SimplePaymentRepository paymentRepository;
+    private final InvoicePaymentPort invoicePaymentPort;
     private final UserRepository userRepository;
     private final UserProfileRepository userProfileRepository;
-    private final PackageService packageService;
+    private final InvoicePlanPort invoicePlanPort;
 
     /**
      * Event listener for PaymentCompletedEvent
@@ -88,16 +86,16 @@ public class InvoiceService {
                                    LocalDateTime paymentDate) {
         log.info("📄 Generating invoice for reference: {}", referenceCode);
 
-        var payment = paymentRepository.findByReferenceCodeWithLock(referenceCode)
+        var payment = invoicePaymentPort.findByReferenceCode(referenceCode)
             .orElseThrow(() -> new IllegalStateException(
                 "Cannot generate invoice for unknown payment: " + referenceCode));
-        if (payment.getStatus() != PaymentStatus.COMPLETED
-                && payment.getStatus() != PaymentStatus.REFUNDED) {
-            throw new IllegalStateException("Cannot invoice payment in status " + payment.getStatus());
+        if (!"COMPLETED".equals(payment.status())
+                && !"REFUNDED".equals(payment.status())) {
+            throw new IllegalStateException("Cannot invoice payment in status " + payment.status());
         }
-        if (!payment.getUserId().equals(userId)
-                || !payment.getTenantId().equals(tenantId)
-                || payment.getAmount().compareTo(amount) != 0) {
+        if (!payment.userId().equals(userId)
+                || !payment.tenantId().equals(tenantId)
+                || payment.amount().compareTo(amount) != 0) {
             throw new IllegalStateException("Invoice details do not match the payment");
         }
         if (invoiceRepository.existsByPaymentReferenceAndTenantId(referenceCode, tenantId)) {
@@ -113,8 +111,7 @@ public class InvoiceService {
             .orElse(userEmail);
         String packageName = packageId == null
             ? "Balance Credit"
-            : packageService.getPackageByPackageId(packageId)
-                .map(Package::getName)
+            : invoicePlanPort.findPackageName(packageId)
                 .orElse(packageId);
         LocalDateTime paidAt = paymentDate == null ? DateUtils.nowUtcLocalDateTime() : paymentDate;
 
@@ -123,7 +120,7 @@ public class InvoiceService {
 
         Invoice invoice = Invoice.builder()
                 .invoiceNumber(invoiceNumber)
-                .paymentId(payment.getId())
+                .paymentId(payment.id())
                 .userId(userId)
                 .tenantId(tenantId)
                 .userEmail(userEmail)
@@ -135,7 +132,7 @@ public class InvoiceService {
                 .currency(currency)
                 .packageId(packageId)
                 .packageName(packageName)
-                .status(payment.getStatus() == PaymentStatus.REFUNDED
+                .status("REFUNDED".equals(payment.status())
                     ? InvoiceStatus.REFUNDED
                     : InvoiceStatus.PAID)
                 .paymentMethod("BANK_TRANSFER")

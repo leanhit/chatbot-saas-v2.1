@@ -4,11 +4,10 @@ import com.chatbot.core.payment.common.audit.PaymentAuditService;
 import com.chatbot.core.payment.invoice.model.Invoice;
 import com.chatbot.core.payment.invoice.repository.InvoiceRepository;
 import com.chatbot.core.payment.invoice.service.InvoiceService;
-import com.chatbot.core.payment.plan.model.Package;
-import com.chatbot.core.payment.plan.service.PackageService;
+import com.chatbot.core.payment.invoice.port.InvoicePaymentPort;
+import com.chatbot.core.payment.invoice.port.InvoicePlanPort;
 import com.chatbot.core.payment.transaction.model.PaymentStatus;
 import com.chatbot.core.payment.transaction.model.SimplePayment;
-import com.chatbot.core.payment.transaction.repository.SimplePaymentRepository;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.profile.UserProfile;
 import com.chatbot.core.user.repository.UserProfileRepository;
@@ -28,26 +27,26 @@ import static org.mockito.Mockito.when;
 
 class InvoiceServiceTest {
     private InvoiceRepository invoiceRepository;
-    private SimplePaymentRepository paymentRepository;
+    private InvoicePaymentPort invoicePaymentPort;
     private UserRepository userRepository;
     private UserProfileRepository userProfileRepository;
-    private PackageService packageService;
+    private InvoicePlanPort invoicePlanPort;
     private InvoiceService invoiceService;
 
     @BeforeEach
     void setUp() {
         invoiceRepository = mock(InvoiceRepository.class);
-        paymentRepository = mock(SimplePaymentRepository.class);
+        invoicePaymentPort = mock(InvoicePaymentPort.class);
         userRepository = mock(UserRepository.class);
         userProfileRepository = mock(UserProfileRepository.class);
-        packageService = mock(PackageService.class);
+        invoicePlanPort = mock(InvoicePlanPort.class);
         invoiceService = new InvoiceService(
             invoiceRepository,
             mock(PaymentAuditService.class),
-            paymentRepository,
+            invoicePaymentPort,
             userRepository,
             userProfileRepository,
-            packageService
+            invoicePlanPort
         );
     }
 
@@ -64,15 +63,19 @@ class InvoiceServiceTest {
             .build();
         User user = User.builder().id(12L).email("anh@example.test").build();
         UserProfile profile = UserProfile.builder().fullName("Le The Anh").build();
-        Package targetPackage = Package.builder().name("Pro").build();
 
         when(invoiceRepository.existsByPaymentReferenceAndTenantId("PAYABC123DEF456", 5L))
             .thenReturn(false);
-        when(paymentRepository.findByReferenceCodeWithLock("PAYABC123DEF456"))
-            .thenReturn(Optional.of(payment));
+        when(invoicePaymentPort.findByReferenceCode("PAYABC123DEF456"))
+            .thenReturn(Optional.of(new InvoicePaymentPort.PaymentSnapshot(
+                payment.getId(),
+                payment.getUserId(),
+                payment.getTenantId(),
+                payment.getAmount(),
+                payment.getStatus().name())));
         when(userRepository.findById(12L)).thenReturn(Optional.of(user));
         when(userProfileRepository.findByUserId(12L)).thenReturn(Optional.of(profile));
-        when(packageService.getPackageByPackageId("pro")).thenReturn(Optional.of(targetPackage));
+        when(invoicePlanPort.findPackageName("pro")).thenReturn(Optional.of("Pro"));
         when(invoiceRepository.count()).thenReturn(4L);
         when(invoiceRepository.save(any(Invoice.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
