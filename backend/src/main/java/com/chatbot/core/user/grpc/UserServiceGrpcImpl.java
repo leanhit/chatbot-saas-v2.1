@@ -1,6 +1,5 @@
 package com.chatbot.core.user.grpc;
 
-import com.chatbot.core.user.dto.UserSummaryResponse;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.profile.UserProfile;
 import com.chatbot.core.user.repository.UserRepository;

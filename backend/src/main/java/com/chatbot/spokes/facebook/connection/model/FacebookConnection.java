@@ -3,12 +3,10 @@ package com.chatbot.spokes.facebook.connection.model;
 import com.chatbot.core.kernel.tenant.BaseTenantEntity;
 import com.chatbot.spokes.facebook.token.security.FacebookConnectionEncryptionMetadataListener;
 import com.chatbot.spokes.facebook.token.security.FacebookCredentialAttributeConverter;
-import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.EqualsAndHashCode;
-import com.chatbot.shared.utils.DateUtils;
 import java.time.LocalDateTime;
 import java.util.UUID;
 

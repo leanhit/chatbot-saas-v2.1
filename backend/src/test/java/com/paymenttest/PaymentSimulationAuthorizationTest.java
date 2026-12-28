@@ -8,6 +8,7 @@ import com.chatbot.core.payment.transaction.service.PaymentContextService;
 import com.chatbot.core.payment.transaction.service.PaymentRefundService;
 import com.chatbot.core.payment.transaction.service.PaymentRetryService;
 import com.chatbot.core.payment.transaction.service.PaymentSseService;
+import com.chatbot.core.payment.transaction.port.PaymentGatewayPort;
 import com.chatbot.core.payment.transaction.service.SimplePaymentService;
 import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import org.junit.jupiter.api.BeforeEach;
@@ -119,6 +120,11 @@ class PaymentSimulationAuthorizationTest {
         @Bean
         PaymentBankConfig paymentBankConfig() {
             return new PaymentBankConfig();
+        }
+
+        @Bean
+        PaymentGatewayPort paymentGatewayPort() {
+            return mock(PaymentGatewayPort.class);
         }
 
         @Bean

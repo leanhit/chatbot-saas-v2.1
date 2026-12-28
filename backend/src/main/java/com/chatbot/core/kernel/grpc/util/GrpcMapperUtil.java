@@ -1,7 +1,6 @@
 package com.chatbot.core.kernel.grpc.util;
 
 import java.time.LocalDateTime;
-import java.time.ZoneId;
 import java.util.Optional;
 import com.chatbot.shared.utils.DateUtils;
 

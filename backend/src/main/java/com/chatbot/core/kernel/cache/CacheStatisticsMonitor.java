@@ -8,7 +8,6 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 
 import java.util.Properties;
-import java.util.Set;
 
 /**
  * Cache Statistics Monitor for Chatbot SaaS v2.1

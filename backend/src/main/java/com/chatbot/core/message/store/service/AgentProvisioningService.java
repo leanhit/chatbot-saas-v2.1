@@ -1,7 +1,6 @@
 package com.chatbot.core.message.store.service;
 
 import com.chatbot.core.membership.event.MemberActivatedEvent;
-import com.chatbot.core.membership.event.MemberDeactivatedEvent;
 import com.chatbot.core.message.store.model.Agent;
 import com.chatbot.core.message.store.repository.AgentRepository;
 import lombok.RequiredArgsConstructor;
@@ -9,7 +8,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
 import com.chatbot.shared.utils.DateUtils;
 
 /**

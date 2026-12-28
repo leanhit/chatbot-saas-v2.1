@@ -1,7 +1,6 @@
 package com.chatbot.core.identity.model;
 
 import java.time.Instant;
-import java.util.UUID;
 import jakarta.persistence.*;
 import lombok.*;
 import com.chatbot.shared.utils.DateUtils;

@@ -1,6 +1,5 @@
 package com.chatbot.core.tenant.grpc;
 
-import com.chatbot.core.kernel.grpc.resilience.GrpcResilienceConfig;
 import com.chatbot.core.tenant.exception.GrpcIntegrationException;
 import com.chatbot.core.tenant.grpc.TenantServiceProto.*;
 import com.chatbot.core.tenant.grpc.TenantServiceGrpc;

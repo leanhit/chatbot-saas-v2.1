@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.LocalDate;
-import java.util.Map;
 import com.chatbot.shared.utils.DateUtils;
 import com.chatbot.shared.dto.ApiResponse;
 

@@ -3,7 +3,6 @@ package com.chatbot.core.routing.dto;
 import com.chatbot.core.routing.model.EscalationRule;
 import lombok.Builder;
 
-import java.time.LocalDateTime;
 import java.util.Map;
 
 @Builder

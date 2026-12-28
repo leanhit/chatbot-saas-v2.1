@@ -7,7 +7,6 @@ import com.chatbot.core.penny.dto.response.MiddlewareResponse;
 import com.chatbot.core.penny.rules.*;
 import com.chatbot.core.penny.routing.dto.IntentAnalysisResult;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;

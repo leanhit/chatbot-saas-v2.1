@@ -1,6 +1,5 @@
 package com.chatbot.core.message.store.service;
 
-import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.dto.ConversationStatisticsResponse;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.repository.MessageRepository;

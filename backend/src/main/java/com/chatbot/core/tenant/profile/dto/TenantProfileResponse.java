@@ -1,7 +1,6 @@
 package com.chatbot.core.tenant.profile.dto;
 
 import lombok.Builder;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 
 @Builder
 public record TenantProfileResponse(

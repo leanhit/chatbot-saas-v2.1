@@ -2,12 +2,10 @@ package com.chatbot.core.tenant.service;
 
 import com.chatbot.core.payment.plan.model.Package;
 import com.chatbot.core.payment.plan.repository.PackageRepository;
-import com.chatbot.core.tenant.dto.TenantPackageInfo;
 import com.chatbot.core.tenant.exception.BusinessLogicException;
 import com.chatbot.core.tenant.exception.TenantNotFoundException;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.repository.TenantRepository;
-import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.core.kernel.cache.CacheService;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
@@ -21,7 +19,6 @@ import org.springframework.test.util.ReflectionTestUtils;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;

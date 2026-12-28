@@ -2,7 +2,6 @@ package com.chatbot.core.training.dto;
 
 import lombok.Builder;
 import com.chatbot.core.training.model.TrainingMaterial;
-import jakarta.validation.constraints.NotBlank;
 import java.util.Set;
 
 @Builder

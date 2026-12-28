@@ -1,7 +1,5 @@
 package com.chatbot.core.analytics.dto;
 
-import com.chatbot.core.analytics.model.CustomReport;
-import com.chatbot.core.analytics.model.FunnelStage;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;

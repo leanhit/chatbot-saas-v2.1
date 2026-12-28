@@ -4,7 +4,6 @@ import com.chatbot.core.routing.model.ConversationTransfer;
 import lombok.Builder;
 
 import java.time.LocalDateTime;
-import java.util.Map;
 
 @Builder
 public record ConversationTransferResponse(

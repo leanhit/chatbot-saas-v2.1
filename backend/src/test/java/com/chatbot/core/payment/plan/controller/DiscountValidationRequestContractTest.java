@@ -1,6 +1,5 @@
 package com.chatbot.core.payment.plan.controller;
 
-import com.chatbot.core.payment.plan.dto.DiscountValidationRequest;
 import com.chatbot.core.payment.plan.mapper.DiscountMapper;
 import com.chatbot.core.payment.plan.service.DiscountService;
 import com.chatbot.core.payment.plan.service.DiscountService.DiscountValidationResult;

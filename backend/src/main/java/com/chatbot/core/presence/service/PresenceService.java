@@ -1,7 +1,6 @@
 package com.chatbot.core.presence.service;
 
 import com.chatbot.core.membership.model.TenantMember;
-import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.UserRepository;
@@ -13,7 +12,6 @@ import org.springframework.stereotype.Service;
 
 import java.util.*;
 import java.util.concurrent.TimeUnit;
-import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor

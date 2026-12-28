@@ -7,7 +7,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
-import java.util.UUID;
 
 /**
  * SystemPromptBuilderService — Builds dynamic system prompts integrating RAG context and Bot Persona

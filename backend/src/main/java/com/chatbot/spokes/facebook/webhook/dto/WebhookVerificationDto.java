@@ -1,6 +1,5 @@
 package com.chatbot.spokes.facebook.webhook.dto;
 
-import lombok.Builder;
 
 import jakarta.validation.constraints.NotBlank;
 

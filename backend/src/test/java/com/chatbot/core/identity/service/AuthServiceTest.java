@@ -14,7 +14,6 @@ import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.core.user.service.UserService;
 import com.chatbot.core.address.service.AddressService;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

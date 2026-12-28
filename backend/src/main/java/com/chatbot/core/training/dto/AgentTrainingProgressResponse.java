@@ -1,7 +1,6 @@
 package com.chatbot.core.training.dto;
 
 import lombok.Builder;
-import com.chatbot.core.training.model.AgentTrainingProgress;
 
 @Builder
 public record AgentTrainingProgressResponse(

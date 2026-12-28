@@ -5,14 +5,12 @@ import com.chatbot.core.tenant.mapper.TenantMapper;
 import com.chatbot.core.tenant.dto.CreateTenantRequest;
 import com.chatbot.core.tenant.dto.TenantResponse;
 import com.chatbot.core.tenant.model.Tenant;
-import com.chatbot.core.tenant.model.TenantStatus;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.profile.repository.TenantProfileRepository;
 import com.chatbot.core.tenant.profile.service.TenantProfileService;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.membership.service.TenantMembershipFacade;
 import com.chatbot.core.message.store.service.AgentProvisioningService;
-import com.chatbot.core.user.service.UserService;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.core.user.repository.UserRepository;
@@ -28,7 +26,6 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
 
 import java.util.Optional;
 

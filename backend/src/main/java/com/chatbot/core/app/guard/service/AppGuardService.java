@@ -6,7 +6,6 @@ import com.chatbot.core.app.guard.model.GuardRule;
 import com.chatbot.core.app.guard.model.GuardType;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import com.chatbot.shared.exceptions.ValidationException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

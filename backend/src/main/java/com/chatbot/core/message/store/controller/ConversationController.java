@@ -32,7 +32,6 @@ import java.util.Map;
 
 import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.core.user.model.User;
-import com.chatbot.core.message.store.model.ConversationEvent;
 import com.chatbot.core.message.store.service.ConversationEventService;
 
 @RestController

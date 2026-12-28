@@ -1,6 +1,5 @@
 // JwtService.java
 package com.chatbot.core.identity.service;
-import com.chatbot.core.identity.constants.IdentityConstants;
 import com.chatbot.core.identity.exception.InvalidTokenException;
 import com.chatbot.core.user.model.User;
 import lombok.extern.slf4j.Slf4j;

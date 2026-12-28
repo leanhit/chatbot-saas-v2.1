@@ -2,7 +2,6 @@ package com.chatbot.core.penny.rules;
 
 import com.chatbot.core.penny.rules.ImportExportChangelog.OperationType;
 import com.chatbot.core.penny.rules.ImportExportChangelog.OperationStatus;
-import com.chatbot.core.penny.rules.ImportExportChangelog.SourceType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

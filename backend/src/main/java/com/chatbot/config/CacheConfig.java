@@ -1,6 +1,5 @@
 package com.chatbot.config;
 
-import com.chatbot.core.kernel.cache.CacheWarmer;
 import com.chatbot.core.kernel.cache.CacheStatisticsMonitor;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.fasterxml.jackson.databind.DeserializationFeature;

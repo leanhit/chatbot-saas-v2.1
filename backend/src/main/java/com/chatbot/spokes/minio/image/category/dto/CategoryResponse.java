@@ -1,7 +1,6 @@
 package com.chatbot.spokes.minio.image.category.dto;
 
 import com.fasterxml.jackson.annotation.JsonFormat;
-import lombok.Builder;
 import com.chatbot.shared.utils.DateUtils;
 import java.time.LocalDateTime;
 import java.util.UUID;

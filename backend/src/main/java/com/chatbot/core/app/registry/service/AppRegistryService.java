@@ -9,7 +9,6 @@ import com.chatbot.core.app.registry.repository.AppRegistryRepository;
 import com.chatbot.core.app.registry.mapper.AppRegistryMapper;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import com.chatbot.shared.exceptions.ValidationException;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;

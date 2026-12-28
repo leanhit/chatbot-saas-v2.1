@@ -6,7 +6,6 @@ import com.chatbot.core.membership.model.TenantInvitation;
 import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.user.model.User;
-import com.chatbot.core.user.profile.UserProfile;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;

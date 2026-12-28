@@ -1,7 +1,6 @@
 package com.chatbot.core.analytics.dto;
 
 import lombok.Builder;
-import com.chatbot.core.analytics.model.ReportSchedule;
 import java.time.LocalDateTime;
 
 @Builder

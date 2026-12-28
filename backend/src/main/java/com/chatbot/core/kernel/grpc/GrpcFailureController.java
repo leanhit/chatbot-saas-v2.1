@@ -1,6 +1,5 @@
 package com.chatbot.core.kernel.grpc;
 
-import com.chatbot.core.kernel.infrastructure.model.GrpcCallFailure;
 import com.chatbot.core.kernel.infrastructure.repository.GrpcCallFailureRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

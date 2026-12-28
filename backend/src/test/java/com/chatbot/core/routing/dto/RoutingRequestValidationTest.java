@@ -1,7 +1,5 @@
 package com.chatbot.core.routing.dto;
 
-import com.chatbot.core.routing.model.EscalationRule;
-import com.chatbot.core.routing.model.RoutingRule;
 import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import jakarta.validation.ValidatorFactory;

@@ -1,7 +1,6 @@
 package com.chatbot.spokes.minio.image.category.model;
 
 import com.chatbot.core.kernel.tenant.BaseTenantEntity;
-import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
@@ -10,8 +9,6 @@ import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import org.hibernate.annotations.GenericGenerator;
-import com.chatbot.shared.utils.DateUtils;
-import java.time.LocalDateTime;
 import java.util.UUID;
 
 @Entity

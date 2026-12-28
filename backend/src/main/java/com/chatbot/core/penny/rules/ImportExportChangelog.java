@@ -8,7 +8,6 @@ import lombok.Setter;
 import lombok.NoArgsConstructor;
 
 import java.time.Instant;
-import java.util.Map;
 import java.util.UUID;
 import com.chatbot.shared.utils.DateUtils;
 import com.chatbot.shared.model.BaseInstantEntity;

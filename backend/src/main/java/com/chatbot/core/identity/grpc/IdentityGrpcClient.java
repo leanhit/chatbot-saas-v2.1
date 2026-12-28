@@ -1,6 +1,5 @@
 package com.chatbot.core.identity.grpc;
 
-import com.chatbot.core.kernel.grpc.resilience.GrpcResilienceConfig;
 import com.chatbot.core.identity.grpc.IdentityServiceOuterClass.*;
 import com.chatbot.core.identity.grpc.IdentityServiceGrpc;
 import com.chatbot.core.tenant.exception.GrpcIntegrationException;

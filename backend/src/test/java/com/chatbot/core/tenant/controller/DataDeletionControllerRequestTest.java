@@ -3,7 +3,6 @@ package com.chatbot.core.tenant.controller;
 import com.chatbot.core.tenant.dto.CreateDataDeletionRequest;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.mapper.DataDeletionRequestMapper;
-import com.chatbot.core.tenant.model.DataDeletionRequest;
 import com.chatbot.core.tenant.service.DataDeletionService;
 import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 import com.chatbot.core.kernel.tenant.TenantPermissionValidator;

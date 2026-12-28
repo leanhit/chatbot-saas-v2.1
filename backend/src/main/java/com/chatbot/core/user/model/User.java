@@ -4,8 +4,6 @@ import com.chatbot.core.user.profile.UserProfile;
 import com.chatbot.core.identity.model.SystemRole;
 import jakarta.persistence.*;
 import lombok.*;
-import java.time.LocalDateTime;
-import com.chatbot.shared.utils.DateUtils;
 import com.chatbot.shared.model.BaseEntity;
 
 /**

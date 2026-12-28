@@ -1,8 +1,6 @@
 package com.chatbot.core.app.guard.model;
 
 import jakarta.persistence.*;
-import java.time.LocalDateTime;
-import com.chatbot.shared.utils.DateUtils;
 import com.chatbot.shared.model.BaseEntity;
 
 @Entity

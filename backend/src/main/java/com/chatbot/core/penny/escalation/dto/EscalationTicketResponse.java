@@ -1,6 +1,5 @@
 package com.chatbot.core.penny.escalation.dto;
 
-import com.chatbot.core.penny.escalation.EscalationTicket;
 import lombok.Builder;
 
 import java.time.LocalDateTime;

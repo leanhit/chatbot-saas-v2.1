@@ -1,14 +1,9 @@
 package com.chatbot.core.message.store.model;
 
 import com.chatbot.core.kernel.tenant.BaseTenantEntity;
-import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import lombok.*;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 
-import com.chatbot.shared.utils.DateUtils;
-import java.time.LocalDateTime;
 
 /**
  * EscalationTier entity for multi-tier escalation system

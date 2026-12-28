@@ -25,7 +25,6 @@ import com.chatbot.core.identity.security.CustomUserDetails;
 import com.chatbot.core.tenant.grpc.GrpcAuthInterceptor;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.List;

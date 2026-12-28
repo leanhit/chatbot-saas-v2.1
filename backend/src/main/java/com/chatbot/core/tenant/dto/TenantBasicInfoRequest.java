@@ -5,7 +5,6 @@ import jakarta.validation.constraints.Size;
 import lombok.Data;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.util.Date;
 import com.chatbot.core.tenant.model.TenantStatus;
 import com.chatbot.core.tenant.model.TenantVisibility;
 import com.chatbot.shared.utils.DateUtils;

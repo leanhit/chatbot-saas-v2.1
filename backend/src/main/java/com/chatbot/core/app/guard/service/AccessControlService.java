@@ -2,9 +2,7 @@ package com.chatbot.core.app.guard.service;
 
 import lombok.RequiredArgsConstructor;
 import com.chatbot.core.app.guard.model.GuardRule;
-import com.chatbot.core.app.guard.model.GuardType;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;

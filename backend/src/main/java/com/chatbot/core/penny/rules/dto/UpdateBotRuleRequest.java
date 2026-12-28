@@ -1,9 +1,7 @@
 package com.chatbot.core.penny.rules.dto;
 
-import com.chatbot.core.penny.rules.BotRule;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import lombok.Builder;
 
 /**
  * DTO for updating an existing bot rule

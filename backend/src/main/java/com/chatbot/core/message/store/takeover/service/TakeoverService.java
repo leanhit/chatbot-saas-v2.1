@@ -14,7 +14,6 @@ import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.message.messenger.ChannelMessengerService;
-import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 import java.util.List;

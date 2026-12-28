@@ -1,9 +1,6 @@
 package com.chatbot.core.tenant.professional.dto;
 
 import lombok.Builder;
-import com.chatbot.shared.utils.DateUtils;
-import com.fasterxml.jackson.annotation.JsonFormat;
-import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.time.Instant;
 
 @Builder

@@ -5,8 +5,6 @@ import com.chatbot.core.config.runtime.dto.ConfigResponse;
 import com.chatbot.core.config.runtime.service.ConfigCacheService;
 import com.chatbot.core.config.runtime.service.RuntimeConfigService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.responses.ApiResponses;
 // import io.swagger.v3.oas.annotations.responses.ApiResponse; // Use fully qualified name to avoid conflict
 import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -17,7 +15,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
-import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.TenantAccessGuard;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;

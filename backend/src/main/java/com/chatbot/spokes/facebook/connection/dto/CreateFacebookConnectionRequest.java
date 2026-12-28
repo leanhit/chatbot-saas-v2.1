@@ -2,7 +2,6 @@ package com.chatbot.spokes.facebook.connection.dto;
 
 import com.chatbot.spokes.facebook.connection.model.ChatbotProvider;
 import jakarta.validation.constraints.NotBlank;
-import java.util.UUID;
 import java.util.Map;
 import lombok.Builder;
 

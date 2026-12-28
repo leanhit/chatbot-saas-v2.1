@@ -8,7 +8,6 @@ import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.core.identity.service.JwtService;
 import io.grpc.stub.StreamObserver;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 import java.util.Optional;

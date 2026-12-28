@@ -1,6 +1,5 @@
 package com.chatbot.core.penny.kb.dto;
 
-import com.chatbot.core.penny.kb.KnowledgeArticle;
 import lombok.Builder;
 
 import java.time.LocalDateTime;

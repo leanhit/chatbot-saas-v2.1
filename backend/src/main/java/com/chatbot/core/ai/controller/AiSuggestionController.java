@@ -3,7 +3,6 @@ package com.chatbot.core.ai.controller;
 import com.chatbot.core.ai.dto.AiSuggestionResponse;
 import com.chatbot.core.ai.dto.GenerateSuggestionRequest;
 import com.chatbot.core.ai.dto.RejectSuggestionRequest;
-import com.chatbot.core.ai.model.AiSuggestion;
 import com.chatbot.core.ai.service.AiSuggestionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;

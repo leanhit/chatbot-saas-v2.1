@@ -3,8 +3,6 @@ package com.chatbot.core.app.registry.model;
 import com.chatbot.core.kernel.tenant.BaseTenantEntity;
 import jakarta.persistence.*;
 import lombok.*;
-import java.time.LocalDateTime;
-import java.util.Map;
 
 @Entity
 @Table(name = "app_registry")

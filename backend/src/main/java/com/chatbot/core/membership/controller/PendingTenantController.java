@@ -1,7 +1,6 @@
 package com.chatbot.core.membership.controller;
 
 import com.chatbot.core.user.model.User;
-import com.chatbot.core.identity.security.CustomUserDetails;
 import com.chatbot.core.membership.dto.TenantPendingResponse;
 import com.chatbot.core.membership.service.TenantMembershipFacade;
 import com.chatbot.core.kernel.tenant.TenantPermissionValidator;

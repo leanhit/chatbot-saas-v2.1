@@ -1,8 +1,6 @@
 package com.chatbot.core.penny.dto;
 
 import lombok.Builder;
-import com.chatbot.shared.utils.DateUtils;
-import com.fasterxml.jackson.annotation.JsonFormat;
 import java.time.Instant;
 import java.util.UUID;
 

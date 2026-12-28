@@ -1,19 +1,14 @@
 package com.chatbot.core.message.store.model;
 
 import com.chatbot.core.kernel.tenant.BaseTenantEntity;
-import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.persistence.*;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.*;
-import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-import com.chatbot.shared.utils.DateUtils;
-import java.time.LocalDateTime;
 import java.util.Map;
 
 /**

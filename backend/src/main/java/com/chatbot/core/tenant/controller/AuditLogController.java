@@ -1,7 +1,6 @@
 package com.chatbot.core.tenant.controller;
 
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.dto.TenantAuditLogResponse;
 import com.chatbot.core.tenant.model.TenantAuditLog;
 import com.chatbot.core.tenant.repository.TenantAuditLogRepository;
 import com.chatbot.core.kernel.tenant.TenantAccessGuard;

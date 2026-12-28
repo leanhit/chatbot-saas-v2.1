@@ -1,6 +1,5 @@
 package com.chatbot.core.license.dto;
 
-import jakarta.validation.constraints.NotBlank;
 import lombok.Builder;
 
 import java.time.Instant;
