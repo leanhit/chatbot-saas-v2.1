@@ -1,6 +1,7 @@
 package com.chatbot.core.penny.core.config;
 
 import com.chatbot.core.penny.providers.port.ChatbotProviderPort;
+import com.chatbot.core.penny.port.CustomLogicPort;
 import com.chatbot.core.penny.analytics.AnalyticsCollector;
 import com.chatbot.core.penny.context.ContextManager;
 import com.chatbot.core.penny.context.storage.DatabaseContextStorage;
@@ -48,7 +49,7 @@ public class PennyConfig {
             ProviderSelector providerSelector,
             ErrorHandler errorHandler,
             AnalyticsCollector analyticsCollector,
-            CustomLogicEngine customLogicEngine,
+            CustomLogicPort customLogicEngine,
             MeterRegistry meterRegistry,
             RedisTemplate<String, Object> redisTemplate,
             com.chatbot.core.penny.repository.PennyConversationContextRepository contextRepository) {
@@ -177,8 +178,8 @@ public class PennyConfig {
      */
     @Bean
     @ConditionalOnMissingBean
-    public CustomLogicEngine customLogicEngine(BotRuleManager botRuleManager,
-                                              ResponseTemplateManager responseTemplateManager) {
+    public CustomLogicPort customLogicEngine(BotRuleManager botRuleManager,
+                                             ResponseTemplateManager responseTemplateManager) {
         log.info("🧠 Initializing Custom Logic Engine...");
         
         CustomLogicEngine customLogicEngine = new CustomLogicEngine(botRuleManager, responseTemplateManager);

@@ -1,6 +1,6 @@
 package com.chatbot.core.penny.providers.llm;
 
-import com.chatbot.core.penny.kb.KnowledgeChunkSearchService;
+import com.chatbot.core.penny.port.KnowledgeContextPort;
 import com.chatbot.core.penny.model.BotPersonaStyle;
 import com.chatbot.core.penny.model.LlmProviderType;
 import com.chatbot.core.penny.model.PennyBot;
@@ -26,7 +26,7 @@ import static org.mockito.Mockito.when;
 class SystemPromptBuilderServiceTest {
 
     @Mock
-    private KnowledgeChunkSearchService knowledgeChunkSearchService;
+    private KnowledgeContextPort knowledgeChunkSearchService;
 
     @InjectMocks
     private SystemPromptBuilderService systemPromptBuilderService;

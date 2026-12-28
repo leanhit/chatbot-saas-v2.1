@@ -1,6 +1,6 @@
 package com.chatbot.core.penny.providers.llm;
 
-import com.chatbot.core.penny.kb.KnowledgeChunkSearchService;
+import com.chatbot.core.penny.port.KnowledgeContextPort;
 import com.chatbot.core.penny.model.BotPersonaStyle;
 import com.chatbot.core.penny.model.PennyBot;
 import lombok.RequiredArgsConstructor;
@@ -23,7 +23,7 @@ import java.util.UUID;
 @Slf4j
 public class SystemPromptBuilderService {
 
-    private final KnowledgeChunkSearchService knowledgeChunkSearchService;
+    private final KnowledgeContextPort knowledgeChunkSearchService;
 
     /**
      * Build complete system prompt for LLM

@@ -7,7 +7,7 @@ import com.chatbot.core.penny.repository.PennyConversationContextRepository;
 import com.chatbot.core.penny.dto.request.MiddlewareRequest;
 import com.chatbot.core.penny.dto.response.MiddlewareResponse;
 import com.chatbot.core.penny.error.ErrorHandler;
-import com.chatbot.core.penny.rules.CustomLogicEngine;
+import com.chatbot.core.penny.port.CustomLogicPort;
 import com.chatbot.core.penny.service.IntentAnalyzer;
 import com.chatbot.core.penny.routing.ProviderSelector;
 import com.chatbot.core.penny.routing.dto.IntentAnalysisResult;
@@ -40,7 +40,7 @@ public class PennyMiddlewareEngine {
     private final ProviderSelector providerSelector;
     private final ErrorHandler errorHandler;
     private final AnalyticsCollector analyticsCollector;
-    private final CustomLogicEngine customLogicEngine;
+    private final CustomLogicPort customLogicEngine;
     private final MeterRegistry meterRegistry;
     private final RedisTemplate<String, Object> redisTemplate;
     private final PennyConversationContextRepository contextRepository;
@@ -54,7 +54,7 @@ public class PennyMiddlewareEngine {
                                 ProviderSelector providerSelector,
                                 ErrorHandler errorHandler,
                                 AnalyticsCollector analyticsCollector,
-                                CustomLogicEngine customLogicEngine,
+                                CustomLogicPort customLogicEngine,
                                 MeterRegistry meterRegistry,
                                 RedisTemplate<String, Object> redisTemplate,
                                 PennyConversationContextRepository contextRepository) {

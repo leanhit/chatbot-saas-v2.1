@@ -280,6 +280,8 @@ Cần xử lý **Phase 1 (P0)** trước tiên vì đang tồn tại các lỗ h
    - `TenantService.deleteTenant()` **không** xóa ngay `simple_payments`, `invoices`, `tenant_audit_logs`.
    - `TenantProfileService.getProfilesByTenantIds` với 2 list ID khác nhau không va chạm cache.
    - `UploadSafetyValidator` từ chối SVG và nội dung không phải ảnh dù filename/MIME bị giả mạo; kiểm tra cả ba endpoint upload logo sau khi validator được tăng cường.
+   - [x] Preflight migration `2026-12-28`: tenant DB có unique indexes membership/join/invitation; không phát hiện duplicate `(tenant_id, user_id)` hoặc invitation token trên dữ liệu Docker hiện tại.
+   - [x] Official `backend/scripts/preflight/run_preflight.sh`: tenant preflight pass `0 WARN`, không phát hiện tenant join/invitation duplicates.
 3. **Regression**
    - Chạy toàn bộ test liên quan: `./gradlew test --tests 'com.chatbot.core.tenant.*' --tests 'com.chatbot.core.membership.*' --tests 'com.chatbot.core.payment.*'`.
 

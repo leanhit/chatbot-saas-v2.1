@@ -10,7 +10,7 @@ import com.chatbot.core.penny.routing.ProviderSelector;
 import com.chatbot.core.penny.routing.dto.IntentAnalysisResult;
 import com.chatbot.core.penny.routing.dto.ProviderSelection;
 import com.chatbot.core.penny.repository.PennyConversationContextRepository;
-import com.chatbot.core.penny.rules.CustomLogicEngine;
+import com.chatbot.core.penny.port.CustomLogicPort;
 import com.chatbot.core.penny.service.IntentAnalyzer;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -40,7 +40,7 @@ class PennyMiddlewareEngineTest {
     @Mock private ProviderSelector providerSelector;
     @Mock private ErrorHandler errorHandler;
     @Mock private AnalyticsCollector analyticsCollector;
-    @Mock private CustomLogicEngine customLogicEngine;
+    @Mock private CustomLogicPort customLogicEngine;
     @Mock private RedisTemplate<String, Object> redisTemplate;
     @Mock private PennyConversationContextRepository contextRepository;
 

@@ -46,19 +46,23 @@ Chưa hoàn tất adapter ngân hàng thật và webhook consumer/dedup; đây l
 ## 4. Kế hoạch hoàn thiện theo đợt
 
 - [x] Đợt 1 (P0) — Merchant secret/order/usage, discount locking, invoice tenant scope.
-- [ ] Đợt 2 (P1) — Preflight migration và regression với tenant/user/message.
+- [x] Đợt 2 (P1) — Preflight unique migrations trên Docker app DB; không phát hiện duplicate dữ liệu hiện tại cho license/customer/tag/transfer/workload. Regression tenant/user/message còn theo dõi riêng.
 - [ ] Đợt 3 (P2) — Tích hợp bank adapter thật, webhook consumer/dedup và reconciliation end-to-end.
 
 ## 5. Kế hoạch kiểm thử & lệnh xác minh
 
 - Đã chạy: `cd backend && ./gradlew test --tests 'com.chatbot.core.payment.*'` — pass theo lần xác minh gần nhất.
 - Đã chạy production compile và `git diff --check`.
+- [x] Preflight Docker `2026-12-28`: app DB có 6 unique index mục tiêu; tenant/message/user/shared/payment index tồn tại và các bảng target hiện không có duplicate row.
+- [x] Official `backend/scripts/preflight/run_preflight.sh`: pass `0 BLOCKER, 0 WARN, 0 ERROR` trên 5 database; không phát hiện duplicate migration blockers.
+- [x] Refactor subdomain `2026-12-28`: `PaymentRefundService` dùng `RefundInvoiceUpdater` port; không còn import `payment.invoice` trực tiếp.
+- [x] Refactor subdomain `2026-12-28`: `SimplePaymentService` dùng `PaymentGatewayPort`/`PaymentPlanPort`; controller/mapper dùng port thay gateway/plan concrete. Payment suite 33 suites / 142 tests pass.
 - Cần chạy regression chéo với `core/tenant`, `core/user`, `core/message` trước rollout.
 - Adapter/provider thật và webhook consumer cần integration test trên môi trường phù hợp.
 
 ## 6. Tiêu chí hoàn thành (Definition of Done)
 
 - [x] Các vá tenant/concurrency/secret có package tests pass theo lần xác minh gần nhất.
-- [ ] Cross-package regression và migration preflight pass.
+- [x] Migration preflight đọc-only pass trên Docker hiện tại; cross-package regression với tenant/user/message tiếp tục theo dõi.
 - [ ] Bank adapter thật, webhook dedup/retry và reconciliation được triển khai/test.
 - [ ] Không bật live payment trước khi các mục production blocker hoàn tất.

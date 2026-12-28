@@ -1,6 +1,6 @@
 #
-#Sun Dec 27 10:22:20 UTC 2026
+#Mon Dec 28 02:33:10 UTC 2026
 no\ classes\ that\ reside\ in\ a\ package\ 'com.chatbot.core.message.decision..'\ should\ depend\ on\ classes\ that\ reside\ in\ a\ package\ 'com.chatbot.core.message.store..'=c8f60b98-cb08-42cc-a98b-03f51fff4c2c
 no\ classes\ that\ reside\ in\ a\ package\ 'com.chatbot.core.payment.transaction..'\ should\ depend\ on\ classes\ that\ reside\ in\ any\ package\ ['com.chatbot.core.payment.invoice..',\ 'com.chatbot.core.payment.gateway..',\ 'com.chatbot.core.payment.merchant..',\ 'com.chatbot.core.payment.plan..']=b39ebcff-db81-482d-95c1-8a25d636f58c
 no\ classes\ that\ reside\ in\ a\ package\ 'com.chatbot.core.tenant.profile..'\ should\ depend\ on\ classes\ that\ reside\ in\ a\ package\ 'com.chatbot.core.tenant.professional..'=53a42533-d339-4a3a-9d61-eaa577c0c9de
-no\ classes\ that\ reside\ in\ any\ package\ ['com.chatbot.core.penny.rules..',\ 'com.chatbot.core.penny.kb..',\ 'com.chatbot.core.penny.escalation..',\ 'com.chatbot.core.penny.providers..']\ should\ depend\ on\ classes\ that\ reside\ in\ any\ package\ ['com.chatbot.core.penny.rules..',\ 'com.chatbot.core.penny.kb..',\ 'com.chatbot.core.penny.escalation..',\ 'com.chatbot.core.penny.providers..']=6e338347-c72c-48fe-8235-77ea2aaf5533
+no\ classes\ that\ reside\ in\ any\ package\ ['com.chatbot.core.penny.rules..',\ 'com.chatbot.core.penny.kb..',\ 'com.chatbot.core.penny.escalation..',\ 'com.chatbot.core.penny.providers..']\ should\ depend\ on\ classes\ that\ reside\ in\ any\ package\ ['com.chatbot.core.penny.rules..',\ 'com.chatbot.core.penny.kb..',\ 'com.chatbot.core.penny.escalation..',\ 'com.chatbot.core.penny.providers..']=4755e629-62f9-4572-907e-0b80108626c0

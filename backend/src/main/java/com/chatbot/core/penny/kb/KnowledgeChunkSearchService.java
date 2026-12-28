@@ -4,6 +4,7 @@ import com.chatbot.core.penny.model.PennyKnowledgeChunk;
 import com.chatbot.core.penny.model.PennyKnowledgeDocument;
 import com.chatbot.core.penny.repository.PennyKnowledgeChunkRepository;
 import com.chatbot.core.penny.repository.PennyKnowledgeDocumentRepository;
+import com.chatbot.core.penny.port.KnowledgeContextPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -25,7 +26,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-public class KnowledgeChunkSearchService {
+public class KnowledgeChunkSearchService implements KnowledgeContextPort {
 
     @Value("${penny.rag.top-k:3}")
     private int topK;

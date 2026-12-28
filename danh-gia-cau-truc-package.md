@@ -174,12 +174,13 @@ Lưu ý: rules trên sẽ fail ngay với 8 vi phạm hiện tại — cần s�
 
 ## 6. Kết luận
 
-Cấu trúc package **đúng hướng** (hub-and-spoke, domain convention nhất quán) nhưng đang ở giai đoạn "monolith lớn" với 3 nợ kỹ thuật chính:
+Cấu trúc package **đúng hướng** (hub-and-spoke, domain convention nhất quán) nhưng còn các nợ kỹ thuật sau:
 
 1. **`core.tenant` god-package** — blast radius toàn hệ thống
-2. **8 vi phạm layering `core→spokes`** — cần đảo qua port/interface
-3. **Package lớn đã có sub-domain nhưng coupling lỏng** (`penny` 134, `tenant`/`message`/`payment` ~108) — cần siết ranh giới, không chia lại từ đầu
-4. **`shared/` không phải kernel thuần** — 10 files import `core.*`, cần dọn về đúng vai trò
+2. **Package lớn có sub-domain nhưng coupling lỏng** (`penny` 137, `tenant` 104, `message` 115, `payment` 107) — 4 freeze sub-domain chưa bỏ
+3. **`shared/` đã được dọn khỏi core/spokes** — còn 33 file generic và cần audit trách nhiệm từng package
+4. **Lint/deprecated Redis typing còn cần sweep** — không còn `LaissezFaireSubTypeValidator`; Redis hiện dùng allowlist nhưng các API typing còn cần review
+5. **Phase 5.1 webchat chưa consolidate physical package** — boundary đã khóa nhưng transport vẫn rải rác
 
 Ưu tiên cao nhất: **ArchUnit rules** (ngăn regression, effort thấp) → **đảo dependency core→spokes** → **tách tenant kernel** → siết sub-domain package lớn.
 
@@ -430,6 +431,9 @@ Không move package — chỉ chặn cross-import giữa sub-domain bằng ArchU
 ### Bước 4.1 — `core.penny` (134 files)
 
 Sub-domain hiện có: `routing`, `kb`, `rules`, `providers`, `escalation`, `service`, `core/config`, `controller`...
+**Tiến triển (`2026-12-28`)**: đã tạo `penny.port.KnowledgeContextPort`; `providers.llm.SystemPromptBuilderService` không còn import KB service trực tiếp. Direct import giữa rules/kb/escalation/providers đã quét được 0, nhưng Penny freeze vẫn active vì còn coupling giữa repository/model/controller/core và các sub-domain khác. Full suite rerun pass 349 suites / 1.553 tests.
+**Tiến triển tiếp theo (`2026-12-28`)**: đã thêm `penny.port.CustomLogicPort`; `PennyMiddlewareEngine` không còn import `penny.rules.CustomLogicEngine`. `PennyMiddlewareEngineTest` và `CustomLogicEngineTest` cùng ArchUnit pass.
+**Composition root (`2026-12-28`)**: `PennyConfig.customLogicEngine` trả `CustomLogicPort`; middleware/composition không inject concrete `CustomLogicEngine`. Full suite rerun pass 349 suites / 1.553 tests.
 
 ```java
 @ArchTest
@@ -445,6 +449,8 @@ Sau đó dần đảo các cross-import qua interface trong `core.penny.port`.
 ### Bước 4.2 — `core.payment` (107 files)
 
 Sub-domain: `transaction`, `invoice`, `gateway`, `merchant`, `plan`, `common`. Tương tự Phase 4.1 — rule `payment.transaction` không depend `payment.invoice` trực tiếp (phải qua event/service port).
+**Tiến triển (`2026-12-28`)**: đã thêm `payment.transaction.port.RefundInvoiceUpdater` và `payment.invoice.InvoiceRefundUpdater`; `PaymentRefundService` không còn import `payment.invoice` repository/model. Targeted refund test và full suite pass.
+**Tiến triển tiếp theo (`2026-12-28`)**: thêm `PaymentGatewayPort` và `PaymentPlanPort`; `SimplePaymentService`, `DepositMapper`, `SimplePaymentController` không còn import concrete gateway/plan subdomain. Payment targeted suite 33 suites / 142 tests pass.
 
 ### Bước 4.3 — `core.message` (108 files)
 
@@ -463,7 +469,7 @@ Sau Phase 2, tenant domain ~60 files — đánh giá có cần tách `tenant.mem
 | 5.1 | Consolidate webchat: `core/webchat` (domain) + `spokes/webchat` (adapter) + `core/message/decision/websocket` (transport) — định nghĩa rõ: connection/widget config ở `core.webchat`, WS transport ở `core.message`, public widget API ở `core.webchat` và adapter transport ở `spokes.webchat` | ~15 files — **boundary đã khóa; không move public API** |
 | 5.2 | Rename `spokes.pennyllm` → `spokes/pennyllm` để phân biệt với `core.penny` | 6 files + imports — **đã hoàn tất (`2026-12-27`)** |
 | 5.3 | Move infra ra khỏi core: `core.cache`, `core.logging`, `core.metrics`, `core.grpc` → `core/kernel/*`; giữ `core.app` và `core.config` là domain/service riêng | 18 files — **đã hoàn tất cho cache/logging/metrics/gRPC (`2026-12-27`)** |
-| 5.4 | Fix lint warnings tồn đọng: unused imports (`BaseTenantEntity`, `FbAutoConnectService`, `FacebookConnectionService`), deprecated `ObjectMapper.DefaultTyping.EVERYTHING` → `RedisCacheTypeValidator` (đã fix 2 chỗ, kiểm tra còn sót) | ~7 files |
+| 5.4 | Fix lint warnings tồn đọng: unused imports và deprecated API; Redis typing đã dùng `RedisCacheTypeValidator` allowlist | ~7 files — **sweep chưa hoàn tất** |
 
 ---
 
@@ -476,8 +482,10 @@ Sau Phase 2, tenant domain ~60 files — đánh giá có cần tách `tenant.mem
 - Webchat core/adapter suites: **23 tests pass**.
 - Sau khi move `cache/logging/metrics/gRPC` vào `core/kernel`, full suite rerun: **349 suites, 1.553 tests, 0 failures, 0 errors, 0 skipped**.
 - Sau khi fix 2 vi phạm `spokes→spokes`, full suite rerun: **349 suites, 1.553 tests, 0 failures, 0 errors, 0 skipped**.
+- Boot smoke với PostgreSQL/Redis Docker thật: **application started**, Flyway/Hikari 6 database beans và Redis PubSub initialized, Tomcat started trên port 18080.
+- Chi tiết actuator: database và Redis UP; tổng health DOWN vì Botpress API `localhost:3001` không chạy. Đây là dependency optional tại lần smoke, không phải lỗi JPA/package wiring.
 - `git diff --check`: sạch.
-- Move infra package 5.3 vẫn là việc riêng cần chạy sau khi merge/refactor package; full test suite đã pass.
+- Phase 5.3 đã hoàn tất cho cache/logging/metrics/gRPC; `core.app` và `core.config` vẫn domain/service hợp lệ trong core.
 
 ```bash
 # 1. ArchUnit sạch hoàn toàn (không freeze)
@@ -514,8 +522,9 @@ Phase 1 và Phase 3 độc lập nhau → có thể 2 người/2 PR song song. P
 
 | Metric | Hiện tại | Mục tiêu sau Phase 6 |
 |---|---|---|
-| Files `core→spokes` | 8 | 0 |
-| Files `shared→core` | 10 | 0 |
+| Files `core→spokes` | 0 | 0 |
+| Files `shared→core/spokes` | 0 | 0 |
+| `spokes→spokes` deps | 0 | 0 |
 | `core.tenant` files | 108 | ~60-70 (kernel tách ra) |
 | ArchUnit frozen rules | 0 | 0 (tất cả rules active) |
 | `spokes→spokes` deps | ? (cần đo Phase 0) | 0 |

@@ -60,6 +60,8 @@ Agent/owner inbox mutation policy và MEMBER assignment cần xác minh role, ag
 
 - [x] Rerun `cd backend && ./gradlew test --tests 'com.chatbot.core.message.*' --tests 'com.chatbot.config.RedisTakeoverMessageListenerTest' --no-daemon` pass ngày `2026-12-24` (29 suites, 120 tests, 0 lỗi/skip) bao gồm `WebSocketAuthInterceptorTest`, `TakeoverWebSocketHandlerSecurityTest`, `RedisTakeoverMessageListenerTest` và `AgentServiceTenantSecurityTest`.
 - [x] Các test idempotency được cập nhật theo tenant + key; cùng idempotency key ở tenant khác được kiểm tra độc lập.
+- [x] Preflight migration `2026-12-28`: message DB có unique index `(tenant_id, idempotency_key)`; không phát hiện duplicate dữ liệu hiện tại cho usage idempotency hoặc public widget key.
+- [x] Official `backend/scripts/preflight/run_preflight.sh`: message preflight pass `0 BLOCKER, 0 WARN, 0 ERROR`, không phát hiện duplicate usage `(tenant_id, idempotency_key)`.
 - [ ] Regression chéo với `core/payment` (đã pass riêng, chưa chạy cùng invocation) và hoàn tất `MEMBER` assignment mapping.
 
 ## 6. Tiêu chí hoàn thành (Definition of Done)

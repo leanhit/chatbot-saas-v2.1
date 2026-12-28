@@ -62,6 +62,8 @@ License activation state/nonce single-use vẫn là mục mở; không đánh d�
 - [x] `cd backend && ./gradlew test --tests 'com.chatbot.core.membership.*'` — pass trong lượt chuẩn hóa.
 - [x] `cd backend && ./gradlew test --tests 'com.chatbot.core.license.*'` — pass lại ngày `2026-12-25` (bao gồm `LicenseControllerActivationReplayTest`).
 - [x] `cd backend && ./gradlew test --tests 'com.chatbot.core.config.*'` — pass trong lượt chuẩn hóa.
+- [x] Preflight app migration (`2026-12-28`): database hiện có 10 Flyway app migration records (version 1–9 + V1.1) và 6 unique index mục tiêu (`customer_tags`, `customer_profiles`, `licenses`, `device_bindings`, `conversation_transfers`, `agent_workload`); các bảng target đều 0 row, không phát hiện duplicate dữ liệu hiện tại.
+- [x] Official `backend/scripts/preflight/run_preflight.sh` (`2026-12-28`): pass `0 BLOCKER, 0 WARN, 0 ERROR` trên Docker user/shared, tenant, app, config và message databases.
 - Chạy từng selector riêng để tránh chồng Testcontainers/DB contexts; ghi kết quả và test count sau khi rerun.
 
 ## 6. Tiêu chí hoàn thành (Definition of Done)

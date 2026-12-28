@@ -4,6 +4,7 @@ import com.chatbot.core.penny.context.ConversationContext;
 import com.chatbot.core.penny.dto.request.MiddlewareRequest;
 import com.chatbot.core.penny.dto.response.MiddlewareResponse;
 import com.chatbot.core.penny.routing.dto.IntentAnalysisResult;
+import com.chatbot.core.penny.port.CustomLogicPort;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
@@ -17,7 +18,7 @@ import com.chatbot.shared.utils.DateUtils;
  */
 @Service
 @Slf4j
-public class CustomLogicEngine {
+public class CustomLogicEngine implements CustomLogicPort {
 
     private final BotRuleManager botRuleManager;
     private final ResponseTemplateManager responseTemplateManager;
