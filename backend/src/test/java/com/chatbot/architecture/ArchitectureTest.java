@@ -4,7 +4,6 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
-import com.tngtech.archunit.library.freeze.FreezingArchRule;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
@@ -88,53 +87,63 @@ class ArchitectureTest {
                     .resideInAPackage("com.chatbot.spokes..")
                     .allowEmptyShould(true);
 
+    // Cross-subdomain isolation: rules/kb/escalation/providers không được phụ thuộc lẫn nhau.
+    // Intra-subdomain (vd rules.dto -> rules.model) là layering bình thường, không cấm.
     @ArchTest
-    static final ArchRule pennySubDomainIsolation =
-            FreezingArchRule.freeze(
-                    noClasses()
-                            .that().resideInAnyPackage(
-                                    "com.chatbot.core.penny.rules..",
-                                    "com.chatbot.core.penny.kb..",
-                                    "com.chatbot.core.penny.escalation..",
-                                    "com.chatbot.core.penny.providers..")
-                            .should().dependOnClassesThat()
-                            .resideInAnyPackage(
-                                    "com.chatbot.core.penny.rules..",
-                                    "com.chatbot.core.penny.kb..",
-                                    "com.chatbot.core.penny.escalation..",
-                                    "com.chatbot.core.penny.providers..")
-                            .allowEmptyShould(true));
+    static final ArchRule pennyRulesIsolation =
+            noClasses().that().resideInAPackage("com.chatbot.core.penny.rules..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.chatbot.core.penny.kb..",
+                            "com.chatbot.core.penny.escalation..",
+                            "com.chatbot.core.penny.providers..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule pennyKbIsolation =
+            noClasses().that().resideInAPackage("com.chatbot.core.penny.kb..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.chatbot.core.penny.rules..",
+                            "com.chatbot.core.penny.escalation..",
+                            "com.chatbot.core.penny.providers..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule pennyEscalationIsolation =
+            noClasses().that().resideInAPackage("com.chatbot.core.penny.escalation..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.chatbot.core.penny.rules..",
+                            "com.chatbot.core.penny.kb..",
+                            "com.chatbot.core.penny.providers..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule pennyProvidersIsolation =
+            noClasses().that().resideInAPackage("com.chatbot.core.penny.providers..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.chatbot.core.penny.rules..",
+                            "com.chatbot.core.penny.kb..",
+                            "com.chatbot.core.penny.escalation..")
+                    .allowEmptyShould(true);
 
     @ArchTest
     static final ArchRule paymentSubDomainIsolation =
-            FreezingArchRule.freeze(
-                    noClasses()
-                            .that().resideInAPackage("com.chatbot.core.payment.transaction..")
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.payment.transaction..")
                             .should().dependOnClassesThat()
                             .resideInAnyPackage(
                                     "com.chatbot.core.payment.invoice..",
                                     "com.chatbot.core.payment.gateway..",
                                     "com.chatbot.core.payment.merchant..",
                                     "com.chatbot.core.payment.plan..")
-                            .allowEmptyShould(true));
-
-    @ArchTest
-    static final ArchRule messageSubDomainIsolation =
-            FreezingArchRule.freeze(
-                    noClasses()
-                            .that().resideInAPackage("com.chatbot.core.message.decision..")
-                            .should().dependOnClassesThat()
-                            .resideInAPackage("com.chatbot.core.message.store..")
-                            .allowEmptyShould(true));
+                            .allowEmptyShould(true);
 
     @ArchTest
     static final ArchRule tenantSubDomainIsolation =
-            FreezingArchRule.freeze(
-                    noClasses()
-                            .that().resideInAPackage("com.chatbot.core.tenant.profile..")
-                            .should().dependOnClassesThat()
-                            .resideInAPackage("com.chatbot.core.tenant.professional..")
-                            .allowEmptyShould(true));
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.tenant.profile..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.tenant.professional..")
+                    .allowEmptyShould(true);
 
     @ArchTest
     static final ArchRule webchatDomainIsolation =

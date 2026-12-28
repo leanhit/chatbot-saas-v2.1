@@ -2,7 +2,7 @@ package com.chatbot.spokes.facebook.webhook.processor;
 
 import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.message.store.service.*;
-import com.chatbot.core.message.decision.service.TakeoverService;
+import com.chatbot.core.message.store.takeover.service.TakeoverService;
 import com.chatbot.core.penny.service.PennyBotManager;
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;

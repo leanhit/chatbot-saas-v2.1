@@ -1,7 +1,7 @@
 package com.chatbot.config;
 
-import com.chatbot.core.message.decision.model.TakeoverMessage;
-import com.chatbot.core.message.decision.websocket.TakeoverWebSocketHandler;
+import com.chatbot.core.message.store.takeover.model.TakeoverMessage;
+import com.chatbot.core.message.store.takeover.websocket.TakeoverWebSocketHandler;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

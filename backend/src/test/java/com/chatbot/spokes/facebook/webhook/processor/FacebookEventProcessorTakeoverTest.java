@@ -1,6 +1,6 @@
 package com.chatbot.spokes.facebook.webhook.processor;
 
-import com.chatbot.core.message.decision.service.TakeoverService;
+import com.chatbot.core.message.store.takeover.service.TakeoverService;
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.model.Message;
 import com.chatbot.core.message.store.repository.MessageRepository;

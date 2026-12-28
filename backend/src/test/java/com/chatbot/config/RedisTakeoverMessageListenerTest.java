@@ -1,6 +1,6 @@
 package com.chatbot.config;
 
-import com.chatbot.core.message.decision.websocket.TakeoverWebSocketHandler;
+import com.chatbot.core.message.store.takeover.websocket.TakeoverWebSocketHandler;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 

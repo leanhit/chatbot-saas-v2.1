@@ -1,6 +1,6 @@
 package com.chatbot.core.message.store.service;
 
-import com.chatbot.core.message.decision.exception.ConversationNotFoundException;
+import com.chatbot.core.message.store.takeover.exception.ConversationNotFoundException;
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.model.Message;
 import com.chatbot.core.message.store.repository.ConversationRepository;

@@ -95,7 +95,7 @@ Core không được biết spokes tồn tại — vi phạm nguyên tắc depen
 
 - **`core.penny` — 134 files**: đã có sub-domain `routing`, `kb`, `rules`, `providers` (llm adapters), `escalation`, `service`, `core/config` — vấn đề là ranh giới giữa chúng còn lỏng và `providers` import ngược spokes. Cần siết dependency giữa sub-domain, không phải chia lại từ đầu
 - **`core.payment` — 107 files**: đã có `transaction`, `invoice`, `gateway`, `merchant`, `plan`, `common` — cần rà soát ranh giới và cyclic deps giữa sub-domain
-- **`core.message` — 108 files**: đã có `store`, `decision`, `usage`, `grpc` — tương tự, đánh giá coupling giữa sub-domain trước khi tách
+- **`core.message` — 108 files**: đã có `store` (gồm `takeover`), `usage`, `grpc` — `decision` đã merge vào `store.takeover` (`2026-12-28`)
 - **`core.tenant` — 108 files**: xem 3.1
 
 ### 3.4 `shared/` không phải kernel thuần — vi phạm 2 chiều
@@ -114,7 +114,7 @@ Core không được biết spokes tồn tại — vi phạm nguyên tắc depen
 
 - `core/webchat` (12 files) — admin/widget service
 - `spokes/webchat` (1 file)
-- WebSocket handling trong `core/message/decision/websocket`
+- WebSocket/takeover handling trong `core/message/store/takeover/websocket` (trước là `decision/websocket`)
 
 **Đề xuất**: consolidate về một chỗ — widget connection thuộc `core.webchat`, transport thuộc `core.message` hoặc `spokes.webchat` tùy vai trò.
 
@@ -455,6 +455,7 @@ Sub-domain: `transaction`, `invoice`, `gateway`, `merchant`, `plan`, `common`. T
 ### Bước 4.3 — `core.message` (108 files)
 
 Sub-domain: `store`, `decision`, `usage`, `grpc`. Kiểm tra `decision` ↔ `store` coupling trước.
+**Hoàn tất (`2026-12-28`)**: package `decision` thực chất chỉ chứa takeover/handoff (conversation-state management), không có bot decision logic → merge toàn bộ vào `store.takeover`. `store→decision` chỉ là import `ConversationNotFoundException` (đi cùng package). Rule `messageSubDomainIsolation` đã xóa vì không còn package `decision`. Message + ArchitectureTest pass.
 
 ### Bước 4.4 — `core.tenant` domain còn lại
 
@@ -466,7 +467,7 @@ Sau Phase 2, tenant domain ~60 files — đánh giá có cần tách `tenant.mem
 
 | # | Việc | Files ảnh hưởng |
 |---|---|---|
-| 5.1 | Consolidate webchat: `core/webchat` (domain) + `spokes/webchat` (adapter) + `core/message/decision/websocket` (transport) — định nghĩa rõ: connection/widget config ở `core.webchat`, WS transport ở `core.message`, public widget API ở `core.webchat` và adapter transport ở `spokes.webchat` | ~15 files — **boundary đã khóa; không move public API** |
+| 5.1 | Consolidate webchat: `core/webchat` (domain) + `spokes/webchat` (adapter) + `core/message/store/takeover/websocket` (transport, đã move từ `decision`) — định nghĩa rõ: connection/widget config ở `core.webchat`, WS transport ở `core.message`, public widget API ở `core.webchat` và adapter transport ở `spokes.webchat` | ~15 files — **boundary đã khóa; không move public API** |
 | 5.2 | Rename `spokes.pennyllm` → `spokes/pennyllm` để phân biệt với `core.penny` | 6 files + imports — **đã hoàn tất (`2026-12-27`)** |
 | 5.3 | Move infra ra khỏi core: `core.cache`, `core.logging`, `core.metrics`, `core.grpc` → `core/kernel/*`; giữ `core.app` và `core.config` là domain/service riêng | 18 files — **đã hoàn tất cho cache/logging/metrics/gRPC (`2026-12-27`)** |
 | 5.4 | Fix lint warnings tồn đọng: unused imports và deprecated API; Redis typing đã dùng `RedisCacheTypeValidator` allowlist | ~7 files — **sweep chưa hoàn tất** |

@@ -1,6 +1,6 @@
 package com.chatbot.config;
 
-import com.chatbot.core.message.decision.websocket.WebSocketAuthInterceptor;
+import com.chatbot.core.message.store.takeover.websocket.WebSocketAuthInterceptor;
 import com.chatbot.core.presence.websocket.PresenceWebSocketHandler;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Configuration;
