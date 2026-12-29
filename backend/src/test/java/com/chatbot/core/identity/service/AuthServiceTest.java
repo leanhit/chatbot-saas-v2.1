@@ -13,7 +13,6 @@ import com.chatbot.core.identity.model.SystemRole;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.core.user.service.UserService;
-import com.chatbot.core.address.service.AddressService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -35,7 +34,7 @@ class AuthServiceTest {
     @Mock private AuthRepository authRepository;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private JwtService jwtService;
-    @Mock private AddressService addressService;
+    @Mock private UserAddressProvisioner userAddressProvisioner;
     @Mock private UserService userService;
     @Mock private AuditService auditService;
     @Mock private RateLimitService rateLimitService;
@@ -143,7 +142,7 @@ class AuthServiceTest {
     }
 
     @Test
-    void registerFailsWhenAddressCreationFails() {
+    void registerProvisionsDefaultAddress() {
         when(authRepository.existsByEmail("u@t.com")).thenReturn(false);
         when(authRepository.count()).thenReturn(5L);
         when(passwordEncoder.encode("pass")).thenReturn("encoded");
@@ -152,11 +151,13 @@ class AuthServiceTest {
             u.setId(2L);
             return u;
         });
-        doThrow(new RuntimeException("addr fail")).when(addressService)
-            .getOrCreateUserAddress(any(), anyLong());
+        when(jwtService.generateToken("u@t.com")).thenReturn("jwt");
+        when(refreshTokenService.createRefreshToken(any(User.class))).thenReturn(refreshToken(2L, "refresh"));
 
-        assertThrows(com.chatbot.core.identity.exception.IdentityException.class,
-            () -> service.register(registerReq("u@t.com", "pass", "pass")));
+        var resp = service.register(registerReq("u@t.com", "pass", "pass"));
+
+        assertNotNull(resp);
+        verify(userAddressProvisioner).provisionDefaultAddress(2L);
     }
 
     // ---------- login ----------

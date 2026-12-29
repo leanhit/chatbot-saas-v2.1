@@ -10,7 +10,6 @@ import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.core.identity.security.CustomUserDetails;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.service.UserService;
-import com.chatbot.core.address.service.AddressService;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.userdetails.UserDetailsService;
@@ -39,13 +38,13 @@ public class AuthService implements UserDetailsService {
     private final AuthRepository authRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
-    private final AddressService addressService;
     private final UserService userService;
     private final AuditService auditService;
     private final RateLimitService rateLimitService;
     private final RefreshTokenService refreshTokenService;
     private final TwoFactorService twoFactorService;
     private final AuthUserMapper authUserMapper;
+    private final UserAddressProvisioner userAddressProvisioner;
 
     @Override
     @Cacheable(value = "userSessions", key = "#email")
@@ -90,12 +89,19 @@ public class AuthService implements UserDetailsService {
             savedUser = authRepository.save(userEntity);
         }
         
-        // tạo address (không ảnh hưởng transaction chính)
-        try {
-            addressService.getOrCreateUserAddress(com.chatbot.core.address.model.OwnerType.USER, savedUser.getId());
-        } catch (Exception e) {
-            log.error("Không thể tạo địa chỉ trống cho user {}: {}", savedUser.getId(), e.getMessage());
-            throw new IdentityException(com.chatbot.shared.exceptions.ErrorCode.INTERNAL_ERROR, "Failed to create default address for user", e);
+        // tạo address sau khi commit, async — AddressService dùng sharedTransactionManager,
+        // không thể chạy lồng trong userTransactionManager (hai JpaTransactionManager share cùng DataSource)
+        final Long registeredUserId = savedUser.getId();
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                new org.springframework.transaction.support.TransactionSynchronization() {
+                    @Override
+                    public void afterCommit() {
+                        userAddressProvisioner.provisionDefaultAddress(registeredUserId);
+                    }
+                });
+        } else {
+            userAddressProvisioner.provisionDefaultAddress(registeredUserId);
         }
 
         String token = jwtService.generateToken(savedUser.getEmail());
