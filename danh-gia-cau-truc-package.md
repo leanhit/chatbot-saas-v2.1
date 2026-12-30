@@ -1,6 +1,6 @@
 # Đánh giá cấu trúc package hiện tại
 
-> Ngày lập: 2026-12-27 (cập nhật đối chiếu code: `2026-12-30`, commit `213ea5b0`)
+> Ngày lập: 2026-12-27 (cập nhật đối chiếu code: `2026-12-30`, commit `33e6a637`)
 > Phạm vi: `backend/src/main/java/com/chatbot/**` — **1.152 file Java**
 > - 3 tầng kiến trúc sau refactor: `core` 937 / `spokes` 135 / `shared` 33 (= 1.105)
 > - Ngoài 3 tầng: `com.chatbot.config` 46 files + `ChatbotApplication.java` 1 file (= 47)
@@ -51,7 +51,7 @@ Mỗi domain theo convention `controller/service/repository/model/dto/mapper` nh
 
 - **Phần lớn spokes phụ thuộc đúng chiều vào core**: `spokes.minio`→8 files, `spokes.pennyllm`→4, `spokes.social`→2, `spokes.marketplace`→2, `spokes.webchat`→1
 - **Ngoại lệ**: `spokes.facebook` có **93 files** — không hề "mỏng"; adapter này đang giữ cả connection, webhook, outbound, token và user processing. Cần xem xét tách nhỏ hoặc chấp nhận nó là spoke lớn nhất
-- Phần lớn `core.*` là hub được import nhiều — cho thấy phân chia domain hợp lý (số file import từ ngoài tính tại `2026-12-30`, commit `213ea5b0`):
+- Phần lớn `core.*` là hub được import nhiều — cho thấy phân chia domain hợp lý (số file import từ ngoài tính tại `2026-12-30`, commit `33e6a637`):
   - `core.kernel` (`core.kernel.tenant` chiếm `177`): **189** files import
   - `core.tenant`: **107** files import *(tăng lại từ `56` do `TenantPermissionValidator`/`TenantAccessGuard`/`TenantSecurityEvaluator`/`TenantContextInterceptor` chuyển về `core.tenant.guard` để `core.kernel` đạt `0` import domain — vẫn giảm mạnh so với `192` ban đầu)*
   - `core.message`: **46**
@@ -187,13 +187,13 @@ Lưu ý: rules trên sẽ fail ngay với 8 vi phạm hiện tại — cần s�
 
 ## 6. Kết luận
 
-Cấu trúc package đã **hoàn thiện ở mức kiến trúc cốt lõi (~95%)** — hub-and-spoke rõ ràng, domain convention nhất quán, **`17/17` ArchUnit rules active, `0` freeze**, **`0` `@Transactional` trần** trên toàn bộ backend (cập nhật `2026-12-30`, commit `213ea5b0`). Đủ sạch để dừng refactor cấu trúc lớn; các điểm nợ nhỏ còn lại chỉ nên xử lý khi đụng tới module tương ứng:
+Cấu trúc package đã **hoàn thiện ở mức kiến trúc cốt lõi (~95%)** — hub-and-spoke rõ ràng, domain convention nhất quán, **`18/18` ArchUnit rules active, `0` freeze**, **`0` `@Transactional` trần** trên toàn bộ backend (cập nhật `2026-12-30`, commit `33e6a637`). Đủ sạch để dừng refactor cấu trúc lớn; các điểm nợ nhỏ còn lại chỉ nên xử lý khi đụng tới module tương ứng:
 
 1. **`core.tenant` 82 files (`107` importers)** — đã giảm từ `108` (`192` importers) sau khi tách `tenantprofile`/`tenantprofessional`/`tenantgrpc` và `core.kernel.tenant`/`core.kernel.port`; phần còn lại là lõi domain + `guard/` (6 files), tách thêm sẽ phá cohesion.
 2. **Package lớn có sub-domain rõ**: `core.penny` 139 (`rules` 23/`kb` 13/`escalation` 8/`providers` 14 đã isolated, `service` còn 10), `core.payment` 120 (đảo chiều xong qua ports/adapters), `core.message` 115 (`store` 94 — `service` đã `23→16` nhờ `store.agent` & `store.webhook`), `spokes.facebook` 93 (spoke lớn nhất nhưng tách sub-package rõ ràng).
 3. **`@Transactional` trần**: **đã sạch `0` toàn backend** (commit `61fd10c7`, xác nhận lại ngày `2026-12-30` — chỉ còn `@TransactionalEventListener` và meta-annotation `TransactionalWith`).
-4. **Rule ArchUnit tùy chọn có thể bổ sung sau**: khóa chiều ngược `core.payment.{plan,gateway,invoice}` (trừ `..adapter..`) không import thẳng `transaction.{model,repository,service}` để giữ bền vững port vừa tách.
-5. **Dọn nhỏ trong `core.kernel`**: 2 file mang tên test (`logging/test/StructuredLoggingTest.java`, `metrics/test/MetricsTestController.java`) đang nằm trong `src/main/java`.
+4. ~~**Rule ArchUnit tùy chọn**~~ — **đã thêm** (`2026-12-30`, commit `33e6a637`): `paymentSubDomainsUsePortsNotTransactionInternals` khóa `plan`/`gateway`/`invoice` (trừ `..adapter..`) không import thẳng `transaction.{model,repository,service}`; `InvoicePaymentAdapter` move vào `invoice.adapter`. ArchUnit: **18 rules**.
+5. ~~**Dọn nhỏ trong `core.kernel`**~~ — **đã xong** (`2026-12-30`, commit `33e6a637`): 2 dev-only endpoints đổi tên `StructuredLoggingDevController`/`MetricsDevController`, package `*.test` → `*.dev` (chúng là `@RestController` debug endpoints, không phải unit test).
 6. **Lint/deprecated Redis typing**: không còn `LaissezFaireSubTypeValidator`; Redis hiện dùng allowlist `RedisCacheTypeValidator`.
 
 *(Phase 5.1 webchat đã hoàn tất boundary và move `WebChatChannelConnectionCounter` vào `core.webchat.service`.)*
