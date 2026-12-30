@@ -292,7 +292,7 @@ Hiện import trực tiếp:
 **Thiết kế port**:
 
 ```java
-// core/tenant/port/ChannelConnectionCounter.java (mới)
+// core/kernel/port/ChannelConnectionCounter.java (mới)
 public interface ChannelConnectionCounter {
     ChannelType channelType();
     long countActiveConnections(Long tenantId);
@@ -300,7 +300,7 @@ public interface ChannelConnectionCounter {
 ```
 
 ```java
-// core/tenant/port/ChannelConnectionRegistry.java (mới)
+// core/kernel/port/ChannelConnectionRegistry.java (mới)
 public interface ChannelConnectionRegistry {
     List<ChannelConnectionCounter> counters();
 }
@@ -322,7 +322,7 @@ Tương tự: `ZaloChannelConnectionCounter`, `InstagramChannelConnectionCounter
 
 `PackageLimitValidationService` inject `ChannelConnectionRegistry` thay vì 3 repositories — xóa toàn bộ import `spokes.*`.
 
-**Lưu ý**: `ChannelType` enum hiện nằm ở đâu cần kiểm tra — nếu đang ở `spokes.*` thì move enum sang `core.tenant.port` hoặc `shared.constants` trước.
+**Lưu ý**: `ChannelType` enum hiện nằm ở đâu cần kiểm tra — nếu đang ở `spokes.*` thì move enum sang `core.kernel.port` hoặc `shared.constants` trước.
 
 ### Bước 1.2 — `core/customer` (2 files)
 
@@ -528,7 +528,7 @@ Phase 0 (ArchUnit baseline)
                  └─→ Phase 5 (cleanup) ── bất kỳ lúc nào sau Phase 0
 ```
 
-Phase 1 và Phase 3 độc lập nhau → có thể 2 người/2 PR song song. Phase 2 nên sau Phase 1 vì port interfaces đặt ở `core.kernel`/`core.tenant.port` sẽ move cùng kernel.
+Phase 1 và Phase 3 độc lập nhau → có thể 2 người/2 PR song song. Phase 2 nên sau Phase 1 vì port interfaces đặt ở `core.kernel`/`core.kernel.port` sẽ move cùng kernel.
 
 ## Metrics theo dõi
 

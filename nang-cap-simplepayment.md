@@ -55,7 +55,7 @@ Trước khi bật thanh toán thật trên production, **bắt buộc hoàn t�
   - Chỉ bắn `PaymentCompletedEvent` duy nhất trong `completePayment()` sau khi cập nhật trạng thái từ `PENDING` → `COMPLETED` thành công.
 
 #### C-02. `PaymentContextService` bị stub → vô hiệu hóa cô lập user & tenant
-- **Vị trí:** `backend/src/main/java/com/chatbot/core/payment/transaction/service/PaymentContextService.java` (dòng 19–24, 29–47, 52–55)
+- **Vị trí:** `backend/src/main/java/com/chatbot/core/payment/common/context/PaymentContextService.java` (dòng 19–24, 29–47, 52–55)
 - **Hiện trạng:**
   - `extractUserId(UserDetails)` luôn trả về `0L` (placeholder).
   - `validateTenantAccess(Long userId, Long tenantId)` rỗng (no-op).
