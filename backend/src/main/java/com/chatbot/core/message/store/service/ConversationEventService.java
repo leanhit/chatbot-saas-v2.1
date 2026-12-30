@@ -2,6 +2,7 @@ package com.chatbot.core.message.store.service;
 
 import com.chatbot.core.message.store.model.ConversationEvent;
 import com.chatbot.core.message.store.repository.ConversationEventRepository;
+import com.chatbot.core.message.store.webhook.ConversationWebhookDispatcher;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.shared.exceptions.BaseException;
 import com.chatbot.shared.exceptions.ErrorCode;

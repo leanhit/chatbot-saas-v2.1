@@ -1,6 +1,6 @@
 package com.chatbot.core.training.service;
 
-import com.chatbot.core.message.store.service.AgentAssignmentService;
+import com.chatbot.core.message.store.agent.AgentAssignmentService;
 import com.chatbot.core.training.model.AgentSkill;
 import com.chatbot.core.training.model.AgentTrainingProgress;
 import com.chatbot.core.training.repository.AgentSkillRepository;

@@ -1,4 +1,4 @@
-package com.chatbot.core.message.store.service;
+package com.chatbot.core.message.store.agent;
 
 import com.chatbot.core.membership.event.MemberActivatedEvent;
 import com.chatbot.core.message.store.model.Agent;

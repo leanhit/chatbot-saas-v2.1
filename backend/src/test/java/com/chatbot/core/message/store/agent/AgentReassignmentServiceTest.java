@@ -1,4 +1,4 @@
-package com.chatbot.core.message.store.service;
+package com.chatbot.core.message.store.agent;
 
 import com.chatbot.core.message.store.model.Agent;
 import com.chatbot.core.message.store.model.Conversation;

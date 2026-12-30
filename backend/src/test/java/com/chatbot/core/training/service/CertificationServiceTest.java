@@ -37,7 +37,7 @@ class CertificationServiceTest {
     @Mock
     private AgentTrainingProgressRepository trainingProgressRepository;
     @Mock
-    private com.chatbot.core.message.store.service.AgentConversationStatsService agentConversationStatsService;
+    private com.chatbot.core.message.store.agent.AgentConversationStatsService agentConversationStatsService;
 
     @Spy
     private ObjectMapper objectMapper = new ObjectMapper();

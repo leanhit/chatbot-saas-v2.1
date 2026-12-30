@@ -2,7 +2,7 @@ package com.chatbot.core.training.service;
 
 import com.chatbot.core.message.store.model.Agent;
 import com.chatbot.core.message.store.repository.AgentRepository;
-import com.chatbot.core.message.store.service.AgentAssignmentService;
+import com.chatbot.core.message.store.agent.AgentAssignmentService;
 import com.chatbot.core.training.dto.AgentTrainingSummary;
 import com.chatbot.core.training.dto.TrainingDashboardStats;
 import com.chatbot.core.training.mapper.TrainingMapper;

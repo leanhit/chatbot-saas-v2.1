@@ -1,4 +1,4 @@
-package com.chatbot.core.message.store.service;
+package com.chatbot.core.message.store.agent;
 
 import com.chatbot.core.message.store.takeover.exception.ConversationNotFoundException;
 import com.chatbot.core.message.store.model.Agent;
@@ -6,6 +6,7 @@ import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.message.store.repository.AgentRepository;
 import com.chatbot.core.message.store.repository.ConversationRepository;
+import com.chatbot.core.message.store.service.ConversationEventService;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;

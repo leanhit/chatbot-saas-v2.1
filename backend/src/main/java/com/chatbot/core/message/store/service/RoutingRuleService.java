@@ -1,5 +1,6 @@
 package com.chatbot.core.message.store.service;
 
+import com.chatbot.core.message.store.agent.AgentAssignmentService;
 import com.chatbot.core.message.store.model.Agent;
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.model.ConversationStatus;

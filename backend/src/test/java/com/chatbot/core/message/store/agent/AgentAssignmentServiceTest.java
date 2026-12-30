@@ -1,10 +1,11 @@
-package com.chatbot.core.message.store.service;
+package com.chatbot.core.message.store.agent;
 
 import com.chatbot.core.message.store.model.Agent;
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.model.ConversationStatus;
 import com.chatbot.core.message.store.repository.AgentRepository;
 import com.chatbot.core.message.store.repository.ConversationRepository;
+import com.chatbot.core.message.store.service.ConversationEventService;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;

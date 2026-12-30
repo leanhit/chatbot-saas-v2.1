@@ -1,4 +1,4 @@
-package com.chatbot.core.message.store.service;
+package com.chatbot.core.message.store.agent;
 
 import com.chatbot.core.message.store.dto.AgentRequest;
 import com.chatbot.core.message.store.dto.AgentResponse;

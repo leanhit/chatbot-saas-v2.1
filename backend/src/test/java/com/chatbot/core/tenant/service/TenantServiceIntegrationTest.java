@@ -10,7 +10,7 @@ import com.chatbot.core.tenant.profile.repository.TenantProfileRepository;
 import com.chatbot.core.tenant.profile.service.TenantProfileService;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.membership.service.TenantMembershipFacade;
-import com.chatbot.core.message.store.service.AgentProvisioningService;
+import com.chatbot.core.message.store.agent.AgentProvisioningService;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.core.user.repository.UserRepository;

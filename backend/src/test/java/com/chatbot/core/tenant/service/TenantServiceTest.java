@@ -5,7 +5,7 @@ import com.chatbot.core.membership.model.MembershipStatus;
 import com.chatbot.core.membership.model.TenantMember;
 import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
-import com.chatbot.core.message.store.service.AgentProvisioningService;
+import com.chatbot.core.message.store.agent.AgentProvisioningService;
 import com.chatbot.core.tenant.mapper.TenantMapper;
 import com.chatbot.core.tenant.dto.CreateTenantRequest;
 import com.chatbot.core.tenant.dto.TenantBasicInfoRequest;

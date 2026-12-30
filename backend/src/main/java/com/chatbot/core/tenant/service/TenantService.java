@@ -26,7 +26,7 @@ import com.chatbot.core.tenant.profile.repository.TenantProfileRepository;
 import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.core.tenant.profile.service.TenantProfileService;
 import com.chatbot.core.membership.event.MemberActivatedEvent;
-import com.chatbot.core.message.store.service.AgentProvisioningService;
+import com.chatbot.core.message.store.agent.AgentProvisioningService;
 
 import com.chatbot.core.address.dto.AddressDetailResponse;
 

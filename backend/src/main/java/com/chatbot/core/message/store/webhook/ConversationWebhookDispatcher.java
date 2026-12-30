@@ -1,4 +1,4 @@
-package com.chatbot.core.message.store.service;
+package com.chatbot.core.message.store.webhook;
 
 import com.chatbot.core.tenant.model.TenantWebhook;
 import com.chatbot.core.tenant.model.TenantWebhookDelivery;

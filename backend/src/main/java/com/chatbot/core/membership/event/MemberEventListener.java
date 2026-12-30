@@ -1,6 +1,6 @@
 package com.chatbot.core.membership.event;
 
-import com.chatbot.core.message.store.service.AgentProvisioningService;
+import com.chatbot.core.message.store.agent.AgentProvisioningService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

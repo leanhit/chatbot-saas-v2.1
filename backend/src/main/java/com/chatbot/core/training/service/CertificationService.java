@@ -27,7 +27,7 @@ public class CertificationService {
     private final CertificationLevelRepository certificationLevelRepository;
     private final AgentSkillRepository agentSkillRepository;
     private final com.chatbot.core.training.repository.AgentTrainingProgressRepository trainingProgressRepository;
-    private final com.chatbot.core.message.store.service.AgentConversationStatsService agentConversationStatsService;
+    private final com.chatbot.core.message.store.agent.AgentConversationStatsService agentConversationStatsService;
     private final ObjectMapper objectMapper;
 
     public CertificationLevel createCertificationLevel(CertificationLevel level) {
