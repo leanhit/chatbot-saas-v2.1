@@ -15,7 +15,7 @@ import com.chatbot.core.penny.service.DocumentProcessingService;
 import com.chatbot.core.penny.service.KnowledgeIndexRebuildService;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.kernel.security.SecurityUtils;
 import com.chatbot.shared.storage.UploadSafetyValidator;
 import org.junit.jupiter.api.AfterEach;

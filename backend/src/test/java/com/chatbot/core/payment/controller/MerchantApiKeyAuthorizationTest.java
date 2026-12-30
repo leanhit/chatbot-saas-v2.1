@@ -6,7 +6,7 @@ import com.chatbot.core.payment.merchant.mapper.MerchantMapper;
 import com.chatbot.core.payment.merchant.model.MerchantApiKey;
 import com.chatbot.core.payment.merchant.repository.MerchantApiKeyRepository;
 import com.chatbot.core.payment.merchant.security.MerchantApiKeySecurityEvaluator;
-import com.chatbot.core.kernel.tenant.TenantSecurityEvaluator;
+import com.chatbot.core.tenant.guard.TenantSecurityEvaluator;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

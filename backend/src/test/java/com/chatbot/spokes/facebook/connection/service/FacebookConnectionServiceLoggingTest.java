@@ -9,7 +9,7 @@ import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.penny.model.PennyBot;
 import com.chatbot.core.penny.service.PennyBotManager;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.kernel.tenant.TenantAccessGuard;
+import com.chatbot.core.tenant.guard.TenantAccessGuard;
 import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.user.model.User;

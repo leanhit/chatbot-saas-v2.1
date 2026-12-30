@@ -1,8 +1,8 @@
-package com.chatbot.core.kernel.tenant;
+package com.chatbot.core.tenant.guard;
 
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.service.TenantAuditLogService;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.shared.exceptions.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

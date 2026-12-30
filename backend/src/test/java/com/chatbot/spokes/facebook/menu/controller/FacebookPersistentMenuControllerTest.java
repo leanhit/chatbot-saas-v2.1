@@ -2,7 +2,7 @@ package com.chatbot.spokes.facebook.menu.controller;
 
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.spokes.facebook.menu.dto.FacebookPersistentMenuRequest;
 import com.chatbot.spokes.facebook.menu.service.FacebookPersistentMenuService;
 import org.junit.jupiter.api.AfterEach;

@@ -8,7 +8,7 @@ import com.chatbot.core.penny.kb.dto.KnowledgeArticleResponse;
 import com.chatbot.core.penny.kb.KnowledgeBaseSearchService;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.shared.exceptions.ErrorCode;
 import com.chatbot.core.kernel.security.SecurityUtils;
 import jakarta.validation.Valid;

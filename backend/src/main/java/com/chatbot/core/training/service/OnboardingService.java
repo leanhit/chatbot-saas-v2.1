@@ -5,7 +5,7 @@ import com.chatbot.core.training.model.AgentOnboardingTask;
 import com.chatbot.core.training.repository.AgentOnboardingProgressRepository;
 import com.chatbot.core.training.repository.AgentOnboardingTaskRepository;
 import com.chatbot.core.tenant.service.TenantAuditLogService;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

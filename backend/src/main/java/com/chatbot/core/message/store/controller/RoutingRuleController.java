@@ -3,7 +3,7 @@ package com.chatbot.core.message.store.controller;
 import com.chatbot.core.message.store.model.RoutingRule;
 import com.chatbot.core.message.store.service.RoutingRuleService;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.exceptions.ErrorCode;
 import jakarta.validation.Valid;

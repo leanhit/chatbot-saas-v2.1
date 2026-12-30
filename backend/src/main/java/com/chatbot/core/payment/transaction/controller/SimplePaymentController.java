@@ -11,7 +11,7 @@ import com.chatbot.core.payment.transaction.service.PaymentContextService;
 import com.chatbot.core.payment.transaction.service.PaymentRefundService;
 import com.chatbot.core.payment.transaction.service.PaymentRetryService;
 import com.chatbot.core.payment.transaction.service.SimplePaymentService;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;

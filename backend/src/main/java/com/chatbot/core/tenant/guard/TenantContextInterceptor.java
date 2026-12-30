@@ -1,4 +1,4 @@
-package com.chatbot.core.kernel.tenant;
+package com.chatbot.core.tenant.guard;
 
 import com.chatbot.core.tenant.exception.TenantInactiveException;
 import com.chatbot.core.tenant.exception.TenantNotFoundException;

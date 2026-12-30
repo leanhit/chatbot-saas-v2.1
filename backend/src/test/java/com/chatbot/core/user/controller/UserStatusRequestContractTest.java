@@ -1,7 +1,7 @@
 package com.chatbot.core.user.controller;
 
 import com.chatbot.core.tenant.service.TenantPackageService;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.user.mapper.UserMapper;
 import com.chatbot.core.user.service.UserService;

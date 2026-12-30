@@ -5,7 +5,7 @@ import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.spokes.facebook.autoconnect.dto.AutoConnectResponse;
 import com.chatbot.spokes.facebook.autoconnect.dto.AutoConnectClientRequest;
 import com.chatbot.spokes.facebook.autoconnect.dto.CreateFbAutoConnectRequest;

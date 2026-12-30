@@ -3,7 +3,7 @@ package com.chatbot.core.message.store.takeover.websocket;
 import com.chatbot.core.identity.security.CustomUserDetails;
 import com.chatbot.core.identity.service.AuthService;
 import com.chatbot.core.identity.service.JwtService;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.tenant.service.TenantService;
 import com.chatbot.config.WebSocketOriginPolicy;
 import jakarta.servlet.http.HttpServletRequest;

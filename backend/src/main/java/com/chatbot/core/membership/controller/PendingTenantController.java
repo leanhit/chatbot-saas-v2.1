@@ -3,7 +3,7 @@ package com.chatbot.core.membership.controller;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.membership.dto.TenantPendingResponse;
 import com.chatbot.core.membership.service.TenantMembershipFacade;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 

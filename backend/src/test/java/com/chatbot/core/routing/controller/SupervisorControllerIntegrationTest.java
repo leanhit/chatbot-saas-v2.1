@@ -4,7 +4,7 @@ import com.chatbot.core.routing.dto.*;
 import com.chatbot.core.routing.model.*;
 import com.chatbot.core.routing.service.IntelligentSupervisorService;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.*;
 import org.mockito.Mock;

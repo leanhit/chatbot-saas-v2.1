@@ -7,7 +7,7 @@ import com.chatbot.core.customer.service.CustomerProfileService;
 import com.chatbot.core.customer.service.CustomerSegmentationService;
 import com.chatbot.core.customer.service.CustomerTimelineService;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.exceptions.ErrorCode;
 import jakarta.validation.Valid;

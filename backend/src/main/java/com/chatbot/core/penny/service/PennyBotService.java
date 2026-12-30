@@ -14,7 +14,7 @@ import com.chatbot.core.penny.dto.PennyBotRequest;
 import com.chatbot.core.penny.dto.PennyBotResponse;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.kernel.tenant.TenantAccessGuard;
+import com.chatbot.core.tenant.guard.TenantAccessGuard;
 import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

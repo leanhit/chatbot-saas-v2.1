@@ -2,7 +2,7 @@ package com.chatbot.core.presence.controller;
 
 import com.chatbot.core.presence.service.PresenceService;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.tenant.service.TenantService;
 import org.junit.jupiter.api.Test;
 

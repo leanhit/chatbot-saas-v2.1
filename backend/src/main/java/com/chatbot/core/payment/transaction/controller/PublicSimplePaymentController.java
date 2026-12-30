@@ -22,7 +22,7 @@ import java.util.Map;
 import com.chatbot.shared.dto.ApiResponse;
 import jakarta.validation.Valid;
 import com.chatbot.core.payment.transaction.service.PaymentContextService;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;

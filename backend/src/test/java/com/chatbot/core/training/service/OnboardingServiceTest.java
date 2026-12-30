@@ -5,7 +5,7 @@ import com.chatbot.core.training.model.AgentOnboardingTask;
 import com.chatbot.core.training.repository.AgentOnboardingProgressRepository;
 import com.chatbot.core.training.repository.AgentOnboardingTaskRepository;
 import com.chatbot.core.tenant.service.TenantAuditLogService;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

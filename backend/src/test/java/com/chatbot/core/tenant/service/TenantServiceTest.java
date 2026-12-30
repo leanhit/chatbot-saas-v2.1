@@ -1,6 +1,6 @@
 package com.chatbot.core.tenant.service;
 
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.membership.model.MembershipStatus;
 import com.chatbot.core.membership.model.TenantMember;
 import com.chatbot.core.membership.model.TenantRole;
@@ -21,7 +21,7 @@ import com.chatbot.core.tenant.profile.model.TenantProfile;
 import com.chatbot.core.tenant.profile.repository.TenantProfileRepository;
 import com.chatbot.core.tenant.profile.service.TenantProfileService;
 import com.chatbot.core.tenant.repository.TenantRepository;
-import com.chatbot.core.kernel.tenant.TenantAccessGuard;
+import com.chatbot.core.tenant.guard.TenantAccessGuard;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.core.user.repository.UserRepository;

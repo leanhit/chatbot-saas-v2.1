@@ -15,7 +15,7 @@ import java.util.List;
 import java.util.Map;
 import com.chatbot.shared.dto.ApiResponse;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.exceptions.ErrorCode;
 import com.chatbot.core.identity.security.CustomUserDetails;

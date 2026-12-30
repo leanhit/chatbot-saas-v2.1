@@ -1,4 +1,4 @@
-package com.chatbot.core.kernel.cache;
+package com.chatbot.config;
 
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.service.TenantService;

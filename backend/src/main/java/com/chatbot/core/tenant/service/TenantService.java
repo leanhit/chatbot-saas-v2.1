@@ -1,7 +1,7 @@
 package com.chatbot.core.tenant.service;
 
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.address.model.OwnerType;
 import com.chatbot.core.address.service.AddressService;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
@@ -16,7 +16,7 @@ import com.chatbot.core.tenant.dto.*;
 import com.chatbot.core.tenant.mapper.TenantMapper;
 import com.chatbot.core.tenant.model.*;
 import com.chatbot.core.tenant.repository.TenantRepository;
-import com.chatbot.core.kernel.tenant.TenantAccessGuard;
+import com.chatbot.core.tenant.guard.TenantAccessGuard;
 import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.membership.model.TenantMember;

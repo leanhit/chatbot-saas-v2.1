@@ -7,7 +7,7 @@ import com.chatbot.core.message.store.service.AgentConversationStatsService;
 import com.chatbot.core.message.store.service.AgentProvisioningService;
 import com.chatbot.core.message.store.service.AgentService;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;

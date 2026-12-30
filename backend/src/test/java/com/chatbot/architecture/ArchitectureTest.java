@@ -152,4 +152,33 @@ class ArchitectureTest {
                     .should().dependOnClassesThat()
                     .resideInAPackage("com.chatbot.spokes.webchat..")
                     .allowEmptyShould(true);
+
+    // Kernel (TenantContext, guards, cache infra) phải độc lập với domain packages.
+    // Domain -> kernel được phép; kernel -> domain bị cấm (tránh coupling ngược).
+    @ArchTest
+    static final ArchRule kernelIndependentOfCoreDomains =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.kernel..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.chatbot.core.address..",
+                            "com.chatbot.core.ai..",
+                            "com.chatbot.core.analytics..",
+                            "com.chatbot.core.app..",
+                            "com.chatbot.core.config..",
+                            "com.chatbot.core.customer..",
+                            "com.chatbot.core.identity..",
+                            "com.chatbot.core.license..",
+                            "com.chatbot.core.location..",
+                            "com.chatbot.core.membership..",
+                            "com.chatbot.core.message..",
+                            "com.chatbot.core.notification..",
+                            "com.chatbot.core.payment..",
+                            "com.chatbot.core.penny..",
+                            "com.chatbot.core.presence..",
+                            "com.chatbot.core.routing..",
+                            "com.chatbot.core.tenant..",
+                            "com.chatbot.core.training..",
+                            "com.chatbot.core.user..",
+                            "com.chatbot.core.webchat..")
+                    .allowEmptyShould(true);
 }

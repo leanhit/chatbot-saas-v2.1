@@ -3,7 +3,7 @@ package com.chatbot.core.payment.controller;
 import com.chatbot.core.payment.transaction.controller.PaymentAnalyticsController;
 import com.chatbot.core.payment.transaction.repository.SimplePaymentRepository;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.kernel.tenant.TenantSecurityEvaluator;
+import com.chatbot.core.tenant.guard.TenantSecurityEvaluator;
 import com.chatbot.core.user.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;

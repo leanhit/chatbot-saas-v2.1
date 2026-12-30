@@ -21,7 +21,7 @@ import com.chatbot.core.training.repository.CertificationLevelRepository;
 import com.chatbot.core.training.repository.TrainingCategoryRepository;
 import com.chatbot.core.training.repository.TrainingMaterialRepository;
 import com.chatbot.core.tenant.service.TenantAuditLogService;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;

@@ -8,7 +8,7 @@ import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.repository.TenantRepository;
-import com.chatbot.core.kernel.tenant.TenantAccessGuard;
+import com.chatbot.core.tenant.guard.TenantAccessGuard;
 import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import com.chatbot.core.user.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;

@@ -2,8 +2,8 @@ package com.chatbot.spokes.facebook.webhook.controller;
 
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
-import com.chatbot.core.kernel.tenant.TenantAccessGuard;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantAccessGuard;
 import com.chatbot.shared.dto.ApiResponse;
 import com.chatbot.shared.exceptions.ErrorCode;
 import com.chatbot.spokes.facebook.webhook.dto.FacebookDedupReplayRequest;

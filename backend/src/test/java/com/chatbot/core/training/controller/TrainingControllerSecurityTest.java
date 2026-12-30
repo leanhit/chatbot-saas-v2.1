@@ -4,7 +4,7 @@ import com.chatbot.core.message.store.model.Agent;
 import com.chatbot.core.message.store.repository.AgentRepository;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.training.dto.AgentTrainingProgressRequest;
 import com.chatbot.core.training.mapper.TrainingMapper;
 import com.chatbot.core.training.model.AgentCertification;

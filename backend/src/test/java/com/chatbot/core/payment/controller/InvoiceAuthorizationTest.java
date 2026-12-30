@@ -10,7 +10,7 @@ import com.chatbot.core.payment.invoice.security.InvoiceSecurityEvaluator;
 import com.chatbot.core.payment.invoice.service.InvoiceService;
 import com.chatbot.core.payment.transaction.service.PaymentContextService;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.kernel.tenant.TenantSecurityEvaluator;
+import com.chatbot.core.tenant.guard.TenantSecurityEvaluator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

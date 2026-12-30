@@ -1,4 +1,4 @@
-package com.chatbot.core.kernel.tenant;
+package com.chatbot.core.tenant.guard;
 
 import com.chatbot.core.identity.model.SystemRole;
 import com.chatbot.core.membership.model.MembershipStatus;

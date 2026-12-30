@@ -1,7 +1,7 @@
-package com.chatbot.core.kernel.tenant;
+package com.chatbot.core.tenant.guard;
 
 import com.chatbot.core.tenant.service.TenantService;
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;

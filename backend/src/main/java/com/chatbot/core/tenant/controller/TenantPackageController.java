@@ -1,8 +1,8 @@
 package com.chatbot.core.tenant.controller;
 
-import com.chatbot.core.kernel.tenant.TenantPermissionValidator;
+import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.tenant.service.TenantPackageService;
-import com.chatbot.core.kernel.tenant.TenantAccessGuard;
+import com.chatbot.core.tenant.guard.TenantAccessGuard;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.payment.plan.model.Package;
 import com.chatbot.core.payment.plan.dto.PackageResponse;
@@ -32,7 +32,7 @@ import jakarta.servlet.http.HttpServletRequest;
 public class TenantPackageController {
 
     private final TenantPackageService tenantPackageService;
-    private final com.chatbot.core.kernel.tenant.TenantPermissionValidator permissionValidator;
+    private final com.chatbot.core.tenant.guard.TenantPermissionValidator permissionValidator;
     private final TenantAccessGuard tenantAccessGuard;
     private final com.chatbot.core.payment.plan.mapper.PackageMapper packageMapper;
 
