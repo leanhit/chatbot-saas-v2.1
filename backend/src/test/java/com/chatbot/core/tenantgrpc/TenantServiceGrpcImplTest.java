@@ -1,4 +1,4 @@
-package com.chatbot.core.tenant.grpc;
+package com.chatbot.core.tenantgrpc;
 
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.model.TenantStatus;

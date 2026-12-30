@@ -2,7 +2,7 @@ package com.chatbot.core.identity.controller;
 
 import com.chatbot.config.JacksonConfig;
 import com.chatbot.core.identity.service.TenantGrpcService;
-import com.chatbot.core.tenant.grpc.TenantServiceProto.TenantResponse;
+import com.chatbot.core.tenantgrpc.TenantServiceProto.TenantResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
 import org.springframework.test.web.servlet.MockMvc;

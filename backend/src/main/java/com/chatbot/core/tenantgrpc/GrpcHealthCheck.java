@@ -1,6 +1,6 @@
-package com.chatbot.core.tenant.grpc;
+package com.chatbot.core.tenantgrpc;
 
-import com.chatbot.core.tenant.grpc.TenantServiceProto.*;
+import com.chatbot.core.tenantgrpc.TenantServiceProto.*;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import io.grpc.Metadata;

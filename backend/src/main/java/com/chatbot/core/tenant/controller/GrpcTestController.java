@@ -1,8 +1,8 @@
 package com.chatbot.core.tenant.controller;
 
 import lombok.RequiredArgsConstructor;
-import com.chatbot.core.tenant.grpc.TenantGrpcClient;
-import com.chatbot.core.tenant.grpc.TenantServiceProto.*;
+import com.chatbot.core.tenantgrpc.TenantGrpcClient;
+import com.chatbot.core.tenantgrpc.TenantServiceProto.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Profile;
 import org.springframework.http.ResponseEntity;
@@ -172,7 +172,7 @@ class GrpcTestController {
                     .setReason("Test suspend")
                     .build();
             
-            com.chatbot.core.tenant.grpc.TenantServiceProto.TenantResponse response = 
+            com.chatbot.core.tenantgrpc.TenantServiceProto.TenantResponse response = 
                 grpcClient.suspendTenant(request);
             
             Map<String, Object> result = new HashMap<>();
@@ -202,7 +202,7 @@ class GrpcTestController {
                     .setTenantKey(tenantKey)
                     .build();
             
-            com.chatbot.core.tenant.grpc.TenantServiceProto.TenantResponse response = 
+            com.chatbot.core.tenantgrpc.TenantServiceProto.TenantResponse response = 
                 grpcClient.activateTenant(request);
             
             Map<String, Object> result = new HashMap<>();

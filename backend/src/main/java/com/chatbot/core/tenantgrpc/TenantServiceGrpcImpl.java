@@ -1,4 +1,4 @@
-package com.chatbot.core.tenant.grpc;
+package com.chatbot.core.tenantgrpc;
 
 import com.chatbot.core.tenant.exception.TenantNotFoundException;
 import com.chatbot.core.tenant.model.Tenant;
@@ -8,7 +8,7 @@ import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.tenant.guard.TenantAccessGuard;
 import com.chatbot.core.identity.security.CustomUserDetails;
 import io.grpc.StatusRuntimeException;
-import com.chatbot.core.tenant.grpc.TenantServiceProto.*;
+import com.chatbot.core.tenantgrpc.TenantServiceProto.*;
 import com.chatbot.core.tenant.dto.CreateTenantRequest;
 import com.chatbot.core.tenant.dto.TenantBasicInfoRequest;
 import io.grpc.stub.StreamObserver;

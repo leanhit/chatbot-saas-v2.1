@@ -22,7 +22,7 @@ import com.chatbot.core.app.subscription.dto.SubscriptionResponse;
 import com.chatbot.core.app.subscription.service.AppSubscriptionService;
 import com.chatbot.core.app.guard.service.AppGuardService;
 import com.chatbot.core.identity.security.CustomUserDetails;
-import com.chatbot.core.tenant.grpc.GrpcAuthInterceptor;
+import com.chatbot.core.tenantgrpc.GrpcAuthInterceptor;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import org.springframework.stereotype.Service;

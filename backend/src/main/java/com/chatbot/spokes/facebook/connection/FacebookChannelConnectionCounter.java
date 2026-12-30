@@ -1,6 +1,6 @@
 package com.chatbot.spokes.facebook.connection;
 
-import com.chatbot.core.tenant.port.ChannelConnectionCounter;
+import com.chatbot.core.kernel.port.ChannelConnectionCounter;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

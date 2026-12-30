@@ -1,8 +1,8 @@
-package com.chatbot.core.tenant.grpc;
+package com.chatbot.core.tenantgrpc;
 
 import com.chatbot.core.tenant.exception.GrpcIntegrationException;
-import com.chatbot.core.tenant.grpc.TenantServiceProto.*;
-import com.chatbot.core.tenant.grpc.TenantServiceGrpc;
+import com.chatbot.core.tenantgrpc.TenantServiceProto.*;
+import com.chatbot.core.tenantgrpc.TenantServiceGrpc;
 import com.chatbot.config.GrpcTracingInterceptor;
 import com.chatbot.core.kernel.grpc.metrics.GrpcMetricsInterceptor;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;

@@ -1,6 +1,6 @@
 package com.chatbot.spokes.social;
 
-import com.chatbot.core.tenant.port.ChannelConnectionCounter;
+import com.chatbot.core.kernel.port.ChannelConnectionCounter;
 import com.chatbot.spokes.social.model.SocialChannelAccount;
 import com.chatbot.spokes.social.repository.SocialChannelAccountRepository;
 import lombok.RequiredArgsConstructor;

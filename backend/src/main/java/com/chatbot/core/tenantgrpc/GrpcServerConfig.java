@@ -1,7 +1,7 @@
-package com.chatbot.core.tenant.config;
+package com.chatbot.core.tenantgrpc;
 
-import com.chatbot.core.tenant.grpc.TenantServiceGrpcImpl;
-import com.chatbot.core.tenant.grpc.GrpcAuthInterceptor;
+import com.chatbot.core.tenantgrpc.TenantServiceGrpcImpl;
+import com.chatbot.core.tenantgrpc.GrpcAuthInterceptor;
 import com.chatbot.config.GrpcTracingInterceptor;
 import com.chatbot.core.kernel.grpc.metrics.GrpcMetricsInterceptor;
 import io.grpc.Server;

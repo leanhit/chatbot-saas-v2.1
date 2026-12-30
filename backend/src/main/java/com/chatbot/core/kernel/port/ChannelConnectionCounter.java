@@ -1,4 +1,4 @@
-package com.chatbot.core.tenant.port;
+package com.chatbot.core.kernel.port;
 
 import java.util.Set;
 

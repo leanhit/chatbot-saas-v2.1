@@ -5,7 +5,7 @@ import com.chatbot.core.payment.plan.service.PackageService;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.tenant.exception.BusinessLogicException;
 import com.chatbot.core.tenant.repository.TenantRepository;
-import com.chatbot.core.tenant.port.ChannelConnectionRegistry;
+import com.chatbot.core.kernel.port.ChannelConnectionRegistry;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

@@ -1,8 +1,8 @@
 package com.chatbot.core.identity.service;
 
 import lombok.RequiredArgsConstructor;
-import com.chatbot.core.tenant.grpc.TenantGrpcClient;
-import com.chatbot.core.tenant.grpc.TenantServiceProto.*;
+import com.chatbot.core.tenantgrpc.TenantGrpcClient;
+import com.chatbot.core.tenantgrpc.TenantServiceProto.*;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import java.util.Objects;

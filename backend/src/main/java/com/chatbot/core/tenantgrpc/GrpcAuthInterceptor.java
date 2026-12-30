@@ -1,4 +1,4 @@
-package com.chatbot.core.tenant.grpc;
+package com.chatbot.core.tenantgrpc;
 
 import com.chatbot.core.identity.service.AuthService;
 import com.chatbot.core.identity.service.JwtService;

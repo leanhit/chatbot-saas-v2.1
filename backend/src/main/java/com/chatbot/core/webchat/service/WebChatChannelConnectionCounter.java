@@ -1,6 +1,6 @@
 package com.chatbot.core.webchat.service;
 
-import com.chatbot.core.tenant.port.ChannelConnectionCounter;
+import com.chatbot.core.kernel.port.ChannelConnectionCounter;
 import com.chatbot.core.webchat.repository.WebWidgetConnectionRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;

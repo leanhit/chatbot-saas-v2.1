@@ -1,6 +1,6 @@
 package com.chatbot.spokes.marketplace;
 
-import com.chatbot.core.tenant.port.ChannelConnectionCounter;
+import com.chatbot.core.kernel.port.ChannelConnectionCounter;
 import com.chatbot.spokes.marketplace.model.MarketplaceChannelAccount;
 import com.chatbot.spokes.marketplace.repository.MarketplaceChannelAccountRepository;
 import lombok.RequiredArgsConstructor;

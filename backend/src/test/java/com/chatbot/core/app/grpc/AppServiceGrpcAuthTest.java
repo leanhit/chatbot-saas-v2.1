@@ -4,7 +4,7 @@ import com.chatbot.core.app.guard.service.AppGuardService;
 import com.chatbot.core.app.registry.service.AppRegistryService;
 import com.chatbot.core.app.subscription.service.AppSubscriptionService;
 import com.chatbot.core.identity.security.CustomUserDetails;
-import com.chatbot.core.tenant.grpc.GrpcAuthInterceptor;
+import com.chatbot.core.tenantgrpc.GrpcAuthInterceptor;
 import com.chatbot.core.user.model.User;
 import io.grpc.Context;
 import io.grpc.Status;

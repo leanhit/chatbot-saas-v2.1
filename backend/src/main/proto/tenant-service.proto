@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package tenant;
 
-option java_package = "com.chatbot.core.tenant.grpc";
+option java_package = "com.chatbot.core.tenantgrpc";
 option java_outer_classname = "TenantServiceProto";
 
 // Tenant Service Definition

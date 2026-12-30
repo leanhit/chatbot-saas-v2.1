@@ -1,8 +1,8 @@
 package com.chatbot.core.identity.service;
 
-import com.chatbot.core.tenant.grpc.TenantGrpcClient;
-import com.chatbot.core.tenant.grpc.TenantServiceProto.CreateTenantRequest;
-import com.chatbot.core.tenant.grpc.TenantServiceProto.TenantResponse;
+import com.chatbot.core.tenantgrpc.TenantGrpcClient;
+import com.chatbot.core.tenantgrpc.TenantServiceProto.CreateTenantRequest;
+import com.chatbot.core.tenantgrpc.TenantServiceProto.TenantResponse;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;

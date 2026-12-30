@@ -1,7 +1,7 @@
 package com.chatbot.config;
 
-import com.chatbot.core.tenant.grpc.TenantServiceProto.ListTenantsResponse;
-import com.chatbot.core.tenant.grpc.TenantServiceProto.TenantResponse;
+import com.chatbot.core.tenantgrpc.TenantServiceProto.ListTenantsResponse;
+import com.chatbot.core.tenantgrpc.TenantServiceProto.TenantResponse;
 import com.chatbot.shared.dto.ApiResponse;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
