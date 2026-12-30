@@ -4,8 +4,8 @@
       :class="[
         'message-bubble',
         {
-          'sent': message.sender === 'agent' || message.sender === 'bot',
-          'received': message.sender === 'user' || message.sender === 'customer',
+          'sent': isSent,
+          'received': !isSent,
           'realtime': message.isRealtime,
           'unread': !message.read
         }
@@ -65,6 +65,11 @@ const props = defineProps({
 })
 
 // Computed properties
+const isSent = computed(() => {
+  const sender = String(props.message.sender || '').toLowerCase()
+  return sender === 'agent' || sender === 'bot' || sender === 'system'
+})
+
 const deliveryStatus = computed(() => {
   if (!props.message.id) return null
   return takeoverWebSocketService.getMessageDeliveryStatus(props.message.id)
@@ -165,6 +170,14 @@ const formatTime = (timestamp) => {
 /* User/Customer messages (left side) */
 .message-bubble.received .message-content {
   @apply bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white;
+}
+
+/* Fallback: any sender value still gets a readable bubble */
+.message-bubble .message-content {
+  @apply bg-gray-200 dark:bg-gray-700 text-gray-900 dark:text-white;
+}
+.message-bubble.sent .message-content {
+  @apply bg-blue-600 text-white;
 }
 
 .message-text {
