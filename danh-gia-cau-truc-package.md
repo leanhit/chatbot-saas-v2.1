@@ -75,7 +75,7 @@ Mỗi domain theo convention `controller/service/repository/model/dto/mapper` nh
 - Mọi thay đổi nhỏ ở tenant có blast radius toàn hệ thống
 
 **Đề xuất**: tách `tenant.domain` (entity/repo/service) khỏi `tenant.kernel` (TenantContext, guards, filters) — kernel nên nằm ở `shared/security` hoặc `core.kernel` để giảm coupling.
-**Trạng thái triển khai (`2026-12-30`)**: tenant kernel đã tách sang `core.kernel.tenant`, giảm số importer của `core.tenant` từ `192` xuống **`56`** (riêng `core.kernel.tenant` có `189` importers); quy mô `core.tenant` giảm từ `108` xuống **`99`** files (chưa đạt mục tiêu `~60-70`, trong `guard/` vẫn còn 2 filter `TenantApiKeyAuthFilter`, `TenantRateLimitFilter`).
+**Trạng thái triển khai (`2026-12-30`, cập nhật cuối ngày)**: tenant kernel đã đảo chiều — `TenantPermissionValidator`/`TenantAccessGuard`/`TenantSecurityEvaluator`/`TenantContextInterceptor` move `core.kernel.tenant` → **`core.tenant.guard`**; `CacheWarmer` move `core.kernel.cache` → **`com.chatbot.config`**. `core.kernel` giờ chỉ còn `TenantContext`, `BaseTenantEntity`, `TenantContextFilter`, exceptions, cache infra, gRPC kernel — **0 import domain**. `core.tenant` giảm `108` → **`82`** files qua 3 bước: extract `profile`/`professional` → `core.tenantprofile`/`core.tenantprofessional` (99→85), `grpc`+`config` → `core.tenantgrpc` (85→82), `port` (ChannelConnection SPI) → `core.kernel.port`. Phần còn lại (dto 22, controller 12, service 12, model 9, exception 7, guard 6, mapper 7, repository 6, scheduler 1) là lõi domain — tách thêm sẽ phá cohesion.
 
 ### 3.2 Layering violation: `core → spokes` — đúng 8 files
 
@@ -99,10 +99,10 @@ Core không được biết spokes tồn tại — vi phạm nguyên tắc depen
 
 ### 3.3 Package quá lớn, đa trách nhiệm
 
-- **`core.penny` — 139 files**: 4 sub-domain `rules`, `kb`, `escalation`, `providers` đã được cách ly sạch qua ArchUnit + `port`; phần coupling còn lại nằm ở `core`, `service`, `controller`, `routing`, `analytics`
-- **`core.payment` — 116 files**: `transaction → invoice/gateway/merchant/plan` đã khóa sạch bằng ArchUnit; chiều ngược vẫn còn coupling thật ở `PaymentPackageUpgradeService` (`plan → transaction`), `BankWebhookController` (`gateway → transaction`), và `PaymentContextService` (`plan`/`invoice` gọi thẳng từ `transaction`)
-- **`core.message` — 115 files**: `decision` đã merge vào `store.takeover` (`2026-12-28`); lưu ý `store` hiện chiếm **`94/115`** files
-- **`core.tenant` — 99 files**: xem 3.1
+- **`core.penny` — 139 files**: `rules`/`kb`/`escalation`/`providers` cách ly sạch qua ArchUnit + `port`; `service/` đã giảm `15` → `10` (5 document/text services move sang `kb/` — `DocumentParsingService`, `DocumentProcessingService`, `TextChunkerService`, `KnowledgeIndexRebuildService`, `VietnameseTextNormalizer`); coupling còn lại ở `core`, `controller`, `routing`, `analytics`
+- **`core.payment` — 120 files**: `transaction → *` khóa sạch bằng ArchUnit; **chiều ngược đã fix** — `PaymentContextService` → `common.context`, `BankWebhookController` → `BankPaymentPort` + `TransactionBankPaymentAdapter`, `PaymentPackageUpgradeService` → `PackageUpgradePaymentPort` + `UpgradePaymentSnapshot` + `TransactionPackageUpgradeAdapter`; transaction imports chỉ còn ở adapters được phép
+- **`core.message` — 115 files**: `store` (94) đã split `service/` `23` → `16` qua `store.agent` (5 agent services) + `store.webhook` (2 webhook services)
+- **`core.tenant` — 82 files**: xem 3.1
 
 ### 3.4 `shared/` không phải kernel thuần — vi phạm 2 chiều
 
@@ -126,18 +126,18 @@ Core không được biết spokes tồn tại — vi phạm nguyên tắc depen
 
 ### 3.6 Naming gây nhầm
 
-- `spokes.pennyllm` (6 files) vs `core.penny` (134 files) — 2 package LLM khác nhau, tên đã được phân biệt
+- `spokes.pennyllm` (6 files) vs `core.penny` (139 files) — 2 package LLM khác nhau, tên đã được phân biệt
 - `core.app`, `core.config` — domain/service vẫn có ownership hợp lệ trong core
 - `core.cache`, `core.logging`, `core.metrics`, `core.grpc` đã move sang `core/kernel/*`
 
 ### 3.7 Rào chắn dependency (ArchUnit)
 
-Single Gradle module đã có `ArchitectureTest` với **16 rules active, 0 freeze** (không còn thư mục `archunit_store/`):
+Single Gradle module đã có `ArchitectureTest` với **17 rules active, 0 freeze** (không còn thư mục `archunit_store/`):
 - `core → spokes`: **0** (`coreIndependentOfSpokes` active).
 - `shared → core/spokes`: **0** (`sharedIndependentOfCore`, `sharedIndependentOfSpokes` active).
 - `spokes → spokes`: **0** (`6` rules `facebook/minio/social/marketplace/pennyllm/webchatIndependent` active). `social → marketplace` đã tách bằng `ChannelCredentialEncryptionService` trong `core/kernel/security`; `pennyllm → facebook` đã dùng `PennyConnectionPort`.
 - Sub-domain isolation active: `pennyRules/Kb/Escalation/ProvidersIsolation`, `paymentSubDomainIsolation` (1 chiều `transaction → *`), `tenantSubDomainIsolation`, `webchatDomainIsolation`.
-- **Chưa có rule:** `core.kernel → core.<domain>` (Bước 2.4 chưa triển khai; hiện `core.kernel.tenant` vẫn import `core.tenant`, `core.user`, `core.identity`, `core.membership`, và `core.kernel.cache.CacheWarmer` import `core.tenant`, `core.penny`, `core.payment`).
+- `core.kernel → core.<domain>`: **0** — rule `kernelIndependentOfCoreDomains` active; tenant-security classes đã về `core.tenant.guard`, `CacheWarmer` về `com.chatbot.config`, channel SPI về `core.kernel.port`.
 - **Ngoại lệ composition root (`config/` → `spokes/`):** 4 imports tại `KafkaConfig`, `FacebookDatabaseConfig`, `LLMHealthIndicator`.
 
 ---
@@ -185,13 +185,12 @@ Lưu ý: rules trên sẽ fail ngay với 8 vi phạm hiện tại — cần s�
 
 ## 6. Kết luận
 
-Cấu trúc package đã đạt **đúng hướng** (hub-and-spoke, domain convention nhất quán, **`16/16` ArchUnit rules active và 0 freeze**) nhưng còn các nợ kỹ thuật sau (cập nhật `2026-12-30`):
+Cấu trúc package đã đạt **đúng hướng** (hub-and-spoke, domain convention nhất quán, **`17/17` ArchUnit rules active và 0 freeze**) — nợ kỹ thuật còn lại (cập nhật `2026-12-30` cuối ngày):
 
-1. **`core.tenant` vẫn còn lớn (`99` files)** — dù số importer đã giảm mạnh từ `192` → `56`; `guard/` vẫn còn 2 filter chưa gom về `core.kernel.tenant`.
-2. **Thiếu rule `core.kernel → core.<domain>`** — `core.kernel.tenant` và `core.kernel.cache.CacheWarmer` vẫn import trực tiếp domain packages.
-3. **Coupling nội bộ ở package lớn** (`penny` 139, `payment` 116, `message` 115 trong đó `store` chiếm 94) — chiều ngược `payment` (`PaymentPackageUpgradeService`, `BankWebhookController`, `PaymentContextService`) và tầng orchestration của `penny` chưa khóa.
-4. **Rà `@Transactional` trần ngoài Facebook spoke** — `spokes.facebook` đã sạch (`0`), nhưng vẫn còn trong `spokes.minio` (`9`), `spokes.marketplace` (`4`), `spokes.social` (`4`) và các gói `core` (`core.routing` `56`, `core.penny` `49`, `core.customer` `36`, `core.message` `28`, `core.analytics` `17`, `core.config` `16`, `core.kernel` `14`, `core.license` `12`).
-5. **Lint/deprecated Redis typing còn cần review** — không còn `LaissezFaireSubTypeValidator`; Redis hiện dùng allowlist `RedisCacheTypeValidator`.
+1. **`core.tenant` 82 files** — đã giảm từ 108; phần còn lại là lõi domain (dto/controller/service/model), tách thêm sẽ phá cohesion.
+2. **Package lớn chưa tách sâu**: `core.penny` 139 (`rules` 23 đã isolated, `service` còn 10), `core.payment` 120, `core.message` 115 (`store` 94 — `service` đã 23→16), `spokes.facebook` 93 (spoke lớn nhất, giữ cả connection/webhook/outbound/token/user-processing).
+3. **`@Transactional` trần ngoài Facebook spoke** — `spokes.facebook` đã sạch (`0`); cần rà lại `spokes.minio` (`9`), `spokes.marketplace` (`4`), `spokes.social` (`4`) và các gói `core` (`core.routing` `56`, `core.penny` `49`, `core.customer` `36`, `core.message` `28`, `core.analytics` `17`, `core.config` `16`, `core.kernel` `14`, `core.license` `12`) — một phần đã được qualify trong session này, cần verify lại số liệu.
+4. **Lint/deprecated Redis typing còn cần review** — không còn `LaissezFaireSubTypeValidator`; Redis hiện dùng allowlist `RedisCacheTypeValidator`.
 
 *(Phase 5.1 webchat đã hoàn tất boundary và move `WebChatChannelConnectionCounter` vào `core.webchat.service`.)*
 
