@@ -140,9 +140,9 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule tenantSubDomainIsolation =
             noClasses()
-                    .that().resideInAPackage("com.chatbot.core.tenant.profile..")
+                    .that().resideInAPackage("com.chatbot.core.tenantprofile..")
                     .should().dependOnClassesThat()
-                    .resideInAPackage("com.chatbot.core.tenant.professional..")
+                    .resideInAPackage("com.chatbot.core.tenantprofessional..")
                     .allowEmptyShould(true);
 
     @ArchTest

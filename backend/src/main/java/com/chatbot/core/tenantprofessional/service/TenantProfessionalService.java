@@ -1,10 +1,10 @@
-package com.chatbot.core.tenant.professional.service;
+package com.chatbot.core.tenantprofessional.service;
 
-import com.chatbot.core.tenant.professional.dto.TenantProfessionalRequest;
-import com.chatbot.core.tenant.professional.dto.TenantProfessionalResponse;
-import com.chatbot.core.tenant.professional.mapper.TenantProfessionalMapper;
-import com.chatbot.core.tenant.professional.model.TenantProfessional;
-import com.chatbot.core.tenant.professional.repository.TenantProfessionalRepository;
+import com.chatbot.core.tenantprofessional.dto.TenantProfessionalRequest;
+import com.chatbot.core.tenantprofessional.dto.TenantProfessionalResponse;
+import com.chatbot.core.tenantprofessional.mapper.TenantProfessionalMapper;
+import com.chatbot.core.tenantprofessional.model.TenantProfessional;
+import com.chatbot.core.tenantprofessional.repository.TenantProfessionalRepository;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import lombok.RequiredArgsConstructor;

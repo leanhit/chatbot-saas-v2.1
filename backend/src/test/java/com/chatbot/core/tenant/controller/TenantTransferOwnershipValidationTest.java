@@ -3,7 +3,7 @@ package com.chatbot.core.tenant.controller;
 import com.chatbot.core.membership.service.TenantMemberService;
 import com.chatbot.core.membership.service.TenantMembershipFacade;
 import com.chatbot.core.tenant.mapper.TenantMapper;
-import com.chatbot.core.tenant.profile.service.TenantProfileService;
+import com.chatbot.core.tenantprofile.service.TenantProfileService;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.tenant.guard.TenantAccessGuard;

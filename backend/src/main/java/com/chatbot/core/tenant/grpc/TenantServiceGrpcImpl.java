@@ -42,13 +42,13 @@ public class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBa
     private final TenantService tenantService;
 
 
-    private final com.chatbot.core.tenant.profile.repository.TenantProfileRepository tenantProfileRepository;
+    private final com.chatbot.core.tenantprofile.repository.TenantProfileRepository tenantProfileRepository;
     private final TenantPermissionValidator permissionValidator;
     private final TenantAccessGuard tenantAccessGuard;
 
     public TenantServiceGrpcImpl(TenantRepository tenantRepository,
                                  TenantService tenantService,
-                                 com.chatbot.core.tenant.profile.repository.TenantProfileRepository tenantProfileRepository,
+                                 com.chatbot.core.tenantprofile.repository.TenantProfileRepository tenantProfileRepository,
                                  TenantPermissionValidator permissionValidator,
                                  TenantAccessGuard tenantAccessGuard) {
         this.tenantRepository = tenantRepository;

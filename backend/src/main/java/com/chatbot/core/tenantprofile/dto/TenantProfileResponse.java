@@ -1,4 +1,4 @@
-package com.chatbot.core.tenant.profile.dto;
+package com.chatbot.core.tenantprofile.dto;
 
 import lombok.Builder;
 

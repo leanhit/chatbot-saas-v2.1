@@ -1,4 +1,4 @@
-package com.chatbot.core.tenant.profile.model;
+package com.chatbot.core.tenantprofile.model;
 
 import com.chatbot.core.tenant.model.Tenant;
 import com.fasterxml.jackson.annotation.JsonBackReference;

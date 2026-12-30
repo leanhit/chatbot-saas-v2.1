@@ -2,7 +2,7 @@ package com.chatbot.core.tenant.mapper;
 
 import com.chatbot.core.tenant.dto.TenantDetailResponse;
 import com.chatbot.core.tenant.dto.TenantResponse;
-import com.chatbot.core.tenant.profile.dto.TenantProfileResponse;
+import com.chatbot.core.tenantprofile.dto.TenantProfileResponse;
 import com.chatbot.core.address.dto.AddressDetailResponse;
 import org.springframework.stereotype.Component;
 

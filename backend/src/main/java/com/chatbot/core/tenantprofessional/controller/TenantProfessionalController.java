@@ -1,8 +1,8 @@
-package com.chatbot.core.tenant.professional.controller;
+package com.chatbot.core.tenantprofessional.controller;
 
-import com.chatbot.core.tenant.professional.dto.TenantProfessionalRequest;
-import com.chatbot.core.tenant.professional.dto.TenantProfessionalResponse;
-import com.chatbot.core.tenant.professional.service.TenantProfessionalService;
+import com.chatbot.core.tenantprofessional.dto.TenantProfessionalRequest;
+import com.chatbot.core.tenantprofessional.dto.TenantProfessionalResponse;
+import com.chatbot.core.tenantprofessional.service.TenantProfessionalService;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.exception.TenantNotFoundException;

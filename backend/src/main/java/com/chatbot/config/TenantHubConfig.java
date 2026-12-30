@@ -22,8 +22,8 @@ import java.util.Properties;
     basePackages = {
         "com.chatbot.core.tenant.repository",
         "com.chatbot.core.membership.repository",
-        "com.chatbot.core.tenant.profile.repository",
-        "com.chatbot.core.tenant.professional.repository"
+        "com.chatbot.core.tenantprofile.repository",
+        "com.chatbot.core.tenantprofessional.repository"
     },
     entityManagerFactoryRef = "tenantEntityManagerFactory",
     transactionManagerRef = "tenantTransactionManager"
@@ -47,8 +47,8 @@ public class TenantHubConfig {
         em.setPackagesToScan(
             "com.chatbot.core.tenant.model",
             "com.chatbot.core.membership.model",
-            "com.chatbot.core.tenant.profile.model",
-            "com.chatbot.core.tenant.professional.model"
+            "com.chatbot.core.tenantprofile.model",
+            "com.chatbot.core.tenantprofessional.model"
         );
 
         HibernateJpaVendorAdapter vendorAdapter = new HibernateJpaVendorAdapter();

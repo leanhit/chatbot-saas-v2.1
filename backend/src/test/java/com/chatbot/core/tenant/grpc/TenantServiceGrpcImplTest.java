@@ -8,7 +8,7 @@ import com.chatbot.core.tenant.dto.TenantBasicInfoRequest;
 import org.springframework.security.core.context.SecurityContextHolder;
 import com.chatbot.core.tenant.dto.TenantResponse;
 import com.chatbot.core.tenant.repository.TenantRepository;
-import com.chatbot.core.tenant.profile.repository.TenantProfileRepository;
+import com.chatbot.core.tenantprofile.repository.TenantProfileRepository;
 import com.chatbot.core.tenant.service.TenantService;
 import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.tenant.guard.TenantAccessGuard;

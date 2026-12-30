@@ -1,7 +1,7 @@
 package com.chatbot.core.tenant.model;
 
-import com.chatbot.core.tenant.profile.model.TenantProfile;
-import com.chatbot.core.tenant.professional.model.TenantProfessional;
+import com.chatbot.core.tenantprofile.model.TenantProfile;
+import com.chatbot.core.tenantprofessional.model.TenantProfessional;
 import com.chatbot.shared.utils.DateUtils;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import com.fasterxml.jackson.annotation.JsonManagedReference;

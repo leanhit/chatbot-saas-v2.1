@@ -1,6 +1,6 @@
-package com.chatbot.core.tenant.profile.repository;
+package com.chatbot.core.tenantprofile.repository;
 
-import com.chatbot.core.tenant.profile.model.TenantProfile;
+import com.chatbot.core.tenantprofile.model.TenantProfile;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;

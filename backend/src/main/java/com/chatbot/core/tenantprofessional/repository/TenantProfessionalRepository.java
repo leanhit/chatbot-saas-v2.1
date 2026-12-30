@@ -1,6 +1,6 @@
-package com.chatbot.core.tenant.professional.repository;
+package com.chatbot.core.tenantprofessional.repository;
 
-import com.chatbot.core.tenant.professional.model.TenantProfessional;
+import com.chatbot.core.tenantprofessional.model.TenantProfessional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 

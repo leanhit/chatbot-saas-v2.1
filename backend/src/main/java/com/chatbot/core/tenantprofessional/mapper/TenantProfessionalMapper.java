@@ -1,9 +1,9 @@
-package com.chatbot.core.tenant.professional.mapper;
+package com.chatbot.core.tenantprofessional.mapper;
 
-import com.chatbot.core.tenant.professional.dto.TenantProfessionalRequest;
-import com.chatbot.core.tenant.professional.dto.TenantProfessionalResponse;
+import com.chatbot.core.tenantprofessional.dto.TenantProfessionalRequest;
+import com.chatbot.core.tenantprofessional.dto.TenantProfessionalResponse;
 import com.chatbot.shared.utils.DateUtils;
-import com.chatbot.core.tenant.professional.model.TenantProfessional;
+import com.chatbot.core.tenantprofessional.model.TenantProfessional;
 import org.springframework.stereotype.Component;
 
 @Component

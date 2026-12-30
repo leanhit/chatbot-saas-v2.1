@@ -1,8 +1,8 @@
-package com.chatbot.core.tenant.profile.controller;
+package com.chatbot.core.tenantprofile.controller;
 
-import com.chatbot.core.tenant.profile.dto.TenantProfileRequest;
-import com.chatbot.core.tenant.profile.dto.TenantProfileResponse;
-import com.chatbot.core.tenant.profile.service.TenantProfileService;
+import com.chatbot.core.tenantprofile.dto.TenantProfileRequest;
+import com.chatbot.core.tenantprofile.dto.TenantProfileResponse;
+import com.chatbot.core.tenantprofile.service.TenantProfileService;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.exception.TenantNotFoundException;

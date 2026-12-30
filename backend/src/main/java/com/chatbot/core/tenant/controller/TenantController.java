@@ -7,7 +7,7 @@ import com.chatbot.core.membership.dto.BulkInvitationRequest;
 import com.chatbot.core.membership.dto.BulkInviteResult;
 import com.chatbot.core.tenant.mapper.TenantMapper;
 import com.chatbot.core.tenant.service.TenantService;
-import com.chatbot.core.tenant.profile.service.TenantProfileService;
+import com.chatbot.core.tenantprofile.service.TenantProfileService;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.membership.service.TenantMembershipFacade;

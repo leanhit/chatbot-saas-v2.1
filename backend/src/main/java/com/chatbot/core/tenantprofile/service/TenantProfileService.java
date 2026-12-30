@@ -1,11 +1,11 @@
-package com.chatbot.core.tenant.profile.service;
+package com.chatbot.core.tenantprofile.service;
 
 import com.chatbot.core.tenant.repository.TenantRepository;
-import com.chatbot.core.tenant.profile.dto.TenantProfileRequest;
-import com.chatbot.core.tenant.profile.dto.TenantProfileResponse;
-import com.chatbot.core.tenant.profile.model.TenantProfile;
-import com.chatbot.core.tenant.profile.repository.TenantProfileRepository;
-import com.chatbot.core.tenant.profile.mapper.TenantProfileMapper;
+import com.chatbot.core.tenantprofile.dto.TenantProfileRequest;
+import com.chatbot.core.tenantprofile.dto.TenantProfileResponse;
+import com.chatbot.core.tenantprofile.model.TenantProfile;
+import com.chatbot.core.tenantprofile.repository.TenantProfileRepository;
+import com.chatbot.core.tenantprofile.mapper.TenantProfileMapper;
 import com.chatbot.shared.storage.StorageService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

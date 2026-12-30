@@ -20,11 +20,11 @@ import com.chatbot.core.tenant.guard.TenantAccessGuard;
 import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.membership.model.TenantMember;
-import com.chatbot.core.tenant.profile.model.TenantProfile;
-import com.chatbot.core.tenant.profile.dto.TenantProfileResponse;
-import com.chatbot.core.tenant.profile.repository.TenantProfileRepository;
+import com.chatbot.core.tenantprofile.model.TenantProfile;
+import com.chatbot.core.tenantprofile.dto.TenantProfileResponse;
+import com.chatbot.core.tenantprofile.repository.TenantProfileRepository;
 import com.chatbot.core.user.repository.AuthRepository;
-import com.chatbot.core.tenant.profile.service.TenantProfileService;
+import com.chatbot.core.tenantprofile.service.TenantProfileService;
 import com.chatbot.core.membership.event.MemberActivatedEvent;
 import com.chatbot.core.message.store.agent.AgentProvisioningService;
 
@@ -337,11 +337,11 @@ public class TenantService {
                 : tenantMemberRepository.findByUserIdAndTenantIdIn(userId, tenantIds);
 
         // Profiles are already fetched via FETCH JOIN, no need for separate query
-        Map<Long, com.chatbot.core.tenant.profile.dto.TenantProfileResponse> profilesMap = new java.util.HashMap<>();
+        Map<Long, com.chatbot.core.tenantprofile.dto.TenantProfileResponse> profilesMap = new java.util.HashMap<>();
         for (Tenant tenant : tenantsPage.getContent()) {
             if (tenant.getProfile() != null) {
-                com.chatbot.core.tenant.profile.model.TenantProfile profile = tenant.getProfile();
-                profilesMap.put(tenant.getId(), com.chatbot.core.tenant.profile.dto.TenantProfileResponse.builder()
+                com.chatbot.core.tenantprofile.model.TenantProfile profile = tenant.getProfile();
+                profilesMap.put(tenant.getId(), com.chatbot.core.tenantprofile.dto.TenantProfileResponse.builder()
                         .tenantId(profile.getId())
                         .description(profile.getDescription())
                         .industry(profile.getIndustry())
@@ -370,7 +370,7 @@ public class TenantService {
                     })
                     .orElse(TenantMembershipStatus.NONE);
 
-            com.chatbot.core.tenant.profile.dto.TenantProfileResponse profile = profilesMap.get(tenant.getId());
+            com.chatbot.core.tenantprofile.dto.TenantProfileResponse profile = profilesMap.get(tenant.getId());
 
             String province = "";
             AddressDetailResponse address = addressesByTenant.get(tenant.getId());

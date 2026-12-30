@@ -1,4 +1,4 @@
-package com.chatbot.core.tenant.professional.dto;
+package com.chatbot.core.tenantprofessional.dto;
 
 import lombok.Builder;
 import jakarta.validation.constraints.Size;

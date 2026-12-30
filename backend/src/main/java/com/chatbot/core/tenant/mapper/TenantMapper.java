@@ -5,7 +5,7 @@ import com.chatbot.core.tenant.dto.TenantResponse;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.model.TenantStatus;
 import com.chatbot.core.tenant.model.TenantVisibility;
-import com.chatbot.core.tenant.profile.model.TenantProfile;
+import com.chatbot.core.tenantprofile.model.TenantProfile;
 import com.chatbot.shared.utils.DateUtils;
 import org.springframework.stereotype.Component;
 
