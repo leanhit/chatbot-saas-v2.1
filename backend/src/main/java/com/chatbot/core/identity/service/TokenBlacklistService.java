@@ -40,20 +40,30 @@ public class TokenBlacklistService {
     }
     
     /**
-     * Blacklist all tokens for a user (used on password change)
+     * Blacklist all tokens for a user issued BEFORE now (used on password change / logout).
+     * Stores blacklist timestamp (epoch millis) so tokens issued AFTER this moment remain valid.
      */
     public void blacklistAllUserTokens(String userEmail) {
-        // This would require storing user-token mappings
-        // For now, we'll use a user-specific blacklist entry
         String key = IdentityConstants.BLACKLIST_PREFIX + "user:" + userEmail;
-        redisTemplate.opsForValue().set(key, "true", Duration.ofHours(24));
+        redisTemplate.opsForValue().set(key, String.valueOf(System.currentTimeMillis()), Duration.ofHours(24));
     }
-    
+
     /**
-     * Check if user's tokens are blacklisted
+     * Check if a token issued at {@code tokenIssuedAtMillis} is covered by the user blacklist.
+     * Only tokens issued at or before the blacklist timestamp are rejected.
      */
-    public boolean areUserTokensBlacklisted(String userEmail) {
+    public boolean areUserTokensBlacklisted(String userEmail, long tokenIssuedAtMillis) {
         String key = IdentityConstants.BLACKLIST_PREFIX + "user:" + userEmail;
-        return Boolean.TRUE.equals(redisTemplate.hasKey(key));
+        String value = redisTemplate.opsForValue().get(key);
+        if (value == null) {
+            return false;
+        }
+        try {
+            long blacklistAt = Long.parseLong(value);
+            return tokenIssuedAtMillis <= blacklistAt;
+        } catch (NumberFormatException e) {
+            // Legacy "true" value — treat as blacklist everything
+            return true;
+        }
     }
 }

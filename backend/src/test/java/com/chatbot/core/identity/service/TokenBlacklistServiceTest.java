@@ -67,13 +67,22 @@ class TokenBlacklistServiceTest {
         service.blacklistAllUserTokens("user@t.com");
         verify(valueOps).set(
             eq(IdentityConstants.BLACKLIST_PREFIX + "user:user@t.com"),
-            eq("true"),
+            argThat(v -> v != null && v.matches("\\d+")),
             eq(Duration.ofHours(24)));
     }
 
     @Test
-    void areUserTokensBlacklistedChecksUserKey() {
-        when(redisTemplate.hasKey(IdentityConstants.BLACKLIST_PREFIX + "user:u@t.com")).thenReturn(true);
-        assertTrue(service.areUserTokensBlacklisted("u@t.com"));
+    void areUserTokensBlacklistedRejectsTokensIssuedBeforeBlacklist() {
+        when(valueOps.get(IdentityConstants.BLACKLIST_PREFIX + "user:u@t.com"))
+                .thenReturn(String.valueOf(System.currentTimeMillis()));
+        assertTrue(service.areUserTokensBlacklisted("u@t.com", System.currentTimeMillis() - 1000));
+        assertFalse(service.areUserTokensBlacklisted("u@t.com", System.currentTimeMillis() + 1000));
+    }
+
+    @Test
+    void areUserTokensBlacklistedFalseWhenNoEntry() {
+        when(valueOps.get(IdentityConstants.BLACKLIST_PREFIX + "user:u@t.com"))
+                .thenReturn(null);
+        assertFalse(service.areUserTokensBlacklisted("u@t.com", System.currentTimeMillis()));
     }
 }

@@ -12,6 +12,7 @@ import com.chatbot.spokes.facebook.autoconnect.dto.CreateFbAutoConnectRequest;
 import com.chatbot.spokes.facebook.autoconnect.dto.FacebookOAuthStartResponse;
 import com.chatbot.spokes.facebook.autoconnect.service.FbAutoConnectService;
 import com.chatbot.spokes.facebook.autoconnect.service.FacebookOAuthFlowService;
+import com.chatbot.spokes.facebook.webhook.service.FacebookApiGraphService;
 import com.chatbot.spokes.facebook.autoconnect.service.FacebookOAuthStateService;
 import com.chatbot.spokes.facebook.connection.service.FacebookConnectionService;
 import org.junit.jupiter.api.Test;
@@ -44,13 +45,15 @@ class FbAutoConnectControllerTest {
     private final FacebookConnectionService connectionService = mock(FacebookConnectionService.class);
     private final TenantPermissionValidator permissionValidator = mock(TenantPermissionValidator.class);
     private final FacebookOAuthFlowService oauthFlowService = mock(FacebookOAuthFlowService.class);
+    private final FacebookApiGraphService facebookApiGraphService = mock(FacebookApiGraphService.class);
     private FbAutoConnectController controller;
 
     @BeforeEach
     void setUp() {
         TenantContext.setTenantId(TENANT_ID);
         controller = new FbAutoConnectController(
-                autoConnectService, connectionService, permissionValidator, oauthFlowService);
+                autoConnectService, connectionService, permissionValidator, oauthFlowService,
+                facebookApiGraphService);
     }
 
     @AfterEach

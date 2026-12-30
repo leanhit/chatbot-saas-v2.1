@@ -141,7 +141,9 @@ public class JwtService {
             }
             
             String emailFromToken = extractEmail(token);
-            if (tokenBlacklistService != null && tokenBlacklistService.areUserTokensBlacklisted(emailFromToken)) {
+            Date issuedAt = getClaim(token, Claims::getIssuedAt);
+            long issuedAtMillis = issuedAt != null ? issuedAt.getTime() : 0L;
+            if (tokenBlacklistService != null && tokenBlacklistService.areUserTokensBlacklisted(emailFromToken, issuedAtMillis)) {
                 log.warn("User tokens are blacklisted for email: {}", emailFromToken);
                 return false;
             }

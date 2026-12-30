@@ -68,7 +68,7 @@ class JwtServiceTest {
         String token = service.generateToken("u@t.com");
         when(userDetails.getUsername()).thenReturn("u@t.com");
         when(tokenBlacklistService.isTokenBlacklisted(token)).thenReturn(false);
-        when(tokenBlacklistService.areUserTokensBlacklisted("u@t.com")).thenReturn(false);
+        when(tokenBlacklistService.areUserTokensBlacklisted(eq("u@t.com"), anyLong())).thenReturn(false);
 
         assertTrue(service.validateToken(token, userDetails));
     }
@@ -78,7 +78,7 @@ class JwtServiceTest {
         String token = service.generateToken("u@t.com");
         when(userDetails.getUsername()).thenReturn("other@t.com");
         when(tokenBlacklistService.isTokenBlacklisted(token)).thenReturn(false);
-        when(tokenBlacklistService.areUserTokensBlacklisted("u@t.com")).thenReturn(false);
+        when(tokenBlacklistService.areUserTokensBlacklisted(eq("u@t.com"), anyLong())).thenReturn(false);
 
         assertFalse(service.validateToken(token, userDetails));
     }
@@ -96,7 +96,7 @@ class JwtServiceTest {
     void validateTokenFalseWhenUserTokensBlacklisted() {
         String token = service.generateToken("u@t.com");
         when(tokenBlacklistService.isTokenBlacklisted(token)).thenReturn(false);
-        when(tokenBlacklistService.areUserTokensBlacklisted("u@t.com")).thenReturn(true);
+        when(tokenBlacklistService.areUserTokensBlacklisted(eq("u@t.com"), anyLong())).thenReturn(true);
 
         assertFalse(service.validateToken(token, userDetails));
     }
