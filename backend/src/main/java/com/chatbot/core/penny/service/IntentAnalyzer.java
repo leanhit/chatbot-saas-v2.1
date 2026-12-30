@@ -1,6 +1,7 @@
 package com.chatbot.core.penny.service;
 
 import com.chatbot.core.penny.context.ConversationContext;
+import com.chatbot.core.penny.kb.VietnameseTextNormalizer;
 import com.chatbot.core.penny.dto.request.MiddlewareRequest;
 import com.chatbot.core.penny.routing.dto.IntentAnalysisResult;
 import lombok.extern.slf4j.Slf4j;

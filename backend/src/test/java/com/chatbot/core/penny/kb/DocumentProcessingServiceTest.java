@@ -1,4 +1,4 @@
-package com.chatbot.core.penny.service;
+package com.chatbot.core.penny.kb;
 
 import com.chatbot.core.penny.kb.EmbeddingService;
 import com.chatbot.core.penny.model.PennyBot;

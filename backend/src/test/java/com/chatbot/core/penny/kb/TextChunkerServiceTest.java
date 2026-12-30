@@ -1,4 +1,4 @@
-package com.chatbot.core.penny.service;
+package com.chatbot.core.penny.kb;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.DisplayName;

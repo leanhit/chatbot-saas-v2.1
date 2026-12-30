@@ -1,4 +1,4 @@
-package com.chatbot.core.penny.service;
+package com.chatbot.core.penny.kb;
 
 import java.text.Normalizer;
 import java.util.HashMap;

@@ -3,6 +3,7 @@ package com.chatbot.core.penny.service;
 import com.chatbot.core.penny.context.ConversationContext;
 import com.chatbot.core.penny.context.storage.DatabaseContextStorage;
 import com.chatbot.core.penny.dto.request.MiddlewareRequest;
+import com.chatbot.core.penny.kb.DocumentProcessingService;
 import com.chatbot.core.penny.model.PennyBot;
 import com.chatbot.core.penny.model.PennyBotType;
 import com.chatbot.core.penny.model.PennyKnowledgeDocument;

@@ -1,4 +1,4 @@
-package com.chatbot.core.penny.service;
+package com.chatbot.core.penny.kb;
 
 import lombok.extern.slf4j.Slf4j;
 import org.apache.pdfbox.pdmodel.PDDocument;
