@@ -4,7 +4,7 @@ import com.chatbot.core.payment.transaction.controller.SimplePaymentController;
 import com.chatbot.core.payment.gateway.config.PaymentBankConfig;
 import com.chatbot.core.payment.transaction.model.SimplePayment;
 import com.chatbot.core.payment.transaction.service.PaymentCancellationService;
-import com.chatbot.core.payment.transaction.service.PaymentContextService;
+import com.chatbot.core.payment.common.context.PaymentContextService;
 import com.chatbot.core.payment.transaction.service.PaymentRefundService;
 import com.chatbot.core.payment.transaction.service.PaymentRetryService;
 import com.chatbot.core.payment.transaction.service.PaymentSseService;

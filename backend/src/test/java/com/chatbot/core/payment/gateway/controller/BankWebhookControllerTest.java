@@ -1,9 +1,7 @@
 package com.chatbot.core.payment.gateway.controller;
 
 import com.chatbot.core.payment.gateway.config.PaymentBankApiConfig;
-import com.chatbot.core.payment.transaction.model.PaymentStatus;
-import com.chatbot.core.payment.transaction.model.SimplePayment;
-import com.chatbot.core.payment.transaction.service.SimplePaymentService;
+import com.chatbot.core.payment.gateway.port.BankPaymentPort;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -14,6 +12,7 @@ import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
@@ -22,48 +21,44 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 class BankWebhookControllerTest {
-    private SimplePaymentService simplePaymentService;
+    private BankPaymentPort bankPaymentPort;
     private PaymentBankApiConfig bankApiConfig;
     private BankWebhookController controller;
 
     @BeforeEach
     void setUp() {
-        simplePaymentService = mock(SimplePaymentService.class);
+        bankPaymentPort = mock(BankPaymentPort.class);
         bankApiConfig = new PaymentBankApiConfig();
         bankApiConfig.setProvider("sepay");
         bankApiConfig.setWebhookSecret("test-webhook-secret");
         bankApiConfig.setApiKey("test-api-key");
         controller = new BankWebhookController(
-            simplePaymentService, bankApiConfig, new ObjectMapper());
+            bankPaymentPort, bankApiConfig, new ObjectMapper());
+    }
+
+    private void stubPendingPayment() {
+        when(bankPaymentPort.findByReference("PAYABC123DEF456"))
+            .thenReturn(Optional.of(new BankPaymentPort.BankPaymentInfo(
+                new BigDecimal("200000"), false, null)));
     }
 
     @Test
     void acceptsApiKeyAndCompletesPayment() {
         String body = "{\"content\":\"PAYABC123DEF456\",\"amount\":200000,\"transactionId\":\"FT001\"}";
-        when(simplePaymentService.getPaymentByReference("PAYABC123DEF456"))
-            .thenReturn(SimplePayment.builder()
-                .referenceCode("PAYABC123DEF456")
-                .amount(new BigDecimal("200000"))
-                .status(PaymentStatus.PENDING)
-                .build());
-        when(simplePaymentService.completePayment("PAYABC123DEF456", "FT001")).thenReturn(true);
+        stubPendingPayment();
+        when(bankPaymentPort.completePayment("PAYABC123DEF456", "FT001")).thenReturn(true);
 
         ResponseEntity<?> response = controller.receive(
             body, null, null, null, "test-api-key", null);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        verify(simplePaymentService).completePayment("PAYABC123DEF456", "FT001");
+        verify(bankPaymentPort).completePayment("PAYABC123DEF456", "FT001");
     }
 
     @Test
     void rejectsAmountMismatch() {
         String body = "{\"content\":\"PAYABC123DEF456\",\"amount\":199999,\"transactionId\":\"FT002\"}";
-        when(simplePaymentService.getPaymentByReference("PAYABC123DEF456"))
-            .thenReturn(SimplePayment.builder()
-                .referenceCode("PAYABC123DEF456")
-                .amount(new BigDecimal("200000"))
-                .status(PaymentStatus.PENDING)
-                .build());
+        stubPendingPayment();
         ResponseEntity<?> response = controller.receive(
             body, null, null, null, "test-api-key", null);
 
@@ -79,13 +74,8 @@ class BankWebhookControllerTest {
         byte[] digest = mac.doFinal(body.getBytes(StandardCharsets.UTF_8));
         StringBuilder signature = new StringBuilder();
         for (byte value : digest) signature.append(String.format("%02x", value));
-        when(simplePaymentService.getPaymentByReference("PAYABC123DEF456"))
-            .thenReturn(SimplePayment.builder()
-                .referenceCode("PAYABC123DEF456")
-                .amount(new BigDecimal("200000"))
-                .status(PaymentStatus.PENDING)
-                .build());
-        when(simplePaymentService.completePayment("PAYABC123DEF456", "FT003")).thenReturn(true);
+        stubPendingPayment();
+        when(bankPaymentPort.completePayment("PAYABC123DEF456", "FT003")).thenReturn(true);
 
         ResponseEntity<?> response = controller.receive(
             body, "sha256=" + signature, null, null, null, null);
@@ -119,25 +109,20 @@ class BankWebhookControllerTest {
             body, null, null, null, "test-api-key", null);
 
         assertEquals(HttpStatus.BAD_REQUEST, response.getStatusCode());
-        verifyNoInteractions(simplePaymentService);
+        verifyNoInteractions(bankPaymentPort);
     }
 
     @Test
     void trimsBankTransactionIdBeforeCompletingPayment() {
         String body = "{\"content\":\"PAYABC123DEF456\",\"amount\":200000,\"transactionId\":\" FT008 \"}";
-        when(simplePaymentService.getPaymentByReference("PAYABC123DEF456"))
-            .thenReturn(SimplePayment.builder()
-                .referenceCode("PAYABC123DEF456")
-                .amount(new BigDecimal("200000"))
-                .status(PaymentStatus.PENDING)
-                .build());
-        when(simplePaymentService.completePayment("PAYABC123DEF456", "FT008")).thenReturn(true);
+        stubPendingPayment();
+        when(bankPaymentPort.completePayment("PAYABC123DEF456", "FT008")).thenReturn(true);
 
         ResponseEntity<?> response = controller.receive(
             body, null, null, null, "test-api-key", null);
 
         assertEquals(HttpStatus.OK, response.getStatusCode());
-        verify(simplePaymentService).completePayment("PAYABC123DEF456", "FT008");
+        verify(bankPaymentPort).completePayment("PAYABC123DEF456", "FT008");
     }
 
     @Test

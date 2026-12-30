@@ -8,7 +8,7 @@ import com.chatbot.core.payment.invoice.model.Invoice.InvoiceStatus;
 import com.chatbot.core.payment.invoice.repository.InvoiceRepository;
 import com.chatbot.core.payment.invoice.security.InvoiceSecurityEvaluator;
 import com.chatbot.core.payment.invoice.service.InvoiceService;
-import com.chatbot.core.payment.transaction.service.PaymentContextService;
+import com.chatbot.core.payment.common.context.PaymentContextService;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.guard.TenantSecurityEvaluator;
 import org.junit.jupiter.api.AfterEach;

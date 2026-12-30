@@ -5,7 +5,7 @@ import com.chatbot.core.payment.plan.dto.DiscountResponse;
 import com.chatbot.core.payment.plan.dto.DiscountValidationRequest;
 import com.chatbot.core.payment.plan.model.Discount;
 import com.chatbot.core.payment.plan.service.DiscountService;
-import com.chatbot.core.payment.transaction.service.PaymentContextService;
+import com.chatbot.core.payment.common.context.PaymentContextService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.NotBlank;

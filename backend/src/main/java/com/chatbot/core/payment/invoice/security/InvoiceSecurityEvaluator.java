@@ -1,7 +1,7 @@
 package com.chatbot.core.payment.invoice.security;
 
 import com.chatbot.core.payment.invoice.repository.InvoiceRepository;
-import com.chatbot.core.payment.transaction.service.PaymentContextService;
+import com.chatbot.core.payment.common.context.PaymentContextService;
 import com.chatbot.core.tenant.guard.TenantSecurityEvaluator;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;

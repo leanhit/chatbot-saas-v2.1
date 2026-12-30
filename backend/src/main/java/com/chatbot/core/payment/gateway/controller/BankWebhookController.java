@@ -1,7 +1,7 @@
 package com.chatbot.core.payment.gateway.controller;
 
 import com.chatbot.core.payment.gateway.config.PaymentBankApiConfig;
-import com.chatbot.core.payment.transaction.service.SimplePaymentService;
+import com.chatbot.core.payment.gateway.port.BankPaymentPort;
 import com.chatbot.shared.dto.ApiResponse;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.core.type.TypeReference;
@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
 @RequiredArgsConstructor
 @Slf4j
 public class BankWebhookController {
-    private final SimplePaymentService simplePaymentService;
+    private final BankPaymentPort bankPaymentPort;
     private final PaymentBankApiConfig bankApiConfig;
     private final ObjectMapper objectMapper;
 
@@ -78,19 +78,23 @@ public class BankWebhookController {
                 return ResponseEntity.badRequest().body(ApiResponse.error("Payment reference not found"));
             }
             String ref = matcher.group();
-            var payment = simplePaymentService.getPaymentByReference(ref);
-            if (payment.getAmount().compareTo(amount) != 0) {
+            var payment = bankPaymentPort.findByReference(ref)
+                    .orElse(null);
+            if (payment == null) {
+                return ResponseEntity.badRequest().body(ApiResponse.error("Payment not found"));
+            }
+            if (payment.amount().compareTo(amount) != 0) {
                 return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(ApiResponse.error("Payment amount mismatch"));
             }
-            if (payment.getStatus() == com.chatbot.core.payment.transaction.model.PaymentStatus.COMPLETED
-                    && bankTransactionId.equals(payment.getBankTransactionId())) {
+            if (payment.completed()
+                    && bankTransactionId.equals(payment.bankTransactionId())) {
                 return ResponseEntity.ok(ApiResponse.success(Map.of(
                     "referenceCode", ref,
                     "status", "COMPLETED"
                 )));
             }
-            if (!simplePaymentService.completePayment(ref, bankTransactionId)) {
+            if (!bankPaymentPort.completePayment(ref, bankTransactionId)) {
                 return ResponseEntity.status(HttpStatus.CONFLICT)
                     .body(ApiResponse.error("Payment is no longer pending"));
             }

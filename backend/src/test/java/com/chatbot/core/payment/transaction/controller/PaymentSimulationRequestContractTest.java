@@ -3,7 +3,7 @@ package com.chatbot.core.payment.transaction.controller;
 import com.chatbot.config.JacksonConfig;
 import com.chatbot.core.payment.transaction.dto.PaymentStatusResponse;
 import com.chatbot.core.payment.transaction.service.PaymentCancellationService;
-import com.chatbot.core.payment.transaction.service.PaymentContextService;
+import com.chatbot.core.payment.common.context.PaymentContextService;
 import com.chatbot.core.payment.transaction.service.PaymentRefundService;
 import com.chatbot.core.payment.transaction.service.PaymentRetryService;
 import com.chatbot.core.payment.transaction.service.PaymentSseService;

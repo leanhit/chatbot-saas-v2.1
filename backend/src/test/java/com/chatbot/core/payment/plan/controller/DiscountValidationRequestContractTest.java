@@ -3,7 +3,7 @@ package com.chatbot.core.payment.plan.controller;
 import com.chatbot.core.payment.plan.mapper.DiscountMapper;
 import com.chatbot.core.payment.plan.service.DiscountService;
 import com.chatbot.core.payment.plan.service.DiscountService.DiscountValidationResult;
-import com.chatbot.core.payment.transaction.service.PaymentContextService;
+import com.chatbot.core.payment.common.context.PaymentContextService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.AfterEach;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;

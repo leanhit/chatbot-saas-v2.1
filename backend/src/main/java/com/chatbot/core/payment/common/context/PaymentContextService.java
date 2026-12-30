@@ -1,4 +1,4 @@
-package com.chatbot.core.payment.transaction.service;
+package com.chatbot.core.payment.common.context;
 
 import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.membership.model.MembershipStatus;

@@ -4,7 +4,7 @@ import com.chatbot.core.payment.transaction.controller.PublicSimplePaymentContro
 import com.chatbot.core.payment.transaction.dto.DepositRequest;
 import com.chatbot.core.payment.transaction.dto.DepositResponse;
 import com.chatbot.core.payment.transaction.exception.PaymentNotFoundException;
-import com.chatbot.core.payment.transaction.service.PaymentContextService;
+import com.chatbot.core.payment.common.context.PaymentContextService;
 import com.chatbot.core.payment.transaction.service.SimplePaymentService;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.guard.TenantPermissionValidator;

@@ -3,12 +3,10 @@ package com.chatbot.core.payment.plan.service;
 import com.chatbot.core.payment.common.audit.PaymentAuditService;
 import com.chatbot.core.payment.plan.model.PackageUpgradeAudit;
 import com.chatbot.core.payment.plan.model.PackageUpgradeAudit.UpgradeStatus;
+import com.chatbot.core.payment.plan.port.PackageUpgradePaymentPort;
+import com.chatbot.core.payment.plan.port.PackageUpgradePaymentPort.UpgradePaymentSnapshot;
 import com.chatbot.core.payment.plan.repository.PackageRepository;
 import com.chatbot.core.payment.plan.repository.PackageUpgradeAuditRepository;
-import com.chatbot.core.payment.transaction.model.PaymentStatus;
-import com.chatbot.core.payment.transaction.model.SimplePayment;
-import com.chatbot.core.payment.transaction.repository.SimplePaymentRepository;
-import com.chatbot.core.payment.transaction.service.BalanceService;
 import com.chatbot.core.tenant.service.TenantPackageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,13 +30,12 @@ class PaymentPackageUpgradeServiceTest {
     @Mock private PackageUpgradeAuditRepository auditRepository;
     @Mock private PackageRepository packageRepository;
     @Mock private PackageService packageService;
-    @Mock private BalanceService balanceService;
+    @Mock private PackageUpgradePaymentPort packageUpgradePaymentPort;
     @Mock private PaymentAuditService paymentAuditService;
     @Mock private TenantPackageService tenantPackageService;
-    @Mock private SimplePaymentRepository paymentRepository;
 
     private PaymentPackageUpgradeService service;
-    private SimplePayment payment;
+    private UpgradePaymentSnapshot payment;
 
     @BeforeEach
     void setUp() {
@@ -46,20 +43,13 @@ class PaymentPackageUpgradeServiceTest {
             auditRepository,
             packageRepository,
             packageService,
-            balanceService,
+            packageUpgradePaymentPort,
             paymentAuditService,
-            tenantPackageService,
-            paymentRepository
+            tenantPackageService
         );
-        payment = SimplePayment.builder()
-            .referenceCode("PAY-1")
-            .userId(7L)
-            .tenantId(9L)
-            .amount(new BigDecimal("5000"))
-            .targetPackageId("pro")
-            .status(PaymentStatus.COMPLETED)
-            .build();
-        when(paymentRepository.findByReferenceCodeWithLock("PAY-1"))
+        payment = new UpgradePaymentSnapshot(
+            "PAY-1", 7L, 9L, new BigDecimal("5000"), "pro", true);
+        when(packageUpgradePaymentPort.findByReferenceCodeWithLock("PAY-1"))
             .thenReturn(Optional.of(payment));
     }
 
@@ -78,7 +68,7 @@ class PaymentPackageUpgradeServiceTest {
 
         assertTrue(service.processPackageUpgrade(payment));
 
-        verify(balanceService, never()).creditUserBalance(
+        verify(packageUpgradePaymentPort, never()).creditUserBalance(
             org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.any());
         verify(tenantPackageService, never()).upgradeTenantPackage(9L, "pro");
@@ -87,25 +77,23 @@ class PaymentPackageUpgradeServiceTest {
 
     @Test
     void doesNotUpgradePaymentThatIsNotCompleted() {
-        payment.setStatus(PaymentStatus.PENDING);
+        UpgradePaymentSnapshot notCompleted = new UpgradePaymentSnapshot(
+            "PAY-1", 7L, 9L, new BigDecimal("5000"), "pro", false);
+        when(packageUpgradePaymentPort.findByReferenceCodeWithLock("PAY-1"))
+            .thenReturn(Optional.of(notCompleted));
 
         assertFalse(service.processPackageUpgrade(payment));
 
         verify(auditRepository, never()).findByPaymentReferenceCode("PAY-1");
-        verify(balanceService, never()).creditUserBalance(
+        verify(packageUpgradePaymentPort, never()).creditUserBalance(
             org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.any());
     }
 
     @Test
     void rejectsEventDetailsThatDoNotMatchStoredPayment() {
-        SimplePayment mismatchedEvent = SimplePayment.builder()
-            .referenceCode("PAY-1")
-            .userId(8L)
-            .tenantId(9L)
-            .amount(new BigDecimal("5000"))
-            .targetPackageId("pro")
-            .build();
+        UpgradePaymentSnapshot mismatchedEvent = new UpgradePaymentSnapshot(
+            "PAY-1", 8L, 9L, new BigDecimal("5000"), "pro", true);
 
         assertThrows(IllegalStateException.class, () ->
             service.processPackageUpgrade(mismatchedEvent));
