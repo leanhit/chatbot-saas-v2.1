@@ -137,6 +137,24 @@ class ArchitectureTest {
                                     "com.chatbot.core.payment.plan..")
                             .allowEmptyShould(true);
 
+    // Chiều ngược payment: plan/gateway/invoice chỉ được nói chuyện với transaction qua port + adapter.
+    // Classes trong ..adapter.. được phép import transaction internals; phần còn lại bị cấm.
+    @ArchTest
+    static final ArchRule paymentSubDomainsUsePortsNotTransactionInternals =
+            noClasses()
+                    .that().resideInAnyPackage(
+                                    "com.chatbot.core.payment.plan..",
+                                    "com.chatbot.core.payment.gateway..",
+                                    "com.chatbot.core.payment.invoice..")
+                            .and().resideOutsideOfPackage("com.chatbot.core.payment.plan.adapter..")
+                            .and().resideOutsideOfPackage("com.chatbot.core.payment.gateway.adapter..")
+                            .and().resideOutsideOfPackage("com.chatbot.core.payment.invoice.adapter..")
+                    .should().dependOnClassesThat().resideInAnyPackage(
+                            "com.chatbot.core.payment.transaction.model..",
+                            "com.chatbot.core.payment.transaction.repository..",
+                            "com.chatbot.core.payment.transaction.service..")
+                    .allowEmptyShould(true);
+
     @ArchTest
     static final ArchRule tenantSubDomainIsolation =
             noClasses()

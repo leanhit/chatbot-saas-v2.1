@@ -1,4 +1,4 @@
-package com.chatbot.core.payment.invoice;
+package com.chatbot.core.payment.invoice.adapter;
 
 import com.chatbot.core.payment.invoice.port.InvoicePaymentPort;
 import com.chatbot.core.payment.transaction.repository.SimplePaymentRepository;

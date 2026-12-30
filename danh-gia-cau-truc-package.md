@@ -1,9 +1,9 @@
 # Đánh giá cấu trúc package hiện tại
 
-> Ngày lập: 2026-12-27 (cập nhật đối chiếu code: `2026-12-30`)
-> Phạm vi: `backend/src/main/java/com/chatbot/**` — **1.148 file Java**
-> - 3 tầng kiến trúc sau refactor: `core` 934 / `spokes` 135 / `shared` 33 (= 1.102)
-> - Ngoài 3 tầng: `com.chatbot.config` 45 files + `ChatbotApplication.java` 1 file (= 46)
+> Ngày lập: 2026-12-27 (cập nhật đối chiếu code: `2026-12-30`, commit `213ea5b0`)
+> Phạm vi: `backend/src/main/java/com/chatbot/**` — **1.152 file Java**
+> - 3 tầng kiến trúc sau refactor: `core` 937 / `spokes` 135 / `shared` 33 (= 1.105)
+> - Ngoài 3 tầng: `com.chatbot.config` 46 files + `ChatbotApplication.java` 1 file (= 47)
 
 ---
 
@@ -13,7 +13,7 @@ Chia 3 tầng theo mô hình **hub-and-spoke**:
 
 | Tầng | Package | Vai trò |
 |---|---|---|
-| Domain | `core/` — **21** package con trực tiếp | tenant, message, payment, penny, customer, routing, training, identity, membership, user, kernel, address, location... |
+| Domain | `core/` — **24** package con trực tiếp | tenant, tenantprofile, tenantprofessional, tenantgrpc, message, payment, penny, customer, routing, training, identity, membership, user, kernel, address, location... |
 | Adapter | `spokes/` — **6** package con trực tiếp | facebook, minio, social, marketplace, pennyllm, webchat |
 | Kernel | `shared/` — 33 files còn lại | exceptions, dto, utils, constants, model, storage, saga |
 
@@ -26,16 +26,16 @@ Mỗi domain theo convention `controller/service/repository/model/dto/mapper` nh
 | Files | Package |
 |---|---|
 | 139 | `core.penny` |
-| 116 | `core.payment` |
+| 120 | `core.payment` |
 | 115 | `core.message` |
-| 99 | `core.tenant` |
 | 93 | `spokes.facebook` |
+| 82 | `core.tenant` |
 | 67 | `core.customer` |
 | 54 | `core.routing` |
 | 50 | `core.training` |
-| 45 | `config` |
-| 43 | `core.kernel` |
+| 46 | `config` |
 | 42 | `core.identity` |
+| 40 | `core.kernel` |
 | 33 | `shared` |
 | 32 | `core.membership` |
 | 30 | `core.app` |
@@ -43,7 +43,7 @@ Mỗi domain theo convention `controller/service/repository/model/dto/mapper` nh
 | 23 | `spokes.minio` |
 | 21 | `core.user` |
 | 20 | `core.config` |
-| còn lại | < 20 files/package (`ai` 17, `license` 16, `notification` 16, `webchat` 13, `address` 10, `marketplace`/`pennyllm`/`social` 6, `location` 5, `presence` 3, `spokes.webchat` 1) |
+| còn lại | < 20 files/package (`ai` 17, `license` 16, `notification` 16, `webchat` 13, `address` 10, `tenantprofile` 7, `tenantprofessional` 7, `marketplace`/`pennyllm`/`social` 6, `location` 5, `tenantgrpc` 5, `presence` 3, `spokes.webchat` 1) |
 
 ---
 
@@ -51,9 +51,9 @@ Mỗi domain theo convention `controller/service/repository/model/dto/mapper` nh
 
 - **Phần lớn spokes phụ thuộc đúng chiều vào core**: `spokes.minio`→8 files, `spokes.pennyllm`→4, `spokes.social`→2, `spokes.marketplace`→2, `spokes.webchat`→1
 - **Ngoại lệ**: `spokes.facebook` có **93 files** — không hề "mỏng"; adapter này đang giữ cả connection, webhook, outbound, token và user processing. Cần xem xét tách nhỏ hoặc chấp nhận nó là spoke lớn nhất
-- Phần lớn `core.*` là hub được import nhiều — cho thấy phân chia domain hợp lý (số file import từ ngoài tính tại `2026-12-30`):
-  - `core.kernel` (`core.kernel.tenant` chiếm `189`): **196** files import
-  - `core.tenant`: **56** files import *(giảm mạnh từ `192` sau khi tách kernel)*
+- Phần lớn `core.*` là hub được import nhiều — cho thấy phân chia domain hợp lý (số file import từ ngoài tính tại `2026-12-30`, commit `213ea5b0`):
+  - `core.kernel` (`core.kernel.tenant` chiếm `177`): **189** files import
+  - `core.tenant`: **107** files import *(tăng lại từ `56` do `TenantPermissionValidator`/`TenantAccessGuard`/`TenantSecurityEvaluator`/`TenantContextInterceptor` chuyển về `core.tenant.guard` để `core.kernel` đạt `0` import domain — vẫn giảm mạnh so với `192` ban đầu)*
   - `core.message`: **46**
   - `core.user`: **37**
   - `core.identity`: **16**
@@ -61,6 +61,7 @@ Mỗi domain theo convention `controller/service/repository/model/dto/mapper` nh
   - `core.notification`: **13**
   - `core.penny`: **12**
   - `core.payment`: **11**
+  - `core.tenantprofile` / `core.tenantgrpc` / `core.tenantprofessional`: **7** / **4** / **2**
 - Convention package con đồng nhất, dễ onboard
 - Đã có audit docs per package (`nang-cap-goi-*.md`) — quy trình rà soát hệ thống
 
@@ -118,11 +119,12 @@ Core không được biết spokes tồn tại — vi phạm nguyên tắc depen
 
 ### 3.5 Webchat bị chia 3 nơi
 
-- `core/webchat` (12 files) — admin/widget service
-- `spokes/webchat` (1 file)
+- `core/webchat` (**13** files, đã gồm `WebChatChannelConnectionCounter`) — admin/widget service
+- `spokes/webchat` (1 file) — channel adapter
 - WebSocket/takeover handling trong `core/message/store/takeover/websocket` (trước là `decision/websocket`)
 
 **Đề xuất**: consolidate về một chỗ — widget connection thuộc `core.webchat`, transport thuộc `core.message` hoặc `spokes.webchat` tùy vai trò.
+**Trạng thái triển khai**: đã chốt boundary (Phase 5.1) và active rule `webchatDomainIsolation`.
 
 ### 3.6 Naming gây nhầm
 
@@ -185,12 +187,14 @@ Lưu ý: rules trên sẽ fail ngay với 8 vi phạm hiện tại — cần s�
 
 ## 6. Kết luận
 
-Cấu trúc package đã đạt **đúng hướng** (hub-and-spoke, domain convention nhất quán, **`17/17` ArchUnit rules active và 0 freeze**) — nợ kỹ thuật còn lại (cập nhật `2026-12-30` cuối ngày):
+Cấu trúc package đã **hoàn thiện ở mức kiến trúc cốt lõi (~95%)** — hub-and-spoke rõ ràng, domain convention nhất quán, **`17/17` ArchUnit rules active, `0` freeze**, **`0` `@Transactional` trần** trên toàn bộ backend (cập nhật `2026-12-30`, commit `213ea5b0`). Đủ sạch để dừng refactor cấu trúc lớn; các điểm nợ nhỏ còn lại chỉ nên xử lý khi đụng tới module tương ứng:
 
-1. **`core.tenant` 82 files** — đã giảm từ 108; phần còn lại là lõi domain (dto/controller/service/model), tách thêm sẽ phá cohesion.
-2. **Package lớn chưa tách sâu**: `core.penny` 139 (`rules` 23 đã isolated, `service` còn 10), `core.payment` 120, `core.message` 115 (`store` 94 — `service` đã 23→16), `spokes.facebook` 93 (spoke lớn nhất, giữ cả connection/webhook/outbound/token/user-processing).
-3. **`@Transactional` trần ngoài Facebook spoke** — `spokes.facebook` đã sạch (`0`); cần rà lại `spokes.minio` (`9`), `spokes.marketplace` (`4`), `spokes.social` (`4`) và các gói `core` (`core.routing` `56`, `core.penny` `49`, `core.customer` `36`, `core.message` `28`, `core.analytics` `17`, `core.config` `16`, `core.kernel` `14`, `core.license` `12`) — một phần đã được qualify trong session này, cần verify lại số liệu.
-4. **Lint/deprecated Redis typing còn cần review** — không còn `LaissezFaireSubTypeValidator`; Redis hiện dùng allowlist `RedisCacheTypeValidator`.
+1. **`core.tenant` 82 files (`107` importers)** — đã giảm từ `108` (`192` importers) sau khi tách `tenantprofile`/`tenantprofessional`/`tenantgrpc` và `core.kernel.tenant`/`core.kernel.port`; phần còn lại là lõi domain + `guard/` (6 files), tách thêm sẽ phá cohesion.
+2. **Package lớn có sub-domain rõ**: `core.penny` 139 (`rules` 23/`kb` 13/`escalation` 8/`providers` 14 đã isolated, `service` còn 10), `core.payment` 120 (đảo chiều xong qua ports/adapters), `core.message` 115 (`store` 94 — `service` đã `23→16` nhờ `store.agent` & `store.webhook`), `spokes.facebook` 93 (spoke lớn nhất nhưng tách sub-package rõ ràng).
+3. **`@Transactional` trần**: **đã sạch `0` toàn backend** (commit `61fd10c7`, xác nhận lại ngày `2026-12-30` — chỉ còn `@TransactionalEventListener` và meta-annotation `TransactionalWith`).
+4. **Rule ArchUnit tùy chọn có thể bổ sung sau**: khóa chiều ngược `core.payment.{plan,gateway,invoice}` (trừ `..adapter..`) không import thẳng `transaction.{model,repository,service}` để giữ bền vững port vừa tách.
+5. **Dọn nhỏ trong `core.kernel`**: 2 file mang tên test (`logging/test/StructuredLoggingTest.java`, `metrics/test/MetricsTestController.java`) đang nằm trong `src/main/java`.
+6. **Lint/deprecated Redis typing**: không còn `LaissezFaireSubTypeValidator`; Redis hiện dùng allowlist `RedisCacheTypeValidator`.
 
 *(Phase 5.1 webchat đã hoàn tất boundary và move `WebChatChannelConnectionCounter` vào `core.webchat.service`.)*
 
@@ -350,7 +354,7 @@ Sau khi 8 files sạch: bỏ `.freeze(true)` ở `coreIndependentOfSpokes`, rege
 ## Phase 2 — Tách `tenant.kernel` (2-3 ngày)
 
 **Mục tiêu**: giảm blast radius của `core.tenant` (108 files, 192 importers).
-**Trạng thái triển khai (`2026-12-27`)**: đã tách `TenantContext`, `BaseTenantEntity`, `TenantContextFilter`, `TenantContextInterceptor`, `TenantAccessGuard` và `TenantSecurityEvaluator` sang `core/kernel/tenant`; imports đã được cập nhật mechanical. Domain tenant chưa đạt mục ~60-70 vì các service/repository/controller vẫn còn trong package cũ.
+**Trạng thái triển khai (`2026-12-30`, commit `4793a6c0`–`dd46cb64`)**: `core.kernel` chỉ giữ phần thuần hạ tầng/SPI (`TenantContext`, `BaseTenantEntity`, `TenantContextFilter`, exceptions, cache, metrics, logging, grpc, security, `port`) và đạt **`0` import domain** (được khóa bởi rule `kernelIndependentOfCoreDomains`). Các class phụ thuộc domain (`TenantPermissionValidator`, `TenantAccessGuard`, `TenantSecurityEvaluator`, `TenantContextInterceptor`) nằm tại `core.tenant.guard`; `CacheWarmer` nằm tại `com.chatbot.config`. `core.tenant` giảm từ `108` → **`82`** files.
 
 ### Bước 2.1 — Phân loại file trong `core/tenant`
 
@@ -436,7 +440,7 @@ Sau khi shared sạch: bỏ `.freeze(true)`, regenerate store.
 ## Phase 4 — Siết sub-domain trong package lớn (tuần tự, mỗi package 1 PR)
 
 Không move package — chỉ chặn cross-import giữa sub-domain bằng ArchUnit.
-**Trạng thái triển khai (`2026-12-30`)**: baseline rules cho Penny, Payment, Message và Tenant đã chuyển sang **active không freeze** (không còn `archunit_store/`). Riêng `core.penny` vẫn còn coupling giữa `core`/`service`/`controller`/`routing`/`analytics`, và `core.payment` mới khóa chiều `transaction → *`.
+**Trạng thái triển khai (`2026-12-30`)**: baseline rules cho Penny, Payment, Message và Tenant đều **active không freeze** (không còn `archunit_store/`). `core.payment` đã đảo sạch chiều ngược (`BankPaymentPort`, `PackageUpgradePaymentPort`, `PaymentContextService` → `common.context`); `core.penny` đã chuyển 5 document/text services từ `service/` sang `kb/` (`service/` còn 10 files).
 
 ### Bước 4.1 — `core.penny` (134 files)
 
@@ -488,7 +492,7 @@ Sau Phase 2, tenant domain ~60 files — đánh giá có cần tách `tenant.mem
 ## Phase 6 — Verify tổng thể
 
 **Trạng thái triển khai (`2026-12-30`)**:
-- `ArchitectureTest`: **`16/16` rules pass, `0` freeze** (`./gradlew test --tests 'com.chatbot.architecture.*'`, `BUILD SUCCESSFUL in 42s`).
+- `ArchitectureTest`: **`17/17` rules pass, `0` freeze** (`./gradlew test --tests 'com.chatbot.architecture.*' --no-daemon`, `BUILD SUCCESSFUL in 36s`).
 - `./gradlew build -x test`: **BUILD SUCCESSFUL**.
 - `./gradlew test --no-daemon`: **BUILD SUCCESSFUL — 349 suites, 1.553 tests, 0 failures, 0 errors, 0 skipped**.
 - Webchat core/adapter suites: **23 tests pass**.
@@ -532,13 +536,16 @@ Phase 1 và Phase 3 độc lập nhau → có thể 2 người/2 PR song song. P
 
 ## Metrics theo dõi
 
-| Metric | Thực tế (`2026-12-30`) | Mục tiêu sau Phase 6 |
+| Metric | Thực tế (`2026-12-30`, `213ea5b0`) | Mục tiêu sau Phase 6 |
 |---|---|---|
-| Tổng file Java (`core`/`spokes`/`shared`/`config`/root) | `1.148` (`934`/`135`/`33`/`45`/`1`) | — |
-| Package con trực tiếp dưới `core/` / `spokes/` | `21` / `6` | — |
+| Tổng file Java (`core`/`spokes`/`shared`/`config`/root) | **`1.152`** (`937`/`135`/`33`/`46`/`1`) | — |
+| Package con trực tiếp dưới `core/` / `spokes/` | **`24`** / **`6`** | — |
 | Files `core→spokes` | **0** | 0 |
 | Files `shared→core/spokes` | **0** | 0 |
 | `spokes→spokes` deps | **0** | 0 |
-| `core.tenant` files / importers | **99** / **56** *(giảm từ `108` / `192`)* | ~60-70 |
-| ArchUnit active / frozen rules | **16** / **0** *(không còn `archunit_store/`)* | 0 frozen |
+| `core.kernel→core.<domain>` deps | **0** | 0 |
+| `@Transactional` trần toàn backend | **0** | 0 |
+| `core.tenant` files / importers | **82** / **107** *(giảm từ `108` / `192`)* | ~60-85 (giữ cohesion) |
+| `core.kernel` files / importers | **40** / **189** (`kernel.tenant`: `177`) | — |
+| ArchUnit active / frozen rules | **17** / **0** *(không còn `archunit_store/`)* | 0 frozen |
 | `config→spokes` (composition root/health) | 4 imports | Ngoại lệ có chủ đích |

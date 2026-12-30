@@ -1,4 +1,4 @@
-package com.chatbot.core.kernel.logging.test;
+package com.chatbot.core.kernel.logging.dev;
 
 import com.chatbot.core.kernel.logging.util.ConditionalLogger;
 import org.slf4j.Logger;
@@ -9,15 +9,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Test controller to verify structured logging configuration.
+  * Dev-only controller to verify structured logging configuration.
  * Access: GET /api/logging/test
  */
 @Profile({"development", "dev", "local", "test"})
 @RestController
 @RequestMapping("/api/logging")
-public class StructuredLoggingTest {
+public class StructuredLoggingDevController {
 
-    private static final Logger log = LoggerFactory.getLogger(StructuredLoggingTest.class);
+    private static final Logger log = LoggerFactory.getLogger(StructuredLoggingDevController.class);
 
     @GetMapping("/test")
     public String testStructuredLogging() {

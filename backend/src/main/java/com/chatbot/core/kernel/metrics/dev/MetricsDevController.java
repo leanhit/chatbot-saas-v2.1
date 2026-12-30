@@ -1,4 +1,4 @@
-package com.chatbot.core.kernel.metrics.test;
+package com.chatbot.core.kernel.metrics.dev;
 
 import com.chatbot.core.kernel.metrics.service.BusinessMetricsService;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -12,19 +12,19 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Test controller to verify metrics and monitoring configuration.
+  * Dev-only controller to verify metrics and monitoring configuration.
  * Access: GET /api/metrics/test
  */
 @Profile({"development", "dev", "local", "test"})
 @RestController
 @RequestMapping("/api/metrics")
-public class MetricsTestController {
+public class MetricsDevController {
 
     private final BusinessMetricsService metricsService;
     private final MeterRegistry meterRegistry;
 
     @Autowired
-    public MetricsTestController(BusinessMetricsService metricsService, MeterRegistry meterRegistry) {
+    public MetricsDevController(BusinessMetricsService metricsService, MeterRegistry meterRegistry) {
         this.metricsService = metricsService;
         this.meterRegistry = meterRegistry;
     }
