@@ -392,6 +392,41 @@
                   <Icon icon="mdi:arrow-up-bold-box-outline" class="text-base flex-shrink-0" />
                   <span>{{ $t('routing.escalation.title') }}</span>
                 </router-link>
+                <template v-if="['OWNER', 'EDITOR'].includes(tenantStore?.currentTenant?.role)">
+                  <hr class="my-1.5 border-gray-200 dark:border-gray-700" />
+                  <router-link
+                    to="/routing/agent-skills"
+                    @click.stop
+                    class="w-full text-left block rounded-md p-2.5 px-3 text-sm hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center gap-2.5 transition-colors"
+                  >
+                    <Icon icon="mdi:puzzle-outline" class="text-base flex-shrink-0" />
+                    <span>{{ $t('sidebar.skillsManagement') }}</span>
+                  </router-link>
+                  <router-link
+                    to="/routing/rules"
+                    @click.stop
+                    class="w-full text-left block rounded-md p-2.5 px-3 text-sm hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center gap-2.5 transition-colors"
+                  >
+                    <Icon icon="mdi:routes" class="text-base flex-shrink-0" />
+                    <span>{{ $t('sidebar.routingRules') }}</span>
+                  </router-link>
+                  <router-link
+                    to="/routing/sla-monitoring"
+                    @click.stop
+                    class="w-full text-left block rounded-md p-2.5 px-3 text-sm hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center gap-2.5 transition-colors"
+                  >
+                    <Icon icon="mdi:clock-alert-outline" class="text-base flex-shrink-0" />
+                    <span>{{ $t('sidebar.slaMonitoring') }}</span>
+                  </router-link>
+                  <router-link
+                    to="/routing/escalation-tiers"
+                    @click.stop
+                    class="w-full text-left block rounded-md p-2.5 px-3 text-sm hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center gap-2.5 transition-colors"
+                  >
+                    <Icon icon="mdi:format-list-numbered" class="text-base flex-shrink-0" />
+                    <span>{{ $t('sidebar.escalationTiers') }}</span>
+                  </router-link>
+                </template>
               </template>
             </menu-accordion>
           </div>
@@ -421,13 +456,14 @@
               </template>
             </menu-accordion>
           </div>
-          <div class="item mt-3" v-if="authStore.isAnyAdmin">
+          <div class="item mt-3" v-if="authStore.isAdmin || tenantStore?.currentTenant?.role === 'OWNER'">
             <menu-accordion>
               <template v-slot:icon>
                 <Icon icon="mdi:shield-account" />
               </template>
               <template v-slot:title> {{ $t('sidebar.admin') }} </template>
               <template v-slot:content>
+                <template v-if="authStore.isAdmin">
                 <router-link
                   to="/admin/bank-account"
                   @click.stop
@@ -453,14 +489,6 @@
                   <span>{{ $t('sidebar.discounts') }}</span>
                 </router-link>
                 <router-link
-                  to="/admin/analytics"
-                  @click.stop
-                  class="w-full text-left block rounded-md p-2.5 px-3 text-sm hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center gap-2.5 transition-colors"
-                >
-                  <Icon icon="mdi:chart-bar" class="text-base flex-shrink-0" />
-                  <span>{{ $t('sidebar.analytics') }}</span>
-                </router-link>
-                <router-link
                   to="/admin/webhooks"
                   @click.stop
                   class="w-full text-left block rounded-md p-2.5 px-3 text-sm hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center gap-2.5 transition-colors"
@@ -476,39 +504,15 @@
                   <Icon icon="mdi:account-cog-outline" class="text-base flex-shrink-0" />
                   <span>{{ $t('sidebar.userManagement') }}</span>
                 </router-link>
-                <!-- Conversation Routing & Agent Management -->
-                <hr class="my-1.5 border-gray-200 dark:border-gray-700" />
+                </template>
+                <!-- Analytics: ADMIN hoặc tenant OWNER (khớp backend hasRole('ADMIN') or isTenantOwner) -->
                 <router-link
-                  to="/admin/skills"
+                  to="/admin/analytics"
                   @click.stop
                   class="w-full text-left block rounded-md p-2.5 px-3 text-sm hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center gap-2.5 transition-colors"
                 >
-                  <Icon icon="mdi:puzzle-outline" class="text-base flex-shrink-0" />
-                  <span>{{ $t('sidebar.skillsManagement') }}</span>
-                </router-link>
-                <router-link
-                  to="/admin/routing-rules"
-                  @click.stop
-                  class="w-full text-left block rounded-md p-2.5 px-3 text-sm hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center gap-2.5 transition-colors"
-                >
-                  <Icon icon="mdi:routes" class="text-base flex-shrink-0" />
-                  <span>{{ $t('sidebar.routingRules') }}</span>
-                </router-link>
-                <router-link
-                  to="/admin/sla-monitoring"
-                  @click.stop
-                  class="w-full text-left block rounded-md p-2.5 px-3 text-sm hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center gap-2.5 transition-colors"
-                >
-                  <Icon icon="mdi:clock-alert-outline" class="text-base flex-shrink-0" />
-                  <span>{{ $t('sidebar.slaMonitoring') }}</span>
-                </router-link>
-                <router-link
-                  to="/admin/escalation-tiers"
-                  @click.stop
-                  class="w-full text-left block rounded-md p-2.5 px-3 text-sm hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center gap-2.5 transition-colors"
-                >
-                  <Icon icon="mdi:format-list-numbered" class="text-base flex-shrink-0" />
-                  <span>{{ $t('sidebar.escalationTiers') }}</span>
+                  <Icon icon="mdi:chart-bar" class="text-base flex-shrink-0" />
+                  <span>{{ $t('sidebar.analytics') }}</span>
                 </router-link>
               </template>
             </menu-accordion>

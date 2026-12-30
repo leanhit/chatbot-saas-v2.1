@@ -6,7 +6,6 @@
     ]"
   >
     <Icon v-if="role === TenantRole.OWNER" icon="mdi:crown" class="h-3 w-3 mr-1" />
-    <Icon v-if="role === TenantRole.ADMIN" icon="mdi:shield-account" class="h-3 w-3 mr-1" />
     <Icon v-if="role === TenantRole.EDITOR" icon="mdi:pencil" class="h-3 w-3 mr-1" />
     <Icon v-if="role === TenantRole.MEMBER" icon="mdi:account" class="h-3 w-3 mr-1" />
     {{ roleLabel }}
@@ -43,7 +42,6 @@ const badgeClass = computed(() => {
 
   const roleClasses = {
     [TenantRole.OWNER]: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
-    [TenantRole.ADMIN]: 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200',
     [TenantRole.EDITOR]: 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200',
     [TenantRole.MEMBER]: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
     'NONE': 'bg-gray-100 text-gray-800 dark:bg-gray-700 dark:text-gray-300'
@@ -55,7 +53,6 @@ const badgeClass = computed(() => {
 const roleLabel = computed(() => {
   const labels = {
     [TenantRole.OWNER]: t('tenant.member.owner') || 'Owner',
-    [TenantRole.ADMIN]: t('tenant.member.admin') || 'Admin',
     [TenantRole.EDITOR]: t('tenant.member.editor') || 'Editor',
     [TenantRole.MEMBER]: t('tenant.member.member') || 'Member',
     'NONE': t('tenant.member.none') || 'None'

@@ -233,10 +233,11 @@
 import { Icon } from '@iconify/vue'
 import { formatDateTime } from '@/utils/dateUtils'
 import { usePaymentStore } from '@/stores/paymentStore'
+import { useAuthStore } from '@/stores/authStore'
 import axios from '@/plugins/axios'
 import paymentAPI from '@/api/paymentApi'
 import { useI18n } from 'vue-i18n'
-import { ref } from 'vue'
+import { computed } from 'vue'
 
 export default {
   name: 'PaymentHistory',
@@ -247,16 +248,12 @@ export default {
     const paymentStore = usePaymentStore()
     const { t } = useI18n()
 
-    // Check if user is admin
-    const isAdmin = ref(false)
-    const checkAdminRole = () => {
-      const user = JSON.parse(localStorage.getItem('user') || '{}')
-      isAdmin.value = user.systemRole === 'ADMIN'
-    }
+    const authStore = useAuthStore()
+    // simulate-payment và admin/refund đều yêu cầu hasRole('ADMIN')
+    const isAdmin = computed(() => authStore.isAdmin)
 
     // Load payment history on mount
     paymentStore.loadPaymentHistory()
-    checkAdminRole()
 
     // Methods
     const formatCurrency = (amount) => {

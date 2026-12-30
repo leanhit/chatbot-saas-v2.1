@@ -189,6 +189,7 @@
             
             <div class="pt-4">
               <button
+                v-if="isTenantOwner"
                 @click="paymentStore.createDeposit()"
                 :disabled="!paymentStore.canCreatePayment"
                 class="w-full bg-blue-600 text-white py-3 px-6 rounded-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 text-lg font-semibold"
@@ -321,6 +322,7 @@
               <Icon icon="mdi:play-circle" class="mr-2" />
               {{ $t('payment.simulatePayment') }}
             </button>
+
             
             <button
               @click="paymentStore.copyReferenceCode(paymentStore.currentPayment.referenceCode)"
@@ -334,7 +336,7 @@
           <!-- Additional Actions -->
           <div class="mt-3 flex flex-col sm:flex-row gap-3">
             <button
-              v-if="paymentStore.canCancelPayment"
+              v-if="paymentStore.canCancelPayment && isTenantOwner"
               @click="paymentStore.cancelPayment('User requested')"
               :disabled="paymentStore.loading"
               class="flex-1 bg-red-500 text-white py-2 px-4 rounded hover:bg-red-600 disabled:opacity-50"
@@ -344,7 +346,7 @@
             </button>
             
             <button
-              v-if="paymentStore.canRetryPayment"
+              v-if="paymentStore.canRetryPayment && isTenantOwner"
               @click="paymentStore.retryPayment()"
               :disabled="paymentStore.loading"
               class="flex-1 bg-orange-500 text-white py-2 px-4 rounded hover:bg-orange-600 disabled:opacity-50"
@@ -438,9 +440,11 @@
 <script>
 import { Icon } from '@iconify/vue'
 import { usePaymentStore } from '@/stores/paymentStore'
+import { useAuthStore } from '@/stores/authStore'
+import { useGatewayTenantStore } from '@/stores/tenant/gateway/myTenantStore'
 import QRCode from 'qrcode'
 import { useI18n } from 'vue-i18n'
-import { watch, onMounted, onBeforeUnmount } from 'vue'
+import { watch, onMounted, onBeforeUnmount, computed } from 'vue'
 import { useToast } from '@/composables/useToast'
 
 export default {
@@ -474,7 +478,12 @@ export default {
     const paymentStore = usePaymentStore()
     const toast = useToast()
     const { t, locale } = useI18n()
-    const isSystemAdmin = JSON.parse(localStorage.getItem('user') || '{}').systemRole === 'ADMIN'
+    const authStore = useAuthStore()
+    const tenantStore = useGatewayTenantStore()
+    // Backend: simulate-payment yêu cầu hasRole('ADMIN')
+    const isSystemAdmin = computed(() => authStore.isAdmin)
+    // Backend: deposit/cancel/retry yêu cầu TenantRole OWNER
+    const isTenantOwner = computed(() => tenantStore.currentTenant?.role === 'OWNER')
 
     // SSE connection for automatic payment detection
     let eventSource = null
@@ -713,6 +722,7 @@ export default {
     return {
       paymentStore,
       isSystemAdmin,
+      isTenantOwner,
       formatCurrency,
       getPriceColorClass,
       getPackageFeatures,

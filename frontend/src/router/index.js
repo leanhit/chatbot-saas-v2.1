@@ -78,8 +78,15 @@ router.beforeEach(async (to, from, next) => {
     return next({ name: 'dashboard' }); // redirect to dashboard if not owner
   }
   
-  // 5. System admin routes (backend enforces hasRole('ADMIN') — this is UX guard only)
-  if (to.meta.requiresSystemAdmin && !authStore.isAnyAdmin) {
+  // 5. System admin routes — ADMIN-only (backend hasRole('ADMIN'))
+  if (to.meta.requiresAdmin && !authStore.isAdmin) {
+    return next({ name: 'dashboard' });
+  }
+
+  // 5b. Admin hoặc tenant OWNER (vd payment analytics: hasRole('ADMIN') or isTenantOwner)
+  if (to.meta.requiresAdminOrOwner
+      && !authStore.isAdmin
+      && tenantStore.currentTenant?.role !== 'OWNER') {
     return next({ name: 'dashboard' });
   }
   
