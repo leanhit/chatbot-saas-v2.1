@@ -66,7 +66,7 @@ public class SLAMonitorService {
     /**
      * Record first bot response time
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void recordFirstBotResponse(Long conversationId) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) return;
@@ -82,7 +82,7 @@ public class SLAMonitorService {
     /**
      * Record first agent response time
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void recordFirstAgentResponse(Long conversationId) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) return;
@@ -222,7 +222,7 @@ public class SLAMonitorService {
     /**
      * Handle SLA breach - increment count, notify via WebSocket, email, and Slack
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     private void handleSLABreach(Conversation conversation) {
         long expectedSeconds = getExpectedResponseTime(conversation);
         long actualSeconds = ChronoUnit.SECONDS.between(conversation.getCreatedAt(), DateUtils.nowUtcLocalDateTime());
@@ -340,7 +340,7 @@ public class SLAMonitorService {
     /**
      * Create default SLA configurations for a tenant
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void createDefaultSLAConfigurations(Long tenantId) {
         if (slaConfigurationRepository.findByTenantId(tenantId).isEmpty()) {
             // VIP Configuration
@@ -393,7 +393,7 @@ public class SLAMonitorService {
     /**
      * Update SLA configuration
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public SLAConfiguration updateSLAConfiguration(Long configId, SLAConfiguration updatedConfig) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
@@ -416,7 +416,7 @@ public class SLAMonitorService {
     /**
      * Delete SLA configuration
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void deleteSLAConfiguration(Long configId) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {

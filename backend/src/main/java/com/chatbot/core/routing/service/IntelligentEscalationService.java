@@ -31,7 +31,7 @@ public class IntelligentEscalationService {
     private final NotificationWebSocketHandler notificationWebSocketHandler;
     private final ObjectMapper objectMapper;
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public EscalationRuleResponse createEscalationRule(CreateEscalationRuleRequest request) {
         log.info("Creating escalation rule: {}", request.name());
 
@@ -64,7 +64,7 @@ public class IntelligentEscalationService {
         return mapToDto(saved);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public EscalationRuleResponse updateEscalationRule(Long id, UpdateEscalationRuleRequest request) {
         log.info("Updating escalation rule with ID: {}", id);
 
@@ -104,7 +104,7 @@ public class IntelligentEscalationService {
         return mapToDto(updated);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public void deleteEscalationRule(Long id) {
         log.info("Deleting escalation rule with ID: {}", id);
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
@@ -114,7 +114,7 @@ public class IntelligentEscalationService {
         log.info("Escalation rule deleted successfully");
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public EscalationRuleResponse getEscalationRuleById(Long id) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         EscalationRule escalationRule = escalationRuleRepository.findByIdAndTenantId(id, tenantId)
@@ -122,7 +122,7 @@ public class IntelligentEscalationService {
         return mapToDto(escalationRule);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<EscalationRuleResponse> getAllEscalationRules() {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<EscalationRule> rules = escalationRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(tenantId);
@@ -131,7 +131,7 @@ public class IntelligentEscalationService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<EscalationRuleResponse> getEscalationRulesByTriggerType(EscalationRule.TriggerType triggerType) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<EscalationRule> rules = escalationRuleRepository.findByTenantIdAndTriggerTypeAndIsActiveTrue(tenantId, triggerType);
@@ -140,7 +140,7 @@ public class IntelligentEscalationService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<EscalationRuleResponse> getEscalationRulesByAction(EscalationRule.EscalationAction action) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<EscalationRule> rules = escalationRuleRepository.findByTenantIdAndEscalationActionAndIsActiveTrue(tenantId, action);
@@ -171,7 +171,7 @@ public class IntelligentEscalationService {
                 .build();
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public EscalationResult evaluateEscalation(Long conversationId, EscalationContext context) {
         log.info("Evaluating escalation for conversation {} with context: {}", conversationId, context);
         
@@ -489,7 +489,7 @@ public class IntelligentEscalationService {
         }
     }
     
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<EscalationResult> getEscalationHistory(Long conversationId) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<EscalationHistory> historyList = escalationHistoryRepository.findByTenantIdAndConversationId(tenantId, conversationId);

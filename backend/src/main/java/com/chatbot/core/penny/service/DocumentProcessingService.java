@@ -69,7 +69,7 @@ public class DocumentProcessingService {
      * @param uploadedBy User who uploaded the document
      * @return Processed document entity
      *
-     * NOTE: intentionally NOT @Transactional — parsing and embedding are slow
+     * NOTE: intentionally NOT @Transactional("messageTransactionManager") — parsing and embedding are slow
      * external operations; holding a DB transaction open for their duration
      * would pin a connection. Each repository call commits independently.
      */
@@ -207,7 +207,7 @@ public class DocumentProcessingService {
     /**
      * Delete document and all associated chunks
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void deleteDocument(UUID documentId, Long tenantId) {
         log.info("Deleting document: {} for tenant: {}", documentId, tenantId);
         
@@ -225,7 +225,7 @@ public class DocumentProcessingService {
     /**
      * Delete all documents for a bot
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void deleteDocumentsByBot(UUID botId, Long tenantId) {
         log.info("Deleting all documents for bot: {} tenant: {}", botId, tenantId);
         

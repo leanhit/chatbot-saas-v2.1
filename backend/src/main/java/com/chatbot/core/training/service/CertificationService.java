@@ -43,7 +43,7 @@ public class CertificationService {
         return certificationLevelRepository.findByTenantId(tenantId);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public AgentCertification awardCertification(Long agentId, Long certificationLevelId, String issuedBy, Long tenantId) {
         // Check if agent already has this certification
         if (certificationRepository.findByAgentIdAndCertificationLevelIdAndTenantId(agentId, certificationLevelId, tenantId).isPresent()) {
@@ -162,7 +162,7 @@ public class CertificationService {
         return certificationRepository.findByTenantIdAndAgentId(tenantId, agentId);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public void checkAndAutoAwardCertifications(Long agentId, Long tenantId) {
         // Get all active certification levels for tenant
         List<CertificationLevel> levels = certificationLevelRepository.findByTenantId(tenantId).stream()

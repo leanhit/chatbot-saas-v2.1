@@ -23,7 +23,7 @@ public class CustomerService {
     private final CustomerChannelGateway customerChannelGateway;
     private final CustomerLegacyMapper customerLegacyMapper;
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public Page<CustomerResponse> getCustomers(Pageable pageable) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -35,7 +35,7 @@ public class CustomerService {
         return usersPage.map(customerLegacyMapper::toResponse);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public CustomerResponse getCustomerByPsid(String psid) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -48,7 +48,7 @@ public class CustomerService {
         return customerLegacyMapper.toResponse(user);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public Page<CustomerResponse> searchCustomers(String keyword, Pageable pageable) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -63,7 +63,7 @@ public class CustomerService {
         return usersPage.map(customerLegacyMapper::toResponse);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public Page<CustomerResponse> getCustomersByStatus(String status, Pageable pageable) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -79,7 +79,7 @@ public class CustomerService {
         return getCustomers(pageable);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public CustomerStatsResponse getCustomerStats() {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {

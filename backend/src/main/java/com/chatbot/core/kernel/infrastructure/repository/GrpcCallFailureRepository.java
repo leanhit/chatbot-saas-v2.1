@@ -19,7 +19,7 @@ public interface GrpcCallFailureRepository extends JpaRepository<GrpcCallFailure
     List<GrpcCallFailure> findTop100ByMethodOrderByOccurredAtDesc(String method);
 
     @Modifying
-    @Transactional
+    @Transactional("sharedTransactionManager")
     @Query("delete from GrpcCallFailure f where f.occurredAt < :cutoff")
     int deleteOlderThan(@Param("cutoff") LocalDateTime cutoff);
 }

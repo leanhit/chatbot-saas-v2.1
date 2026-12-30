@@ -48,7 +48,7 @@ public class CustomerJourneyService {
     public record JourneyEvent(JourneyEventType type, LocalDateTime timestamp,
                                Long conversationId, String description) {}
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "messageTransactionManager", readOnly = true)
     public List<JourneyEvent> getJourney(Long customerProfileId, Long tenantId) {
         CustomerProfile profile = customerProfileRepository
             .findByIdAndTenantId(customerProfileId, tenantId)

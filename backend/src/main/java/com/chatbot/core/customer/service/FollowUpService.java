@@ -51,7 +51,7 @@ public class FollowUpService {
 
     // ---------- Read ----------
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<FollowUpResponse> list(Long tenantId, Long customerProfileId, FollowUpStatus status) {
         List<FollowUp> items;
         if (customerProfileId != null) {
@@ -64,7 +64,7 @@ public class FollowUpService {
         return toResponses(items, tenantId);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public FollowUpResponse getById(Long id, Long tenantId) {
         FollowUp f = findForTenant(id, tenantId);
         return toResponses(List.of(f), tenantId).get(0);
@@ -72,7 +72,7 @@ public class FollowUpService {
 
     // ---------- Write ----------
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public FollowUpResponse create(CreateFollowUpRequest request, Long tenantId) {
         CustomerProfile profile = profileRepository.findByIdAndTenantId(request.customerProfileId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer profile not found"));
@@ -94,7 +94,7 @@ public class FollowUpService {
         return toResponses(List.of(saved), tenantId).get(0);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public FollowUpResponse update(Long id, UpdateFollowUpRequest request, Long tenantId) {
         FollowUp f = findForTenant(id, tenantId);
         if (request.title() != null && !request.title().isBlank()) {
@@ -119,17 +119,17 @@ public class FollowUpService {
         return toResponses(List.of(saved), tenantId).get(0);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public FollowUpResponse complete(Long id, Long tenantId) {
         return transition(id, FollowUpStatus.COMPLETED, tenantId);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public FollowUpResponse cancel(Long id, Long tenantId) {
         return transition(id, FollowUpStatus.CANCELLED, tenantId);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public void delete(Long id, Long tenantId) {
         FollowUp f = findForTenant(id, tenantId);
         f.softDelete();
@@ -144,12 +144,12 @@ public class FollowUpService {
      * Claim reminder cho một follow-up. Trả true nếu claim thành công
      * (tức là chưa có instance nào gửi reminder trước đó).
      */
-    @Transactional
+    @Transactional("appTransactionManager")
     public boolean claimReminder(Long followUpId) {
         return followUpRepository.claimReminder(followUpId, DateUtils.nowUtcLocalDateTime()) == 1;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<FollowUp> findDueForReminder(LocalDateTime now) {
         return followUpRepository.findDueForReminder(now);
     }

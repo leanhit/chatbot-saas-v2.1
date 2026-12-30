@@ -41,7 +41,7 @@ public class PennyBotApiKeyService {
      * Create a new API key for a bot. Returns a map containing the entity
      * metadata and the plaintext key (shown only once).
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public Map<String, Object> createApiKey(UUID botId, Long tenantId, String name, String createdBy) {
         PennyBot bot = pennyBotRepository.findByIdAndTenantId(botId, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Bot not found: " + botId));
@@ -91,7 +91,7 @@ public class PennyBotApiKeyService {
     /**
      * Revoke (deactivate) an API key.
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void revokeApiKey(UUID keyId, UUID botId, Long tenantId, String ownerId) {
         PennyBot bot = pennyBotRepository.findByIdAndTenantId(botId, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Bot not found: " + botId));
@@ -111,7 +111,7 @@ public class PennyBotApiKeyService {
      * Used by the public chat endpoint (no tenant context available).
      * Returns true and records last_used_at on success.
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public boolean validatePublicKey(UUID botId, String plaintextKey) {
         return resolveValidPublicKeyTenantId(botId, plaintextKey).isPresent();
     }
@@ -121,7 +121,7 @@ public class PennyBotApiKeyService {
      * bound tenantId so the caller can verify key-to-bot tenant binding before
      * setting TenantContext.
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public Optional<Long> resolveValidPublicKeyTenantId(UUID botId, String plaintextKey) {
         if (plaintextKey == null || plaintextKey.isBlank()) {
             return Optional.empty();

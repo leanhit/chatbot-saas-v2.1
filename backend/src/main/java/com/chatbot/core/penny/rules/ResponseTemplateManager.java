@@ -29,7 +29,7 @@ public class ResponseTemplateManager {
     /**
      * Create new response template
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public ResponseTemplate createTemplate(UUID botId, String name, String description, String intent,
                                            String templateText, ResponseTemplate.TemplateType templateType,
                                            String language, Integer priority, Map<String, Object> variables,
@@ -41,7 +41,7 @@ public class ResponseTemplateManager {
     /**
      * Create new response template (quick-reply fields).
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public ResponseTemplate createTemplate(UUID botId, String name, String description, String intent,
                                            String templateText, ResponseTemplate.TemplateType templateType,
                                            String language, Integer priority, Map<String, Object> variables,
@@ -94,7 +94,7 @@ public class ResponseTemplateManager {
     /**
      * Update existing response template
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public ResponseTemplate updateTemplate(UUID templateId, String name, String description, String intent,
                                          String templateText, ResponseTemplate.TemplateType templateType,
                                          String language, Integer priority, Boolean isActive, 
@@ -107,7 +107,7 @@ public class ResponseTemplateManager {
     /**
      * Update existing response template (quick-reply fields; null = giữ nguyên).
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public ResponseTemplate updateTemplate(UUID templateId, String name, String description, String intent,
                                          String templateText, ResponseTemplate.TemplateType templateType,
                                          String language, Integer priority, Boolean isActive,
@@ -117,7 +117,7 @@ public class ResponseTemplateManager {
                 language, priority, isActive, variables, quickReplies, shortcut, category, scope, updatedBy);
     }
 
-    @Transactional
+    @Transactional("messageTransactionManager")
     public ResponseTemplate updateTemplate(UUID botId, UUID templateId, String name, String description, String intent,
                                          String templateText, ResponseTemplate.TemplateType templateType,
                                          String language, Integer priority, Boolean isActive,
@@ -196,12 +196,12 @@ public class ResponseTemplateManager {
     /**
      * Delete template (soft delete)
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public boolean deleteTemplate(UUID templateId, String deletedBy) {
         return deleteTemplate(null, templateId, deletedBy);
     }
 
-    @Transactional
+    @Transactional("messageTransactionManager")
     public boolean deleteTemplate(UUID botId, UUID templateId, String deletedBy) {
         log.info("🗑️ Deleting response template: {} by: {}", templateId, deletedBy);
         

@@ -63,7 +63,7 @@ public class DatabaseContextStorage {
     /**
      * Save (insert or update) a conversation context.
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void saveContext(ConversationContext context) {
         try {
             StructuredLogging.debugConditional("Saving context to database", "contextId", context.getContextId());
@@ -105,7 +105,7 @@ public class DatabaseContextStorage {
     /**
      * Update existing context in database (upsert semantics).
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void updateContext(ConversationContext context) {
         saveContext(context);
     }
@@ -113,7 +113,7 @@ public class DatabaseContextStorage {
     /**
      * Clear context from database by context key.
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void clearContext(String contextKey) {
         try {
             StructuredLogging.debugConditional("Clearing context from database", "contextKey", contextKey);
@@ -143,7 +143,7 @@ public class DatabaseContextStorage {
     /**
      * Cleanup expired contexts across all tenants (scheduled job).
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public int cleanupExpiredContexts() {
         try {
             StructuredLogging.debug("Cleaning up expired contexts in database");
@@ -234,7 +234,7 @@ public class DatabaseContextStorage {
     /**
      * Update context status by context ID (entity UUID).
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void updateContextStatus(String contextId, String status) {
         try {
             StructuredLogging.debugConditional("Updating context status", "contextId", contextId, "status", status);
@@ -284,7 +284,7 @@ public class DatabaseContextStorage {
     /**
      * Batch update contexts.
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void batchUpdateContexts(List<ConversationContext> contexts) {
         try {
             StructuredLogging.debugConditional("Batch updating contexts", "count", contexts.size());
@@ -322,7 +322,7 @@ public class DatabaseContextStorage {
     /**
      * Delete all contexts for a bot (tenant-scoped).
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void deleteContextByBotId(UUID botId) {
         try {
             StructuredLogging.debugConditional("Deleting context by bot ID", "botId", botId.toString());

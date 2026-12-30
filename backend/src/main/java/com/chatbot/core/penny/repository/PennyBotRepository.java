@@ -76,7 +76,7 @@ public interface PennyBotRepository extends JpaRepository<PennyBot, UUID> {
      * Hard delete bot (xóa vĩnh viễn)
      */
     @Modifying
-    @Transactional
+    @Transactional("messageTransactionManager")
     @Query("DELETE FROM PennyBot b WHERE b.id = :botId")
     void hardDeleteBot(@Param("botId") UUID botId);
 

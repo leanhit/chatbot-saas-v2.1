@@ -33,19 +33,19 @@ public class FunnelService {
 
     // ---------- Stage config CRUD (tenant-scoped) ----------
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "messageTransactionManager", readOnly = true)
     public List<FunnelStage> listStages(Long tenantId) {
         return funnelStageRepository.findByTenantIdOrderByStageOrderAsc(tenantId);
     }
 
-    @Transactional
+    @Transactional("messageTransactionManager")
     public FunnelStage createStage(FunnelStage stage, Long tenantId) {
         stage.setTenantId(tenantId);
         if (stage.getActive() == null) stage.setActive(true);
         return funnelStageRepository.save(stage);
     }
 
-    @Transactional
+    @Transactional("messageTransactionManager")
     public FunnelStage updateStage(Long id, FunnelStage update, Long tenantId) {
         FunnelStage stage = funnelStageRepository.findById(id)
             .filter(s -> tenantId.equals(s.getTenantId()))
@@ -58,7 +58,7 @@ public class FunnelService {
         return funnelStageRepository.save(stage);
     }
 
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void deleteStage(Long id, Long tenantId) {
         FunnelStage stage = funnelStageRepository.findById(id)
             .filter(s -> tenantId.equals(s.getTenantId()))
@@ -68,7 +68,7 @@ public class FunnelService {
 
     // ---------- Funnel computation ----------
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "messageTransactionManager", readOnly = true)
     public List<FunnelStageResult> computeFunnel(Long tenantId) {
         List<FunnelStage> stages = funnelStageRepository
             .findByTenantIdAndActiveTrueOrderByStageOrderAsc(tenantId);

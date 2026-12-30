@@ -130,12 +130,12 @@ class AppGuardService {
         return guardRuleRepository.save(rule);
     }
     
-    @Transactional(readOnly = true)
+    @Transactional(value = "tenantTransactionManager", readOnly = true)
     public List<GuardRule> getRulesByGuardId(Long guardId) {
         return guardRuleRepository.findByAppGuardId(guardId);
     }
     
-    @Transactional(readOnly = true)
+    @Transactional(value = "tenantTransactionManager", readOnly = true)
     public List<GuardRule> getActiveRulesByGuardId(Long guardId) {
         return guardRuleRepository.findByAppGuardIdAndIsActive(guardId, true);
     }
@@ -173,7 +173,7 @@ class AppGuardService {
         guardRuleRepository.deleteById(id);
     }
     
-    @Transactional(readOnly = true)
+    @Transactional(value = "tenantTransactionManager", readOnly = true)
     public boolean evaluateGuard(Long appId, String context, Object requestData) {
         List<AppGuard> activeGuards = getActiveGuardsByAppId(appId);
         
@@ -190,7 +190,7 @@ class AppGuardService {
         return true;
     }
     
-    @Transactional(readOnly = true)
+    @Transactional(value = "tenantTransactionManager", readOnly = true)
     public List<String> getGuardEvaluationResults(Long appId, String context, Object requestData) {
         List<AppGuard> activeGuards = getActiveGuardsByAppId(appId);
         

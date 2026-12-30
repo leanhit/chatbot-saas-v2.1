@@ -159,7 +159,7 @@ public class TrainingService {
                 "TRAINING_CATEGORY_DELETED", "categoryId=" + id);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public AgentTrainingProgress completeTraining(Long agentId, Long trainingId, Integer quizScore, Long tenantId) {
         // Update training progress
         AgentTrainingProgress progress = trainingProgressRepository

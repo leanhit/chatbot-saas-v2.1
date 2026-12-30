@@ -61,7 +61,7 @@ public class FileMetadataService {
 
     private static final Logger log = LoggerFactory.getLogger(FileMetadataService.class);
 
-    @Transactional
+    @Transactional("minioTransactionManager")
     public List<FileResponse> processUploadRequest(FileRequest request, String email) throws Exception {
         if ((request.files() == null || request.files().isEmpty())
                 && (request.urls() == null || request.urls().isEmpty())) {
@@ -92,7 +92,7 @@ public class FileMetadataService {
         return responses;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "minioTransactionManager", readOnly = true)
     public Page<FileResponse> getAllFiles(Pageable pageable) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
@@ -279,7 +279,7 @@ public class FileMetadataService {
         return false;
     }
 
-    @Transactional
+    @Transactional("minioTransactionManager")
     public boolean deleteFileById(String id) {
         UUID uuid = UUID.fromString(id);  // convert String -> UUID
         Long tenantId = TenantContext.getTenantId();
@@ -305,7 +305,7 @@ public class FileMetadataService {
         }).orElse(false);
     }
 
-    @Transactional
+    @Transactional("minioTransactionManager")
     public FileResponse updateFile(String id, FileRequest requestDto) {
         UUID uuid = UUID.fromString(id);  // convert String -> UUID
         Long tenantId = TenantContext.getTenantId();
@@ -327,7 +327,7 @@ public class FileMetadataService {
         }).orElse(null);
     }
 
-    @Transactional
+    @Transactional("minioTransactionManager")
     public FileResponse updateFileContent(String id, FileRequest requestDto) throws Exception {
         UUID uuid = UUID.fromString(id);
         Long tenantId = TenantContext.getTenantId();

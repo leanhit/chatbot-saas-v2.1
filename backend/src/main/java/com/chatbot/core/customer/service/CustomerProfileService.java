@@ -120,7 +120,7 @@ public class CustomerProfileService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public CustomerProfileResponse updateCustomerProfile(Long id, UpdateCustomerProfileRequest request, Long tenantId) {
         CustomerProfile profile = customerProfileRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Customer profile not found with id: " + id));
@@ -188,7 +188,7 @@ public class CustomerProfileService {
         return toDto(saved);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public void deleteCustomerProfile(Long id, Long tenantId) {
         CustomerProfile profile = customerProfileRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Customer profile not found with id: " + id));
@@ -203,7 +203,7 @@ public class CustomerProfileService {
      * GDPR right to erasure: anonymize PII while keeping aggregate stats
      * (conversations, messages, satisfaction) for analytics integrity.
      */
-    @Transactional
+    @Transactional("appTransactionManager")
     public CustomerProfileResponse anonymizeCustomerProfile(Long id, Long tenantId) {
         CustomerProfile profile = customerProfileRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Customer profile not found with id: " + id));
@@ -245,7 +245,7 @@ public class CustomerProfileService {
     /**
      * Export toàn bộ customer profiles của tenant ra CSV (Epic 2.6).
      */
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public String exportAllCustomersCsv(Long tenantId) {
         List<CustomerProfile> profiles = customerProfileRepository.findByTenantId(tenantId);
         StringBuilder sb = new StringBuilder();
@@ -281,7 +281,7 @@ public class CustomerProfileService {
     /**
      * GDPR right of access: export all data held for a customer profile.
      */
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public Map<String, Object> exportCustomerData(Long id, Long tenantId) {
         CustomerProfile profile = customerProfileRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Customer profile not found with id: " + id));
@@ -328,7 +328,7 @@ public class CustomerProfileService {
         return export;
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public void updateConversationStats(Long customerProfileId, Long tenantId, Integer messageCount, Integer responseTimeSeconds) {
         CustomerProfile profile = customerProfileRepository.findByIdAndTenantId(customerProfileId, tenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Customer profile not found with id: " + customerProfileId));

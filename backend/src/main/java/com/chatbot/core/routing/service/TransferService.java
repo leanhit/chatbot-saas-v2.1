@@ -28,7 +28,7 @@ public class TransferService {
     private final AgentWorkloadRepository agentWorkloadRepository;
     private final ConversationEventService conversationEventService;
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public ConversationTransferResponse createTransfer(CreateTransferRequest request) {
         log.info("Creating transfer for conversation {} from agent {} to agent {}",
                 request.conversationId(), request.fromAgentId(), request.toAgentId());
@@ -87,7 +87,7 @@ public class TransferService {
                 .orElseThrow(() -> new RuntimeException("Transfer not found"));
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public ConversationTransferResponse acceptTransfer(Long transferId) {
         log.info("Accepting transfer with ID: {}", transferId);
 
@@ -118,7 +118,7 @@ public class TransferService {
         return mapToDto(updated);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public ConversationTransferResponse rejectTransfer(Long transferId, String reason) {
         log.info("Rejecting transfer with ID: {}", transferId);
 
@@ -142,7 +142,7 @@ public class TransferService {
         return mapToDto(updated);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public ConversationTransferResponse completeTransfer(Long transferId) {
         log.info("Completing transfer with ID: {}", transferId);
 
@@ -163,7 +163,7 @@ public class TransferService {
         return mapToDto(updated);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public void cancelTransfer(Long transferId) {
         log.info("Cancelling transfer with ID: {}", transferId);
 
@@ -180,13 +180,13 @@ public class TransferService {
                 ConversationEventService.ACTOR_SYSTEM, null, null, null, null);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public ConversationTransferResponse getTransferById(Long transferId) {
         ConversationTransfer transfer = findTransferForTenant(transferId);
         return mapToDto(transfer);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<ConversationTransferResponse> getTransfersByConversation(Long conversationId) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<ConversationTransfer> transfers = transferRepository
@@ -194,7 +194,7 @@ public class TransferService {
         return transfers.stream().map(this::mapToDto).collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<ConversationTransferResponse> getTransfersByAgent(Long agentId) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<ConversationTransfer> transfers = transferRepository
@@ -206,7 +206,7 @@ public class TransferService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<ConversationTransferResponse> getPendingTransfers() {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<ConversationTransfer> transfers = transferRepository
@@ -216,7 +216,7 @@ public class TransferService {
 
     private static final int MAX_LIST_SIZE = 200;
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<ConversationTransferResponse> getAllTransfers() {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<ConversationTransfer> transfers = transferRepository.findByTenantId(tenantId, PageRequest.of(0, MAX_LIST_SIZE));
@@ -226,7 +226,7 @@ public class TransferService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public TransferResult transferConversation(Long conversationId, Long fromAgentId, Long toAgentId, String reason) {
         log.info("Transferring conversation {} from agent {} to agent {}", conversationId, fromAgentId, toAgentId);
 

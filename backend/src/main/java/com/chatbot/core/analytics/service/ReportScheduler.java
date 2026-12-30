@@ -34,7 +34,7 @@ public class ReportScheduler {
 
     @Scheduled(fixedDelay = 60_000, initialDelay = 120_000)
     @SchedulerLock(name = "reportScheduleRunner", lockAtMostFor = "10m", lockAtLeastFor = "30s")
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void runDueSchedules() {
         LocalDateTime now = DateUtils.nowUtcLocalDateTime();
         List<ReportSchedule> due = scheduleRepository

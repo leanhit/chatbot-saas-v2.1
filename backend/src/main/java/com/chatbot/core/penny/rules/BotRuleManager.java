@@ -60,7 +60,7 @@ public class BotRuleManager {
     /**
      * Create new rule
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     @CacheEvict(value = "botRules", key = "#botId")
     public BotRule createRule(UUID botId, String name, String description, String condition,
                              String action, BotRule.RuleType ruleType, BotRule.TriggerType triggerType,
@@ -97,7 +97,7 @@ public class BotRuleManager {
     /**
      * Update existing rule scoped to a specific bot
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     @CacheEvict(value = "botRules", key = "#botId")
     public BotRule updateRuleForBot(UUID botId, UUID ruleId, String name, String description, String condition,
                                     String action, Integer priority, Boolean isActive, String updatedBy) {
@@ -109,7 +109,7 @@ public class BotRuleManager {
     /**
      * Update existing rule
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     @CacheEvict(value = "botRules", key = "#result.botId")
     public BotRule updateRule(UUID ruleId, String name, String description, String condition,
                              String action, Integer priority, Boolean isActive, String updatedBy) {
@@ -152,7 +152,7 @@ public class BotRuleManager {
     /**
      * Delete rule scoped to a specific bot (soft delete)
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     @CacheEvict(value = "botRules", key = "#botId")
     public boolean deleteRuleForBot(UUID botId, UUID ruleId, String deletedBy) {
         log.info("🗑️ Soft deleting rule: {} for bot: {} by: {}", ruleId, botId, deletedBy);
@@ -169,7 +169,7 @@ public class BotRuleManager {
     /**
      * Delete rule (soft delete)
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     @CacheEvict(value = "botRules", allEntries = true)
     public boolean deleteRule(UUID ruleId, String deletedBy) {
         log.info("🗑️ Soft deleting rule: {} by: {}", ruleId, deletedBy);

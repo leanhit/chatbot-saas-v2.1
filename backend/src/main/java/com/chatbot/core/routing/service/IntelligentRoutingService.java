@@ -36,7 +36,7 @@ public class IntelligentRoutingService {
     // Round-robin tracking per team
     private final Map<Long, Long> roundRobinIndex = new ConcurrentHashMap<>();
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public RoutingRuleConfigResponse createRoutingRule(CreateRoutingRuleRequest request) {
         log.info("Creating routing rule: {}", request.name());
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
@@ -70,7 +70,7 @@ public class IntelligentRoutingService {
         return mapToDto(saved);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public RoutingRuleConfigResponse updateRoutingRule(Long id, UpdateRoutingRuleRequest request) {
         log.info("Updating routing rule with ID: {}", id);
 
@@ -106,7 +106,7 @@ public class IntelligentRoutingService {
         return mapToDto(updated);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public void deleteRoutingRule(Long id) {
         log.info("Deleting routing rule with ID: {}", id);
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
@@ -116,7 +116,7 @@ public class IntelligentRoutingService {
         log.info("Routing rule deleted successfully");
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public RoutingRuleConfigResponse getRoutingRuleById(Long id) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         RoutingRule routingRule = routingRuleRepository.findByIdAndTenantId(id, tenantId)
@@ -124,7 +124,7 @@ public class IntelligentRoutingService {
         return mapToDto(routingRule);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<RoutingRuleConfigResponse> getAllRoutingRules() {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<RoutingRule> rules = routingRuleRepository.findByTenantIdAndIsActiveTrueOrderByPriorityAsc(tenantId);
@@ -133,7 +133,7 @@ public class IntelligentRoutingService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<RoutingRuleConfigResponse> getRoutingRulesByType(RoutingRule.RoutingRuleType ruleType) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<RoutingRule> rules = routingRuleRepository.findByTenantIdAndRuleTypeAndIsActiveTrue(tenantId, ruleType);
@@ -142,7 +142,7 @@ public class IntelligentRoutingService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<RoutingRuleConfigResponse> getRoutingRulesByTargetType(RoutingRule.TargetType targetType) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<RoutingRule> rules = routingRuleRepository.findByTenantIdAndTargetTypeAndIsActiveTrue(tenantId, targetType);
@@ -151,7 +151,7 @@ public class IntelligentRoutingService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public RoutingRuleConfigResponse getDefaultRoutingRule() {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<RoutingRule> defaultRules = routingRuleRepository.findByTenantIdAndIsActiveTrueAndIsDefaultTrue(tenantId);
@@ -183,7 +183,7 @@ public class IntelligentRoutingService {
                 .build();
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public RoutingAssignmentResult routeConversation(Long conversationId, Map<String, Object> conversationContext) {
         log.info("Routing conversation {} with context: {}", conversationId, conversationContext);
         
@@ -864,7 +864,7 @@ public class IntelligentRoutingService {
         }
     }
     
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<RoutingAssignmentResult> getRoutingHistory(Long conversationId) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<RoutingHistory> historyList = routingHistoryRepository
@@ -884,7 +884,7 @@ public class IntelligentRoutingService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<AgentWorkloadDto> getAgentWorkloads(String status, String search) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<AgentWorkload> workloads;
@@ -921,7 +921,7 @@ public class IntelligentRoutingService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public AgentWorkloadDto getAgentWorkloadById(Long agentId) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         AgentWorkload workload = agentWorkloadRepository.findByTenantIdAndAgentId(tenantId, agentId)
@@ -930,7 +930,7 @@ public class IntelligentRoutingService {
         return convertToAgentWorkloadDto(workload);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public RoutingAssignmentResult assignConversationToAgent(Long conversationId, Long agentId, String reason) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         

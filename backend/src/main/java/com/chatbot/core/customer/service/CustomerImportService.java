@@ -85,7 +85,7 @@ public class CustomerImportService {
      * Import thật. Validate toàn bộ trước; nếu có bất kỳ row error nào →
      * KHÔNG mutate gì cả (all-or-nothing), trả về danh sách lỗi.
      */
-    @Transactional
+    @Transactional("appTransactionManager")
     public ImportResultResponse importCustomers(MultipartFile file, Long tenantId, String actorEmail) {
         ParsedSheet sheet = parseAndValidateFile(file);
         ValidationOutcome outcome = validateRows(sheet, tenantId);

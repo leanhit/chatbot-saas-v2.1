@@ -145,7 +145,7 @@ public class AnalyticsCollector {
      */
     @Scheduled(fixedDelayString = "${penny.analytics.flush-interval-ms:30000}",
                initialDelayString = "${penny.analytics.flush-interval-ms:30000}")
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void flushEvents() {
         if (!properties.getAnalytics().isEnabled() || eventQueue.isEmpty()) {
             return;

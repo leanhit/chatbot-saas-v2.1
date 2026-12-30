@@ -38,7 +38,7 @@ public class BotFlowService {
 
     // ---------- CRUD ----------
 
-    @Transactional
+    @Transactional("messageTransactionManager")
     public BotFlow createFlow(UUID botId, String name, String graphJson, String actor) {
         Long tenantId = requireTenant();
         validateBot(botId, tenantId);
@@ -59,7 +59,7 @@ public class BotFlowService {
         return saved;
     }
 
-    @Transactional
+    @Transactional("messageTransactionManager")
     public Optional<BotFlow> updateDraft(UUID flowId, UUID botId, String name, String graphJson, String actor) {
         Long tenantId = requireTenant();
         Optional<BotFlow> opt = flowRepository.findByIdAndBotIdAndTenantId(flowId, botId, tenantId);
@@ -87,7 +87,7 @@ public class BotFlowService {
         return flowRepository.findByIdAndBotIdAndTenantId(flowId, botId, tenantId);
     }
 
-    @Transactional
+    @Transactional("messageTransactionManager")
     public boolean deleteFlow(UUID flowId, UUID botId, String actor) {
         Long tenantId = requireTenant();
         Optional<BotFlow> opt = flowRepository.findByIdAndBotIdAndTenantId(flowId, botId, tenantId);
@@ -111,7 +111,7 @@ public class BotFlowService {
         return sandboxService.dryRun(graph, input);
     }
 
-    @Transactional
+    @Transactional("messageTransactionManager")
     public BotFlow publish(UUID flowId, UUID botId, String actor) {
         Long tenantId = requireTenant();
         BotFlow flow = getFlowOrThrow(flowId, botId);
@@ -142,7 +142,7 @@ public class BotFlowService {
         return saved;
     }
 
-    @Transactional
+    @Transactional("messageTransactionManager")
     public BotFlow rollback(UUID flowId, UUID botId, int targetVersion, String actor) {
         Long tenantId = requireTenant();
         BotFlow flow = getFlowOrThrow(flowId, botId);
@@ -186,7 +186,7 @@ public class BotFlowService {
     }
 
     /** Import graph JSON vào draft (validate parseable + schema typed). */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public BotFlow importGraph(UUID flowId, UUID botId, String graphJson, String actor) {
         Long tenantId = requireTenant();
         BotFlow flow = getFlowOrThrow(flowId, botId);

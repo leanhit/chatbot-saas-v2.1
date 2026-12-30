@@ -87,7 +87,7 @@ public class AgentService {
     /**
      * Create a new agent
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public Agent createAgent(Agent agent) {
         validateAgent(agent);
         
@@ -106,7 +106,7 @@ public class AgentService {
     /**
      * Update an existing agent
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public Agent updateAgent(Long agentId, Agent updatedAgent) {
         validateAgent(updatedAgent);
         
@@ -134,7 +134,7 @@ public class AgentService {
      * Update an existing agent — validates that the agent belongs to the given tenant.
      * Use this overload from HTTP endpoints to prevent cross-tenant manipulation.
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public Agent updateAgent(Long agentId, Agent updatedAgent, Long tenantId) {
         if (tenantId == null) {
             throw new IllegalArgumentException("Tenant ID cannot be null");
@@ -169,7 +169,7 @@ public class AgentService {
      * Update agent using DTO — validates that the agent belongs to the given tenant.
      * Converts DTO to entity, validates, and returns response DTO.
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public AgentResponse updateAgentFromDto(Long agentId, AgentRequest requestDto, Long tenantId) {
         // Convert DTO to entity
         Agent updatedAgent = convertDTOToEntity(requestDto);
@@ -262,7 +262,7 @@ public class AgentService {
     /**
      * Delete an agent
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void deleteAgent(Long agentId) {
         if (!agentRepository.existsById(agentId)) {
             throw new ResourceNotFoundException("Agent not found: " + agentId);
@@ -275,7 +275,7 @@ public class AgentService {
      * Delete an agent — validates that the agent belongs to the given tenant.
      * Use this overload from HTTP endpoints to prevent cross-tenant manipulation.
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void deleteAgent(Long agentId, Long tenantId) {
         if (tenantId == null) {
             throw new IllegalArgumentException("Tenant ID cannot be null");
@@ -369,7 +369,7 @@ public class AgentService {
     /**
      * Update agent status
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void updateAgentStatus(Long agentId, Agent.AgentStatus status) {
         // Phase 3: onboarding must be complete before agent goes ONLINE
         if (status == Agent.AgentStatus.ONLINE) {
@@ -431,7 +431,7 @@ public class AgentService {
     /**
      * Increment agent load (when assigned a new conversation)
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void incrementAgentLoad(Long agentId) {
         findScopedAgent(agentId).ifPresent(agent -> {
             agent.incrementLoad();
@@ -445,7 +445,7 @@ public class AgentService {
     /**
      * Decrement agent load (when conversation is released/closed)
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void decrementAgentLoad(Long agentId) {
         findScopedAgent(agentId).ifPresent(agent -> {
             agent.decrementLoad();
@@ -459,7 +459,7 @@ public class AgentService {
     /**
      * Update agent last activity
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void updateLastActivity(Long agentId) {
         findScopedAgent(agentId).ifPresent(agent -> {
             agent.setLastActivityAt(DateUtils.nowUtcLocalDateTime());

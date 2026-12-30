@@ -47,7 +47,7 @@ public class RoutingRuleService {
      * Apply routing rules to a conversation
      * Returns true if a rule was matched and applied
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public boolean applyRoutingRules(Conversation conversation) {
         List<RoutingRule> rules = routingRuleRepository.findByTenantIdAndActiveOrderByPriorityDesc(
             conversation.getTenantId(),
@@ -319,7 +319,7 @@ public class RoutingRuleService {
     /**
      * Create a new routing rule
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public RoutingRule createRoutingRule(RoutingRule rule) {
         RoutingRule saved = routingRuleRepository.save(rule);
         auditLogService.logActionAsync(rule.getTenantId(), currentUserEmail(),
@@ -330,7 +330,7 @@ public class RoutingRuleService {
     /**
      * Update an existing routing rule
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public RoutingRule updateRoutingRule(Long ruleId, RoutingRule updatedRule) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
@@ -356,7 +356,7 @@ public class RoutingRuleService {
     /**
      * Delete a routing rule
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void deleteRoutingRule(Long ruleId) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {

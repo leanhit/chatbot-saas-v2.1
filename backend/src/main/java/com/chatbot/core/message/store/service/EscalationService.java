@@ -137,7 +137,7 @@ public class EscalationService {
      * Escalate a conversation to the appropriate tier based on elapsed time
      * Also persists escalation tracking fields to the Conversation entity
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void escalateConversation(Conversation conversation) {
         log.info("Escalating conversation {} to next tier", conversation.getId());
 
@@ -178,7 +178,7 @@ public class EscalationService {
      * Escalate a conversation to a specific tier level or name
      * Also persists escalation tracking fields to the Conversation entity
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void escalateConversationToTier(Conversation conversation, String tierNameOrLevel) {
         log.info("Escalating conversation {} to tier {}", conversation.getId(), tierNameOrLevel);
         
@@ -249,7 +249,7 @@ public class EscalationService {
     /**
      * Create default escalation tiers for a tenant
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void createDefaultEscalationTiers(Long tenantId) {
         if (escalationTierRepository.findByTenantId(tenantId).isEmpty()) {
             // Tier 1: Agent (5 minutes)
@@ -303,7 +303,7 @@ public class EscalationService {
     /**
      * Update escalation tier
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public EscalationTier updateEscalationTier(Long tierId, EscalationTier updatedTier) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {
@@ -327,7 +327,7 @@ public class EscalationService {
     /**
      * Delete escalation tier
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void deleteEscalationTier(Long tierId) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         if (tenantId == null) {

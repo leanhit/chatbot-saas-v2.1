@@ -184,7 +184,7 @@ class AppSubscriptionService {
         subscriptionRepository.save(subscription);
     }
     
-    @Transactional(readOnly = true)
+    @Transactional(value = "tenantTransactionManager", readOnly = true)
     public List<SubscriptionResponse> getExpiredSubscriptions() {
         // Scheduler method - unscoped for global expiry processing
         List<AppSubscription> subscriptions = subscriptionRepository.findExpiredSubscriptions(
@@ -192,14 +192,14 @@ class AppSubscriptionService {
         return subscriptions.stream().map(this::convertToResponse).collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "tenantTransactionManager", readOnly = true)
     public List<SubscriptionResponse> getExpiredSubscriptionsByTenant(Long tenantId) {
         List<AppSubscription> subscriptions = subscriptionRepository.findExpiredSubscriptionsByTenant(
             tenantId, DateUtils.nowUtcLocalDateTime(), SubscriptionStatus.ACTIVE);
         return subscriptions.stream().map(this::convertToResponse).collect(Collectors.toList());
     }
     
-    @Transactional(readOnly = true)
+    @Transactional(value = "tenantTransactionManager", readOnly = true)
     public List<SubscriptionResponse> getExpiredTrials() {
         // Scheduler method - unscoped for global trial expiry processing
         List<AppSubscription> subscriptions = subscriptionRepository.findExpiredTrials(
@@ -207,7 +207,7 @@ class AppSubscriptionService {
         return subscriptions.stream().map(this::convertToResponse).collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "tenantTransactionManager", readOnly = true)
     public List<SubscriptionResponse> getExpiredTrialsByTenant(Long tenantId) {
         List<AppSubscription> subscriptions = subscriptionRepository.findExpiredTrialsByTenant(
             tenantId, DateUtils.nowUtcLocalDateTime(), SubscriptionStatus.TRIAL);

@@ -34,18 +34,18 @@ public class ReportService {
 
     // ---------- CRUD ----------
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "messageTransactionManager", readOnly = true)
     public List<CustomReport> listReports(Long tenantId) {
         return reportRepository.findByTenantIdAndIsDeletedFalse(tenantId);
     }
 
-    @Transactional
+    @Transactional("messageTransactionManager")
     public CustomReport createReport(CustomReport report, Long tenantId) {
         report.setTenantId(tenantId);
         return reportRepository.save(report);
     }
 
-    @Transactional
+    @Transactional("messageTransactionManager")
     @CacheEvict(value = "reports", key = "#id + '-' + #tenantId")
     public CustomReport updateReport(Long id, CustomReport update, Long tenantId) {
         CustomReport report = reportRepository.findByIdAndTenantIdAndIsDeletedFalse(id, tenantId)
@@ -59,7 +59,7 @@ public class ReportService {
         return saved;
     }
 
-    @Transactional
+    @Transactional("messageTransactionManager")
     @CacheEvict(value = "reports", key = "#id + '-' + #tenantId")
     public void deleteReport(Long id, Long tenantId) {
         CustomReport report = reportRepository.findByIdAndTenantIdAndIsDeletedFalse(id, tenantId)
@@ -70,7 +70,7 @@ public class ReportService {
 
     // ---------- Generation ----------
 
-    @Transactional
+    @Transactional("messageTransactionManager")
     @CacheEvict(value = "reports", key = "#reportId + '-' + #tenantId")
     public Map<String, Object> generateReport(Long reportId, Long tenantId) {
         CustomReport report = reportRepository.findByIdAndTenantIdAndIsDeletedFalse(reportId, tenantId)
@@ -83,7 +83,7 @@ public class ReportService {
         return data;
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "messageTransactionManager", readOnly = true)
     @Cacheable(value = "reports", key = "#reportId + '-' + #tenantId")
     public Map<String, Object> getLatestResult(Long reportId, Long tenantId) {
         CustomReport report = reportRepository.findByIdAndTenantIdAndIsDeletedFalse(reportId, tenantId)

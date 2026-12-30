@@ -29,7 +29,7 @@ public class IntelligentSupervisorService {
     private final ConversationRepository conversationRepository;
     private final NotificationWebSocketHandler notificationWebSocketHandler;
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public SupervisorSessionResponse startSupervisorSession(CreateSupervisorSessionRequest request) {
         log.info("Starting supervisor session for supervisor: {}, conversation: {}",
                 request.supervisorId(), request.conversationId());
@@ -64,7 +64,7 @@ public class IntelligentSupervisorService {
         return mapToDto(saved);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public SupervisorSessionResponse endSupervisorSession(Long sessionId, String notes, Integer rating) {
         log.info("Ending supervisor session with ID: {}", sessionId);
 
@@ -91,7 +91,7 @@ public class IntelligentSupervisorService {
         return mapToDto(updated);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public SupervisorSessionResponse recordIntervention(Long sessionId) {
         log.info("Recording intervention for supervisor session: {}", sessionId);
 
@@ -109,7 +109,7 @@ public class IntelligentSupervisorService {
      * Whisper is broadcast to the tenant via WebSocket only — it is never sent to the customer.
      * Requires an ACTIVE session with canIntervene=true.
      */
-    @Transactional
+    @Transactional("appTransactionManager")
     public void sendWhisper(Long sessionId, String content) {
         log.info("Supervisor whisper on session {}", sessionId);
 
@@ -146,7 +146,7 @@ public class IntelligentSupervisorService {
         }
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public void deleteSupervisorSession(Long id) {
         log.info("Deleting supervisor session with ID: {}", id);
         SupervisorSession session = findSessionForCurrentTenant(id);
@@ -154,7 +154,7 @@ public class IntelligentSupervisorService {
         log.info("Supervisor session deleted successfully");
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<SupervisorSessionResponse> getAllSupervisorSessions(Map<String, String> params) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> sessions = supervisorSessionRepository
@@ -164,13 +164,13 @@ public class IntelligentSupervisorService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public SupervisorSessionResponse getSupervisorSessionById(Long id) {
         SupervisorSession session = findSessionForCurrentTenant(id);
         return mapToDto(session);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<SupervisorSessionResponse> getSupervisorSessionsBySupervisor(Long supervisorId) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> sessions = supervisorSessionRepository
@@ -180,7 +180,7 @@ public class IntelligentSupervisorService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<SupervisorSessionResponse> getSupervisorSessionsByConversation(Long conversationId) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> sessions = supervisorSessionRepository
@@ -190,7 +190,7 @@ public class IntelligentSupervisorService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<SupervisorSessionResponse> getActiveSupervisorSessions() {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> sessions = supervisorSessionRepository
@@ -200,7 +200,7 @@ public class IntelligentSupervisorService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public SupervisorSessionResponse getActiveSessionForSupervisorAndConversation(Long supervisorId, Long conversationId) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         return supervisorSessionRepository
@@ -210,7 +210,7 @@ public class IntelligentSupervisorService {
                 .orElse(null);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public long getActiveSessionCount(Long supervisorId) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         return supervisorSessionRepository.countByTenantIdAndSupervisorIdAndSessionStatus(
@@ -288,7 +288,7 @@ public class IntelligentSupervisorService {
                 .build();
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public SupervisorTakeoverResult takeoverConversation(Long supervisorId, Long conversationId, SupervisorSession.SessionType sessionType) {
         log.info("Supervisor {} taking over conversation {} with session type {}", supervisorId, conversationId, sessionType);
         
@@ -349,7 +349,7 @@ public class IntelligentSupervisorService {
                 .build();
     }
     
-    @Transactional
+    @Transactional("appTransactionManager")
     public SupervisorTakeoverResult releaseConversation(Long sessionId) {
         log.info("Releasing conversation from supervisor session {}", sessionId);
         
@@ -395,7 +395,7 @@ public class IntelligentSupervisorService {
                 .build();
     }
     
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public boolean isConversationTakenOver(Long conversationId) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> activeSessions = supervisorSessionRepository
@@ -405,7 +405,7 @@ public class IntelligentSupervisorService {
                 .anyMatch(session -> session.getConversationId().equals(conversationId));
     }
     
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<SupervisorSessionResponse> getActiveSessionsForConversation(Long conversationId) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> sessions = supervisorSessionRepository
@@ -419,7 +419,7 @@ public class IntelligentSupervisorService {
 
     // Additional methods merged from SupervisorSessionService
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public SupervisorSessionResponse createSupervisorSession(Long supervisorId, Long conversationId, SupervisorSession.SessionType sessionType) {
         log.info("Creating supervisor session for supervisor {} and conversation {} with type {}", supervisorId, conversationId, sessionType);
 
@@ -451,7 +451,7 @@ public class IntelligentSupervisorService {
         return mapToDto(saved);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public SupervisorSessionResponse interruptSupervisorSession(Long sessionId) {
         log.info("Interrupting supervisor session with ID: {}", sessionId);
 
@@ -476,7 +476,7 @@ public class IntelligentSupervisorService {
         return mapToDto(updated);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public SupervisorSessionResponse updateMonitoredAgent(Long sessionId, Long monitoredAgentId) {
         log.info("Updating monitored agent to {} for supervisor session with ID: {}", monitoredAgentId, sessionId);
 
@@ -489,7 +489,7 @@ public class IntelligentSupervisorService {
         return mapToDto(updated);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<SupervisorSessionResponse> getActiveSessionsBySupervisor(Long supervisorId) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> sessions = supervisorSessionRepository.findByTenantIdAndSupervisorIdAndSessionStatus(
@@ -497,20 +497,20 @@ public class IntelligentSupervisorService {
         return sessions.stream().map(this::mapToDto).collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<SupervisorSessionResponse> getSessionsByConversation(Long conversationId) {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> sessions = supervisorSessionRepository.findByTenantIdAndConversationId(tenantId, conversationId);
         return sessions.stream().map(this::mapToDto).collect(Collectors.toList());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public Long getActiveSessionCount() {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         return supervisorSessionRepository.countByTenantIdAndSessionStatus(tenantId, SupervisorSession.SessionStatus.ACTIVE);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<SupervisorSessionResponse> getAllActiveSessions() {
         Long tenantId = com.chatbot.core.kernel.tenant.TenantContext.getTenantId();
         List<SupervisorSession> sessions = supervisorSessionRepository.findByTenantIdAndSessionStatus(

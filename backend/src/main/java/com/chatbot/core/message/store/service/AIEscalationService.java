@@ -37,7 +37,7 @@ public class AIEscalationService {
      * Analyze conversation and determine if AI escalation is needed (Asynchronously)
      */
     @Async("taskExecutor")
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void analyzeAndEscalateIfNeeded(Long conversationId) {
         if (!llmClient.isEnabled()) {
             log.debug("LLM client is disabled, skipping AI escalation analysis");
@@ -273,7 +273,7 @@ public class AIEscalationService {
     /**
      * Manually trigger AI analysis for a conversation
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void triggerAIAnalysis(Long conversationId) {
         log.info("Manually triggering AI analysis for conversation {}", conversationId);
         analyzeAndEscalateIfNeeded(conversationId);

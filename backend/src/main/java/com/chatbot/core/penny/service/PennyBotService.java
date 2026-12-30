@@ -83,7 +83,7 @@ public class PennyBotService {
     /**
      * Create a new Penny Bot
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public PennyBotResponse createBot(String ownerId, PennyBotRequest request) {
         // Check create permissions
         if (!canManageBots(ownerId, request.tenantKey())) {
@@ -235,7 +235,7 @@ public class PennyBotService {
      * Update Penny Bot
      */
     @CacheEvict(value = "chatbots", key = "#id")
-    @Transactional
+    @Transactional("messageTransactionManager")
     public PennyBotResponse updateBot(UUID id, PennyBotRequest request) {
         log.info("Updating Penny bot: {}", id);
 
@@ -274,7 +274,7 @@ public class PennyBotService {
      * Enable Penny Bot
      */
     @CacheEvict(value = "chatbots", key = "#id")
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void enableBot(UUID id) {
         log.info("Enabling Penny bot: {}", id);
         Long tenantId = TenantContext.getTenantId();
@@ -294,7 +294,7 @@ public class PennyBotService {
      * Disable Penny Bot
      */
     @CacheEvict(value = "chatbots", key = "#id")
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void disableBot(UUID id) {
         log.info("Disabling Penny bot: {}", id);
         Long tenantId = TenantContext.getTenantId();
@@ -314,7 +314,7 @@ public class PennyBotService {
      * Delete Penny Bot
      */
     @CacheEvict(value = "chatbots", key = "#id")
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void deleteBot(UUID id) {
         log.info("Deleting Penny bot: {}", id);
         Long tenantId = TenantContext.getTenantId();

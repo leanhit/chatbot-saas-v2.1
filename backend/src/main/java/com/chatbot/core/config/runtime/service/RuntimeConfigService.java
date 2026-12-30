@@ -19,7 +19,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 @Slf4j
-@Transactional
+@Transactional("configTransactionManager")
 public class RuntimeConfigService {
 
     private final RuntimeConfigRepository runtimeConfigRepository;
@@ -100,7 +100,7 @@ public class RuntimeConfigService {
         }
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "configTransactionManager", readOnly = true)
     public ConfigResponse getConfig(String configKey, Long tenantId, Long userId) {
         List<RuntimeConfig> configs = runtimeConfigRepository.findEffectiveConfigByKey(configKey, tenantId, userId);
         
@@ -113,7 +113,7 @@ public class RuntimeConfigService {
         return runtimeConfigMapper.toResponse(config);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "configTransactionManager", readOnly = true)
     public List<ConfigResponse> getAllConfigs(Long tenantId, Long userId) {
         List<RuntimeConfig> configs = runtimeConfigRepository.findEffectiveConfigs(tenantId, userId);
         return configs.stream()
@@ -162,7 +162,7 @@ public class RuntimeConfigService {
         log.info("Deleted runtime config: {}", config.getConfigKey());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "configTransactionManager", readOnly = true)
     public String getConfigValue(String configKey, Long tenantId, Long userId) {
         try {
             ConfigResponse config = getConfig(configKey, tenantId, userId);
@@ -173,7 +173,7 @@ public class RuntimeConfigService {
         }
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "configTransactionManager", readOnly = true)
     public String getConfigValueWithDefault(String configKey, String defaultValue, Long tenantId, Long userId) {
         String value = getConfigValue(configKey, tenantId, userId);
         return value != null ? value : defaultValue;

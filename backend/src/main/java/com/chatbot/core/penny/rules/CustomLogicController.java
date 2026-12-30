@@ -743,7 +743,7 @@ public class CustomLogicController {
      * Import custom logic configuration with merge strategy
      */
     @PostMapping("/import")
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(value = "messageTransactionManager", rollbackFor = Exception.class)
     public ResponseEntity<ApiResponse<Map<String, Object>>> importCustomLogic(
             @PathVariable String botId,
             @RequestBody ImportCustomLogicRequest importData,
@@ -1083,7 +1083,7 @@ public class CustomLogicController {
                 tenantId
             );
             
-            // Transaction will automatically rollback due to @Transactional
+            // Transaction will automatically rollback due to @Transactional("messageTransactionManager")
             throw new RuntimeException("Import failed, transaction rolled back", e);
         }
     }
@@ -1092,7 +1092,7 @@ public class CustomLogicController {
      * Import from Botpress JSON format
      */
     @PostMapping("/import/botpress")
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(value = "messageTransactionManager", rollbackFor = Exception.class)
     public ResponseEntity<ApiResponse<Map<String, Object>>> importFromBotpress(
             @PathVariable String botId,
             @RequestBody BotpressImportRequest botpressData,
@@ -1282,7 +1282,7 @@ public class CustomLogicController {
                 tenantId
             );
             
-            // Transaction will automatically rollback due to @Transactional
+            // Transaction will automatically rollback due to @Transactional("messageTransactionManager")
             throw new RuntimeException("Botpress import failed, transaction rolled back", e);
         }
     }

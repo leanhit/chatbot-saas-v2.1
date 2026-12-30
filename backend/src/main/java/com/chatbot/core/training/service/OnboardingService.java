@@ -62,7 +62,7 @@ public class OnboardingService {
             });
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public AgentOnboardingProgress completeTask(Long agentId, Long taskId, Long tenantId, String notes) {
         AgentOnboardingProgress progress = onboardingProgressRepository
             .findByAgentIdAndTaskIdAndTenantId(agentId, taskId, tenantId)
@@ -103,7 +103,7 @@ public class OnboardingService {
         return true;
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public void approveTask(Long agentId, Long taskId, Long supervisorId, String comments, Long tenantId) {
         AgentOnboardingProgress progress = onboardingProgressRepository
             .findByAgentIdAndTaskIdAndTenantId(agentId, taskId, tenantId)
@@ -118,7 +118,7 @@ public class OnboardingService {
                 "ONBOARDING_TASK_APPROVED", "agentId=" + agentId + ", taskId=" + taskId);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public void rejectTask(Long agentId, Long taskId, Long supervisorId, String comments, Long tenantId) {
         AgentOnboardingProgress progress = onboardingProgressRepository
             .findByAgentIdAndTaskIdAndTenantId(agentId, taskId, tenantId)

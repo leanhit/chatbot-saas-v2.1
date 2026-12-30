@@ -24,7 +24,7 @@ public class MarketplaceChannelAccountService {
     private final ChannelCredentialEncryptionService encryptionService;
     private final PackageLimitValidationService limitValidationService;
 
-    @Transactional
+    @Transactional("spokesTransactionManager")
     public Response create(CreateRequest request) {
         Long tenantId = requireTenant();
         limitValidationService.validateChannelConnection(tenantId, request.provider().name());
@@ -49,14 +49,14 @@ public class MarketplaceChannelAccountService {
         return toResponse(repository.save(account));
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "spokesTransactionManager", readOnly = true)
     public List<Response> list() {
         Long tenantId = requireTenant();
         return repository.findByTenantIdAndActiveTrueOrderByUpdatedAtDesc(tenantId)
                 .stream().map(this::toResponse).toList();
     }
 
-    @Transactional
+    @Transactional("spokesTransactionManager")
     public Response rotate(UUID id, RotateRequest request) {
         Long tenantId = requireTenant();
         MarketplaceChannelAccount account = repository.findByIdAndTenantId(id, tenantId)
@@ -77,7 +77,7 @@ public class MarketplaceChannelAccountService {
         return toResponse(repository.save(account));
     }
 
-    @Transactional
+    @Transactional("spokesTransactionManager")
     public boolean revoke(UUID id) {
         Long tenantId = requireTenant();
         return repository.findByIdAndTenantId(id, tenantId)

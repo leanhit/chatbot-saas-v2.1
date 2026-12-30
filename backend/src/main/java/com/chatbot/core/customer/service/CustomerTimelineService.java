@@ -40,7 +40,7 @@ public class CustomerTimelineService {
     private final MessageRepository messageRepository;
     private final CustomerTimelineMapper timelineMapper;
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<TimelineEventResponse> getTimeline(Long customerProfileId, Long tenantId) {
         CustomerProfile profile = customerProfileRepository.findByIdAndTenantId(customerProfileId, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Customer profile not found: " + customerProfileId));

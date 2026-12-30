@@ -17,47 +17,47 @@ public abstract class BaseService<T, ID, R extends BaseRepository<T, ID>> {
         this.repository = repository;
     }
 
-    @Transactional
+    @Transactional("sharedTransactionManager")
     public T save(T entity) {
         return repository.save(entity);
     }
 
-    @Transactional
+    @Transactional("sharedTransactionManager")
     public List<T> saveAll(List<T> entities) {
         return repository.saveAll(entities);
     }
 
-    @Transactional
+    @Transactional("sharedTransactionManager")
     public void deleteById(ID id) {
         repository.deleteById(id);
     }
 
-    @Transactional
+    @Transactional("sharedTransactionManager")
     public void delete(T entity) {
         repository.delete(entity);
     }
 
-    @Transactional
+    @Transactional("sharedTransactionManager")
     public void deleteAll(List<T> entities) {
         repository.deleteAll(entities);
     }
 
-    @Transactional
+    @Transactional("sharedTransactionManager")
     public void softDelete(T entity) {
         repository.softDelete(entity);
     }
 
-    @Transactional
+    @Transactional("sharedTransactionManager")
     public void softDeleteById(ID id) {
         repository.softDeleteById(id);
     }
 
-    @Transactional
+    @Transactional("sharedTransactionManager")
     public void restore(T entity) {
         repository.restore(entity);
     }
 
-    @Transactional
+    @Transactional("sharedTransactionManager")
     public void restoreById(ID id) {
         repository.restoreById(id);
     }
@@ -106,7 +106,7 @@ public abstract class BaseService<T, ID, R extends BaseRepository<T, ID>> {
         return repository.countActive();
     }
 
-    @Transactional
+    @Transactional("sharedTransactionManager")
     public void deleteInactive() {
         repository.deleteInactive();
     }
@@ -168,21 +168,21 @@ public abstract class BaseService<T, ID, R extends BaseRepository<T, ID>> {
         }
     }
 
-    @Transactional
+    @Transactional("sharedTransactionManager")
     public T create(T entity, String createdBy) {
         validateEntity(entity);
         createAuditFields(entity, createdBy);
         return save(entity);
     }
 
-    @Transactional
+    @Transactional("sharedTransactionManager")
     public T update(T entity, String updatedBy) {
         validateEntity(entity);
         updateAuditFields(entity, updatedBy);
         return save(entity);
     }
 
-    @Transactional
+    @Transactional("sharedTransactionManager")
     public T createOrUpdate(T entity, String userId) {
         validateEntity(entity);
         if (entity instanceof BaseTenantEntity) {

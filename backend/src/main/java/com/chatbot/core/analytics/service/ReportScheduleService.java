@@ -27,12 +27,12 @@ public class ReportScheduleService {
     private final ReportScheduleRepository scheduleRepository;
     private final CustomReportRepository reportRepository;
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "messageTransactionManager", readOnly = true)
     public List<ReportSchedule> listSchedules(Long tenantId) {
         return scheduleRepository.findByTenantIdAndIsDeletedFalse(tenantId);
     }
 
-    @Transactional
+    @Transactional("messageTransactionManager")
     public ReportSchedule createSchedule(ReportSchedule schedule, Long tenantId) {
         // Report must belong to same tenant
         CustomReport report = reportRepository
@@ -45,7 +45,7 @@ public class ReportScheduleService {
         return scheduleRepository.save(schedule);
     }
 
-    @Transactional
+    @Transactional("messageTransactionManager")
     public ReportSchedule updateSchedule(Long id, ReportSchedule update, Long tenantId) {
         ReportSchedule schedule = scheduleRepository.findByIdAndTenantIdAndIsDeletedFalse(id, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Schedule not found"));
@@ -58,7 +58,7 @@ public class ReportScheduleService {
         return scheduleRepository.save(schedule);
     }
 
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void deleteSchedule(Long id, Long tenantId) {
         ReportSchedule schedule = scheduleRepository.findByIdAndTenantIdAndIsDeletedFalse(id, tenantId)
             .orElseThrow(() -> new IllegalArgumentException("Schedule not found"));

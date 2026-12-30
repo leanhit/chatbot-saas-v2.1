@@ -37,7 +37,7 @@ public class CustomerTagService {
                 .toList();
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public CustomerTagResponse createTag(CreateCustomerTagRequest request, Long tenantId) {
         if (tagRepository.existsByTenantIdAndNameIgnoreCase(tenantId, request.name())) {
             throw new IllegalArgumentException("Tag name already exists: " + request.name());
@@ -52,7 +52,7 @@ public class CustomerTagService {
         return tagMapper.toResponse(tagRepository.save(tag));
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public CustomerTagResponse updateTag(Long id, UpdateCustomerTagRequest request, Long tenantId) {
         CustomerTag tag = findTagForTenant(id, tenantId);
         if (request.name() != null && !request.name().isBlank()) {
@@ -67,7 +67,7 @@ public class CustomerTagService {
         return tagMapper.toResponse(tagRepository.save(tag));
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public void deleteTag(Long id, Long tenantId) {
         CustomerTag tag = findTagForTenant(id, tenantId);
         tag.softDelete();
@@ -75,7 +75,7 @@ public class CustomerTagService {
     }
 
     /** Gán nhiều tag cho một customer profile (idempotent — tag đã có thì bỏ qua). */
-    @Transactional
+    @Transactional("appTransactionManager")
     public void assignTags(AssignCustomerTagsRequest request, Long tenantId) {
         CustomerProfile profile = profileRepository.findByIdAndTenantId(request.customerProfileId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer profile not found"));
@@ -86,7 +86,7 @@ public class CustomerTagService {
     }
 
     /** Gỡ nhiều tag khỏi customer profile. */
-    @Transactional
+    @Transactional("appTransactionManager")
     public void unassignTags(AssignCustomerTagsRequest request, Long tenantId) {
         CustomerProfile profile = profileRepository.findByIdAndTenantId(request.customerProfileId(), tenantId)
                 .orElseThrow(() -> new ResourceNotFoundException("Customer profile not found"));
@@ -96,7 +96,7 @@ public class CustomerTagService {
     }
 
     /** Danh sách customer profiles thuộc một tag (filter theo tag). */
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<CustomerProfile> getProfilesByTag(Long tagId, Long tenantId) {
         findTagForTenant(tagId, tenantId); // 404 nếu tag không thuộc tenant
         return profileRepository.findByCustomerTagsIdAndTenantId(tagId, tenantId);

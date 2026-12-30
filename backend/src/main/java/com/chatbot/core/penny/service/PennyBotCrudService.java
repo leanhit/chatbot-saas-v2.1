@@ -39,7 +39,7 @@ public class PennyBotCrudService {
     /**
      * Create Penny Bot with tenant validation and type selection
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public PennyBot createBot(String ownerId, String botName, PennyBotType botType, String description) {
         log.info("🤖 Creating Penny bot: {} of type: {} for owner: {}", botName, botType, ownerId);
         
@@ -93,7 +93,7 @@ public class PennyBotCrudService {
     /**
      * Auto-create bot for Facebook connection based on tenant needs
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public PennyBot autoCreateBotForConnection(String ownerId, String pageId) {
         log.info("🤖 Auto-creating Penny bot for connection: pageId={}, owner={}", pageId, ownerId);
         
@@ -113,7 +113,7 @@ public class PennyBotCrudService {
     /**
      * Update bot information
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public PennyBot updateBot(UUID botId, String botName, String description, Boolean isEnabled) {
         log.info("🔄 Updating Penny bot: {}", botId);
         
@@ -141,7 +141,7 @@ public class PennyBotCrudService {
     /**
      * Update bot information with Map payload
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public PennyBot updateBot(UUID botId, Map<String, Object> updates, String ownerId) {
         log.info("📝 Updating Penny bot: {} with updates: {}", botId, updates);
         
@@ -184,7 +184,7 @@ public class PennyBotCrudService {
     /**
      * Toggle bot status (active/inactive)
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public PennyBot toggleBotStatus(UUID botId, boolean enabled, String ownerId) {
         log.info("🔄 Toggling Penny bot: {} to {} by owner: {}", botId, enabled, ownerId);
         
@@ -233,7 +233,7 @@ public class PennyBotCrudService {
     /**
      * Delete bot with basic checks
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public boolean deleteBot(UUID botId, String ownerId) {
         log.info("🗑️ Deleting Penny bot: {} by owner: {}", botId, ownerId);
         

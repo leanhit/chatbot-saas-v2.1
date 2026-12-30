@@ -230,7 +230,7 @@ public class TimeoutWorkflow {
      * Auto-close inactive conversations
      * This can be called manually or scheduled
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public void autoCloseInactiveConversation(Long conversationId) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) return;

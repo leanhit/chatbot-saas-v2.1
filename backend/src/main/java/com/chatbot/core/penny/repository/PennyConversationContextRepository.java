@@ -42,10 +42,10 @@ public interface PennyConversationContextRepository extends JpaRepository<PennyC
     Optional<Instant> findLastUpdatedByTenantId(@Param("tenantId") Long tenantId);
 
     @Modifying
-    @Transactional
+    @Transactional("messageTransactionManager")
     void deleteByContextKey(String contextKey);
 
     @Modifying
-    @Transactional
+    @Transactional("messageTransactionManager")
     void deleteByTenantIdAndBotId(Long tenantId, String botId);
 }

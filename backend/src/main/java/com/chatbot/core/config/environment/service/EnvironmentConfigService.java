@@ -35,17 +35,17 @@ public class EnvironmentConfigService {
         log.info("Loaded {} environment configs for environment: {}", configCache.size(), currentEnvironment);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "configTransactionManager", readOnly = true)
     public String getConfig(String configKey) {
         return configCache.get(configKey);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "configTransactionManager", readOnly = true)
     public String getConfigWithDefault(String configKey, String defaultValue) {
         return configCache.getOrDefault(configKey, defaultValue);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "configTransactionManager", readOnly = true)
     public Integer getIntConfig(String configKey) {
         String value = getConfig(configKey);
         if (value == null) {
@@ -59,7 +59,7 @@ public class EnvironmentConfigService {
         }
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "configTransactionManager", readOnly = true)
     public Boolean getBooleanConfig(String configKey) {
         String value = getConfig(configKey);
         if (value == null) {
@@ -68,7 +68,7 @@ public class EnvironmentConfigService {
         return Boolean.parseBoolean(value);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "configTransactionManager", readOnly = true)
     public List<EnvironmentConfigResponse> getAllConfigs() {
         return environmentConfigRepository.findActiveConfigsByEnvironment(currentEnvironment).stream()
                 .peek(config -> {
@@ -80,7 +80,7 @@ public class EnvironmentConfigService {
                 .toList();
     }
 
-    @Transactional
+    @Transactional("configTransactionManager")
     public EnvironmentConfigResponse createConfig(String environment, String configKey, String configValue, String description) {
         log.info("Creating environment config: {} for environment: {}", configKey, environment);
 
@@ -110,7 +110,7 @@ public class EnvironmentConfigService {
         return environmentConfigMapper.toResponse(savedConfig);
     }
 
-    @Transactional
+    @Transactional("configTransactionManager")
     public EnvironmentConfigResponse updateConfig(Long configId, String configValue, String description) {
         EnvironmentConfig config = environmentConfigRepository.findById(configId)
                 .orElseThrow(() -> new RuntimeException("Environment config not found"));
@@ -129,7 +129,7 @@ public class EnvironmentConfigService {
         return environmentConfigMapper.toResponse(updatedConfig);
     }
 
-    @Transactional
+    @Transactional("configTransactionManager")
     public void deactivateConfig(Long configId) {
         EnvironmentConfig config = environmentConfigRepository.findById(configId)
                 .orElseThrow(() -> new RuntimeException("Environment config not found"));
@@ -145,7 +145,7 @@ public class EnvironmentConfigService {
         log.info("Deactivated environment config: {}", config.getConfigKey());
     }
 
-    @Transactional
+    @Transactional("configTransactionManager")
     public void reloadConfigs() {
         loadEnvironmentConfigs();
         log.info("Reloaded environment configs for environment: {}", currentEnvironment);
@@ -162,12 +162,12 @@ public class EnvironmentConfigService {
         }
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "configTransactionManager", readOnly = true)
     public List<String> getActiveEnvironments() {
         return environmentConfigRepository.findActiveEnvironments();
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "configTransactionManager", readOnly = true)
     public boolean hasConfig(String configKey) {
         return configCache.containsKey(configKey);
     }

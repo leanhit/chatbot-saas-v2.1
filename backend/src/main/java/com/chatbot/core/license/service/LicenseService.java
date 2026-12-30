@@ -63,7 +63,7 @@ public class LicenseService {
         return licenseMapper.toResponse(license, user.getEmail());
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     @Caching(evict = {
         @CacheEvict(value = "licenses", key = "#request.userId"),
         @CacheEvict(value = "license-features", allEntries = true),
@@ -96,7 +96,7 @@ public class LicenseService {
         return licenseMapper.toResponse(savedLicense, user.getEmail());
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     @Caching(evict = {
         @CacheEvict(value = "licenses", allEntries = true),
         @CacheEvict(value = "license-features", allEntries = true),
@@ -140,7 +140,7 @@ public class LicenseService {
         return licenseMapper.toResponse(updatedLicense, user.getEmail());
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     @Caching(evict = {
         @CacheEvict(value = "licenses", allEntries = true),
         @CacheEvict(value = "license-features", allEntries = true),
@@ -159,7 +159,7 @@ public class LicenseService {
         log.info("License revoked successfully: {}", licenseId);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     @Caching(evict = {
         @CacheEvict(value = "licenses", key = "#userId"),
         @CacheEvict(value = "license-features", allEntries = true),
@@ -179,40 +179,40 @@ public class LicenseService {
         log.info("Revoked {} licenses for user: {}", licenses.size(), userId);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public boolean hasActiveLicense(Long userId) {
         return licenseRepository.hasActiveLicense(userId);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     @Cacheable(value = "license-features", key = "#userId + ':' + #feature")
     public boolean hasFeature(Long userId, String feature) {
         Optional<License> licenseOpt = licenseRepository.findActiveLicenseByUserId(userId);
         return licenseOpt.map(license -> license.hasFeature(feature)).orElse(false);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     @Cacheable(value = "license-modules", key = "#userId + ':' + #module")
     public boolean hasModule(Long userId, String module) {
         Optional<License> licenseOpt = licenseRepository.findActiveLicenseByUserId(userId);
         return licenseOpt.map(license -> license.hasModule(module)).orElse(false);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     @Cacheable(value = "license-limits", key = "#userId + ':' + #limitKey")
     public Integer getLimit(Long userId, String limitKey) {
         Optional<License> licenseOpt = licenseRepository.findActiveLicenseByUserId(userId);
         return licenseOpt.map(license -> license.getLimit(limitKey)).orElse(null);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<License> getExpiredLicenses() {
         return licenseRepository.findExpiredLicenses();
     }
 
     // --- DEVICE BINDING LOGIC ---
 
-    @Transactional
+    @Transactional("appTransactionManager")
     @CacheEvict(value = "device-bindings", key = "#userId")
     public DeviceBindingResponse bindDevice(Long userId, String deviceId, String deviceName) {
         if (deviceId == null || deviceId.isBlank() || deviceId.length() > 128) {
@@ -259,7 +259,7 @@ public class LicenseService {
         return licenseMapper.toResponse(saved);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     @Cacheable(value = "device-bindings", key = "#userId")
     public List<DeviceBindingResponse> getUserDevices(Long userId) {
         log.debug("Fetching device bindings for user: {}", userId);
@@ -269,7 +269,7 @@ public class LicenseService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     @CacheEvict(value = "device-bindings", key = "#userId")
     public void unbindDevice(Long userId, String deviceId) {
         log.info("Unbinding device {} for user {}", deviceId, userId);

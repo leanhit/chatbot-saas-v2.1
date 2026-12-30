@@ -24,7 +24,7 @@ class CategoryService {
     private final CategoryMapper categoryMapper;
     
     // --- CREATE ---
-    @Transactional
+    @Transactional("minioTransactionManager")
     public CategoryResponse createCategory(CategoryRequest requestDto) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -43,7 +43,7 @@ class CategoryService {
     }
 
     // --- CREATE GLOBAL (no tenant context) ---
-    @Transactional
+    @Transactional("minioTransactionManager")
     public CategoryResponse createCategoryGlobal(CategoryRequest requestDto) {
         // Check if global category already exists
         if (categoryRepository.findByNameAndTenantIdIsNull(requestDto.name()).isPresent()) {
@@ -101,7 +101,7 @@ class CategoryService {
     }
     
     // --- UPDATE ---
-    @Transactional
+    @Transactional("minioTransactionManager")
     public CategoryResponse updateCategory(UUID id, CategoryRequest requestDto) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -125,7 +125,7 @@ class CategoryService {
     }
 
     // --- DELETE ---
-    @Transactional
+    @Transactional("minioTransactionManager")
     public void deleteCategory(UUID id) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {

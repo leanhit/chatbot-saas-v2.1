@@ -123,7 +123,7 @@ public class FeedbackService {
                 .collect(Collectors.toList());
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public FeedbackResponse updateFeedback(Long id, UpdateFeedbackRequest request, Long tenantId, String reviewedBy) {
         Feedback feedback = feedbackRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Feedback not found with id: " + id));
@@ -149,7 +149,7 @@ public class FeedbackService {
         return toDto(saved);
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public void deleteFeedback(Long id, Long tenantId) {
         Feedback feedback = feedbackRepository.findByIdAndTenantId(id, tenantId)
                 .orElseThrow(() -> new IllegalArgumentException("Feedback not found with id: " + id));
@@ -162,7 +162,7 @@ public class FeedbackService {
         }
     }
 
-    @Transactional
+    @Transactional("appTransactionManager")
     public void updateCustomerSatisfactionScore(Long customerProfileId, Long tenantId) {
         List<Feedback> feedbackList = feedbackRepository.findByCustomerProfileIdAndTenantId(customerProfileId, tenantId);
 

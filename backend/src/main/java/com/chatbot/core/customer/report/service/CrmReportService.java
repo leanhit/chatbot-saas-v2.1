@@ -59,7 +59,7 @@ public class CrmReportService {
 
     // ---------- Overview ----------
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public CrmOverviewResponse overview(Long tenantId, Period p) {
         long total = conversationRepository.countInRange(tenantId, p.fromDt(), p.toDt());
         return new CrmOverviewResponse(
@@ -71,7 +71,7 @@ public class CrmReportService {
 
     // ---------- Lead conversion ----------
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public LeadConversionResponse leadConversion(Long tenantId, Period p) {
         List<Object[]> rows = customerProfileRepository.countByPipelineStage(tenantId);
         // Đếm theo stage name
@@ -97,7 +97,7 @@ public class CrmReportService {
 
     // ---------- Response times ----------
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public ResponseTimesResponse responseTimes(Long tenantId, Period p) {
         return new ResponseTimesResponse(
                 conversationRepository.avgFirstAgentResponseSecondsInRange(tenantId, p.fromDt(), p.toDt()),
@@ -108,7 +108,7 @@ public class CrmReportService {
 
     // ---------- Agent workload / leaderboard ----------
 
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public List<AgentWorkloadItem> agentWorkload(Long tenantId, Period p) {
         Map<Long, String> agentNames = agentRepository.findByTenantId(tenantId).stream()
                 .collect(Collectors.toMap(Agent::getId, Agent::getName, (a, b) -> a));
@@ -134,7 +134,7 @@ public class CrmReportService {
      * Export conversations ra CSV. Sync, giới hạn {@value #CSV_ROW_LIMIT} dòng
      * (async export cho volume lớn để phase sau nếu cần).
      */
-    @Transactional(readOnly = true)
+    @Transactional(value = "appTransactionManager", readOnly = true)
     public String exportConversationsCsv(Long tenantId, Period p) {
         List<Conversation> rows = conversationRepository.findForCrmReport(tenantId, p.fromDt(), p.toDt());
         boolean truncated = rows.size() > CSV_ROW_LIMIT;

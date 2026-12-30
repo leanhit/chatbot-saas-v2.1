@@ -586,7 +586,7 @@ public class PennyBotController {
      * This is for PennyBotConfig page - imports complete bot configuration
      */
     @PostMapping("/{botId}/config/import")
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(value = "messageTransactionManager", rollbackFor = Exception.class)
     public ResponseEntity<ApiResponse<Map<String, Object>>> importFullBotConfig(
             @PathVariable String botId,
             @RequestBody ImportPennyBotConfigRequest importData,
