@@ -789,9 +789,6 @@
       "goToPage": "Đi đến trang",
       "appSecret": "App Secret",
       "enterFacebookAppSecret": "Nhập App Secret Facebook",
-      "pageAccessToken": "Page Access Token",
-      "enterPageAccessToken": "Nhập Page Access Token",
-      "leaveBlankToKeepToken": "Để trống để giữ nguyên token hiện tại",
       "webhookUrl": "URL Webhook",
       "enterWebhookUrl": "Nhập URL webhook",
       "httpMethod": "Phương thức HTTP",
@@ -931,7 +928,8 @@
         "createFailed": "Tạo kết nối kênh thất bại",
         "actionSuccess": "Thao tác thành công",
         "actionFailed": "Thao tác thất bại"
-      }
+      },
+      "facebookTokenHint": "Kết nối Facebook sử dụng OAuth — token được quản lý tự động. Dùng Auto-Connect để liên kết trang."
     },
     "rules": {
       "title": "Quy tắc",

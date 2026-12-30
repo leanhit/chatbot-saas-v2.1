@@ -11,7 +11,9 @@ import com.chatbot.spokes.facebook.autoconnect.service.FacebookOAuthFlowService;
 import com.chatbot.spokes.facebook.autoconnect.service.FacebookOAuthStateService;
 import com.chatbot.spokes.facebook.autoconnect.dto.AutoConnectResponse;
 import com.chatbot.spokes.facebook.autoconnect.dto.AutoConnectClientRequest;
+import com.chatbot.spokes.facebook.autoconnect.dto.FacebookPagesRequest;
 import com.chatbot.spokes.facebook.connection.service.FacebookConnectionService;
+import com.chatbot.spokes.facebook.webhook.service.FacebookApiGraphService;
 import com.chatbot.spokes.facebook.connection.dto.CreateFacebookConnectionRequest;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
@@ -33,6 +35,7 @@ public class FbAutoConnectController {
   private final FacebookConnectionService facebookConnectionService;
   private final TenantPermissionValidator permissionValidator;
   private final FacebookOAuthFlowService facebookOAuthFlowService;
+  private final FacebookApiGraphService facebookApiGraphService;
 
   @Value("${facebook.autoconnect.legacy-token-endpoints.enabled:false}")
   private boolean legacyTokenEndpointsEnabled;
@@ -40,11 +43,13 @@ public class FbAutoConnectController {
   public FbAutoConnectController(FbAutoConnectService fbAutoConnectService,
                                  FacebookConnectionService facebookConnectionService,
                                  TenantPermissionValidator permissionValidator,
-                                 FacebookOAuthFlowService facebookOAuthFlowService) {
+                                 FacebookOAuthFlowService facebookOAuthFlowService,
+                                 FacebookApiGraphService facebookApiGraphService) {
     this.fbAutoConnectService = fbAutoConnectService;
     this.facebookConnectionService = facebookConnectionService;
     this.permissionValidator = permissionValidator;
     this.facebookOAuthFlowService = facebookOAuthFlowService;
+    this.facebookApiGraphService = facebookApiGraphService;
   }
 
   private void requireOwnerOrEditor() {
@@ -124,6 +129,19 @@ public class FbAutoConnectController {
             .build();
     
     return ResponseEntity.ok(ApiResponse.success(result));
+  }
+
+  /**
+   * List Facebook pages for a user access token.
+   * Token is sent in POST body — never exposed in URL query string.
+   */
+  @PostMapping("/pages")
+  public ResponseEntity<ApiResponse<java.util.List<java.util.Map<String, Object>>>> listUserPages(
+          @Valid @RequestBody FacebookPagesRequest request, Principal principal) {
+    requireOwnerOrEditor();
+    java.util.List<java.util.Map<String, Object>> pages =
+            facebookApiGraphService.getUserPages(request.userAccessToken());
+    return ResponseEntity.ok(ApiResponse.success(pages));
   }
 
   @PostMapping("/oauth/start")

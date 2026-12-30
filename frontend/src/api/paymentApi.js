@@ -61,18 +61,6 @@ class PaymentAPI {
     }
   }
 
-  // Manual complete payment (admin only)
-  async manualCompletePayment(referenceCode, bankTransactionId) {
-    try {
-      const response = await axios.post(`/simple-payment/admin/complete/${referenceCode}`, {
-        bankTransactionId
-      })
-      return response
-    } catch (error) {
-      throw error
-    }
-  }
-
   // Health check
   async healthCheck() {
     try {

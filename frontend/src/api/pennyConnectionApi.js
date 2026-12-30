@@ -53,7 +53,6 @@ export const pennyConnectionApi = {
         botName: connectionData.connectionName || connectionData.botName,
         pageId: connectionData.pageId,
         fanpageUrl: connectionData.fanpageUrl,
-        pageAccessToken: connectionData.pageAccessToken,
         isEnabled: connectionData.isEnabled !== undefined ? connectionData.isEnabled : true
       }
       return axios.post(`/connection/facebook`, fbData).catch(handleApiError)
@@ -73,7 +72,6 @@ export const pennyConnectionApi = {
         botName: connectionData.connectionName || connectionData.botName,
         pageId: connectionData.pageId,
         fanpageUrl: connectionData.fanpageUrl,
-        pageAccessToken: connectionData.pageAccessToken,
         isEnabled: connectionData.isEnabled !== undefined ? connectionData.isEnabled : true,
         isActive: connectionData.isActive
       }
@@ -123,6 +121,11 @@ export const pennyConnectionApi = {
 
   forceRefreshFacebookToken(pageId) {
     return forceRefreshFacebookToken(pageId)
+  },
+
+  // List Facebook pages for a user access token (server-side proxy — token never in URL)
+  listFacebookPages(userAccessToken) {
+    return axios.post(`/connection/facebook/auto-connect/pages`, { userAccessToken }).catch(handleApiError)
   },
 
   // Auto-connect Facebook pages

@@ -135,29 +135,9 @@
               </div>
               <div class="form-grid">
                 <div class="form-group">
-                  <label for="pageAccessToken" class="form-label">
-                    {{ $t('penny.connections.pageAccessToken') }}
-                    <span v-if="!isEditMode" class="required">*</span>
-                  </label>
-                  <div class="input-with-copy">
-                    <input
-                      id="pageAccessToken"
-                      v-model="formData.pageAccessToken"
-                      type="password"
-                      class="form-input"
-                      :placeholder="isEditMode
-                        ? $t('penny.connections.leaveBlankToKeepToken')
-                        : $t('penny.connections.enterPageAccessToken')"
-                      :required="!isEditMode"
-                    />
-                    <button
-                      type="button"
-                      @click="copyToClipboard(formData.pageAccessToken, 'pageAccessToken')"
-                      class="copy-button"
-                    >
-                      <Icon icon="mdi:content-copy" class="h-4 w-4" />
-                    </button>
-                  </div>
+                  <p class="form-hint">
+                    {{ $t('penny.connections.facebookTokenHint') }}
+                  </p>
                 </div>
               </div>
             </div>
@@ -457,7 +437,6 @@ export default {
       // Facebook fields
       pageId: '',
       fanpageUrl: '',
-      pageAccessToken: '',
       // Webhook fields
       webhookUrl: '',
       webhookMethod: 'POST',
@@ -492,7 +471,7 @@ export default {
     const isConnectionConfigValid = () => {
       switch (formData.value.connectionType) {
         case ConnectionType.FACEBOOK:
-          return formData.value.pageId && (isEditMode.value || formData.value.pageAccessToken)
+          return formData.value.pageId
         case ConnectionType.WEBHOOK:
           return formData.value.webhookUrl
         case ConnectionType.API:
@@ -527,7 +506,6 @@ export default {
       // Reset connection-specific fields when type changes
       formData.value.pageId = ''
       formData.value.fanpageUrl = ''
-      formData.value.pageAccessToken = ''
       formData.value.webhookUrl = ''
       formData.value.webhookMethod = 'POST'
       formData.value.webhookTimeout = 30
@@ -580,7 +558,6 @@ export default {
           botName: formData.value.connectionName,
           pageId: formData.value.pageId,
           fanpageUrl: formData.value.fanpageUrl,
-          pageAccessToken: formData.value.pageAccessToken || undefined,
           isEnabled: formData.value.isEnabled
         }
 
@@ -643,7 +620,6 @@ export default {
             connectionType: props.connection.connectionType || ConnectionType.FACEBOOK,
             pageId: props.connection.pageId || '',
             fanpageUrl: props.connection.fanpageUrl || '',
-            pageAccessToken: '',
             isEnabled: props.connection.isEnabled ?? true
           })
         } else if (props.bot) {

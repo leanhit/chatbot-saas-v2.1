@@ -131,19 +131,13 @@ export const useAuthStore = defineStore('auth', () => {
       // Skip profile fetch during login as it requires tenant context
       // 5. Determine redirect based on tenant data or query parameter
       const targetRedirect = router.currentRoute.value?.query?.redirect
-      if (targetRedirect && typeof targetRedirect === 'string' && targetRedirect.startsWith('/')) {
+      if (targetRedirect && typeof targetRedirect === 'string'
+          && targetRedirect.startsWith('/')
+          && !targetRedirect.startsWith('//')
+          && !targetRedirect.startsWith('/api/')) {
         console.log('🔄 Redirecting to custom target from query:', targetRedirect)
-        if (targetRedirect.startsWith('/api/') || targetRedirect.includes('http')) {
-          const separator = targetRedirect.includes('?') ? '&' : '?'
-          const redirectUrl = targetRedirect.startsWith('/api/')
-            ? `${targetRedirect}${separator}authToken=${encodeURIComponent(validToken)}`
-            : targetRedirect
-          window.location.href = redirectUrl
-          return { success: true, data: authData }
-        } else {
-          await router.push(targetRedirect)
-          return { success: true, data: authData }
-        }
+        await router.push(targetRedirect)
+        return { success: true, data: authData }
       }
 
       const tenantStore = useGatewayTenantStore()
@@ -225,18 +219,11 @@ export const useAuthStore = defineStore('auth', () => {
           
           // Check for redirect query parameter
           const targetRedirect = router.currentRoute.value?.query?.redirect
-          if (targetRedirect && typeof targetRedirect === 'string' && targetRedirect.startsWith('/')) {
-            if (targetRedirect.startsWith('/api/') || targetRedirect.includes('http')) {
-              const separator = targetRedirect.includes('?') ? '&' : '?'
-              const authTokenValue = token.value || authData.token
-              const redirectUrl = targetRedirect.startsWith('/api/')
-                ? `${targetRedirect}${separator}authToken=${encodeURIComponent(authTokenValue)}`
-                : targetRedirect
-              window.location.href = redirectUrl
-              return { success: true, data: authData }
-            } else {
-              await router.push(targetRedirect)
-            }
+          if (targetRedirect && typeof targetRedirect === 'string'
+              && targetRedirect.startsWith('/')
+              && !targetRedirect.startsWith('//')
+              && !targetRedirect.startsWith('/api/')) {
+            await router.push(targetRedirect)
           } else {
             // Redirect to dashboard
             await router.push('/dashboard');

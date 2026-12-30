@@ -375,11 +375,12 @@ export default {
     const loadFacebookPages = async () => {
       loadingPages.value = true
       try {
-        const response = await fetch(`https://graph.facebook.com/v18.0/me/accounts?access_token=${userAccessToken.value}`)
-        const data = await response.json()
+        // Server-side proxy: token đi trong POST body, không lộ trên URL
+        const response = await pennyConnectionApi.listFacebookPages(userAccessToken.value)
+        const pages = response?.data ?? response ?? []
         
-        if (data.data) {
-          availablePages.value = data.data.map(page => ({
+        if (Array.isArray(pages) && pages.length) {
+          availablePages.value = pages.map(page => ({
             id: page.id,
             name: page.name,
             category: page.category,
@@ -388,7 +389,7 @@ export default {
             access_token: page.access_token
           }))
         } else {
-          console.error('No pages found:', data)
+          console.error('No pages found:', pages)
         }
       } catch (error) {
         console.error('Failed to load Facebook pages:', error)

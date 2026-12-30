@@ -795,9 +795,6 @@
       "goToPage": "Go to page",
       "appSecret": "App Secret",
       "enterFacebookAppSecret": "Enter Facebook App Secret",
-      "pageAccessToken": "Page Access Token",
-      "enterPageAccessToken": "Enter Page Access Token",
-      "leaveBlankToKeepToken": "Leave blank to keep the current token",
       "webhookUrl": "Webhook URL",
       "enterWebhookUrl": "Enter webhook url",
       "httpMethod": "HTTP Method",
@@ -936,7 +933,8 @@
         "createFailed": "Failed to create channel connection",
         "actionSuccess": "Action completed successfully",
         "actionFailed": "Action failed"
-      }
+      },
+      "facebookTokenHint": "Facebook connection uses OAuth — tokens are managed automatically. Use Auto-Connect to link a page."
     },
     "rules": {
       "title": "Rules",

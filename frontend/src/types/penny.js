@@ -921,7 +921,6 @@ export class FacebookConnectionDto {
     this.botName = data.botName;
     this.pageId = data.pageId;
     this.fanpageUrl = data.fanpageUrl;
-    this.pageAccessToken = data.pageAccessToken;
     this.isEnabled = data.isEnabled;
     this.isActive = data.isActive;
     this.createdAt = data.createdAt;
@@ -967,7 +966,6 @@ export class CreateFacebookConnectionRequest {
     this.botName = data.botName;
     this.pageId = data.pageId;
     this.fanpageUrl = data.fanpageUrl;
-    this.pageAccessToken = data.pageAccessToken;
     this.isEnabled = data.isEnabled !== undefined ? data.isEnabled : true;
     this.chatbotProvider = data.chatbotProvider || 'BOTPRESS';
   }
@@ -986,10 +984,6 @@ export class CreateFacebookConnectionRequest {
       errors.push('Facebook Page ID is required');
     }
 
-    if (!this.pageAccessToken) {
-      errors.push('Page Access Token is required');
-    }
-
     return {
       isValid: errors.length === 0,
       errors
@@ -1005,7 +999,6 @@ export class CreateFacebookConnectionRequest {
       botName: this.botName,
       pageId: this.pageId,
       fanpageUrl: this.fanpageUrl,
-      pageAccessToken: this.pageAccessToken,
       isEnabled: this.isEnabled,
       chatbotProvider: this.chatbotProvider
     };

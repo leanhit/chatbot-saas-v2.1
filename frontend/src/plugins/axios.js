@@ -25,7 +25,8 @@ const instance = axios.create({
 });
 
 // Danh sách các API KHÔNG cần đính kèm Tenant ID (Global APIs)
-const EXCLUDED_PATHS = [
+// exact: chỉ khớp đúng path; prefix: khớp path + sub-paths (vd /images, /v1/packages)
+const EXCLUDED_EXACT_PATHS = [
     '/auth/login',
     '/auth/register',
     '/auth/refresh-token',
@@ -33,7 +34,7 @@ const EXCLUDED_PATHS = [
     '/auth/forgot-password', // Loại trừ quên mật khẩu
     '/auth/reset-password',  // Loại trừ đặt lại mật khẩu
     '/users/change-password',// Loại trừ đổi mật khẩu khi đã login
-    '/tenants',              // Create/list tenants - không cần tenant context
+    '/tenants',              // Create/list tenants - không cần tenant context (exact only: /tenants/key/* CẦN tenant key)
     '/tenants/me',           // Get user tenants - không cần tenant context
     '/tenants/search',
     '/tenants/my-list',
@@ -42,12 +43,21 @@ const EXCLUDED_PATHS = [
     '/tenants/members/my-invitations', // User's own invitations
     '/tenants/members/join-requests', // Join requests - user doesn't have active tenant yet
     '/users/join-requests', // Cancel join requests
-    '/images', // Image API không cần tenant ID
-    '/api/customers/statuses', // Only statuses endpoint doesn't need tenant context
+    '/customers/statuses', // Only statuses endpoint doesn't need tenant context
     '/v1/packages/active', // Package list - global, không cần tenant context
-    '/v1/packages', // Package endpoints - global, không cần tenant context
     '/simple-payment/bank-info' // Bank info - global, không cần tenant context
 ];
+
+const EXCLUDED_PREFIX_PATHS = [
+    '/images',   // Image API không cần tenant ID
+    '/v1/packages' // Package endpoints - global, không cần tenant context
+];
+
+const isExcludedPath = (url) => {
+    const path = (url || '').split('?')[0];
+    return EXCLUDED_EXACT_PATHS.includes(path)
+        || EXCLUDED_PREFIX_PATHS.some(p => path === p || path.startsWith(p + '/'));
+};
 
 let isRefreshing = false;
 let failedQueue = [];
@@ -81,7 +91,7 @@ instance.interceptors.request.use(
         
         // 3. XỬ LÝ TENANT KEY KHÔNG HARDCODE
         const activeTenantKey = localStorage.getItem(ACTIVE_TENANT_ID);
-        const isExcluded = EXCLUDED_PATHS.some(path => config.url?.includes(path));
+        const isExcluded = isExcludedPath(config.url);
         
         if (activeTenantKey && !isExcluded) {
             config.headers['X-Tenant-Key'] = activeTenantKey;
@@ -121,7 +131,7 @@ instance.interceptors.response.use(
                                   originalRequest.url?.includes('/refresh-token') ||
                                   originalRequest.url?.includes('/logout');
             
-            if (!isAuthRequest) {
+            if (!isAuthRequest && !originalRequest._retry) {
                 if (isRefreshing) {
                     return new Promise(function(resolve, reject) {
                         failedQueue.push({ resolve, reject });
@@ -154,9 +164,15 @@ instance.interceptors.response.use(
                     isRefreshing = false;
                 }
             } else {
-                // If it's an auth request, logout
-                authStore.logout();
-                router.push({ name: 'login' });
+                // Auth endpoints: 401 thường là sai mật khẩu/credentials — KHÔNG logout,
+                // chỉ reject để form hiển thị lỗi. Chỉ force logout khi refresh/logout fail.
+                const isSessionEndpoint = originalRequest.url?.includes('/auth/refresh-token')
+                    || originalRequest.url?.includes('/auth/logout');
+                if (isSessionEndpoint) {
+                    authStore.logout();
+                    router.push({ name: 'login' });
+                }
+                return Promise.reject(error);
             }
         }
         
