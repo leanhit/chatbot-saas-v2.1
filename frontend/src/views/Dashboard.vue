@@ -308,15 +308,19 @@ const refreshData = async () => {
     // Fetch real statistics, takeover and activities from API
     const [conversationStats, takeoverStats, activityStats] = await Promise.all([
       axios.get('/conversations/statistics').then(res => {
-        return res.data
+        const body = res.data
+        return body?.data && typeof body.data === 'object' && !Array.isArray(body.data) ? body.data : body
       }).catch(() => ({ totalConversations: 0, growthRate: 0, activeUsers: 0, userGrowth: 0, botResponses: 0, responseRate: 0, activeConnections: 0 })),
-      
+
       axios.get('/takeover/active').then(res => {
-        return res.data
+        const body = res.data
+        return Array.isArray(body) ? body : (Array.isArray(body?.data) ? body.data : [])
       }).catch(() => []),
 
       axios.get('/conversations/activity?limit=10').then(res => {
-        return res.data
+        const body = res.data
+        // Backend ApiResponse envelope: { success, data: [...] }
+        return Array.isArray(body) ? body : (Array.isArray(body?.data) ? body.data : [])
       }).catch(() => [])
     ])
     
@@ -467,7 +471,8 @@ const loadChartData = async () => {
   chartLoading.value = true
   try {
     const { data } = await axios.get(`/conversations/chart?period=${selectedPeriod.value}`)
-    chartData.value = data
+    // Backend ApiResponse envelope: { success, data: [...] }
+    chartData.value = Array.isArray(data) ? data : (Array.isArray(data?.data) ? data.data : [])
     nextTick(() => {
       drawChart()
     })
