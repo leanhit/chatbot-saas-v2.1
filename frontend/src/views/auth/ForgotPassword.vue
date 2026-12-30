@@ -15,6 +15,19 @@
       </div>
       <!-- Forgot Password Form -->
       <form class="mt-8 space-y-6" @submit.prevent="handleForgotPassword">
+        <!-- Feature not yet supported by backend -->
+        <div class="rounded-md bg-yellow-50 dark:bg-yellow-900/20 p-4">
+          <div class="flex">
+            <div class="flex-shrink-0">
+              <Icon icon="fa6-solid:triangle-exclamation" class="h-5 w-5 text-yellow-400" />
+            </div>
+            <div class="ml-3">
+              <p class="text-sm text-yellow-800 dark:text-yellow-200">
+                {{ $t('auth.forgotPassword.notSupported') }}
+              </p>
+            </div>
+          </div>
+        </div>
         <div class="space-y-4">
           <!-- Email -->
           <div>
@@ -75,7 +88,7 @@
         <div>
           <button
             type="submit"
-            :disabled="isLoading"
+            :disabled="true"
             class="group relative w-full flex justify-center py-2 px-4 border border-transparent text-sm font-medium rounded-md text-white bg-yellow-600 hover:bg-yellow-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-yellow-500 disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <span class="absolute left-0 inset-y-0 flex items-center pl-3" v-if="isLoading">
@@ -140,15 +153,8 @@ export default {
       }
       isLoading.value = true
       try {
-        // Simulate API call - replace with actual API call
-        await new Promise(resolve => setTimeout(resolve, 2000))
-        successMessage.value = t('auth.forgotPassword.resetLinkSent')
-        // Clear form
-        form.email = ''
-        // Redirect to login after 3 seconds
-        setTimeout(() => {
-          router.push('/login')
-        }, 3000)
+        // Backend chưa có endpoint /auth/forgot-password — không giả lập thành công
+        errorMessage.value = t('auth.forgotPassword.notSupported')
       } catch (error) {
         errorMessage.value = t('auth.forgotPassword.failedToSend')
       } finally {

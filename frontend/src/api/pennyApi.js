@@ -497,16 +497,13 @@ export const pennyApi = {
     /**
      * Upload a knowledge document
      */
-    uploadKnowledgeDocument(file, botId, tenantId, documentName, uploadedBy) {
+    uploadKnowledgeDocument(file, botId, tenantId, documentName) {
         if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
         const formData = new FormData();
         formData.append('file', file);
         formData.append('botId', botId);
         formData.append('tenantId', tenantId);
         formData.append('documentName', documentName);
-        if (uploadedBy) {
-            formData.append('uploadedBy', uploadedBy);
-        }
 
         return axios.post('/penny/knowledge-base/upload', formData, {
             headers: {

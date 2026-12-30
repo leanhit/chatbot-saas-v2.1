@@ -327,8 +327,7 @@ export default {
           this.selectedFile,
           this.botId,
           this.tenantId,
-          this.documentName,
-          this.$store?.state?.user?.username
+          this.documentName
         );
         clearInterval(progressTimer);
 

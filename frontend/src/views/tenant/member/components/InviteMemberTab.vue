@@ -234,9 +234,8 @@ export default {
           return
         }
 
-        // Call API to resend invitation (if backend supports it)
-        // For now, just show success message
-        toast.success('Invitation resent successfully!')
+        // Backend chưa có endpoint resend invitation — không giả lập thành công
+        toast.warning('Resend invitation is not supported yet. Please revoke and re-invite instead.')
       } catch (error) {
         console.error('Failed to resend invitation:', error)
         toast.error(error, 'Failed to resend invitation. Please try again.')

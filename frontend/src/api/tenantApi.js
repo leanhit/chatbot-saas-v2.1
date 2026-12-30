@@ -254,11 +254,11 @@ export const tenantApi = {
   async getMyInvitations() {
     return axios.get('/tenants/members/my-invitations');
   },
-  async acceptInvitation(invitationId) {
-    return axios.post(`/tenants/members/invitations/${invitationId}/accept`);
+  async acceptInvitation(token) {
+    return axios.post(`/tenants/members/invitations/${token}/accept`);
   },
-  async rejectInvitation(invitationId) {
-    return axios.post(`/tenants/members/invitations/${invitationId}/reject`);
+  async rejectInvitation(token) {
+    return axios.post(`/tenants/members/invitations/${token}/reject`);
   },
   async leaveTenant(tenantKey) {
     return axios.delete(`/tenants/key/${tenantKey}/members/me`);

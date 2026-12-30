@@ -209,13 +209,15 @@ const routingApi = {
     return response.data
   },
 
-  async assignConversation(data) {
-    const response = await axios.post('/routing/assign', data)
+  async assignConversation(conversationId, conversationContext = {}) {
+    // Backend: POST /api/routing/rules/route/{conversationId}
+    const response = await axios.post(`/routing/rules/route/${conversationId}`, conversationContext)
     return response.data
   },
 
   async getRoutingHistory(conversationId) {
-    const response = await axios.get(`/routing/history/${conversationId}`)
+    // Backend: GET /api/routing/rules/history/{conversationId}
+    const response = await axios.get(`/routing/rules/history/${conversationId}`)
     return response.data
   }
 }

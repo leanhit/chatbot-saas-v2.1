@@ -148,7 +148,7 @@ class PaymentAPI {
   // Get invoice by number
   async getInvoiceByNumber(invoiceNumber) {
     try {
-      const response = await axios.get(`/v1/invoices/number/${invoiceNumber}`)
+      const response = await axios.get(`/v1/invoices/${invoiceNumber}`)
       return response
     } catch (error) {
       throw error

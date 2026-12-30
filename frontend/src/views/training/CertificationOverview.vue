@@ -108,14 +108,15 @@
           </div>
           <div>
             <label class="block text-sm font-medium mb-1 text-gray-700 dark:text-gray-300">Issued by</label>
-            <input v-model="awardForm.issuedBy" type="text" class="w-full border rounded-md px-3 py-2 dark:bg-gray-700 dark:border-gray-600 dark:text-white" placeholder="Your name or email" />
+            <input :value="authStore.user?.email || ''" type="text" disabled class="w-full border rounded-md px-3 py-2 dark:bg-gray-700 dark:border-gray-600 dark:text-gray-400" />
+            <p class="text-xs text-gray-500 mt-1">Server records the authenticated user automatically.</p>
           </div>
         </div>
         <div class="flex justify-end gap-2 mt-6">
           <button @click="showAwardModal = false" class="px-4 py-2 border rounded-md text-sm dark:border-gray-600 dark:text-gray-300">Cancel</button>
           <button
             @click="award"
-            :disabled="awarding || !awardForm.levelId || !awardForm.issuedBy"
+            :disabled="awarding || !awardForm.levelId"
             class="px-4 py-2 bg-blue-600 text-white rounded-md text-sm hover:bg-blue-700 disabled:opacity-50"
           >{{ awarding ? 'Awarding...' : 'Award' }}</button>
         </div>
@@ -139,7 +140,7 @@ const loadingLevels = ref(false)
 const loadingCerts = ref(false)
 const showAwardModal = ref(false)
 const awarding = ref(false)
-const awardForm = ref({ levelId: null, issuedBy: '' })
+const awardForm = ref({ levelId: null })
 
 function levelName(id) {
   return levels.value.find(l => l.id === id)?.levelName || `Level #${id}`
@@ -197,10 +198,9 @@ async function award() {
     await trainingApi.awardCertification({
       agentId: selectedAgentId.value,
       certificationLevelId: awardForm.value.levelId,
-      issuedBy: awardForm.value.issuedBy,
     })
     showAwardModal.value = false
-    awardForm.value = { levelId: null, issuedBy: '' }
+    awardForm.value = { levelId: null }
     await loadCertifications()
   } catch (e) {
     console.error('Award failed', e)
@@ -214,6 +214,5 @@ watch(selectedAgentId, (id) => { if (id) loadCertifications() })
 onMounted(() => {
   loadAgents()
   loadLevels()
-  awardForm.value.issuedBy = authStore.user?.email || ''
 })
 </script>

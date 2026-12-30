@@ -165,6 +165,9 @@
       "creatingAccount": "Creating account...",
       "createAccount": "Create Account",
       "alreadyHaveAccount": "Already have an account?"
+    },
+    "forgotPassword": {
+      "notSupported": "Password reset is not supported yet. Please contact your administrator."
     }
   },
   "dashboard": {
