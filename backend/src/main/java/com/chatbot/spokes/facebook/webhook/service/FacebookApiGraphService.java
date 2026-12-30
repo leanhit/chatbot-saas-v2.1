@@ -139,12 +139,15 @@ public class FacebookApiGraphService {
         try {
             log.info("Đăng ký webhook cho page: {}", pageId);
             
-            // Subscribe to messaging events
+            // Subscribe to messaging events — subscribed_fields is required by FB API
+            Map<String, Object> formData = Map.of(
+                    "subscribed_fields", "messages,messaging_postbacks,message_deliveries,message_reads");
             Map<String, Object> response = webClient.post()
                     .uri(uriBuilder -> uriBuilder
                             .path("/{pageId}/subscribed_apps")
                             .queryParam("access_token", pageAccessToken)
                             .build(pageId))
+                    .bodyValue(formData)
                     .retrieve()
                     .bodyToMono(new ParameterizedTypeReference<Map<String, Object>>() {})
                     .block();

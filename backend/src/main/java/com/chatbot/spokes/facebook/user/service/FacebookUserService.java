@@ -124,7 +124,7 @@ public class FacebookUserService {
         return getUserInfo(psid, pageId);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(transactionManager = "facebookTransactionManager", readOnly = true)
     public Page<FacebookUserInfo> searchUsers(String pageId, String keyword, Pageable pageable) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -139,7 +139,7 @@ public class FacebookUserService {
             .map(this::mapToUserInfo);
     }
 
-    @Transactional
+    @Transactional("facebookTransactionManager")
     public FacebookUserInfo updateOdooPartnerId(String psid, String pageId, Integer odooPartnerId) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -153,7 +153,7 @@ public class FacebookUserService {
         return mapToUserInfo(facebookUserRepository.save(user));
     }
 
-    @Transactional
+    @Transactional("facebookTransactionManager")
     public FacebookUserInfo syncWithFacebook(String psid, String pageId) {
         FacebookUserInfo userInfo = getUserInfo(psid, pageId);
         if (userInfo == null) {
@@ -178,7 +178,7 @@ public class FacebookUserService {
         return mapToUserInfo(facebookUserRepository.save(user));
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(transactionManager = "facebookTransactionManager", readOnly = true)
     public Page<FacebookUserInfo> findUnmappedUsers(String pageId, Pageable pageable) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -189,7 +189,7 @@ public class FacebookUserService {
             .map(this::mapToUserInfo);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(transactionManager = "facebookTransactionManager", readOnly = true)
     public FacebookUserInfo findByOdooPartnerId(Integer odooPartnerId, String pageId) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {
@@ -201,7 +201,7 @@ public class FacebookUserService {
             .orElseThrow(() -> new EntityNotFoundException("User not found with Odoo Partner ID: " + odooPartnerId));
     }
 
-    @Transactional
+    @Transactional("facebookTransactionManager")
     public void updateSubscription(String psid, String pageId, boolean isSubscribed) {
         // Note: The subscription field was removed, so this method is kept for backward compatibility
         // but doesn't do anything with the subscription status

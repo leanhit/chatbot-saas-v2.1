@@ -241,4 +241,33 @@ class BotInboxAutoAssignServiceIntegrationTest {
         // Assert
         verify(autoAssignConfigRepository, times(1)).save(any(AutoAssignConfig.class));
     }
+
+    @Test
+    void testAutoAssignBotInbox_SetsAndClearsTenantContextPerTenant() {
+        TenantContext.clear();
+        when(tenantRepository.findAll()).thenReturn(List.of(testTenant));
+        when(conversationRepository.findByIsTakenOverByAgentAndTenantId(false, testTenantId))
+                .thenReturn(List.of(testConversation));
+        when(routingRuleService.applyRoutingRules(testConversation)).thenAnswer(inv -> {
+            assertEquals(testTenantId, TenantContext.getTenantId());
+            return true;
+        });
+
+        autoAssignService.autoAssignBotInbox();
+
+        verify(routingRuleService).applyRoutingRules(testConversation);
+        assertNull(TenantContext.getTenantId());
+    }
+
+    @Test
+    void testAutoAssignConversation_SetsAndClearsTenantContextWhenMissing() {
+        TenantContext.clear();
+        when(routingRuleService.applyRoutingRules(testConversation)).thenAnswer(inv -> {
+            assertEquals(testTenantId, TenantContext.getTenantId());
+            return true;
+        });
+
+        assertTrue(autoAssignService.autoAssignConversation(testConversation));
+        assertNull(TenantContext.getTenantId());
+    }
 }

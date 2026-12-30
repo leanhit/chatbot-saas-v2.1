@@ -18,7 +18,7 @@ public class FbConnectionPersistenceService {
         this.repository = repository;
     }
 
-    @Transactional
+    @Transactional("facebookTransactionManager")
     public void saveConnectionsTransactional(List<FacebookConnection> connections, String ownerId) {
         repository.saveAll(connections);
         log.info("💾 Đã lưu {} connection thay đổi cho user {}", connections.size(), ownerId);

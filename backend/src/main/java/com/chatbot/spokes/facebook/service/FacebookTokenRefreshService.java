@@ -72,7 +72,7 @@ public class FacebookTokenRefreshService {
      */
     @Scheduled(cron = "0 0 2 * * ?")
     @SchedulerLock(name = "FacebookTokenRefreshService_refreshExpiringTokensProactively", lockAtMostFor = "2h", lockAtLeastFor = "1h")
-    @Transactional
+    @Transactional("facebookTransactionManager")
     public void refreshExpiringTokensProactively() {
         log.info("🔄 Starting proactive Facebook token refresh check");
         
@@ -115,7 +115,7 @@ public class FacebookTokenRefreshService {
     /**
      * Reactive refresh - called when token error is detected
      */
-    @Transactional
+    @Transactional("facebookTransactionManager")
     public String refreshTokenOnError(FacebookTokenException tokenException) {
         String pageId = tokenException.getPageId();
         log.warn("🔄 Reactive token refresh triggered for page: {}", pageId);
@@ -153,7 +153,7 @@ public class FacebookTokenRefreshService {
     /**
      * Core refresh logic - refreshes a single connection's token with retry mechanism
      */
-    @Transactional
+    @Transactional("facebookTransactionManager")
     public boolean refreshToken(FacebookConnection connection) {
         String pageId = connection.getPageId();
         
@@ -435,7 +435,7 @@ public class FacebookTokenRefreshService {
     /**
      * Get token health status for monitoring
      */
-    @Transactional(readOnly = true)
+    @Transactional(transactionManager = "facebookTransactionManager", readOnly = true)
     public TokenHealthStats getTokenHealthStats() {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) {

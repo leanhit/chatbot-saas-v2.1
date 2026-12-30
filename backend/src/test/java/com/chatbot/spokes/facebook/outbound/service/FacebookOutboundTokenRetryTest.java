@@ -156,7 +156,8 @@ class FacebookOutboundTokenRetryTest {
                     new ObjectMapper(),
                     new FacebookMessagingWindowPolicy(),
                     new FacebookErrorHandler(),
-                    tokenManager);
+                    tokenManager,
+                    new FacebookOutboundClaimService(outboundRepository));
             ReflectionTestUtils.setField(service, "graphApiUrl", "https://graph.facebook.com");
         }
     }

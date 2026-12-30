@@ -19,6 +19,7 @@ import com.chatbot.spokes.facebook.metrics.FacebookMetricsService;
 import com.chatbot.spokes.facebook.outbound.model.FacebookOutboundMessage;
 import com.chatbot.spokes.facebook.outbound.repository.FacebookOutboundMessageRepository;
 import com.chatbot.spokes.facebook.outbound.service.FacebookMessagingWindowPolicy;
+import com.chatbot.spokes.facebook.outbound.service.FacebookOutboundClaimService;
 import com.chatbot.spokes.facebook.outbound.service.FacebookOutboundService;
 import com.chatbot.spokes.facebook.token.service.FacebookTokenManager;
 import com.chatbot.spokes.facebook.webhook.consumer.FacebookEventConsumer;
@@ -387,7 +388,8 @@ class FacebookWebhookKafkaIntegrationTest {
             return new FacebookOutboundService(
                     outboundRepository, connectionRepository, messageRepository,
                     metricsService, webClient, objectMapper, messagingWindowPolicy,
-                    facebookErrorHandler, facebookTokenManager);
+                    facebookErrorHandler, facebookTokenManager,
+                    new FacebookOutboundClaimService(outboundRepository));
         }
 
         @Bean

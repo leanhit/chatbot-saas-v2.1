@@ -55,24 +55,27 @@ public class BotInboxAutoAssignService {
 
                 Long tenantId = tenant.getId();
                 try {
-                    // Get all open bot conversations for this tenant (not taken over by agent)
-                    List<Conversation> botConversations = conversationRepository
-                            .findByIsTakenOverByAgentAndTenantId(false, tenantId);
+                    TenantContext.executeWithTenantId(tenantId, () -> {
+                        // Get all open bot conversations for this tenant (not taken over by agent)
+                        List<Conversation> botConversations = conversationRepository
+                                .findByIsTakenOverByAgentAndTenantId(false, tenantId);
 
-                    if (botConversations.isEmpty()) {
-                        continue;
-                    }
-
-                    log.info("Processing {} bot inbox conversations for tenant {} auto-assignment",
-                            botConversations.size(), tenantId);
-
-                    for (Conversation conversation : botConversations) {
-                        try {
-                            autoAssignConversation(conversation);
-                        } catch (Exception e) {
-                            log.error("Error auto-assigning conversation {}", conversation.getId(), e);
+                        if (botConversations.isEmpty()) {
+                            return null;
                         }
-                    }
+
+                        log.info("Processing {} bot inbox conversations for tenant {} auto-assignment",
+                                botConversations.size(), tenantId);
+
+                        for (Conversation conversation : botConversations) {
+                            try {
+                                autoAssignConversation(conversation);
+                            } catch (Exception e) {
+                                log.error("Error auto-assigning conversation {}", conversation.getId(), e);
+                            }
+                        }
+                        return null;
+                    });
                 } catch (Exception e) {
                     log.error("Error in bot inbox auto-assign for tenant {}", tenantId, e);
                 }
@@ -85,8 +88,16 @@ public class BotInboxAutoAssignService {
     /**
      * Auto-assign a single conversation based on rules and agent availability
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public boolean autoAssignConversation(Conversation conversation) {
+        Long tenantId = conversation.getTenantId();
+        if (tenantId != null) {
+            return TenantContext.executeWithTenantId(tenantId, () -> doAutoAssignConversation(conversation));
+        }
+        return doAutoAssignConversation(conversation);
+    }
+
+    private boolean doAutoAssignConversation(Conversation conversation) {
         // Skip if already taken over
         if (conversation.getIsTakenOverByAgent()) {
             return false;
@@ -198,7 +209,7 @@ public class BotInboxAutoAssignService {
     /**
      * Manually trigger auto-assignment for a specific conversation
      */
-    @Transactional
+    @Transactional("messageTransactionManager")
     public boolean triggerAutoAssign(Long conversationId) {
         Long tenantId = TenantContext.getTenantId();
         if (tenantId == null) return false;

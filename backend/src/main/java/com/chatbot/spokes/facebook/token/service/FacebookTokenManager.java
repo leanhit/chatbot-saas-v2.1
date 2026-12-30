@@ -37,7 +37,7 @@ public class FacebookTokenManager {
      * @param pageId Facebook Page ID
      * @return Valid page access token
      */
-    @Transactional
+    @Transactional("facebookTransactionManager")
     public String getValidToken(Long tenantId, String pageId) {
         log.debug("🔍 Getting valid token for page: {}", pageId);
 
@@ -81,7 +81,7 @@ public class FacebookTokenManager {
     /**
      * Refresh token using Facebook API
      */
-    @Transactional
+    @Transactional("facebookTransactionManager")
     public String refreshToken(FacebookConnection connection) {
         String pageId = connection.getPageId();
         
@@ -149,7 +149,7 @@ public class FacebookTokenManager {
     /**
      * Manually trigger token refresh (for admin/health check)
      */
-    @Transactional
+    @Transactional("facebookTransactionManager")
     public boolean forceRefreshToken(Long tenantId, String pageId) {
         Optional<FacebookConnection> result = connectionRepository
                 .findByTenantIdAndPageIdAndIsActiveTrue(tenantId, pageId)
@@ -167,7 +167,7 @@ public class FacebookTokenManager {
     /**
      * Get token status for monitoring
      */
-    @Transactional(readOnly = true)
+    @Transactional(transactionManager = "facebookTransactionManager", readOnly = true)
     public TokenStatus getTokenStatus(Long tenantId, String pageId) {
         Optional<FacebookConnection> result = connectionRepository
                 .findByTenantIdAndPageIdAndIsActiveTrue(tenantId, pageId);
@@ -179,7 +179,7 @@ public class FacebookTokenManager {
         return recordTokenStatus(connection.getTokenExpiresAt());
     }
 
-    @Transactional(readOnly = true)
+    @Transactional(transactionManager = "facebookTransactionManager", readOnly = true)
     public Page<FacebookPageTokenHealth> getTokenHealth(Long tenantId, Pageable pageable) {
         return connectionRepository.findByTenantIdAndIsActiveTrue(tenantId, pageable)
                 .map(connection -> new FacebookPageTokenHealth(

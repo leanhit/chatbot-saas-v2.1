@@ -44,7 +44,7 @@ class FacebookOutboundPayloadTest {
     void imagePayloadIsMappedToGraphAttachment() {
         FacebookOutboundService service = new FacebookOutboundService(
                 null, null, null, null, null, new ObjectMapper(), new FacebookMessagingWindowPolicy(),
-                new FacebookErrorHandler(), mock(FacebookTokenManager.class));
+                new FacebookErrorHandler(), mock(FacebookTokenManager.class), new FacebookOutboundClaimService(null));
         Map<?, ?> payload = (Map<?, ?>) ReflectionTestUtils.invokeMethod(service, "buildGraphPayload",
                 FacebookOutboundMessage.builder()
                         .id(UUID.randomUUID())
@@ -60,7 +60,7 @@ class FacebookOutboundPayloadTest {
     void templatePayloadIsMappedToGenericTemplateAttachment() {
         FacebookOutboundService service = new FacebookOutboundService(
                 null, null, null, null, null, new ObjectMapper(), new FacebookMessagingWindowPolicy(),
-                new FacebookErrorHandler(), mock(FacebookTokenManager.class));
+                new FacebookErrorHandler(), mock(FacebookTokenManager.class), new FacebookOutboundClaimService(null));
         Map<?, ?> payload = (Map<?, ?>) ReflectionTestUtils.invokeMethod(
                 service, "buildGraphPayload",
                 FacebookOutboundMessage.builder()
@@ -80,7 +80,7 @@ class FacebookOutboundPayloadTest {
     void listTemplateIsMappedWithValidatedElements() {
         FacebookOutboundService service = new FacebookOutboundService(
                 null, null, null, null, null, new ObjectMapper(), new FacebookMessagingWindowPolicy(),
-                new FacebookErrorHandler(), mock(FacebookTokenManager.class));
+                new FacebookErrorHandler(), mock(FacebookTokenManager.class), new FacebookOutboundClaimService(null));
 
         Map<?, ?> payload = (Map<?, ?>) ReflectionTestUtils.invokeMethod(
                 service, "buildGraphPayload",
@@ -102,7 +102,7 @@ class FacebookOutboundPayloadTest {
     void productTemplateIsMappedWithValidatedElements() {
         FacebookOutboundService service = new FacebookOutboundService(
                 null, null, null, null, null, new ObjectMapper(), new FacebookMessagingWindowPolicy(),
-                new FacebookErrorHandler(), mock(FacebookTokenManager.class));
+                new FacebookErrorHandler(), mock(FacebookTokenManager.class), new FacebookOutboundClaimService(null));
 
         Map<?, ?> payload = (Map<?, ?>) ReflectionTestUtils.invokeMethod(
                 service, "buildGraphPayload",
@@ -122,7 +122,7 @@ class FacebookOutboundPayloadTest {
     void listTemplateRejectsEmptyElements() {
         FacebookOutboundService service = new FacebookOutboundService(
                 null, null, null, null, null, new ObjectMapper(), new FacebookMessagingWindowPolicy(),
-                new FacebookErrorHandler(), mock(FacebookTokenManager.class));
+                new FacebookErrorHandler(), mock(FacebookTokenManager.class), new FacebookOutboundClaimService(null));
 
         assertThrows(IllegalArgumentException.class, () ->
                 ReflectionTestUtils.invokeMethod(
@@ -140,7 +140,7 @@ class FacebookOutboundPayloadTest {
     void textPayloadIncludesQuickReplies() {
         FacebookOutboundService service = new FacebookOutboundService(
                 null, null, null, null, null, new ObjectMapper(), new FacebookMessagingWindowPolicy(),
-                new FacebookErrorHandler(), mock(FacebookTokenManager.class));
+                new FacebookErrorHandler(), mock(FacebookTokenManager.class), new FacebookOutboundClaimService(null));
         Map<?, ?> payload = (Map<?, ?>) ReflectionTestUtils.invokeMethod(
                 service, "buildGraphPayload",
                 FacebookOutboundMessage.builder()
@@ -160,7 +160,7 @@ class FacebookOutboundPayloadTest {
     void quickReplyTypeMapsToTextMessageWithQuickReplies() {
         FacebookOutboundService service = new FacebookOutboundService(
                 null, null, null, null, null, new ObjectMapper(), new FacebookMessagingWindowPolicy(),
-                new FacebookErrorHandler(), mock(FacebookTokenManager.class));
+                new FacebookErrorHandler(), mock(FacebookTokenManager.class), new FacebookOutboundClaimService(null));
         Map<?, ?> payload = (Map<?, ?>) ReflectionTestUtils.invokeMethod(
                 service, "buildGraphPayload",
                 FacebookOutboundMessage.builder()
@@ -180,7 +180,7 @@ class FacebookOutboundPayloadTest {
     void unsupportedMessageTypeIsRejectedInsteadOfFallingBackToText() {
         FacebookOutboundService service = new FacebookOutboundService(
                 null, null, null, null, null, new ObjectMapper(), new FacebookMessagingWindowPolicy(),
-                new FacebookErrorHandler(), mock(FacebookTokenManager.class));
+                new FacebookErrorHandler(), mock(FacebookTokenManager.class), new FacebookOutboundClaimService(null));
 
         assertThrows(IllegalArgumentException.class, () ->
                 ReflectionTestUtils.invokeMethod(
@@ -196,7 +196,7 @@ class FacebookOutboundPayloadTest {
     void textMessageRequiresNonBlankContent() {
         FacebookOutboundService service = new FacebookOutboundService(
                 null, null, null, null, null, new ObjectMapper(), new FacebookMessagingWindowPolicy(),
-                new FacebookErrorHandler(), mock(FacebookTokenManager.class));
+                new FacebookErrorHandler(), mock(FacebookTokenManager.class), new FacebookOutboundClaimService(null));
 
         assertThrows(IllegalArgumentException.class, () ->
                 ReflectionTestUtils.invokeMethod(
@@ -212,7 +212,7 @@ class FacebookOutboundPayloadTest {
     void attachmentRequiresAbsoluteHttpUrl() {
         FacebookOutboundService service = new FacebookOutboundService(
                 null, null, null, null, null, new ObjectMapper(), new FacebookMessagingWindowPolicy(),
-                new FacebookErrorHandler(), mock(FacebookTokenManager.class));
+                new FacebookErrorHandler(), mock(FacebookTokenManager.class), new FacebookOutboundClaimService(null));
 
         assertThrows(IllegalArgumentException.class, () ->
                 ReflectionTestUtils.invokeMethod(
@@ -228,7 +228,7 @@ class FacebookOutboundPayloadTest {
     void quickReplyTypeRequiresAtLeastOneReply() {
         FacebookOutboundService service = new FacebookOutboundService(
                 null, null, null, null, null, new ObjectMapper(), new FacebookMessagingWindowPolicy(),
-                new FacebookErrorHandler(), mock(FacebookTokenManager.class));
+                new FacebookErrorHandler(), mock(FacebookTokenManager.class), new FacebookOutboundClaimService(null));
 
         assertThrows(IllegalArgumentException.class, () ->
                 ReflectionTestUtils.invokeMethod(
@@ -244,7 +244,7 @@ class FacebookOutboundPayloadTest {
     void senderActionMapsToGraphSenderActionWithoutMessageType() {
         FacebookOutboundService service = new FacebookOutboundService(
                 null, null, null, null, null, new ObjectMapper(), new FacebookMessagingWindowPolicy(),
-                new FacebookErrorHandler(), mock(FacebookTokenManager.class));
+                new FacebookErrorHandler(), mock(FacebookTokenManager.class), new FacebookOutboundClaimService(null));
 
         Map<?, ?> payload = (Map<?, ?>) ReflectionTestUtils.invokeMethod(
                 service, "buildGraphPayload",
@@ -265,7 +265,7 @@ class FacebookOutboundPayloadTest {
     void senderActionRejectsUnknownActionsAndMessagingTags() {
         FacebookOutboundService service = new FacebookOutboundService(
                 null, null, null, null, null, new ObjectMapper(), new FacebookMessagingWindowPolicy(),
-                new FacebookErrorHandler(), mock(FacebookTokenManager.class));
+                new FacebookErrorHandler(), mock(FacebookTokenManager.class), new FacebookOutboundClaimService(null));
         FacebookOutboundMessage outbound = FacebookOutboundMessage.builder()
                 .messageType("SENDER_ACTION")
                 .recipientPsid("psid-1")
@@ -310,7 +310,7 @@ class FacebookOutboundPayloadTest {
                 new ObjectMapper(),
                 new FacebookMessagingWindowPolicy(),
                 new FacebookErrorHandler(),
-                mock(FacebookTokenManager.class));
+                mock(FacebookTokenManager.class), new FacebookOutboundClaimService(outboundRepository));
         FacebookOutboundMessage outbound = FacebookOutboundMessage.builder()
                 .id(UUID.randomUUID())
                 .tenantId(7L)
@@ -346,7 +346,7 @@ class FacebookOutboundPayloadTest {
                 new ObjectMapper(),
                 new FacebookMessagingWindowPolicy(),
                 new FacebookErrorHandler(),
-                mock(FacebookTokenManager.class));
+                mock(FacebookTokenManager.class), new FacebookOutboundClaimService(outboundRepository));
 
         OutboundChannelMessage message = new OutboundChannelMessage(
                 UUID.randomUUID(), "psid-1", null, "SENDER_ACTION",
@@ -375,7 +375,7 @@ class FacebookOutboundPayloadTest {
                 new ObjectMapper(),
                 new FacebookMessagingWindowPolicy(),
                 new FacebookErrorHandler(),
-                mock(FacebookTokenManager.class));
+                mock(FacebookTokenManager.class), new FacebookOutboundClaimService(outboundRepository));
 
         OutboundChannelMessage message = new OutboundChannelMessage(
                 UUID.randomUUID(), "psid-1", "do not downgrade", "PRODUCT",
@@ -405,7 +405,7 @@ class FacebookOutboundPayloadTest {
                 new ObjectMapper(),
                 new FacebookMessagingWindowPolicy(),
                 new FacebookErrorHandler(),
-                mock(FacebookTokenManager.class));
+                mock(FacebookTokenManager.class), new FacebookOutboundClaimService(outboundRepository));
 
         OutboundChannelMessage message = new OutboundChannelMessage(
                 UUID.randomUUID(), "psid-1", "Hello", "TEXT",
@@ -435,7 +435,7 @@ class FacebookOutboundPayloadTest {
                 new ObjectMapper(),
                 new FacebookMessagingWindowPolicy(),
                 new FacebookErrorHandler(),
-                mock(FacebookTokenManager.class));
+                mock(FacebookTokenManager.class), new FacebookOutboundClaimService(outboundRepository));
 
         OutboundChannelMessage message = new OutboundChannelMessage(
                 UUID.randomUUID(), "psid-1", "Order status", "TEXT",
@@ -474,7 +474,7 @@ class FacebookOutboundPayloadTest {
                 new ObjectMapper(),
                 new FacebookMessagingWindowPolicy(),
                 new FacebookErrorHandler(),
-                mock(FacebookTokenManager.class));
+                mock(FacebookTokenManager.class), new FacebookOutboundClaimService(outboundRepository));
 
         FacebookOutboundMessage result = service.enqueue(
                 new OutboundChannelMessage(connectionId, "psid-1", "Hello", "TEXT",
@@ -517,7 +517,7 @@ class FacebookOutboundPayloadTest {
                 new ObjectMapper(),
                 new FacebookMessagingWindowPolicy(),
                 new FacebookErrorHandler(),
-                mock(FacebookTokenManager.class));
+                mock(FacebookTokenManager.class), new FacebookOutboundClaimService(outboundRepository));
         FacebookOutboundMessage outbound = FacebookOutboundMessage.builder()
                 .id(UUID.randomUUID())
                 .tenantId(7L)
@@ -568,7 +568,7 @@ class FacebookOutboundPayloadTest {
                 new ObjectMapper(),
                 new FacebookMessagingWindowPolicy(),
                 new FacebookErrorHandler(),
-                mock(FacebookTokenManager.class));
+                mock(FacebookTokenManager.class), new FacebookOutboundClaimService(outboundRepository));
         FacebookOutboundMessage pending = FacebookOutboundMessage.builder()
                 .id(outboundId)
                 .tenantId(7L)
@@ -640,7 +640,7 @@ class FacebookOutboundPayloadTest {
                 new ObjectMapper(),
                 new FacebookMessagingWindowPolicy(),
                 new FacebookErrorHandler(),
-                mock(FacebookTokenManager.class));
+                mock(FacebookTokenManager.class), new FacebookOutboundClaimService(outboundRepository));
         FacebookOutboundMessage outbound = FacebookOutboundMessage.builder()
                 .id(UUID.randomUUID())
                 .tenantId(7L)

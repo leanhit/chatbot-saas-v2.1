@@ -55,11 +55,15 @@ public class FacebookOutboundService {
     private final FacebookMessagingWindowPolicy messagingWindowPolicy;
     private final FacebookErrorHandler facebookErrorHandler;
     private final FacebookTokenManager facebookTokenManager;
+    private final FacebookOutboundClaimService outboundClaimService;
 
     @Value("${facebook.graph.api.url:https://graph.facebook.com}")
     private String graphApiUrl;
 
-    @Transactional(transactionManager = "spokesTransactionManager")
+    // No @Transactional: mixes FacebookConnectionRepository (facebook EMF) and
+    // FacebookOutboundMessageRepository (spokes EMF) on the same DataSource —
+    // a spokes tx here triggers nested-transaction failure. Each repository
+    // call manages its own transaction; idempotency key guards duplicates.
     public FacebookOutboundMessage enqueue(
             OutboundChannelMessage message, String idempotencyKey) {
         Long tenantId = requireTenant();
@@ -119,7 +123,7 @@ public class FacebookOutboundService {
                 });
     }
 
-    @Transactional(transactionManager = "spokesTransactionManager")
+    // No @Transactional: mixes facebook + spokes repositories (see enqueue).
     public FacebookOutboundMessage sendNow(FacebookOutboundMessage outbound) {
         FacebookConnection connection = connectionRepository.findById(outbound.getConnectionId())
                 .orElseThrow(() -> new IllegalArgumentException("Facebook connection not found"));
@@ -130,7 +134,8 @@ public class FacebookOutboundService {
             return outbound;
         }
         LocalDateTime now = DateUtils.nowUtcLocalDateTime();
-        if (outboundRepository.claimPendingMessage(outbound.getId(), now) == 0) {
+        int claimed = outboundClaimService.claimPendingMessage(outbound.getId(), now);
+        if (claimed == 0) {
             return outboundRepository.findById(outbound.getId()).orElse(outbound);
         }
         outbound.setStatus(FacebookOutboundMessage.Status.PROCESSING);
