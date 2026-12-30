@@ -45,19 +45,6 @@ export const usePennyConnectionStore = defineStore('penny-connection', () => {
     }
   }
 
-  const fetchConnectionsByType = async (botId, connectionType) => {
-    loadingConnections.value = true
-    try {
-      const response = await pennyConnectionApi.getConnectionsByType(botId, connectionType)
-      return response.data
-    } catch (error) {
-      console.error('Failed to fetch connections by type:', error)
-      throw error
-    } finally {
-      loadingConnections.value = false
-    }
-  }
-
   const createConnection = async (botId, connectionData) => {
     creatingConnection.value = true
     try {
@@ -130,17 +117,6 @@ export const usePennyConnectionStore = defineStore('penny-connection', () => {
     }
   }
 
-  const fetchStatistics = async (botId) => {
-    try {
-      const response = await pennyConnectionApi.getConnectionStatistics(botId)
-      statistics.value = response.data
-      return response.data
-    } catch (error) {
-      console.error('Failed to fetch connection statistics:', error)
-      throw error
-    }
-  }
-
   const fetchConnectionHealth = async (botId, connectionId, pageId) => {
     try {
       const connection = connections.value.find(conn => conn.id === connectionId)
@@ -202,13 +178,11 @@ export const usePennyConnectionStore = defineStore('penny-connection', () => {
 
     // Actions
     fetchConnections,
-    fetchConnectionsByType,
     createConnection,
     updateConnection,
     deleteConnection,
     testConnection,
     toggleConnectionStatus,
-    fetchStatistics,
     fetchConnectionHealth,
     setSelectedConnection,
     clearSelectedConnection,

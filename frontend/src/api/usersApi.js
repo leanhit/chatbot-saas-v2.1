@@ -49,11 +49,4 @@ export const usersApi = {
     changePassword(params) {
         return axios.post('/auth/change-password', params).then(unwrapApiResponse);
     },
-    updateTenantLogo(formData) {
-        return axios.put('/v1/tenant/logo', formData, {
-            headers: {
-                'Content-Type': 'multipart/form-data',
-            },
-        }).then(unwrapApiResponse);
-    },
 };

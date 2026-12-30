@@ -89,21 +89,6 @@ class PaymentAPI {
     }
   }
 
-  async validateAmount(amount) {
-    // Not implemented in backend yet
-    throw new Error('Validate amount not implemented')
-  }
-
-  async getPaymentStats(params = {}) {
-    // Not implemented in backend yet
-    throw new Error('Payment stats not implemented')
-  }
-
-  async exportPaymentHistory(params = {}) {
-    // Not implemented in backend yet
-    throw new Error('Export payment history not implemented')
-  }
-
   async refundPayment(referenceCode, reason) {
     try {
       const response = await axios.post(`/simple-payment/admin/refund/${referenceCode}`, { reason })

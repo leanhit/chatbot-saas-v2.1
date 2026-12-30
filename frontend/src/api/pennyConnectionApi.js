@@ -34,15 +34,6 @@ export const pennyConnectionApi = {
     return axios.get(`/connection/facebook/bot/${botId}/list`).catch(handleApiError)
   },
 
-  // Get connections by type
-  getConnectionsByType(botId, connectionType) {
-    if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
-    if (connectionType === 'facebook') {
-      return axios.get(`/connection/facebook/bot/${botId}/list`).catch(handleApiError)
-    }
-    return axios.get(`/penny/bots/${botId}/connections/by-type/${connectionType}`).catch(handleApiError)
-  },
-
   // Create new connection (Facebook style - matches backend DTO)
   createConnection(botId, connectionData) {
     if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
@@ -91,12 +82,6 @@ export const pennyConnectionApi = {
   testConnection(botId, connectionId, pageId) {
     if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
     return getFacebookTokenStatus(pageId)
-  },
-
-  // Get connection statistics
-  getConnectionStatistics(botId) {
-    if (!isValidBotId(botId)) return Promise.reject(new Error(`Invalid botId: ${botId}`));
-    return axios.get(`/penny/bots/${botId}/connections/statistics`).catch(handleApiError)
   },
 
   // Toggle connection status

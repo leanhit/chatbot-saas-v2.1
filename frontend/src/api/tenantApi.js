@@ -160,19 +160,7 @@ export const tenantApi = {
       throw error;
     }
   },
-  async uploadTenantFavicon(tenantKey, formData) {
-    try {
-      const response = await axios.post(`/tenants/key/${tenantKey}/favicon`, formData, {
-        headers: {
-          'Content-Type': 'multipart/form-data',
-        },
-      });
-      return response;
-    } catch (error) {
-      handleTenantError(error);
-      throw error;
-    }
-  },
+
   async searchTenants(searchRequest) {
     // Validate search request
     const errors = validateTenantSearchRequest(searchRequest);
@@ -197,15 +185,7 @@ export const tenantApi = {
       throw error;
     }
   },
-  async getTenantStats(tenantKey) {
-    try {
-      const response = await axios.get(`/tenants/key/${tenantKey}/stats`);
-      return response;
-    } catch (error) {
-      handleTenantError(error);
-      throw error;
-    }
-  },
+
   // Tenant membership
   async getTenantMembers(tenantKey) {
     return axios.get(`/tenants/key/${tenantKey}/members`);
@@ -231,9 +211,7 @@ export const tenantApi = {
   async revokeInvitation(tenantKey, invitationId) {
     return axios.delete(`/tenants/key/${tenantKey}/invitations/${invitationId}`);
   },
-  async resendInvitation(tenantKey, invitationId) {
-    return axios.post(`/tenants/key/${tenantKey}/invitations/${invitationId}/resend`);
-  },
+
   async requestJoinTenant(tenantKey) {
     const url = `/tenants/key/${tenantKey}/members/join-requests`;
     
@@ -245,9 +223,7 @@ export const tenantApi = {
   async getPendingRequests() {
     return axios.get('/tenants/members/pending-tenants');
   },
-  async getMyJoinRequests() {
-    return axios.get('/tenants/members/pending-tenants');
-  },
+
   async cancelJoinRequest(requestId) {
     return axios.delete(`/users/join-requests/${requestId}`);
   },
@@ -275,86 +251,51 @@ export const tenantApi = {
   /**
    * Revoke invitation
    */
-  async revokeInvitation(tenantKey, invitationId) {
-    return axios.delete(`/tenants/key/${tenantKey}/invitations/${invitationId}`);
-  },
+
   /**
    * Request to join a tenant
    */
-  async requestJoinTenant(tenantKey) {
-    const url = `/tenants/key/${tenantKey}/members/join-requests`;
-    
-    
-    const result = axios.post(url);
-    
-    return result;
-  },
+
   /**
    * Get pending join requests for a tenant
    */
-  async getPendingJoinRequests(tenantKey) {
-    return axios.get(`/tenants/key/${tenantKey}/members/join-requests/pending`);
-  },
+
   /**
    * Get pending invitations for a tenant
    */
-  async getPendingInvitations(tenantKey) {
-    return axios.get(`/tenants/key/${tenantKey}/invitations/pending`);
-  },
+
   /**
    * Get member statistics
    */
-  async getMemberStats(tenantKey) {
-    return axios.get(`/tenants/key/${tenantKey}/members/stats`);
-  },
+
   /**
    * Bulk update member roles
    */
-  async bulkUpdateMemberRoles(tenantKey, updates) {
-    return axios.put(`/tenants/key/${tenantKey}/members/bulk-update-roles`, updates);
-  },
+
   /**
    * Export member list
    */
-  async exportMembers(tenantKey, format = 'csv') {
-    return axios.get(`/tenants/key/${tenantKey}/members/export?format=${format}`, {
-      responseType: 'blob'
-    });
-  },
+
   /**
    * Import members from CSV
    */
-  async importMembers(tenantKey, formData) {
-    return axios.post(`/tenants/key/${tenantKey}/members/import`, formData, {
-      headers: {
-        'Content-Type': 'multipart/form-data',
-      },
-    });
-  },
+
   /**
    * Get member activity log
    */
-  async getMemberActivityLog(tenantKey, memberId) {
-    return axios.get(`/tenants/key/${tenantKey}/members/${memberId}/activity`);
-  },
+
   /**
    * Update member profile
    */
-  async updateMemberProfile(tenantKey, memberId, profileData) {
-    return axios.put(`/tenants/key/${tenantKey}/members/${memberId}/profile`, profileData);
-  },
+
   /**
    * Deactivate member
    */
-  async deactivateMember(tenantKey, memberId) {
-    return axios.patch(`/tenants/key/${tenantKey}/members/${memberId}/deactivate`);
-  },
+
   /**
    * Reactivate member
    */
-  async reactivateMember(tenantKey, memberId) {
-    return axios.patch(`/tenants/key/${tenantKey}/members/${memberId}/reactivate`);
-  },
+
   /**
    * Get join requests for a tenant
    */

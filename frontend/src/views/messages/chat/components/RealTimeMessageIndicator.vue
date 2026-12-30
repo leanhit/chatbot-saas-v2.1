@@ -150,7 +150,10 @@ const handleImageError = (event) => {
   const parent = event.target.parentElement
   if (parent) {
     const icon = document.createElement('div')
-    icon.innerHTML = '<i data-icon="mdi:account" class="w-4 h-4 text-gray-500"></i>'
+    const i = document.createElement('i')
+    i.setAttribute('data-icon', 'mdi:account')
+    i.className = 'w-4 h-4 text-gray-500'
+    icon.appendChild(i)
     parent.appendChild(icon)
   }
 }
