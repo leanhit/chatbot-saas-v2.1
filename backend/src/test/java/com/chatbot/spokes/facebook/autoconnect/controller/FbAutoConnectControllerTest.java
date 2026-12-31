@@ -12,6 +12,7 @@ import com.chatbot.spokes.facebook.autoconnect.dto.CreateFbAutoConnectRequest;
 import com.chatbot.spokes.facebook.autoconnect.dto.FacebookOAuthStartResponse;
 import com.chatbot.spokes.facebook.autoconnect.service.FbAutoConnectService;
 import com.chatbot.spokes.facebook.autoconnect.service.FacebookOAuthFlowService;
+import com.chatbot.spokes.facebook.autoconnect.service.FacebookOAuthSessionService;
 import com.chatbot.spokes.facebook.webhook.service.FacebookApiGraphService;
 import com.chatbot.spokes.facebook.autoconnect.service.FacebookOAuthStateService;
 import com.chatbot.spokes.facebook.connection.service.FacebookConnectionService;
@@ -46,6 +47,7 @@ class FbAutoConnectControllerTest {
     private final TenantPermissionValidator permissionValidator = mock(TenantPermissionValidator.class);
     private final FacebookOAuthFlowService oauthFlowService = mock(FacebookOAuthFlowService.class);
     private final FacebookApiGraphService facebookApiGraphService = mock(FacebookApiGraphService.class);
+    private final FacebookOAuthSessionService facebookOAuthSessionService = mock(FacebookOAuthSessionService.class);
     private FbAutoConnectController controller;
 
     @BeforeEach
@@ -53,7 +55,7 @@ class FbAutoConnectControllerTest {
         TenantContext.setTenantId(TENANT_ID);
         controller = new FbAutoConnectController(
                 autoConnectService, connectionService, permissionValidator, oauthFlowService,
-                facebookApiGraphService);
+                facebookApiGraphService, facebookOAuthSessionService);
     }
 
     @AfterEach
@@ -197,22 +199,27 @@ class FbAutoConnectControllerTest {
     }
 
     @Test
-    void callbackUsesConsumedStateAndClearsTenantContext() {
+    void callbackStoresSessionAndRedirectsToSpa() {
         FacebookOAuthStateService.OAuthState state =
                 new FacebookOAuthStateService.OAuthState(TENANT_ID, OWNER_EMAIL, "bot-123");
         when(oauthFlowService.consumeState("state-value")).thenReturn(state);
         when(oauthFlowService.exchangeAuthorizationCode("code-value"))
                 .thenReturn("exchanged-access-token");
-        AutoConnectResponse connectResponse =
-                AutoConnectResponse.builder().isSuccess(true).build();
-        when(autoConnectService.autoConnect(
-                OWNER_EMAIL, "bot-123", "exchanged-access-token"))
-                .thenReturn(connectResponse);
+        when(facebookApiGraphService.getUserIdFromToken("exchanged-access-token"))
+                .thenReturn("fb-user-1");
+        when(facebookApiGraphService.getUserPages("exchanged-access-token"))
+                .thenReturn(java.util.List.of());
+        when(facebookOAuthSessionService.issue(
+                TENANT_ID, OWNER_EMAIL, "bot-123", "fb-user-1", java.util.List.of()))
+                .thenReturn("session-id-1");
 
         var response = controller.oauthCallback("code-value", "state-value", null);
 
-        assertEquals(connectResponse, response.getBody().getData());
+        assertEquals(302, response.getStatusCode().value());
+        assertTrue(response.getHeaders().getLocation().toString()
+                .contains("fbOAuthSession=session-id-1"));
         verify(oauthFlowService).consumeState("state-value");
-        assertNull(TenantContext.getTenantId());
+        verify(facebookOAuthSessionService).issue(
+                TENANT_ID, OWNER_EMAIL, "bot-123", "fb-user-1", java.util.List.of());
     }
 }

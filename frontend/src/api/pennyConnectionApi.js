@@ -108,18 +108,16 @@ export const pennyConnectionApi = {
     return forceRefreshFacebookToken(pageId)
   },
 
-  // List Facebook pages for a user access token (server-side proxy — token never in URL)
-  listFacebookPages(userAccessToken) {
-    return axios.post(`/connection/facebook/auto-connect/pages`, { userAccessToken }).catch(handleApiError)
+  // Facebook OAuth server-side flow (no token qua trình duyệt)
+  startFacebookOAuth(botId) {
+    return axios.post(`/connection/facebook/auto-connect/oauth/start?botId=${encodeURIComponent(botId)}`).catch(handleApiError)
   },
 
-  // Auto-connect Facebook pages
-  autoConnectFacebook: (payload) => {
-    return axios.post(`/connection/facebook/auto-connect/auto`, payload).catch(handleApiError)
+  getOAuthSessionPages(sessionId) {
+    return axios.get(`/connection/facebook/auto-connect/oauth/sessions/${encodeURIComponent(sessionId)}/pages`).catch(handleApiError)
   },
 
-  // Auto-connect selected Facebook pages (client-side selection)
-  autoConnectFacebookClient: (payload) => {
-    return axios.post(`/connection/facebook/auto-connect/client`, payload).catch(handleApiError)
+  connectOAuthSessionPages(sessionId, pageIds) {
+    return axios.post(`/connection/facebook/auto-connect/oauth/sessions/${encodeURIComponent(sessionId)}/connect`, { pageIds }).catch(handleApiError)
   }
 }

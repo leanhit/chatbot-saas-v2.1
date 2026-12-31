@@ -8,6 +8,7 @@ import com.chatbot.spokes.facebook.autoconnect.dto.CreateFbAutoConnectRequest;
 import com.chatbot.spokes.facebook.autoconnect.dto.FacebookOAuthStartResponse;
 import com.chatbot.spokes.facebook.autoconnect.service.FbAutoConnectService;
 import com.chatbot.spokes.facebook.autoconnect.service.FacebookOAuthFlowService;
+import com.chatbot.spokes.facebook.autoconnect.service.FacebookOAuthSessionService;
 import com.chatbot.spokes.facebook.autoconnect.service.FacebookOAuthStateService;
 import com.chatbot.spokes.facebook.autoconnect.dto.AutoConnectResponse;
 import com.chatbot.spokes.facebook.autoconnect.dto.AutoConnectClientRequest;
@@ -23,6 +24,11 @@ import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import com.chatbot.shared.dto.ApiResponse;
 import com.chatbot.shared.exceptions.ErrorCode;
 
@@ -36,20 +42,26 @@ public class FbAutoConnectController {
   private final TenantPermissionValidator permissionValidator;
   private final FacebookOAuthFlowService facebookOAuthFlowService;
   private final FacebookApiGraphService facebookApiGraphService;
+  private final FacebookOAuthSessionService facebookOAuthSessionService;
 
   @Value("${facebook.autoconnect.legacy-token-endpoints.enabled:false}")
   private boolean legacyTokenEndpointsEnabled;
+
+  @Value("${facebook.oauth.frontendRedirectUri:http://localhost:8080/penny-connections}")
+  private String frontendRedirectUri = "http://localhost:8080/penny-connections";
 
   public FbAutoConnectController(FbAutoConnectService fbAutoConnectService,
                                  FacebookConnectionService facebookConnectionService,
                                  TenantPermissionValidator permissionValidator,
                                  FacebookOAuthFlowService facebookOAuthFlowService,
-                                 FacebookApiGraphService facebookApiGraphService) {
+                                 FacebookApiGraphService facebookApiGraphService,
+                                 FacebookOAuthSessionService facebookOAuthSessionService) {
     this.fbAutoConnectService = fbAutoConnectService;
     this.facebookConnectionService = facebookConnectionService;
     this.permissionValidator = permissionValidator;
     this.facebookOAuthFlowService = facebookOAuthFlowService;
     this.facebookApiGraphService = facebookApiGraphService;
+    this.facebookOAuthSessionService = facebookOAuthSessionService;
   }
 
   private void requireOwnerOrEditor() {
@@ -141,8 +153,113 @@ public class FbAutoConnectController {
     requireOwnerOrEditor();
     java.util.List<java.util.Map<String, Object>> pages =
             facebookApiGraphService.getUserPages(request.userAccessToken());
-    return ResponseEntity.ok(ApiResponse.success(pages));
+    return ResponseEntity.ok(ApiResponse.success(sanitizePages(pages)));
   }
+
+  /**
+   * OAuth callback: exchange code → user token → pages, store them in a
+   * short-lived Redis session, then redirect the browser back to the SPA
+   * with an opaque session id. No token ever appears in the URL.
+   */
+  @GetMapping("/oauth/callback")
+  public ResponseEntity<Void> oauthCallback(
+          @RequestParam(required = false) String code,
+          @RequestParam(required = false) String state,
+          @RequestParam(required = false) String error) {
+    FacebookOAuthStateService.OAuthState oauthState =
+            facebookOAuthFlowService.consumeState(state);
+    if (error != null) {
+      return redirectToSpa("fbOAuthError", "facebook_denied");
+    }
+    try {
+      String userAccessToken =
+              facebookOAuthFlowService.exchangeAuthorizationCode(code);
+      String fbUserId = facebookApiGraphService.getUserIdFromToken(userAccessToken);
+      List<Map<String, Object>> pages = facebookApiGraphService.getUserPages(userAccessToken);
+      String sessionId = facebookOAuthSessionService.issue(
+              oauthState.tenantId(), oauthState.ownerId(), oauthState.botId(),
+              fbUserId, pages);
+      return redirectToSpa("fbOAuthSession", sessionId);
+    } catch (Exception e) {
+      log.error("Facebook OAuth callback failed: {}", e.getMessage());
+      return redirectToSpa("fbOAuthError", "oauth_failed");
+    }
+  }
+
+  /**
+   * List pages stored in an OAuth session — access tokens stripped.
+   */
+  @GetMapping("/oauth/sessions/{sessionId}/pages")
+  public ResponseEntity<ApiResponse<List<Map<String, Object>>>> getSessionPages(
+          @PathVariable String sessionId, Principal principal) {
+    requireOwnerOrEditor();
+    FacebookOAuthSessionService.OAuthSession session = facebookOAuthSessionService.get(sessionId);
+    requireSessionTenant(session);
+    return ResponseEntity.ok(ApiResponse.success(sanitizePages(session.pages())));
+  }
+
+  /**
+   * Connect the pages the user selected in the OAuth session.
+   */
+  @PostMapping("/oauth/sessions/{sessionId}/connect")
+  public ResponseEntity<ApiResponse<AutoConnectResponse>> connectSessionPages(
+          @PathVariable String sessionId,
+          @Valid @RequestBody ConnectSessionPagesRequest request,
+          Principal principal) {
+    requireOwnerOrEditor();
+    FacebookOAuthSessionService.OAuthSession session =
+            facebookOAuthSessionService.consume(sessionId);
+    requireSessionTenant(session);
+
+    List<String> requestedIds = request.pageIds() == null
+            ? List.of() : request.pageIds();
+    List<Map<String, Object>> selected = new ArrayList<>();
+    for (Map<String, Object> page : session.pages()) {
+      Object id = page.get("id");
+      if (id != null && requestedIds.contains(String.valueOf(id))) {
+        selected.add(page);
+      }
+    }
+
+    TenantContext.setTenantId(session.tenantId());
+    try {
+      AutoConnectResponse result = fbAutoConnectService.connectSelectedPages(
+              session.ownerId(), session.botId(), session.fbUserId(), selected);
+      return ResponseEntity.ok(ApiResponse.success(result));
+    } finally {
+      TenantContext.clear();
+    }
+  }
+
+  private void requireSessionTenant(FacebookOAuthSessionService.OAuthSession session) {
+    Long tenantId = TenantContext.getTenantId();
+    if (tenantId == null || !tenantId.equals(session.tenantId())) {
+      throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+              "OAuth session does not belong to the current tenant");
+    }
+  }
+
+  private ResponseEntity<Void> redirectToSpa(String param, String value) {
+    String separator = frontendRedirectUri.contains("?") ? "&" : "?";
+    return ResponseEntity.status(HttpStatus.FOUND)
+            .location(URI.create(frontendRedirectUri + separator + param + "=" + value))
+            .build();
+  }
+
+  private List<Map<String, Object>> sanitizePages(List<Map<String, Object>> pages) {
+    if (pages == null) {
+      return List.of();
+    }
+    List<Map<String, Object>> sanitized = new ArrayList<>();
+    for (Map<String, Object> page : pages) {
+      Map<String, Object> copy = new HashMap<>(page);
+      copy.remove("access_token");
+      sanitized.add(copy);
+    }
+    return sanitized;
+  }
+
+  public record ConnectSessionPagesRequest(List<String> pageIds) {}
 
   @PostMapping("/oauth/start")
   public ResponseEntity<ApiResponse<FacebookOAuthStartResponse>> startOAuth(
@@ -152,30 +269,6 @@ public class FbAutoConnectController {
     FacebookOAuthStartResponse response = facebookOAuthFlowService.start(
             TenantContext.getTenantId(), principal.getName(), botId);
     return ResponseEntity.ok(ApiResponse.success(response));
-  }
-
-  @GetMapping("/oauth/callback")
-  public ResponseEntity<ApiResponse<AutoConnectResponse>> oauthCallback(
-          @RequestParam(required = false) String code,
-          @RequestParam(required = false) String state,
-          @RequestParam(required = false) String error) {
-    FacebookOAuthStateService.OAuthState oauthState =
-            facebookOAuthFlowService.consumeState(state);
-    if (error != null) {
-      throw new ResponseStatusException(
-              HttpStatus.BAD_REQUEST, "Facebook authorization was not completed");
-    }
-
-    String userAccessToken =
-            facebookOAuthFlowService.exchangeAuthorizationCode(code);
-    TenantContext.setTenantId(oauthState.tenantId());
-    try {
-      AutoConnectResponse result = fbAutoConnectService.autoConnect(
-              oauthState.ownerId(), oauthState.botId(), userAccessToken);
-      return ResponseEntity.ok(ApiResponse.success(result));
-    } finally {
-      TenantContext.clear();
-    }
   }
 
   private void requireLegacyTokenEndpointsEnabled() {

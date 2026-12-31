@@ -56,12 +56,6 @@ public class FbAutoConnectService {
         facebookConnectionService.assertCanCreateConnection(ownerId, botId);
         log.info("🔹 Bắt đầu auto connect fanpage cho ownerId={}", ownerId);
 
-        List<String> connectedPages = new ArrayList<>();
-        List<String> reactivatedPages = new ArrayList<>();
-        List<String> inactivePages = new ArrayList<>();
-        List<ConnectionError> errors = new ArrayList<>();
-        List<ConnectionToProcess> webhookQueue = new ArrayList<>();
-
         String fbUserId = facebookApiGraphService.getUserIdFromToken(userAccessToken);
 
         // 1️⃣ Lấy danh sách page từ Facebook
@@ -71,6 +65,35 @@ public class FbAutoConnectService {
             return new AutoConnectResponse(true, "Không có fanpage nào để kết nối.",
                     Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
         }
+
+        return connectPagesInternal(ownerId, botId, fbUserId, fbPages, true);
+    }
+
+    /**
+     * Connect only the pages the user selected during the OAuth session flow.
+     * Pages not selected are left untouched (no deactivation).
+     */
+    public synchronized AutoConnectResponse connectSelectedPages(String ownerId, String botId,
+                                                                  String fbUserId, List<Map<String, Object>> pages) {
+        facebookConnectionService.assertCanCreateConnection(ownerId, botId);
+        log.info("🔹 Bắt đầu connect-selected-pages cho ownerId={}, {} pages", ownerId,
+                pages == null ? 0 : pages.size());
+
+        if (pages == null || pages.isEmpty()) {
+            return new AutoConnectResponse(true, "Không có fanpage nào được chọn.",
+                    Collections.emptyList(), Collections.emptyList(), Collections.emptyList(), Collections.emptyList());
+        }
+
+        return connectPagesInternal(ownerId, botId, fbUserId, pages, false);
+    }
+
+    private AutoConnectResponse connectPagesInternal(String ownerId, String botId, String fbUserId,
+                                                     List<Map<String, Object>> fbPages, boolean deactivateMissing) {
+        List<String> connectedPages = new ArrayList<>();
+        List<String> reactivatedPages = new ArrayList<>();
+        List<String> inactivePages = new ArrayList<>();
+        List<ConnectionError> errors = new ArrayList<>();
+        List<ConnectionToProcess> webhookQueue = new ArrayList<>();
 
         Set<String> fbPageIds = fbPages.stream()
                 .map(p -> (String) p.get("id"))
@@ -152,20 +175,22 @@ public class FbAutoConnectService {
             webhookQueue.add(new ConnectionToProcess(conn, isNew || wasInactive, false));
         }
 
-        // 4️⃣ Trang bị gỡ quyền
-        List<FacebookConnection> currentFbUserConnections = existingConnections.stream()
-                .filter(conn -> fbUserId.equals(conn.getFbUserId()))
-                .collect(Collectors.toList());
+        // 4️⃣ Trang bị gỡ quyền (chỉ trong luồng auto-connect toàn bộ)
+        if (deactivateMissing) {
+            List<FacebookConnection> currentFbUserConnections = existingConnections.stream()
+                    .filter(conn -> fbUserId != null && fbUserId.equals(conn.getFbUserId()))
+                    .collect(Collectors.toList());
 
-        for (FacebookConnection conn : currentFbUserConnections) {
-            if (!fbPageIds.contains(conn.getPageId()) && conn. isActive()) {
-                conn.setActive(false);
-                conn.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
-                toSave.add(conn);
+            for (FacebookConnection conn : currentFbUserConnections) {
+                if (!fbPageIds.contains(conn.getPageId()) && conn. isActive()) {
+                    conn.setActive(false);
+                    conn.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
+                    toSave.add(conn);
 
-                inactivePages.add(conn.getBotName());
-                webhookQueue.add(new ConnectionToProcess(conn, false, true));
-                log.info("❌ Đánh dấu trang {} ({}) là inactive.", conn.getBotName(), conn.getPageId());
+                    inactivePages.add(conn.getBotName());
+                    webhookQueue.add(new ConnectionToProcess(conn, false, true));
+                    log.info("❌ Đánh dấu trang {} ({}) là inactive.", conn.getBotName(), conn.getPageId());
+                }
             }
         }
 

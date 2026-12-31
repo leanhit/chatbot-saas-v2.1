@@ -275,6 +275,7 @@
 
 <script>
 import { ref, computed, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Icon } from '@iconify/vue'
 import { useI18n } from 'vue-i18n'
 import { pennyConnectionApi } from '@/api/pennyConnectionApi'
@@ -296,6 +297,8 @@ export default {
   setup(props, { emit }) {
     const { t } = useI18n()
     const toast = useToast()
+    const route = useRoute()
+    const router = useRouter()
 
     // State
     const step = ref('login')
@@ -307,7 +310,7 @@ export default {
     const selectedPages = ref([])
     const selectAll = ref(false)
     const results = ref({})
-    const userAccessToken = ref(null)
+    const oauthSessionId = ref(null)
     const channelLimitInfo = ref(null)
 
     // Computed
@@ -334,59 +337,42 @@ export default {
 
     // Methods
     const handleFacebookLogin = async () => {
-      if (typeof window.FB === 'undefined') {
-        toast.warning('Facebook SDK is not loaded. Please refresh the page and try again.')
-        return
-      }
-
       loggingIn.value = true
       try {
-        const permissions = [
-          'public_profile',
-          'email',
-          'pages_messaging',
-          'pages_show_list',
-          'pages_read_engagement',
-          'pages_manage_posts'
-        ]
-
-        window.FB.login(
-          (response) => {
-            if (response.authResponse) {
-              userAccessToken.value = response.authResponse.accessToken
-              step.value = 'select'
-              loadFacebookPages()
-            } else {
-              toast.error('Facebook login failed. Please try again.')
-            }
-            loggingIn.value = false
-          },
-          {
-            scope: permissions.join(',')
-          }
-        )
+        const response = await pennyConnectionApi.startFacebookOAuth(props.bot.id)
+        const body = response?.data ?? response
+        const authorizationUrl = body?.data?.authorizationUrl ?? body?.authorizationUrl
+        if (!authorizationUrl) {
+          throw new Error('OAuth start response did not include authorizationUrl')
+        }
+        // Full-page redirect to Facebook OAuth; callback returns to SPA with fbOAuthSession
+        window.location.href = authorizationUrl
       } catch (error) {
-        console.error('Facebook login error:', error)
-        toast.error(error, 'Failed to connect to Facebook. Please try again.')
+        console.error('Facebook OAuth start error:', error)
+        toast.error(error, 'Failed to start Facebook connection. Please try again.')
         loggingIn.value = false
       }
     }
 
     const loadFacebookPages = async () => {
+      if (!oauthSessionId.value) {
+        toast.error('Facebook session is missing. Please start the connection again.')
+        step.value = 'login'
+        return
+      }
       loadingPages.value = true
       try {
-        // Server-side proxy: token đi trong POST body, không lộ trên URL
-        const response = await pennyConnectionApi.listFacebookPages(userAccessToken.value)
-        const pages = response?.data ?? response ?? []
-        
+        const response = await pennyConnectionApi.getOAuthSessionPages(oauthSessionId.value)
+        const body = response?.data ?? response
+        const pages = Array.isArray(body) ? body : (Array.isArray(body?.data) ? body.data : [])
+
         if (Array.isArray(pages) && pages.length) {
           availablePages.value = pages.map(page => ({
             id: page.id,
             name: page.name,
             category: page.category,
             picture: page.picture?.data?.url,
-            likes: page.fan_count,
-            access_token: page.access_token
+            likes: page.fan_count
           }))
         } else {
           console.error('No pages found:', pages)
@@ -434,7 +420,7 @@ export default {
 
     const handleBack = () => {
       step.value = 'login'
-      userAccessToken.value = null
+      oauthSessionId.value = null
       availablePages.value = []
       selectedPages.value = []
       selectAll.value = false
@@ -453,25 +439,12 @@ export default {
           }
         }, 200)
 
-        // Prepare selected pages data for client-side API
-        // Send userAccessToken instead of pageAccessToken (like traloitudongV2)
-        const selectedPagesData = availablePages.value
-          .filter(page => selectedPages.value.includes(page.id))
-          .map(page => ({
-            botId: props.bot.id.toString(),
-            botName: page.name,
-            pageId: page.id,
-            fanpageUrl: page.fanpageUrl || `https://www.facebook.com/${page.id}`,
-            userAccessToken: userAccessToken.value, // ✅ Send user access token for backend conversion
-            isEnabled: true
-          }))
-
-        const payload = {
-          connections: selectedPagesData
-        }
-
-        const response = await pennyConnectionApi.autoConnectFacebookClient(payload)
-        const result = response.data
+        const response = await pennyConnectionApi.connectOAuthSessionPages(
+          oauthSessionId.value,
+          selectedPages.value.map(id => String(id))
+        )
+        const body = response?.data ?? response
+        const result = body?.data ?? body
         const isSuccess = result?.isSuccess ?? result?.success
         if (typeof isSuccess !== 'boolean') {
           throw new Error('Facebook auto-connect response did not include a success status')
@@ -479,7 +452,7 @@ export default {
         results.value = {
           success: isSuccess,
           message: result.message || (isSuccess
-            ? `Successfully connected ${selectedPagesData.length} pages to your bot.`
+            ? `Successfully connected ${selectedPages.value.length} pages to your bot.`
             : 'Facebook auto-connect failed.'),
           connectedPages: result.connectedPages || [],
           reactivatedPages: result.reactivatedPages || [],
@@ -494,6 +467,8 @@ export default {
         setTimeout(() => {
           step.value = 'results'
           processing.value = false
+          // Session consumed — clear OAuth query params from URL
+          router.replace({ query: {} })
           emit('connected', results.value)
         }, 1000)
 
@@ -538,14 +513,22 @@ export default {
       }
     }
 
-    // Initialize Facebook SDK
+    // Initialize: resume OAuth session if redirected back from Facebook
     onMounted(() => {
-      // Facebook SDK should already be loaded from index.html
-      // We just need to make sure it's available
-      if (typeof window.FB === 'undefined') {
-        console.warn('Facebook SDK not loaded. Please check index.html.')
-      }
       loadChannelLimitInfo()
+
+      const sessionParam = route.query.fbOAuthSession
+      const errorParam = route.query.fbOAuthError
+      if (errorParam) {
+        toast.error('Facebook authorization was not completed. Please try again.')
+        router.replace({ query: {} })
+        return
+      }
+      if (typeof sessionParam === 'string' && sessionParam) {
+        oauthSessionId.value = sessionParam
+        step.value = 'select'
+        loadFacebookPages()
+      }
     })
 
     return {

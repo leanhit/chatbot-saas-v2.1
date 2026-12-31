@@ -449,6 +449,7 @@
 
 <script>
 import { computed, ref, onMounted, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { Icon } from '@iconify/vue'
 import { useI18n } from 'vue-i18n'
 import { driver } from 'driver.js'
@@ -476,6 +477,8 @@ export default {
   setup() {
     const { t } = useI18n()
     const toast = useToast()
+    const route = useRoute()
+    const router = useRouter()
     const pennyConnectionStore = usePennyConnectionStore()
     const pennyBotStore = usePennyBotStore()
     const authStore = useAuthStore()
@@ -720,6 +723,10 @@ export default {
 
     const closeAutoConnectModal = () => {
       showAutoConnectModal.value = false
+      // Clear OAuth callback params so modal doesn't reopen on remount
+      if (route.query.fbOAuthSession || route.query.fbOAuthError) {
+        router.replace({ query: {} })
+      }
     }
 
     const onAutoConnectCompleted = (results) => {
@@ -834,6 +841,11 @@ export default {
         selectedBot.value = targetBot
         pennyBotStore.setCurrentBotId(targetBot.id || targetBot.botId)
         fetchConnections()
+      }
+
+      // Resume Facebook OAuth flow: backend redirected back with session id
+      if (route.query.fbOAuthSession || route.query.fbOAuthError) {
+        showAutoConnectModal.value = true
       }
     })
 
