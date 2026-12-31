@@ -5,6 +5,7 @@ import com.chatbot.core.webchat.dto.WebChatMessageRequest;
 import com.chatbot.core.webchat.model.WebWidgetConnection;
 import com.chatbot.core.webchat.repository.WebWidgetConnectionRepository;
 import com.chatbot.core.message.messenger.ChannelAdapter;
+import com.chatbot.core.message.messenger.ChannelConnectionInfo;
 import com.chatbot.core.message.messenger.ChannelUserInfo;
 import com.chatbot.core.message.messenger.dto.InboundChannelMessage;
 import com.chatbot.core.message.messenger.dto.OutboundChannelMessage;
@@ -14,7 +15,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Adapter kênh WEB cho web chat widget.
@@ -91,5 +94,30 @@ public class WebChannelAdapter implements ChannelAdapter {
                 .name("Visitor " + externalUserId)
                 .attributes(java.util.Map.of("visitorId", externalUserId, "channel", "WEB"))
                 .build();
+    }
+
+    @Override
+    public ChannelConnectionInfo getConnectionInfo(UUID connectionId) {
+        return connectionRepository.findById(connectionId)
+                .map(c -> new ChannelConnectionInfo(
+                        Boolean.TRUE.equals(c.getIsActive())
+                                ? ChannelConnectionInfo.STATUS_ACTIVE
+                                : ChannelConnectionInfo.STATUS_INACTIVE,
+                        c.getName()))
+                .orElse(ChannelConnectionInfo.unknown());
+    }
+
+    @Override
+    public Set<UUID> findConnectionIdsByStatus(Long tenantId, String status) {
+        if (tenantId == null || status == null) return Set.of();
+        if (ChannelConnectionInfo.STATUS_DELETED.equals(status)) {
+            // Web widget dùng @Where(is_deleted=false) — entity đã xóa không query được
+            return Set.of();
+        }
+        boolean wantActive = ChannelConnectionInfo.STATUS_ACTIVE.equals(status);
+        return connectionRepository.findByTenantId(tenantId).stream()
+                .filter(c -> Boolean.TRUE.equals(c.getIsActive()) == wantActive)
+                .map(WebWidgetConnection::getId)
+                .collect(Collectors.toSet());
     }
 }

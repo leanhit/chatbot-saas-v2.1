@@ -7,6 +7,7 @@ import com.chatbot.core.message.store.model.Message;
 import com.chatbot.core.message.store.repository.ConversationUnreadCount;
 import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.kernel.tenant.TenantContext;
+import com.chatbot.core.message.messenger.ChannelMessengerService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
@@ -30,6 +31,9 @@ class ConversationResponseEnricherTest {
 
     @Mock
     private MessageRepository messageRepository;
+
+    @Mock
+    private ChannelMessengerService channelMessengerService;
 
     @Test
     void enrichesPageInBatchesWithinTenantScope() {
@@ -81,7 +85,7 @@ class ConversationResponseEnricherTest {
     }
 
     private ConversationResponseEnricher enricherWithRepository() {
-        return new ConversationResponseEnricher(new ConversationMapper(), messageRepository);
+        return new ConversationResponseEnricher(new ConversationMapper(), messageRepository, channelMessengerService);
     }
 
     private Conversation conversation(Long id, Long tenantId, Long lastMessageId) {

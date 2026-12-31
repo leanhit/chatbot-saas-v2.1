@@ -438,7 +438,11 @@
       "read": "Read",
       "allSlaStates": "All SLA states",
       "slaBreached": "SLA breached",
-      "slaCompliant": "SLA compliant"
+      "slaCompliant": "SLA compliant",
+      "allChannelStatuses": "All channel statuses",
+      "channelActive": "Active channel",
+      "channelInactive": "Inactive channel",
+      "channelDeleted": "Deleted channel"
     },
     "chat": {
       "typing": "Typing...",
@@ -482,7 +486,9 @@
       "userTyping": "User is typing...",
       "botTyping": "Bot is typing...",
       "newMessage": "New message"
-    }
+    },
+    "channelDeletedBadge": "Channel disconnected",
+    "channelDeletedReadOnly": "This channel was disconnected. Messages are read-only."
   },
   "penny": {
     "title": "Penny Bot Management",

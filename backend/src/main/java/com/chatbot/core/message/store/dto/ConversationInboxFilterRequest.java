@@ -12,5 +12,6 @@ public record ConversationInboxFilterRequest(
         Long agentAssignedId,
         Boolean unassigned,
         Boolean unread,
-        Boolean slaBreached
+        Boolean slaBreached,
+        String connectionStatus
 ) {}

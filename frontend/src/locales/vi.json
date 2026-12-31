@@ -437,7 +437,11 @@
       "read": "Đã đọc",
       "allSlaStates": "Tất cả trạng thái SLA",
       "slaBreached": "Vi phạm SLA",
-      "slaCompliant": "Đạt SLA"
+      "slaCompliant": "Đạt SLA",
+      "allChannelStatuses": "Tất cả trạng thái kênh",
+      "channelActive": "Kênh hoạt động",
+      "channelInactive": "Kênh không hoạt động",
+      "channelDeleted": "Kênh đã xóa"
     },
     "chat": {
       "typing": "Đang nhập...",
@@ -481,7 +485,9 @@
       "userTyping": "Người dùng đang nhập...",
       "botTyping": "Bot đang nhập...",
       "newMessage": "Tin nhắn mới"
-    }
+    },
+    "channelDeletedBadge": "Kênh đã ngắt kết nối",
+    "channelDeletedReadOnly": "Kênh này đã ngắt kết nối. Tin nhắn chỉ ở chế độ xem."
   },
   "penny": {
     "title": "Quản lý Bot Penny",

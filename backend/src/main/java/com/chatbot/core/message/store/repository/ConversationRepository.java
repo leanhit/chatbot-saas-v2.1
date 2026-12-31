@@ -215,6 +215,7 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
           AND (:isTakenOverByAgent IS NULL OR c.isTakenOverByAgent = :isTakenOverByAgent)
           AND (:ownerId IS NULL OR c.ownerId = :ownerId)
           AND (:connectionId IS NULL OR c.connectionId = :connectionId)
+          AND (:connectionIds IS NULL OR c.connectionId IN :connectionIds)
           AND (:status IS NULL OR c.status = :status)
           AND (:agentAssignedId IS NULL OR c.agentAssignedId = :agentAssignedId)
           AND (:unassigned IS NULL OR (:unassigned = true AND c.agentAssignedId IS NULL))
@@ -241,6 +242,7 @@ public interface ConversationRepository extends JpaRepository<Conversation, Long
         @Param("isTakenOverByAgent") Boolean isTakenOverByAgent,
         @Param("ownerId") String ownerId,
         @Param("connectionId") UUID connectionId,
+        @Param("connectionIds") java.util.Collection<UUID> connectionIds,
         @Param("status") ConversationStatus status,
         @Param("agentAssignedId") Long agentAssignedId,
         @Param("unassigned") Boolean unassigned,

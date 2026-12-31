@@ -91,4 +91,8 @@ public interface FacebookConnectionRepository extends JpaRepository<FacebookConn
     @Query("SELECT COUNT(fc) FROM FacebookConnection fc WHERE fc.tenantId = :tenantId AND fc.isActive = true AND fc.deletedAt IS NULL")
     Long countByTenantIdAndIsActiveTrue(@Param("tenantId") Long tenantId);
 
+    // Any-state lookup (bao gồm soft-deleted) — dùng cho inbox status classification/filter
+    @Query("SELECT fc FROM FacebookConnection fc WHERE fc.tenantId = :tenantId")
+    List<FacebookConnection> findAllByTenantId(@Param("tenantId") Long tenantId);
+
 }

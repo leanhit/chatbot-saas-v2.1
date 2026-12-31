@@ -548,11 +548,26 @@ public class ConversationService {
                     "Tenant ID not found in context");
         }
         Pageable pageable = PageRequest.of(page, size);
+
+        // Filter theo trạng thái kênh (ACTIVE/INACTIVE/DELETED) → resolve sang connectionIds
+        java.util.Collection<UUID> connectionIds = null;
+        String connectionStatus = filters.connectionStatus();
+        if (connectionStatus != null && !connectionStatus.isBlank()
+                && !"ALL".equalsIgnoreCase(connectionStatus)) {
+            java.util.Set<UUID> ids = channelMessengerService
+                    .findConnectionIdsByStatus(tenantId, connectionStatus.trim().toUpperCase());
+            if (ids.isEmpty()) {
+                return Page.empty(pageable);
+            }
+            connectionIds = ids;
+        }
+
         return conversationRepo.searchInbox(
                 tenantId,
                 filters.isTakenOverByAgent(),
                 filters.ownerId() == null || filters.ownerId().isBlank() ? null : filters.ownerId(),
                 filters.connectionId(),
+                connectionIds,
                 filters.status(),
                 filters.agentAssignedId(),
                 filters.unassigned(),

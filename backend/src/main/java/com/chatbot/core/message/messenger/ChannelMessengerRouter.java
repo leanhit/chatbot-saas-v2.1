@@ -55,6 +55,23 @@ public class ChannelMessengerRouter implements ChannelMessengerService {
         return adapterFor(connectionId).getUserInfo(connectionId, externalUserId);
     }
 
+    @Override
+    public ChannelConnectionInfo getConnectionInfo(UUID connectionId) {
+        if (connectionId == null) {
+            return ChannelConnectionInfo.unknown();
+        }
+        return adapterFor(connectionId).getConnectionInfo(connectionId);
+    }
+
+    @Override
+    public java.util.Set<UUID> findConnectionIdsByStatus(Long tenantId, String status) {
+        java.util.Set<UUID> result = new java.util.HashSet<>();
+        for (ChannelMessengerService adapter : adapters()) {
+            result.addAll(adapter.findConnectionIdsByStatus(tenantId, status));
+        }
+        return result;
+    }
+
     private ChannelMessengerService adapterFor(UUID connectionId) {
         Channel channel = resolveChannel(connectionId);
         List<ChannelMessengerService> all = adapters();

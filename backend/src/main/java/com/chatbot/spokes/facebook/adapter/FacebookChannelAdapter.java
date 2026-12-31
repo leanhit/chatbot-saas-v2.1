@@ -2,6 +2,7 @@ package com.chatbot.spokes.facebook.adapter;
 
 import com.chatbot.core.message.store.model.Channel;
 import com.chatbot.core.message.messenger.ChannelAdapter;
+import com.chatbot.core.message.messenger.ChannelConnectionInfo;
 import com.chatbot.core.message.messenger.ChannelUserInfo;
 import com.chatbot.core.message.messenger.dto.InboundChannelMessage;
 import com.chatbot.core.message.messenger.dto.OutboundChannelMessage;
@@ -21,7 +22,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -202,5 +205,37 @@ public class FacebookChannelAdapter implements ChannelAdapter {
             log.error("❌ [FacebookAdapter] Error getting user info for PSID {}: {}", externalUserId, e.getMessage());
             return null;
         }
+    }
+
+    @Override
+    public ChannelConnectionInfo getConnectionInfo(UUID connectionId) {
+        return connectionRepository.findById(connectionId)
+                .map(this::toConnectionInfo)
+                .orElse(ChannelConnectionInfo.unknown());
+    }
+
+    @Override
+    public Set<UUID> findConnectionIdsByStatus(Long tenantId, String status) {
+        if (tenantId == null || status == null) return Set.of();
+        return connectionRepository.findAllByTenantId(tenantId).stream()
+                .filter(c -> status.equals(classify(c)))
+                .map(FacebookConnection::getId)
+                .collect(Collectors.toSet());
+    }
+
+    private ChannelConnectionInfo toConnectionInfo(FacebookConnection connection) {
+        String displayName = connection.getBotName() != null && !connection.getBotName().isBlank()
+                ? connection.getBotName()
+                : connection.getPageId();
+        return new ChannelConnectionInfo(classify(connection), displayName);
+    }
+
+    private String classify(FacebookConnection connection) {
+        if (connection.getDeletedAt() != null) {
+            return ChannelConnectionInfo.STATUS_DELETED;
+        }
+        return connection.isActive()
+                ? ChannelConnectionInfo.STATUS_ACTIVE
+                : ChannelConnectionInfo.STATUS_INACTIVE;
     }
 }

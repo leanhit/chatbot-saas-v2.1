@@ -56,6 +56,22 @@
               <Icon icon="mdi:hand-right" class="inline mr-1" />
               {{ $t('messages.takenOver') }}
             </span>
+
+            <!-- Channel Status Badge -->
+            <span v-if="conversation.connectionStatus === 'DELETED'"
+              class="bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300 text-xs px-2 py-1 rounded-full flex items-center gap-1">
+              <Icon icon="mdi:link-off" class="inline" />
+              {{ $t('messages.channelDeletedBadge') }}
+            </span>
+            <span v-else-if="conversation.connectionStatus === 'INACTIVE'"
+              class="bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300 text-xs px-2 py-1 rounded-full flex items-center gap-1">
+              <Icon icon="mdi:link-variant-off" class="inline" />
+              {{ $t('messages.filters.channelInactive') }}
+            </span>
+            <span v-if="conversation.connectionName"
+              class="text-xs text-gray-500 dark:text-gray-400 truncate max-w-[140px]">
+              {{ conversation.connectionName }}
+            </span>
           </div>
           <p class="text-sm text-gray-600 dark:text-gray-400 truncate">
             {{ conversation.lastMessage || $t('messages.noMessagesYet') }}

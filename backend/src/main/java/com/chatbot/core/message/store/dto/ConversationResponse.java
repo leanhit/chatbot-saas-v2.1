@@ -29,5 +29,7 @@ public record ConversationResponse(
         LocalDateTime updatedAt,
         @JsonFormat(pattern = DateUtils.API_DATETIME_FORMAT, timezone = DateUtils.API_TIMEZONE)
         LocalDateTime createdAt,
-        Long tenantId
+        Long tenantId,
+        String connectionStatus,
+        String connectionName
 ) {}

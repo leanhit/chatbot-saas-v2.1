@@ -18,13 +18,22 @@ public class ConversationMapper {
         if (c == null) {
             return null;
         }
-        return toDto(c, null, null);
+        return toDto(c, null, null, null, null);
     }
 
     public ConversationResponse toDto(
             Conversation c,
             String lastMessageContent,
             Boolean hasUnreadMessages) {
+        return toDto(c, lastMessageContent, hasUnreadMessages, null, null);
+    }
+
+    public ConversationResponse toDto(
+            Conversation c,
+            String lastMessageContent,
+            Boolean hasUnreadMessages,
+            String connectionStatus,
+            String connectionName) {
         if (c == null) {
             return null;
         }
@@ -49,7 +58,9 @@ public class ConversationMapper {
                 c.getResolutionTime(),
                 c.getUpdatedAt(),
                 c.getCreatedAt(),
-                null
+                null,
+                connectionStatus,
+                connectionName
         );
     }
 }

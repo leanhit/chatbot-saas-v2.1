@@ -15,6 +15,8 @@ public interface WebWidgetConnectionRepository extends JpaRepository<WebWidgetCo
 
     List<WebWidgetConnection> findByTenantIdAndIsDeletedFalse(Long tenantId);
 
+    List<WebWidgetConnection> findByTenantId(Long tenantId);
+
     Optional<WebWidgetConnection> findByIdAndTenantIdAndIsDeletedFalse(UUID id, Long tenantId);
 
     long countByTenantIdAndIsActiveTrue(Long tenantId);

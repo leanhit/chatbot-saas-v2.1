@@ -96,6 +96,13 @@
                 <option value="breached">{{ $t('messages.filters.slaBreached') }}</option>
                 <option value="compliant">{{ $t('messages.filters.slaCompliant') }}</option>
               </select>
+              <select v-model="filterConnectionStatus" @change="applyInboxFilters"
+                class="text-sm border rounded px-2 py-1 dark:bg-gray-700 dark:border-gray-600 dark:text-white">
+                <option value="all">{{ $t('messages.filters.allChannelStatuses') }}</option>
+                <option value="ACTIVE">{{ $t('messages.filters.channelActive') }}</option>
+                <option value="INACTIVE">{{ $t('messages.filters.channelInactive') }}</option>
+                <option value="DELETED">{{ $t('messages.filters.channelDeleted') }}</option>
+              </select>
             </div>
           </div>
           
@@ -346,6 +353,13 @@
           
           <!-- Message Input -->
           <div v-if="selectedConversation.isTakenOver" class="p-4 border-t dark:border-gray-700">
+            <!-- Deleted channel read-only notice -->
+            <div v-if="isSelectedChannelDeleted" class="mb-3 p-2 bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg">
+              <p class="text-sm text-red-800 dark:text-red-200 flex items-center gap-2">
+                <Icon icon="mdi:link-off" class="text-red-600 dark:text-red-400" />
+                <span>{{ $t('messages.channelDeletedReadOnly') }}</span>
+              </p>
+            </div>
             <!-- WebSocket Connection Warning -->
             <div v-if="connectionStatus !== 'connected'" class="mb-3 p-2 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
               <p class="text-sm text-yellow-800 dark:text-yellow-200 flex items-center gap-2">
@@ -404,13 +418,13 @@
                 @keydown.enter.prevent="sendMessage"
                 @blur="stopTyping"
                 type="text"
-                :placeholder="connectionStatus !== 'connected' ? 'Connection lost - waiting for reconnection...' : 'Type your message...'"
-                :disabled="sendingMessage || connectionStatus !== 'connected'"
+                :placeholder="isSelectedChannelDeleted ? $t('messages.channelDeletedReadOnly') : (connectionStatus !== 'connected' ? 'Connection lost - waiting for reconnection...' : 'Type your message...')"
+                :disabled="sendingMessage || isSelectedChannelDeleted || connectionStatus !== 'connected'"
                 class="flex-1 px-4 py-2 border rounded-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white disabled:opacity-50"
               />
               <button
                 @click="sendMessage"
-                :disabled="sendingMessage || !newMessage.trim() || connectionStatus !== 'connected'"
+                :disabled="sendingMessage || isSelectedChannelDeleted || !newMessage.trim() || connectionStatus !== 'connected'"
                 class="bg-blue-600 hover:bg-blue-700 disabled:bg-gray-400 text-white px-4 py-2 rounded-lg flex items-center gap-2"
               >
                 <Icon v-if="sendingMessage" icon="mdi:loading" class="animate-spin" />
@@ -696,6 +710,7 @@ const filterStatus = ref('all')
 const filterAssignee = ref('all')
 const filterUnread = ref('all')
 const filterSla = ref('all')
+const filterConnectionStatus = ref('all')
 
 // Message pagination state
 const currentMessagePage = ref(0)
@@ -712,6 +727,10 @@ const totalElements = ref(0)
 // Computed properties for selection
 const allSelected = computed(() => {
   return conversations.value.length > 0 && selectedConversations.value.size === conversations.value.length
+})
+
+const isSelectedChannelDeleted = computed(() => {
+  return selectedConversation.value?.connectionStatus === 'DELETED'
 })
 
 // Check if current user is Admin or Owner (can assign to others)
@@ -871,7 +890,8 @@ const loadConversations = async () => {
         : Number(filterAssignee.value),
       unassigned: filterAssignee.value === 'unassigned' ? true : null,
       unread: filterUnread.value === 'all' ? null : filterUnread.value === 'unread',
-      slaBreached: filterSla.value === 'all' ? null : filterSla.value === 'breached'
+      slaBreached: filterSla.value === 'all' ? null : filterSla.value === 'breached',
+      connectionStatus: filterConnectionStatus.value === 'all' ? null : filterConnectionStatus.value
     }
     const response = await takeoverApi.getInboxConversations(params)
 
@@ -1066,6 +1086,10 @@ const releaseConversation = async () => {
 
 const sendMessage = async () => {
   if (!newMessage.value.trim() || !selectedConversation.value) return
+  if (selectedConversation.value.connectionStatus === 'DELETED') {
+    toast.error('Kênh đã ngắt kết nối — không thể gửi tin nhắn')
+    return
+  }
   
   try {
     sendingMessage.value = true

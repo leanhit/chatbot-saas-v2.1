@@ -31,4 +31,16 @@ public interface ChannelMessengerService {
      * Fetch user profile info from external channel platform
      */
     ChannelUserInfo getUserInfo(UUID connectionId, String externalUserId);
+
+    /**
+     * Lấy trạng thái + tên hiển thị của connection (ACTIVE/INACTIVE/DELETED/UNKNOWN).
+     * Trả về {@link ChannelConnectionInfo#unknown()} nếu không tìm thấy.
+     */
+    ChannelConnectionInfo getConnectionInfo(UUID connectionId);
+
+    /**
+     * Tìm các connectionId của tenant theo trạng thái (ACTIVE/INACTIVE/DELETED).
+     * Dùng cho inbox filter. Trả về empty set nếu không có.
+     */
+    java.util.Set<UUID> findConnectionIdsByStatus(Long tenantId, String status);
 }

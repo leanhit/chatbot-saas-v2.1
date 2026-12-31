@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.*;
 
 /**
@@ -226,10 +227,10 @@ class ConversationServiceTest {
     void searchInbox_forwardsCombinedFiltersWithinCurrentTenant() {
         ConversationInboxFilterRequest filters = new ConversationInboxFilterRequest(
                 false, "owner-1", testConnectionId, ConversationStatus.OPEN,
-                100L, true, true, true);
+                100L, true, true, true, null);
         Page<Conversation> expected = new PageImpl<>(List.of(createConversation(1L, "user-1")));
         when(conversationRepository.searchInbox(
-                eq(testTenantId), eq(false), eq("owner-1"), eq(testConnectionId),
+                eq(testTenantId), eq(false), eq("owner-1"), eq(testConnectionId), isNull(),
                 eq(ConversationStatus.OPEN), eq(100L), eq(true), eq(true), eq(true),
                 any(Pageable.class))).thenReturn(expected);
 
@@ -237,7 +238,7 @@ class ConversationServiceTest {
 
         assertSame(expected, actual);
         verify(conversationRepository).searchInbox(
-                eq(testTenantId), eq(false), eq("owner-1"), eq(testConnectionId),
+                eq(testTenantId), eq(false), eq("owner-1"), eq(testConnectionId), isNull(),
                 eq(ConversationStatus.OPEN), eq(100L), eq(true), eq(true), eq(true),
                 any(Pageable.class));
     }
@@ -248,7 +249,7 @@ class ConversationServiceTest {
 
         assertThrows(com.chatbot.shared.exceptions.BaseException.class,
                 () -> conversationService.searchInbox(
-                        new ConversationInboxFilterRequest(null, null, null, null, null, null, null, null),
+                        new ConversationInboxFilterRequest(null, null, null, null, null, null, null, null, null),
                         0, 20));
         verifyNoInteractions(conversationRepository);
         TenantContext.setTenantId(testTenantId);

@@ -55,7 +55,7 @@ class ConversationInboxRepositoryIntegrationTest extends AbstractTestcontainersI
         saveUnreadMessage(otherTenant);
 
         var result = conversationRepository.searchInbox(
-                TENANT_ID, false, OWNER_ID, CONNECTION_ID, ConversationStatus.OPEN,
+                TENANT_ID, false, OWNER_ID, CONNECTION_ID, null, ConversationStatus.OPEN,
                 null, true, true, true, PageRequest.of(0, 20));
 
         assertEquals(1, result.getTotalElements());
@@ -70,7 +70,7 @@ class ConversationInboxRepositoryIntegrationTest extends AbstractTestcontainersI
         saveMessage(readAndCompliant, true);
 
         var result = conversationRepository.searchInbox(
-                TENANT_ID, false, OWNER_ID, CONNECTION_ID, ConversationStatus.OPEN,
+                TENANT_ID, false, OWNER_ID, CONNECTION_ID, null, ConversationStatus.OPEN,
                 null, true, false, false, PageRequest.of(0, 20));
 
         assertEquals(1, result.getTotalElements());
