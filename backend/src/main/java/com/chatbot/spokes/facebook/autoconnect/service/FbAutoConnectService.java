@@ -143,17 +143,36 @@ public class FbAutoConnectService {
             }
 
             if (isNew) {
-                conn = new FacebookConnection();
-                conn.setId(UUID.randomUUID());
-                conn.setBotId(botId);
-                conn.setOwnerId(ownerId);
-                conn.setFbUserId(fbUserId);
-                conn.setPageId(pageId);
-                conn.setFanpageUrl("https://www.facebook.com/" + pageId);
-                conn.setCreatedAt(DateUtils.nowUtcLocalDateTime());
+                // Page có thể đã bị soft-delete — khôi phục đúng row để giữ connection_id
+                // (tránh duplicate key uk_facebook_connection_tenant_page và giữ lịch sử hội thoại)
+                FacebookConnection deleted = connectionRepository
+                        .findByTenantIdAndPageId(tenantId, pageId)
+                        .filter(c -> c.getDeletedAt() != null)
+                        .orElse(null);
+                if (deleted != null) {
+                    conn = deleted;
+                    conn.setDeletedAt(null);
+                    conn.setDeletedBy(null);
+                    conn.setBotId(botId);
+                    conn.setOwnerId(ownerId);
+                    conn.setFbUserId(fbUserId);
+                    conn.setFanpageUrl("https://www.facebook.com/" + pageId);
+                    wasInactive = true;
+                    reactivatedPages.add(pageName);
+                    log.info("♻️ Khôi phục connection đã xóa cho trang: {} ({})", pageName, pageId);
+                } else {
+                    conn = new FacebookConnection();
+                    conn.setId(UUID.randomUUID());
+                    conn.setBotId(botId);
+                    conn.setOwnerId(ownerId);
+                    conn.setFbUserId(fbUserId);
+                    conn.setPageId(pageId);
+                    conn.setFanpageUrl("https://www.facebook.com/" + pageId);
+                    conn.setCreatedAt(DateUtils.nowUtcLocalDateTime());
 
-                connectedPages.add(pageName);
-                log.info("➡️ Tạo mới kết nối cho trang: {} ({})", pageName, pageId);
+                    connectedPages.add(pageName);
+                    log.info("➡️ Tạo mới kết nối cho trang: {} ({})", pageName, pageId);
+                }
             } else {
                 wasInactive = !conn. isActive();
                 if (wasInactive) {

@@ -80,7 +80,9 @@ class FacebookConnectionServiceLoggingTest {
                 mock(FacebookEventProducer.class),
                 mock(FacebookConnectionResponseMapper.class),
                 mock(PackageLimitValidationService.class),
-                mock(TenantAccessGuard.class));
+                mock(TenantAccessGuard.class),
+                mock(com.chatbot.spokes.facebook.webhook.service.FacebookApiGraphService.class),
+                mock(com.chatbot.spokes.facebook.outbound.repository.FacebookOutboundMessageRepository.class));
         TenantContext.setTenantId(11L);
 
         assertThrows(InsufficientPermissionException.class,
@@ -114,7 +116,9 @@ class FacebookConnectionServiceLoggingTest {
                 mock(FacebookEventProducer.class),
                 mock(FacebookConnectionResponseMapper.class),
                 mock(PackageLimitValidationService.class),
-                mock(TenantAccessGuard.class));
+                mock(TenantAccessGuard.class),
+                mock(com.chatbot.spokes.facebook.webhook.service.FacebookApiGraphService.class),
+                mock(com.chatbot.spokes.facebook.outbound.repository.FacebookOutboundMessageRepository.class));
         TenantContext.setTenantId(11L);
 
         service.assertCanCreateConnection(ownerEmail, botId);
@@ -152,7 +156,9 @@ class FacebookConnectionServiceLoggingTest {
                 mock(FacebookEventProducer.class),
                 mock(FacebookConnectionResponseMapper.class),
                 mock(PackageLimitValidationService.class),
-                tenantAccessGuard);
+                tenantAccessGuard,
+                mock(com.chatbot.spokes.facebook.webhook.service.FacebookApiGraphService.class),
+                mock(com.chatbot.spokes.facebook.outbound.repository.FacebookOutboundMessageRepository.class));
         TenantContext.setTenantId(11L);
         CreateFacebookConnectionRequest request = CreateFacebookConnectionRequest.builder()
                 .botId(botId)
@@ -217,7 +223,9 @@ class FacebookConnectionServiceLoggingTest {
                 mock(FacebookEventProducer.class),
                 mock(FacebookConnectionResponseMapper.class),
                 mock(PackageLimitValidationService.class),
-                mock(TenantAccessGuard.class));
+                mock(TenantAccessGuard.class),
+                mock(com.chatbot.spokes.facebook.webhook.service.FacebookApiGraphService.class),
+                mock(com.chatbot.spokes.facebook.outbound.repository.FacebookOutboundMessageRepository.class));
 
         Logger logger = (Logger) LoggerFactory.getLogger(FacebookConnectionService.class);
         ListAppender<ILoggingEvent> appender = new ListAppender<>();

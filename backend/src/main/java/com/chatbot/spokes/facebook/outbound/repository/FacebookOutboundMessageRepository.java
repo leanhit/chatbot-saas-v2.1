@@ -47,4 +47,18 @@ public interface FacebookOutboundMessageRepository
     int moveStaleProcessingToDlq(
             @Param("cutoff") LocalDateTime cutoff,
             @Param("now") LocalDateTime now);
+
+    @Modifying
+    @Query(value = """
+            UPDATE facebook_outbound_messages
+            SET status = 'FAILED',
+                next_retry_at = NULL,
+                last_error = 'Connection deleted',
+                updated_at = :now
+            WHERE connection_id = :connectionId
+              AND status = 'PENDING'
+            """, nativeQuery = true)
+    int failPendingForConnection(
+            @Param("connectionId") UUID connectionId,
+            @Param("now") LocalDateTime now);
 }

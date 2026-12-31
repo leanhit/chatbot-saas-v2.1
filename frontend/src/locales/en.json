@@ -882,6 +882,7 @@
       "processing": "Processing...",
       "connectPages": "Connect {count} Pages",
       "deleteConnection": "Delete Connection",
+      "deleteConfirm": "Are you sure you want to delete \"{name}\"? Old messages are kept read-only for history, and the connection slot will be freed.",
       "delete": "Delete",
       "noDescriptionAvailable": "No description available",
       "databaseHost": "Database Host",

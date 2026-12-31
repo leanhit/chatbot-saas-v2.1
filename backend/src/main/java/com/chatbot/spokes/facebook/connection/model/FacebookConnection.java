@@ -73,6 +73,12 @@ public class FacebookConnection extends BaseTenantEntity {
     private boolean isEnabled; // Trường mới
     @Column(name = "is_active")
     private boolean isActive;
+
+    @Column(name = "deleted_at")
+    private LocalDateTime deletedAt;
+
+    @Column(name = "deleted_by")
+    private String deletedBy;
     
     @Enumerated(EnumType.STRING)
     @Column(name = "chatbot_provider")

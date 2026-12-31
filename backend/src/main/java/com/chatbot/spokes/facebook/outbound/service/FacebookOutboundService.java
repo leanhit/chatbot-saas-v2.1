@@ -106,6 +106,10 @@ public class FacebookOutboundService {
                                     .filter(found -> tenantId.equals(found.getTenantId()))
                                     .orElseThrow(() -> new IllegalArgumentException(
                                             "Facebook connection not found for tenant"));
+                    if (connection.getDeletedAt() != null || !connection.isActive()) {
+                        throw new IllegalArgumentException(
+                                "Facebook connection is deleted or inactive");
+                    }
                     FacebookOutboundMessage queued = outboundRepository.save(FacebookOutboundMessage.builder()
                             .id(UUID.randomUUID())
                             .tenantId(tenantId)
@@ -129,6 +133,9 @@ public class FacebookOutboundService {
                 .orElseThrow(() -> new IllegalArgumentException("Facebook connection not found"));
         if (!tenantMatches(connection, outbound.getTenantId())) {
             throw new IllegalArgumentException("Facebook connection outside tenant");
+        }
+        if (connection.getDeletedAt() != null || !connection.isActive()) {
+            throw new IllegalArgumentException("Facebook connection is deleted or inactive");
         }
         if (outbound.getStatus() != FacebookOutboundMessage.Status.PENDING) {
             return outbound;

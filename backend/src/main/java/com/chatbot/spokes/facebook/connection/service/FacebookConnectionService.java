@@ -26,6 +26,8 @@ import com.chatbot.core.membership.model.MembershipStatus;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.spokes.facebook.handler.FacebookErrorHandler;
+import com.chatbot.spokes.facebook.webhook.service.FacebookApiGraphService;
+import com.chatbot.spokes.facebook.outbound.repository.FacebookOutboundMessageRepository;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
@@ -61,6 +63,8 @@ public class FacebookConnectionService {
     private final FacebookConnectionResponseMapper facebookConnectionResponseMapper;
     private final PackageLimitValidationService limitValidationService;
     private final TenantAccessGuard tenantAccessGuard;
+    private final FacebookApiGraphService facebookApiGraphService;
+    private final FacebookOutboundMessageRepository facebookOutboundMessageRepository;
 
     public String createConnection(String ownerId, CreateFacebookConnectionRequest request) {
         assertCanCreateConnection(ownerId, request.botId());
@@ -100,19 +104,40 @@ public class FacebookConnectionService {
             );
         }
         
-        // 3. TẠO KẾT NỐI MỚI (traloitudongV2 logic with token exchange)
-        FacebookConnection newConnection = new FacebookConnection();
-        newConnection.setId(UUID.randomUUID());
-        newConnection.setBotId(botId);
-        newConnection.setBotName(request.botName());
-        newConnection.setPageId(request.pageId());
-        newConnection.setFanpageUrl(request.fanpageUrl());
-        newConnection.setOwnerId(ownerId);
-        newConnection.setFbUserId("");
-        newConnection.setCreatedAt(DateUtils.nowUtcLocalDateTime());
-        newConnection.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
-        newConnection.setEnabled(request.isEnabled());
-        newConnection.setActive(true);
+        // 3. TẠO KẾT NỐI MỚI hoặc KHÔI PHỤC bản ghi soft-deleted (giữ connection_id → conversation liền mạch)
+        FacebookConnection existingAny = connectionRepository
+                .findByTenantIdAndPageId(tenantId, request.pageId())
+                .filter(c -> c.getDeletedAt() != null)
+                .orElse(null);
+
+        FacebookConnection newConnection;
+        if (existingAny != null) {
+            log.info("♻️ Khôi phục connection đã soft-delete cho page {} (id={})", request.pageId(), existingAny.getId());
+            newConnection = existingAny;
+            newConnection.setDeletedAt(null);
+            newConnection.setDeletedBy(null);
+            newConnection.setBotId(botId);
+            newConnection.setBotName(request.botName());
+            newConnection.setFanpageUrl(request.fanpageUrl());
+            newConnection.setOwnerId(ownerId);
+            newConnection.setFbUserId("");
+            newConnection.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
+            newConnection.setEnabled(request.isEnabled());
+            newConnection.setActive(true);
+        } else {
+            newConnection = new FacebookConnection();
+            newConnection.setId(UUID.randomUUID());
+            newConnection.setBotId(botId);
+            newConnection.setBotName(request.botName());
+            newConnection.setPageId(request.pageId());
+            newConnection.setFanpageUrl(request.fanpageUrl());
+            newConnection.setOwnerId(ownerId);
+            newConnection.setFbUserId("");
+            newConnection.setCreatedAt(DateUtils.nowUtcLocalDateTime());
+            newConnection.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
+            newConnection.setEnabled(request.isEnabled());
+            newConnection.setActive(true);
+        }
 
         // 3.1 TOKEN EXCHANGE LOGIC (like traloitudongV2)
         String pageAccessToken = request.pageAccessToken();
@@ -358,7 +383,11 @@ public class FacebookConnectionService {
     public void updateConnection(UUID connectionId, String ownerId, UpdateFacebookConnectionRequest request) {
         FacebookConnection connection = connectionRepository.findById(connectionId)
                 .orElseThrow(() -> new RuntimeException("Connection not found."));
-        
+
+        if (connection.getDeletedAt() != null) {
+            throw new RuntimeException("Connection has been deleted. Please reconnect the page instead.");
+        }
+
         // Check update permissions
         if (!canUpdateConnection(ownerId, connection)) {
             throw new RuntimeException("Insufficient privileges to update this connection.");
@@ -407,19 +436,56 @@ public class FacebookConnectionService {
         }
         
         UUID connectionId = UUID.fromString(id);
-        
-        // Verify ownership before deletion
+
         FacebookConnection connection = connectionRepository.findById(connectionId)
                 .orElseThrow(() -> new ResourceNotFoundException("Connection not found: " + id));
-        
-        if (!connection.getOwnerId().equals(ownerId)) {
-            throw new org.springframework.security.access.AccessDeniedException("Access denied: You can only delete your own connections.");
+
+        // Verify tenant scope thay vì khóa cứng ownerId — OWNER/ADMIN khác trong cùng tenant vẫn xóa được
+        Long tenantId = TenantContext.getTenantId();
+        if (tenantId == null || !tenantId.equals(connection.getTenantId())) {
+            throw new org.springframework.security.access.AccessDeniedException("Access denied: Connection belongs to another tenant.");
         }
-        
-        log.info("🗑️ Admin user {} deleting Facebook connection: {}", ownerId, connectionId);
-        connectionRepository.deleteById(connectionId);
+
+        if (connection.getDeletedAt() != null) {
+            log.info("ℹ️ Connection {} đã được soft-delete trước đó, bỏ qua.", connectionId);
+            return;
+        }
+
+        // Unsubscribe webhook TRƯỚC khi xóa token (best-effort, ngoài transaction)
+        String pageId = connection.getPageId();
+        String pageAccessToken = connection.getPageAccessToken();
+        if (pageId != null && pageAccessToken != null) {
+            try {
+                facebookApiGraphService.unsubscribePageFromWebhook(pageId, pageAccessToken);
+            } catch (Exception e) {
+                log.warn("⚠️ Không hủy được webhook subscription cho page {} khi xóa connection: {}",
+                        pageId, e.getMessage());
+            }
+        }
+
+        log.info("🗑️ Soft-deleting Facebook connection: {} by {}", connectionId, ownerId);
+        connection.setActive(false);
+        connection.setEnabled(false);
+        connection.setDeletedAt(DateUtils.nowUtcLocalDateTime());
+        connection.setDeletedBy(ownerId);
+        connection.setPageAccessToken(null);
+        connection.setUserAccessToken(null);
+        connection.setTokenExpiresAt(null);
+        connection.setUpdatedAt(DateUtils.nowUtcLocalDateTime());
+        connectionRepository.save(connection);
+
+        // Hủy các outbound message đang chờ của connection này
+        try {
+            int failed = facebookOutboundMessageRepository.failPendingForConnection(
+                    connectionId, DateUtils.nowUtcLocalDateTime());
+            if (failed > 0) {
+                log.info("🚫 Đã hủy {} outbound message PENDING của connection {}", failed, connectionId);
+            }
+        } catch (Exception e) {
+            log.warn("⚠️ Không hủy được outbound PENDING cho connection {}: {}", connectionId, e.getMessage());
+        }
     }
-    
+
     private boolean hasAdminPrivileges(String userId) {
         try {
             Long tenantId = TenantContext.getTenantId();

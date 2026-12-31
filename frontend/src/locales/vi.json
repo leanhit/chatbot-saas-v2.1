@@ -879,6 +879,7 @@
       "processing": "Đang xử lý...",
       "connectPages": "Kết nối các trang",
       "deleteConnection": "Xóa kết nối",
+      "deleteConfirm": "Bạn có chắc muốn xóa \"{name}\"? Tin nhắn cũ vẫn được lưu ở chế độ chỉ đọc để tra cứu, và slot kết nối sẽ được giải phóng.",
       "noDescriptionAvailable": "Không có mô tả",
       "databaseHost": "Máy chủ CSDL",
       "databasePort": "Cổng CSDL",

@@ -432,7 +432,7 @@
           </h3>
         </div>
         <p class="text-gray-600 dark:text-gray-400 mb-6">
-          {{ $t('penny.connections.deleteConfirm', { name: connToDelete?.name || connToDelete?.connectionName }) || `Are you sure you want to delete "${connToDelete?.name || connToDelete?.connectionName}"? This action cannot be undone.` }}
+          {{ $t('penny.connections.deleteConfirm', { name: connToDelete?.name || connToDelete?.connectionName }) || `Delete "${connToDelete?.name || connToDelete?.connectionName}"? Old messages are kept read-only and the connection slot will be freed.` }}
         </p>
         <div class="flex justify-end space-x-3">
           <button @click="cancelDeleteConn" class="px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 bg-white dark:bg-gray-700 border border-gray-300 dark:border-gray-600 rounded-lg hover:bg-gray-50 transition-colors">
