@@ -688,6 +688,7 @@ export default {
       try {
         await pennyConnectionStore.deleteConnection(currentBotId.value, connection.id)
         toast.success(`Connection "${connection.name || connection.connectionName}" deleted successfully`)
+        await fetchConnections()
       } catch (error) {
         console.error('Failed to delete connection:', error)
         if (error.response?.status === 403) {
