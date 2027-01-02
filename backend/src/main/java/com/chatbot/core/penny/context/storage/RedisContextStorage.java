@@ -1,6 +1,6 @@
 package com.chatbot.core.penny.context.storage;
 
-import com.chatbot.config.StructuredLogging;
+import com.chatbot.core.kernel.logging.util.StructuredLogging;
 import com.chatbot.core.penny.context.ConversationContext;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;

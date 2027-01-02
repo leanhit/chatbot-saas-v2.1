@@ -7,7 +7,7 @@ import com.chatbot.core.payment.transaction.exception.PaymentNotFoundException;
 import com.chatbot.core.payment.common.context.PaymentContextService;
 import com.chatbot.core.payment.transaction.service.SimplePaymentService;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.payment.common.port.PaymentTenantAccessPort;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,7 +47,7 @@ class PublicSimplePaymentControllerTest {
     private PaymentContextService paymentContextService;
 
     @Mock
-    private TenantPermissionValidator tenantPermissionValidator;
+    private PaymentTenantAccessPort tenantAccessPort;
 
     @InjectMocks
     private PublicSimplePaymentController controller;
@@ -55,7 +55,7 @@ class PublicSimplePaymentControllerTest {
     @BeforeEach
     void setUp() {
         ReflectionTestUtils.setField(controller, "paymentContextService", paymentContextService);
-        ReflectionTestUtils.setField(controller, "tenantPermissionValidator", tenantPermissionValidator);
+        ReflectionTestUtils.setField(controller, "tenantAccessPort", tenantAccessPort);
         mockMvc = MockMvcBuilders.standaloneSetup(controller).build();
 
         // Mock SecurityContext manually since we are using standalone setup
@@ -69,7 +69,7 @@ class PublicSimplePaymentControllerTest {
         DepositRequest request = DepositRequest.builder().amount(new BigDecimal("50000")).currency("VND").build();
         when(paymentContextService.extractUserId("testuser@example.com")).thenReturn(7L);
         when(paymentContextService.extractTenantId(any())).thenReturn(9L);
-        when(tenantPermissionValidator.isOwner(9L, "testuser@example.com")).thenReturn(true);
+        when(tenantAccessPort.isOwner(9L, "testuser@example.com")).thenReturn(true);
         when(simplePaymentService.createDeposit(any(), any(), any()))
             .thenReturn(new DepositResponse());
 

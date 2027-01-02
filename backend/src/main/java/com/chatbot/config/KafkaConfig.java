@@ -3,6 +3,7 @@ package com.chatbot.config;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.common.TopicPartition;
 import com.chatbot.spokes.facebook.metrics.FacebookMetricsService;
+import com.chatbot.core.kernel.messaging.KafkaTopics;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerConfig;
@@ -33,11 +34,6 @@ import java.util.Map;
 @ConditionalOnProperty(name = "kafka.enabled", havingValue = "true", matchIfMissing = false)
 @EnableKafka
 public class KafkaConfig {
-
-    public static final String FACEBOOK_EVENT_TOPIC = "facebook-events";
-    public static final String FACEBOOK_EVENT_DLT_TOPIC = FACEBOOK_EVENT_TOPIC + ".DLT";
-    public static final String MINIO_EVENT_TOPIC = "minio-events";
-    public static final String SPOKES_EVENT_TOPIC = "spokes-events";
 
     @Value("${KAFKA_BOOTSTRAP_SERVERS:${SPRING_KAFKA_BOOTSTRAP_SERVERS:${spring.kafka.bootstrap-servers:localhost:9092}}}")
     private String bootstrapServers;
@@ -109,7 +105,7 @@ public class KafkaConfig {
 
             @Override
             public void recovered(ConsumerRecord<?, ?> record, Exception exception) {
-                if (FACEBOOK_EVENT_TOPIC.equals(record.topic())) {
+                if (KafkaTopics.FACEBOOK_EVENT_TOPIC.equals(record.topic())) {
                     metrics.recordInboundDeadLetter();
                 }
             }
@@ -122,7 +118,7 @@ public class KafkaConfig {
         DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(
                 kafkaTemplate(),
                 (record, exception) -> new TopicPartition(
-                        FACEBOOK_EVENT_DLT_TOPIC, record.partition()));
+                        KafkaTopics.FACEBOOK_EVENT_DLT_TOPIC, record.partition()));
         DefaultErrorHandler errorHandler = new DefaultErrorHandler(
                 recoverer, new FixedBackOff(2000L, 3));
         errorHandler.setRetryListeners(facebookDltMetricsRetryListener);
@@ -139,21 +135,21 @@ public class KafkaConfig {
 
     @Bean
     public NewTopic facebookEventTopic() {
-        return new NewTopic(FACEBOOK_EVENT_TOPIC, 3, (short) 1);
+        return new NewTopic(KafkaTopics.FACEBOOK_EVENT_TOPIC, 3, (short) 1);
     }
 
     @Bean
     public NewTopic facebookEventDltTopic() {
-        return new NewTopic(FACEBOOK_EVENT_DLT_TOPIC, 3, (short) 1);
+        return new NewTopic(KafkaTopics.FACEBOOK_EVENT_DLT_TOPIC, 3, (short) 1);
     }
     
     @Bean
     public NewTopic minioEventTopic() {
-        return new NewTopic(MINIO_EVENT_TOPIC, 3, (short) 1);
+        return new NewTopic(KafkaTopics.MINIO_EVENT_TOPIC, 3, (short) 1);
     }
     
     @Bean
     public NewTopic spokesEventTopic() {
-        return new NewTopic(SPOKES_EVENT_TOPIC, 3, (short) 1);
+        return new NewTopic(KafkaTopics.SPOKES_EVENT_TOPIC, 3, (short) 1);
     }
 }

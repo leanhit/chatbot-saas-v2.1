@@ -22,7 +22,7 @@ import java.util.Map;
 import com.chatbot.shared.dto.ApiResponse;
 import jakarta.validation.Valid;
 import com.chatbot.core.payment.common.context.PaymentContextService;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.payment.common.port.PaymentTenantAccessPort;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,7 +39,7 @@ public class PublicSimplePaymentController {
     @Autowired
     private PaymentContextService paymentContextService;
     @Autowired
-    private TenantPermissionValidator tenantPermissionValidator;
+    private PaymentTenantAccessPort tenantAccessPort;
 
     /**
      * Public health check - no authentication required
@@ -157,7 +157,7 @@ public class PublicSimplePaymentController {
             Long userId = paymentContextService.extractUserId(authentication.getName());
             Long tenantId = paymentContextService.extractTenantId(httpRequest);
             paymentContextService.validateTenantAccess(userId, tenantId);
-            if (!tenantPermissionValidator.isOwner(tenantId, authentication.getName())) {
+            if (!tenantAccessPort.isOwner(tenantId, authentication.getName())) {
                 throw new InsufficientPermissionException("Only OWNER can create deposits");
             }
             return ResponseEntity.ok(ApiResponse.success(

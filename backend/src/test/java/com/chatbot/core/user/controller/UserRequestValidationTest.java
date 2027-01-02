@@ -1,12 +1,13 @@
 package com.chatbot.core.user.controller;
 
-import com.chatbot.core.tenant.service.TenantPackageService;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
-import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.user.dto.UserRequest;
 import com.chatbot.core.user.mapper.UserMapper;
+import com.chatbot.core.user.port.TenantMembershipPort;
+import com.chatbot.core.user.port.UserTenantAccessPort;
+import com.chatbot.core.user.port.UserTenantPackagePort;
 import com.chatbot.core.user.service.UserService;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.web.method.annotation.AuthenticationPrincipalArgumentResolver;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.validation.beanvalidation.LocalValidatorFactoryBean;
@@ -25,12 +26,13 @@ class UserRequestValidationTest {
         UserController controller = new UserController(
                 userService,
                 mock(UserMapper.class),
-                mock(TenantPackageService.class),
-                mock(TenantPermissionValidator.class),
-                mock(TenantMemberRepository.class));
+                mock(UserTenantPackagePort.class),
+                mock(UserTenantAccessPort.class),
+                mock(TenantMembershipPort.class));
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)
+                .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())
                 .setValidator(validator)
                 .build();
 

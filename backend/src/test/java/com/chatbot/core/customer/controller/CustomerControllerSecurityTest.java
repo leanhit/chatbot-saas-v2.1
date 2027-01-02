@@ -4,10 +4,10 @@ import com.chatbot.core.customer.dto.CreateFeedbackRequest;
 import com.chatbot.core.customer.dto.UpdateFeedbackRequest;
 import com.chatbot.core.customer.mapper.CustomerNoteMapper;
 import com.chatbot.core.customer.mapper.CustomerProfileMapper;
+import com.chatbot.core.customer.port.CustomerTenantAccessPort;
 import com.chatbot.core.customer.service.*;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,11 +21,11 @@ import static org.mockito.Mockito.*;
 
 class CustomerControllerSecurityTest {
 
-    private TenantPermissionValidator permissionValidator;
+    private CustomerTenantAccessPort permissionValidator;
 
     @BeforeEach
     void setUp() {
-        permissionValidator = mock(TenantPermissionValidator.class);
+        permissionValidator = mock(CustomerTenantAccessPort.class);
         TenantContext.setTenantId(1L);
     }
 

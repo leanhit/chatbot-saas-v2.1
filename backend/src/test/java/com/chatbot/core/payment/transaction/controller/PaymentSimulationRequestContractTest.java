@@ -8,7 +8,7 @@ import com.chatbot.core.payment.transaction.service.PaymentRefundService;
 import com.chatbot.core.payment.transaction.service.PaymentRetryService;
 import com.chatbot.core.payment.transaction.service.PaymentSseService;
 import com.chatbot.core.payment.transaction.service.SimplePaymentService;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.payment.common.port.PaymentTenantAccessPort;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.http.converter.json.MappingJackson2HttpMessageConverter;
@@ -42,7 +42,7 @@ class PaymentSimulationRequestContractTest {
                 mock(PaymentCancellationService.class),
                 mock(PaymentRefundService.class),
                 mock(PaymentRetryService.class),
-                mock(TenantPermissionValidator.class));
+                mock(PaymentTenantAccessPort.class));
         MockMvc mockMvc = createMockMvc(controller);
 
         mockMvc.perform(post("/api/simple-payment/test/simulate-payment")
@@ -160,7 +160,7 @@ class PaymentSimulationRequestContractTest {
                 mock(PaymentCancellationService.class),
                 mock(PaymentRefundService.class),
                 mock(PaymentRetryService.class),
-                mock(TenantPermissionValidator.class));
+                mock(PaymentTenantAccessPort.class));
         ReflectionTestUtils.setField(controller, "paymentSimulationEnabled", true);
         return createMockMvc(controller);
     }

@@ -2,10 +2,10 @@ package com.chatbot.core.customer.controller;
 
 import com.chatbot.core.customer.dto.CustomerResponse;
 import com.chatbot.core.customer.dto.CustomerStatsResponse;
+import com.chatbot.core.customer.port.CustomerTenantAccessPort;
 import com.chatbot.core.customer.service.CustomerService;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.shared.exceptions.ErrorCode;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -34,7 +34,7 @@ public class CustomerController {
             "id", "psid", "name", "createdAt", "updatedAt");
 
     private final CustomerService customerService;
-    private final TenantPermissionValidator permissionValidator;
+    private final CustomerTenantAccessPort permissionValidator;
 
     private void requireActiveMember() {
         Long tenantId = TenantContext.getTenantId();

@@ -37,6 +37,11 @@ public class WebChannelAdapter implements ChannelAdapter {
     }
 
     @Override
+    public boolean supportsConnection(UUID connectionId) {
+        return connectionId != null && connectionRepository.existsById(connectionId);
+    }
+
+    @Override
     public InboundChannelMessage normalizeInbound(Object payload) {
         if (!(payload instanceof WebChatMessageRequest request)) {
             return null;

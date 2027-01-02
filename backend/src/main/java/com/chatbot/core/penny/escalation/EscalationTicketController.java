@@ -2,7 +2,7 @@ package com.chatbot.core.penny.escalation;
 
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.penny.port.PennyTenantAccessPort;
 import com.chatbot.shared.exceptions.ErrorCode;
 import com.chatbot.core.kernel.security.SecurityUtils;
 import lombok.RequiredArgsConstructor;
@@ -44,7 +44,7 @@ public class EscalationTicketController {
     private final EscalationTicketRepository escalationTicketRepository;
     private final com.chatbot.core.penny.escalation.mapper.EscalationTicketMapper escalationTicketMapper;
     private final PennyBotRepository pennyBotRepository;
-    private final TenantPermissionValidator permissionValidator;
+    private final PennyTenantAccessPort permissionValidator;
 
     private Long requireActiveMember(UUID botId) {
         Long tenantId = SecurityUtils.getCurrentTenantId()

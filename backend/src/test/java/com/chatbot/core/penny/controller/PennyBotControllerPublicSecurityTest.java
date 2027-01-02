@@ -9,7 +9,7 @@ import com.chatbot.core.penny.security.PennyRateLimiter;
 import com.chatbot.core.penny.service.PennyBotApiKeyService;
 import com.chatbot.core.penny.service.PennyBotManager;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.penny.port.PennyTenantAccessPort;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,7 +27,7 @@ import static org.mockito.Mockito.*;
 class PennyBotControllerPublicSecurityTest {
 
     private PennyBotManager pennyBotManager;
-    private TenantPermissionValidator permissionValidator;
+    private PennyTenantAccessPort permissionValidator;
     private BotRuleManager botRuleManager;
     private ResponseTemplateManager templateManager;
     private PennyBotApiKeyService apiKeyService;
@@ -37,7 +37,7 @@ class PennyBotControllerPublicSecurityTest {
     @BeforeEach
     void setUp() {
         pennyBotManager = mock(PennyBotManager.class);
-        permissionValidator = mock(TenantPermissionValidator.class);
+        permissionValidator = mock(PennyTenantAccessPort.class);
         botRuleManager = mock(BotRuleManager.class);
         templateManager = mock(ResponseTemplateManager.class);
         apiKeyService = mock(PennyBotApiKeyService.class);

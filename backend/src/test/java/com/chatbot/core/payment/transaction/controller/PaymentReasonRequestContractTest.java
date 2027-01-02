@@ -11,7 +11,7 @@ import com.chatbot.core.payment.transaction.service.PaymentSseService;
 import com.chatbot.core.payment.transaction.service.SimplePaymentService;
 import com.chatbot.core.payment.transaction.exception.PaymentNotFoundException;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.payment.common.port.PaymentTenantAccessPort;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import org.junit.jupiter.api.Test;
@@ -36,18 +36,18 @@ class PaymentReasonRequestContractTest {
         SimplePaymentService simplePaymentService = mock(SimplePaymentService.class);
         PaymentContextService paymentContextService = mock(PaymentContextService.class);
         PaymentCancellationService cancellationService = mock(PaymentCancellationService.class);
-        TenantPermissionValidator permissionValidator = mock(TenantPermissionValidator.class);
+        PaymentTenantAccessPort tenantAccessPort = mock(PaymentTenantAccessPort.class);
         SimplePayment payment = SimplePayment.builder().userId(7L).build();
         UserDetails user = mock(UserDetails.class);
         HttpServletRequest httpRequest = mock(HttpServletRequest.class);
         when(user.getUsername()).thenReturn("owner@example.test");
         when(paymentContextService.extractUserId(user)).thenReturn(7L);
         when(paymentContextService.extractTenantId(httpRequest)).thenReturn(3L);
-        when(permissionValidator.isOwner(3L, "owner@example.test")).thenReturn(true);
+        when(tenantAccessPort.isOwner(3L, "owner@example.test")).thenReturn(true);
         when(simplePaymentService.getPaymentByReferenceAndTenant("REF-1", 3L)).thenReturn(payment);
         SimplePaymentController controller = createController(
                 simplePaymentService, paymentContextService, cancellationService, mock(PaymentRefundService.class),
-                permissionValidator);
+                tenantAccessPort);
 
         ResponseEntity<com.chatbot.shared.dto.ApiResponse<String>> missingReason =
                 controller.cancelPayment("REF-1", readRequest("{}"), user, httpRequest);
@@ -67,7 +67,7 @@ class PaymentReasonRequestContractTest {
         PaymentContextService paymentContextService = mock(PaymentContextService.class);
         PaymentCancellationService cancellationService = mock(PaymentCancellationService.class);
         PaymentRetryService retryService = mock(PaymentRetryService.class);
-        TenantPermissionValidator permissionValidator = mock(TenantPermissionValidator.class);
+        PaymentTenantAccessPort tenantAccessPort = mock(PaymentTenantAccessPort.class);
         UserDetails user = mock(UserDetails.class);
         HttpServletRequest httpRequest = mock(HttpServletRequest.class);
         when(user.getUsername()).thenReturn("owner@example.test");
@@ -82,7 +82,7 @@ class PaymentReasonRequestContractTest {
             cancellationService,
             mock(PaymentRefundService.class),
             retryService,
-            permissionValidator);
+            tenantAccessPort);
 
         var cancelResponse = controller.cancelPayment("REF-1", readRequest("{}"), user, httpRequest);
         var retryResponse = controller.retryPayment("REF-1", user, httpRequest);
@@ -90,7 +90,7 @@ class PaymentReasonRequestContractTest {
         assertEquals(HttpStatus.FORBIDDEN, cancelResponse.getStatusCode());
         assertEquals(HttpStatus.FORBIDDEN, retryResponse.getStatusCode());
         verify(paymentContextService, org.mockito.Mockito.times(2)).validateTenantAccess(7L, 3L);
-        verify(permissionValidator, never()).isOwner(3L, "owner@example.test");
+        verify(tenantAccessPort, never()).isOwner(3L, "owner@example.test");
         verifyNoInteractions(cancellationService, retryService, simplePaymentService);
     }
 
@@ -99,13 +99,13 @@ class PaymentReasonRequestContractTest {
         SimplePaymentService simplePaymentService = mock(SimplePaymentService.class);
         PaymentContextService paymentContextService = mock(PaymentContextService.class);
         PaymentCancellationService cancellationService = mock(PaymentCancellationService.class);
-        TenantPermissionValidator permissionValidator = mock(TenantPermissionValidator.class);
+        PaymentTenantAccessPort tenantAccessPort = mock(PaymentTenantAccessPort.class);
         UserDetails user = mock(UserDetails.class);
         HttpServletRequest httpRequest = mock(HttpServletRequest.class);
         when(user.getUsername()).thenReturn("member@example.test");
         when(paymentContextService.extractUserId(user)).thenReturn(7L);
         when(paymentContextService.extractTenantId(httpRequest)).thenReturn(3L);
-        when(permissionValidator.isOwner(3L, "member@example.test")).thenReturn(false);
+        when(tenantAccessPort.isOwner(3L, "member@example.test")).thenReturn(false);
         SimplePaymentController controller = new SimplePaymentController(
             simplePaymentService,
             mock(PaymentSseService.class),
@@ -113,7 +113,7 @@ class PaymentReasonRequestContractTest {
             cancellationService,
             mock(PaymentRefundService.class),
             mock(PaymentRetryService.class),
-            permissionValidator);
+            tenantAccessPort);
 
         var response = controller.cancelPayment("REF-1", readRequest("{}"), user, httpRequest);
 
@@ -129,7 +129,7 @@ class PaymentReasonRequestContractTest {
         when(paymentContextService.extractUserId(user)).thenReturn(9L);
         SimplePaymentController controller = createController(
                 mock(SimplePaymentService.class), paymentContextService, mock(PaymentCancellationService.class),
-                refundService, mock(TenantPermissionValidator.class));
+                refundService, mock(PaymentTenantAccessPort.class));
 
         ResponseEntity<com.chatbot.shared.dto.ApiResponse<String>> missingReason =
                 controller.refundPayment("REF-2", readRequest("{}"), user);
@@ -152,7 +152,7 @@ class PaymentReasonRequestContractTest {
             .thenThrow(new IllegalStateException("Only completed payments can be refunded"));
         SimplePaymentController controller = createController(
             mock(SimplePaymentService.class), paymentContextService, mock(PaymentCancellationService.class),
-            refundService, mock(TenantPermissionValidator.class));
+            refundService, mock(PaymentTenantAccessPort.class));
 
         ResponseEntity<com.chatbot.shared.dto.ApiResponse<String>> response =
             controller.refundPayment("REF-3", readRequest("{}"), user);
@@ -171,7 +171,7 @@ class PaymentReasonRequestContractTest {
             .thenThrow(new PaymentNotFoundException("REF-404"));
         SimplePaymentController controller = createController(
             mock(SimplePaymentService.class), paymentContextService, mock(PaymentCancellationService.class),
-            refundService, mock(TenantPermissionValidator.class));
+            refundService, mock(PaymentTenantAccessPort.class));
 
         ResponseEntity<com.chatbot.shared.dto.ApiResponse<String>> response =
             controller.refundPayment("REF-404", readRequest("{}"), user);
@@ -189,7 +189,7 @@ class PaymentReasonRequestContractTest {
             PaymentContextService paymentContextService,
             PaymentCancellationService cancellationService,
             PaymentRefundService refundService,
-            TenantPermissionValidator permissionValidator) {
+            PaymentTenantAccessPort tenantAccessPort) {
         return new SimplePaymentController(
                 simplePaymentService,
                 mock(PaymentSseService.class),
@@ -197,6 +197,6 @@ class PaymentReasonRequestContractTest {
                 cancellationService,
                 refundService,
                 mock(PaymentRetryService.class),
-                permissionValidator);
+                tenantAccessPort);
     }
 }

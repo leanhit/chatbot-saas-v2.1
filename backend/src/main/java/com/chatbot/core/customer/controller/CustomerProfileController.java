@@ -2,12 +2,12 @@ package com.chatbot.core.customer.controller;
 
 import com.chatbot.core.customer.dto.*;
 import com.chatbot.core.customer.model.CustomerNote;
+import com.chatbot.core.customer.port.CustomerTenantAccessPort;
 import com.chatbot.core.customer.service.CustomerNoteService;
 import com.chatbot.core.customer.service.CustomerProfileService;
 import com.chatbot.core.customer.service.CustomerSegmentationService;
 import com.chatbot.core.customer.service.CustomerTimelineService;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.exceptions.ErrorCode;
 import jakarta.validation.Valid;
@@ -30,7 +30,7 @@ public class CustomerProfileController {
     private final CustomerNoteService customerNoteService;
     private final CustomerTimelineService customerTimelineService;
     private final CustomerSegmentationService customerSegmentationService;
-    private final TenantPermissionValidator permissionValidator;
+    private final CustomerTenantAccessPort permissionValidator;
     private final com.chatbot.core.customer.mapper.CustomerNoteMapper customerNoteMapper;
 
     private String requireOwnerOrEditor() {

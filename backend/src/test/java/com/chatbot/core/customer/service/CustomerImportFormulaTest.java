@@ -1,8 +1,8 @@
 package com.chatbot.core.customer.service;
 
 import com.chatbot.core.customer.dto.ImportResultResponse;
+import com.chatbot.core.customer.port.CustomerAuditPort;
 import com.chatbot.core.customer.repository.CustomerProfileRepository;
-import com.chatbot.core.tenant.service.TenantAuditLogService;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.web.MockMultipartFile;
 
@@ -14,7 +14,7 @@ class CustomerImportFormulaTest {
     @Test
     void rejectsSpreadsheetFormulaValuesBeforePreview() {
         CustomerProfileRepository repository = mock(CustomerProfileRepository.class);
-        TenantAuditLogService audit = mock(TenantAuditLogService.class);
+        CustomerAuditPort audit = mock(CustomerAuditPort.class);
         CustomerImportService service = new CustomerImportService(repository, audit);
         MockMultipartFile file = new MockMultipartFile(
                 "file", "customers.csv", "text/csv",
@@ -31,7 +31,7 @@ class CustomerImportFormulaTest {
     @Test
     void rejectsFormulaLikeExternalId() {
         CustomerProfileRepository repository = mock(CustomerProfileRepository.class);
-        TenantAuditLogService audit = mock(TenantAuditLogService.class);
+        CustomerAuditPort audit = mock(CustomerAuditPort.class);
         CustomerImportService service = new CustomerImportService(repository, audit);
         MockMultipartFile file = new MockMultipartFile(
                 "file", "customers.csv", "text/csv",

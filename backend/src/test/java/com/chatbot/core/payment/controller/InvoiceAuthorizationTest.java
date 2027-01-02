@@ -10,7 +10,7 @@ import com.chatbot.core.payment.invoice.security.InvoiceSecurityEvaluator;
 import com.chatbot.core.payment.invoice.service.InvoiceService;
 import com.chatbot.core.payment.common.context.PaymentContextService;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantSecurityEvaluator;
+import com.chatbot.core.payment.common.port.PaymentTenantAccessPort;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,12 +56,12 @@ class InvoiceAuthorizationTest {
     private PaymentContextService paymentContextService;
 
     @Autowired
-    private TenantSecurityEvaluator tenantSecurity;
+    private PaymentTenantAccessPort tenantAccessPort;
 
     @BeforeEach
     void setUp() {
         TenantContext.setTenantId(9L);
-        reset(invoiceService, invoiceSecurity, paymentContextService, tenantSecurity);
+        reset(invoiceService, invoiceSecurity, paymentContextService, tenantAccessPort);
     }
 
     @AfterEach
@@ -92,7 +92,7 @@ class InvoiceAuthorizationTest {
     @Test
     void tenantOwnerCanReadTenantInvoices() {
         authenticate("ROLE_USER");
-        when(tenantSecurity.isTenantOwner(9L)).thenReturn(true);
+        when(tenantAccessPort.isCurrentUserTenantOwner(9L)).thenReturn(true);
         when(invoiceService.getTenantInvoices(9L)).thenReturn(List.of());
 
         assertEquals(HttpStatus.OK, controller.getTenantInvoices(9L).getStatusCode());
@@ -101,7 +101,7 @@ class InvoiceAuthorizationTest {
     @Test
     void managerWithoutTenantOwnershipCannotReadTenantInvoices() {
         authenticate("ROLE_MANAGER");
-        when(tenantSecurity.isTenantOwner(9L)).thenReturn(false);
+        when(tenantAccessPort.isCurrentUserTenantOwner(9L)).thenReturn(false);
 
         assertThrows(AccessDeniedException.class, () -> controller.getTenantInvoices(9L));
     }
@@ -127,14 +127,14 @@ class InvoiceAuthorizationTest {
     void invoiceReadEvaluatorAllowsOnlyTenantOwnerOrInvoiceUser() {
         InvoiceRepository repository = mock(InvoiceRepository.class);
         PaymentContextService userResolver = mock(PaymentContextService.class);
-        TenantSecurityEvaluator ownerChecker = mock(TenantSecurityEvaluator.class);
+        PaymentTenantAccessPort ownerChecker = mock(PaymentTenantAccessPort.class);
         InvoiceSecurityEvaluator evaluator =
             new InvoiceSecurityEvaluator(repository, userResolver, ownerChecker);
         Invoice invoice = new Invoice();
         invoice.setTenantId(9L);
         invoice.setUserId(7L);
         when(repository.findByInvoiceNumber("INV-1")).thenReturn(Optional.of(invoice));
-        when(ownerChecker.isTenantOwner(9L)).thenReturn(false);
+        when(ownerChecker.isCurrentUserTenantOwner(9L)).thenReturn(false);
         UserDetails user = User.withUsername("user@example.com").password("password").authorities("ROLE_USER").build();
         UserDetails anotherUser = User.withUsername("other@example.com").password("password").authorities("ROLE_USER").build();
         when(userResolver.extractUserId(user)).thenReturn(7L);
@@ -142,7 +142,7 @@ class InvoiceAuthorizationTest {
 
         assertTrue(evaluator.canReadInvoice("INV-1", user));
         assertFalse(evaluator.canReadInvoice("INV-1", anotherUser));
-        when(ownerChecker.isTenantOwner(9L)).thenReturn(true);
+        when(ownerChecker.isCurrentUserTenantOwner(9L)).thenReturn(true);
         assertTrue(evaluator.canReadInvoice("INV-1", anotherUser));
     }
 
@@ -174,9 +174,9 @@ class InvoiceAuthorizationTest {
             return mock(PaymentContextService.class);
         }
 
-        @Bean(name = "tenantSecurity")
-        TenantSecurityEvaluator tenantSecurityEvaluator() {
-            return mock(TenantSecurityEvaluator.class);
+        @Bean(name = "paymentTenantAccess")
+        PaymentTenantAccessPort paymentTenantAccessPort() {
+            return mock(PaymentTenantAccessPort.class);
         }
 
         @Bean(name = "invoiceSecurity")

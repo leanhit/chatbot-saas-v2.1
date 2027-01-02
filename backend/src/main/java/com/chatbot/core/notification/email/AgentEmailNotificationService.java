@@ -1,6 +1,7 @@
 package com.chatbot.core.notification.email;
 
 import com.chatbot.core.message.store.model.Conversation;
+import com.chatbot.core.message.store.port.ConversationNotificationData;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
@@ -39,15 +40,15 @@ public class AgentEmailNotificationService {
      * @param tierLevel     Escalation tier level (1/2/3)
      * @param tierName      Escalation tier name (e.g. "Team Lead")
      */
-    public void sendEscalationNotification(Conversation conversation, int tierLevel, String tierName) {
+    public void sendEscalationNotification(ConversationNotificationData conversation, int tierLevel, String tierName) {
         if (!emailEnabled) {
             log.debug("Email notifications disabled. Skipping escalation email for conversation {}",
-                conversation.getId());
+                conversation.conversationId());
             return;
         }
 
         String subject = String.format("[ESCALATION] Conversation #%d escalated to %s (Tier %d)",
-            conversation.getId(), tierName, tierLevel);
+            conversation.conversationId(), tierName, tierLevel);
 
         String body = String.format(
             "A conversation has been escalated.\n\n" +
@@ -56,9 +57,9 @@ public class AgentEmailNotificationService {
             "Customer Tier   : %s\n" +
             "Escalated To    : Tier %d — %s\n\n" +
             "Please review and take action as soon as possible.\n",
-            conversation.getId(),
-            conversation.getUserName() != null ? conversation.getUserName() : conversation.getExternalUserId(),
-            conversation.getCustomerTier(),
+            conversation.conversationId(),
+            conversation.customerDisplayName(),
+            conversation.customerTier(),
             tierLevel,
             tierName
         );
@@ -73,15 +74,15 @@ public class AgentEmailNotificationService {
      * @param expectedSeconds    Expected response time in seconds
      * @param actualSeconds      Actual elapsed time in seconds
      */
-    public void sendSLABreachNotification(Conversation conversation, long expectedSeconds, long actualSeconds) {
+    public void sendSLABreachNotification(ConversationNotificationData conversation, long expectedSeconds, long actualSeconds) {
         if (!emailEnabled) {
             log.debug("Email notifications disabled. Skipping SLA breach email for conversation {}",
-                conversation.getId());
+                conversation.conversationId());
             return;
         }
 
         String subject = String.format("[SLA BREACH] Conversation #%d exceeded response time",
-            conversation.getId());
+            conversation.conversationId());
 
         String body = String.format(
             "A conversation has breached its SLA.\n\n" +
@@ -92,12 +93,12 @@ public class AgentEmailNotificationService {
             "Elapsed Time     : %d minutes\n" +
             "SLA Breach Count : %d\n\n" +
             "Please take immediate action.\n",
-            conversation.getId(),
-            conversation.getUserName() != null ? conversation.getUserName() : conversation.getExternalUserId(),
-            conversation.getCustomerTier(),
+            conversation.conversationId(),
+            conversation.customerDisplayName(),
+            conversation.customerTier(),
             expectedSeconds / 60,
             actualSeconds / 60,
-            conversation.getSlaBreachCount()
+            conversation.slaBreachCount()
         );
 
         sendEmail(subject, body);

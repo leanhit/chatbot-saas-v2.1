@@ -1,7 +1,6 @@
 package com.chatbot.core.user.model;
 
 import com.chatbot.core.user.profile.UserProfile;
-import com.chatbot.core.identity.model.SystemRole;
 import jakarta.persistence.*;
 import lombok.*;
 import com.chatbot.shared.model.BaseEntity;
@@ -32,7 +31,7 @@ public class User extends BaseEntity {
 
     @Enumerated(EnumType.STRING)
     @Column(name = "system_role", nullable = false, length = 50)
-    private com.chatbot.core.identity.model.SystemRole systemRole;
+    private SystemRole systemRole;
 
     @Builder.Default
     @Column(name = "is_active", nullable = false, columnDefinition = "boolean default true")

@@ -21,6 +21,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import java.util.List;
 import java.util.Optional;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -60,7 +61,7 @@ class TenantMemberServiceBreakGlassTest {
                 .thenReturn(Optional.of(actorMembership));
         when(tenantAccessGuard.allowAdminBreakGlass(99L, adminEmail, "TENANT_MEMBER_MANAGE"))
                 .thenReturn(true);
-        when(permissionValidator.canAssignRole(99L, adminEmail, TenantRole.EDITOR))
+        when(permissionValidator.canAssignRole(99L, adminEmail, false))
                 .thenReturn(false);
         when(tenantAccessGuard.allowAdminBreakGlass(
                 99L, adminEmail, "TENANT_MEMBER_ROLE_ASSIGN")).thenReturn(true);
@@ -84,5 +85,26 @@ class TenantMemberServiceBreakGlassTest {
         verify(tenantAccessGuard).allowAdminBreakGlass(99L, adminEmail, "TENANT_MEMBER_ROLE_ASSIGN");
         verify(auditLogService).logAction(99L, adminEmail, "UPDATE_MEMBER_ROLE",
                 "Changed userId=20 role to EDITOR");
+    }
+
+    @Test
+    void activeMembershipQueryUsesMembershipStatus() {
+        TenantMemberRepository memberRepo = mock(TenantMemberRepository.class);
+        TenantMemberService service = new TenantMemberService(
+                memberRepo,
+                mock(TenantRepository.class),
+                mock(TenantAuditLogService.class),
+                mock(TenantPermissionValidator.class),
+                mock(TenantAccessGuard.class),
+                mock(UserRepository.class),
+                mock(AuthRepository.class),
+                mock(ApplicationEventPublisher.class),
+                mock(MembershipMapper.class));
+        when(memberRepo.existsByTenantIdAndUserIdAndStatus(10L, 20L, MembershipStatus.ACTIVE))
+                .thenReturn(true);
+
+        assertTrue(service.isActiveMember(10L, 20L));
+
+        verify(memberRepo).existsByTenantIdAndUserIdAndStatus(10L, 20L, MembershipStatus.ACTIVE);
     }
 }

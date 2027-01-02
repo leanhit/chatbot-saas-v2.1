@@ -3,7 +3,7 @@ package com.chatbot.core.message.store.takeover.websocket;
 import com.chatbot.core.message.store.takeover.model.TakeoverMessage;
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.repository.ConversationRepository;
-import com.chatbot.core.notification.websocket.NotificationWebSocketHandler;
+import com.chatbot.core.message.store.port.MessageNotificationPort;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -25,7 +25,7 @@ class TakeoverWebSocketHandlerSecurityTest {
         TakeoverWebSocketHandler handler = new TakeoverWebSocketHandler(
                 new ObjectMapper(),
                 mock(ConversationRepository.class),
-                mock(NotificationWebSocketHandler.class),
+                mock(MessageNotificationPort.class),
                 mock(RedisTemplate.class));
         WebSocketSession session = mock(WebSocketSession.class);
         when(session.getId()).thenReturn("s-no-tenant");
@@ -42,7 +42,7 @@ class TakeoverWebSocketHandlerSecurityTest {
         TakeoverWebSocketHandler handler = new TakeoverWebSocketHandler(
                 new ObjectMapper(),
                 conversationRepository,
-                mock(NotificationWebSocketHandler.class),
+                mock(MessageNotificationPort.class),
                 mock(RedisTemplate.class));
         WebSocketSession session = mock(WebSocketSession.class);
         when(session.getId()).thenReturn("s-no-tenant");
@@ -65,7 +65,7 @@ class TakeoverWebSocketHandlerSecurityTest {
         TakeoverWebSocketHandler handler = new TakeoverWebSocketHandler(
                 new ObjectMapper(),
                 conversationRepository,
-                mock(NotificationWebSocketHandler.class),
+                mock(MessageNotificationPort.class),
                 mock(RedisTemplate.class));
 
         WebSocketSession validSession = mock(WebSocketSession.class);

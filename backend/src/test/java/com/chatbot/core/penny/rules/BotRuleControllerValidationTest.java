@@ -1,7 +1,7 @@
 package com.chatbot.core.penny.rules;
 
 import com.chatbot.core.penny.repository.PennyBotRepository;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.penny.port.PennyTenantAccessPort;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -20,7 +20,7 @@ class BotRuleControllerValidationTest {
     @Test
     void createAndUpdateRejectInvalidRequestsBeforeControllerDependencies() throws Exception {
         BotRuleManager botRuleManager = mock(BotRuleManager.class);
-        TenantPermissionValidator permissionValidator = mock(TenantPermissionValidator.class);
+        PennyTenantAccessPort permissionValidator = mock(PennyTenantAccessPort.class);
         PennyBotRepository pennyBotRepository = mock(PennyBotRepository.class);
         BotRuleController controller = new BotRuleController(
                 botRuleManager, permissionValidator, pennyBotRepository);

@@ -6,7 +6,7 @@ import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.service.TenantService;
 import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.tenant.guard.TenantAccessGuard;
-import com.chatbot.core.identity.security.CustomUserDetails;
+import com.chatbot.core.tenantgrpc.port.GrpcAuthenticatedPrincipal;
 import io.grpc.StatusRuntimeException;
 import com.chatbot.core.tenantgrpc.TenantServiceProto.*;
 import com.chatbot.core.tenant.dto.CreateTenantRequest;
@@ -42,13 +42,13 @@ public class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBa
     private final TenantService tenantService;
 
 
-    private final com.chatbot.core.tenantprofile.repository.TenantProfileRepository tenantProfileRepository;
+    private final com.chatbot.core.tenant.profile.repository.TenantProfileRepository tenantProfileRepository;
     private final TenantPermissionValidator permissionValidator;
     private final TenantAccessGuard tenantAccessGuard;
 
     public TenantServiceGrpcImpl(TenantRepository tenantRepository,
                                  TenantService tenantService,
-                                 com.chatbot.core.tenantprofile.repository.TenantProfileRepository tenantProfileRepository,
+                                 com.chatbot.core.tenant.profile.repository.TenantProfileRepository tenantProfileRepository,
                                  TenantPermissionValidator permissionValidator,
                                  TenantAccessGuard tenantAccessGuard) {
         this.tenantRepository = tenantRepository;
@@ -449,7 +449,7 @@ public class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBa
         if (Boolean.TRUE.equals(GrpcAuthInterceptor.INTERNAL_SERVICE.get())) {
             return;
         }
-        CustomUserDetails userDetails = GrpcAuthInterceptor.USER_DETAILS.get();
+        GrpcAuthenticatedPrincipal userDetails = GrpcAuthInterceptor.USER_DETAILS.get();
         if (userDetails == null
                 || !permissionValidator.isAdmin(userDetails.getUsername())) {
             throw io.grpc.Status.PERMISSION_DENIED
@@ -463,7 +463,7 @@ public class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBa
     }
 
     private <T> T runWithGrpcIdentity(Supplier<T> action) {
-        CustomUserDetails userDetails = GrpcAuthInterceptor.USER_DETAILS.get();
+        GrpcAuthenticatedPrincipal userDetails = GrpcAuthInterceptor.USER_DETAILS.get();
         Authentication previousAuthentication =
                 SecurityContextHolder.getContext().getAuthentication();
         try {
@@ -484,7 +484,7 @@ public class TenantServiceGrpcImpl extends TenantServiceGrpc.TenantServiceImplBa
         if (Boolean.TRUE.equals(GrpcAuthInterceptor.INTERNAL_SERVICE.get())) {
             return;
         }
-        CustomUserDetails userDetails = GrpcAuthInterceptor.USER_DETAILS.get();
+        GrpcAuthenticatedPrincipal userDetails = GrpcAuthInterceptor.USER_DETAILS.get();
         if (userDetails == null) {
             throw io.grpc.Status.PERMISSION_DENIED
                     .withDescription("Authenticated access required")

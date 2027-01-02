@@ -4,8 +4,8 @@ import com.chatbot.core.customer.dto.ImportResultResponse;
 import com.chatbot.core.customer.dto.ImportRowError;
 import com.chatbot.core.customer.model.CustomerPipelineStage;
 import com.chatbot.core.customer.model.CustomerProfile;
+import com.chatbot.core.customer.port.CustomerAuditPort;
 import com.chatbot.core.customer.repository.CustomerProfileRepository;
-import com.chatbot.core.tenant.service.TenantAuditLogService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Cell;
@@ -68,7 +68,7 @@ public class CustomerImportService {
     );
 
     private final CustomerProfileRepository customerProfileRepository;
-    private final TenantAuditLogService auditLogService;
+    private final CustomerAuditPort auditLogService;
 
     private record ParsedSheet(List<String> headers, List<Map<String, String>> rows) {}
 

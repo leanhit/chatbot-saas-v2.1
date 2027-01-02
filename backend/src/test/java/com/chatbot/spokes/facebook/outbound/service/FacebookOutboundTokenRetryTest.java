@@ -83,6 +83,7 @@ class FacebookOutboundTokenRetryTest {
             connection.setPageId("page-token-retry-test");
             connection.setPageAccessToken("expired-page-token");
             connection.setUserAccessToken("test-user-access-token");
+            connection.setActive(true);
 
             connectionRepository = mock(FacebookConnectionRepository.class);
             when(connectionRepository.findById(connectionId))

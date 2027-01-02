@@ -1,5 +1,6 @@
 package com.chatbot.config;
 
+import com.chatbot.core.kernel.security.WebSocketOriginPolicy;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.*;

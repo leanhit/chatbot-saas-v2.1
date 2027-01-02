@@ -4,11 +4,10 @@ import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.message.store.model.ConversationStatus;
 import com.chatbot.core.message.store.model.SLAConfiguration;
+import com.chatbot.core.message.store.mapper.ConversationNotificationDataMapper;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.repository.SLAConfigurationRepository;
-import com.chatbot.core.notification.websocket.NotificationWebSocketHandler;
-import com.chatbot.core.notification.email.AgentEmailNotificationService;
-import com.chatbot.core.notification.slack.SlackNotificationService;
+import com.chatbot.core.message.store.port.MessageNotificationPort;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.model.TenantStatus;
 import com.chatbot.core.tenant.repository.TenantRepository;
@@ -40,11 +39,10 @@ import com.chatbot.shared.utils.DateUtils;
 public class SLAMonitorService {
 
     private final ConversationRepository conversationRepository;
-    private final NotificationWebSocketHandler notificationWebSocketHandler;
+    private final ConversationNotificationDataMapper conversationNotificationDataMapper;
+    private final MessageNotificationPort messageNotificationPort;
     private final TenantRepository tenantRepository;
     private final SLAConfigurationRepository slaConfigurationRepository;
-    private final AgentEmailNotificationService agentEmailNotificationService;
-    private final SlackNotificationService slackNotificationService;
     private final TenantPackageService tenantPackageService;
     private final EscalationService escalationService;
     private final TenantAuditLogService auditLogService;
@@ -242,14 +240,20 @@ public class SLAMonitorService {
 
             // 1. Email notification (non-blocking)
             try {
-                agentEmailNotificationService.sendSLABreachNotification(conversation, expectedSeconds, actualSeconds);
+                messageNotificationPort.sendSlaBreachEmail(
+                        conversationNotificationDataMapper.toNotificationData(conversation),
+                        expectedSeconds,
+                        actualSeconds);
             } catch (Exception e) {
                 log.warn("Failed to send SLA breach email for conversation {}: {}", conversation.getId(), e.getMessage());
             }
 
             // 2. Slack notification (non-blocking)
             try {
-                slackNotificationService.sendSLABreachAlert(conversation, expectedSeconds, actualSeconds);
+                messageNotificationPort.sendSlaBreachSlackAlert(
+                        conversationNotificationDataMapper.toNotificationData(conversation),
+                        expectedSeconds,
+                        actualSeconds);
             } catch (Exception e) {
                 log.warn("Failed to send SLA breach Slack alert for conversation {}: {}", conversation.getId(), e.getMessage());
             }
@@ -277,7 +281,7 @@ public class SLAMonitorService {
             notification.put("customerTier", conversation.getCustomerTier());
             notification.put("priority", "urgent");
             notification.put("timestamp", DateUtils.nowUtcLocalDateTime());
-            notificationWebSocketHandler.broadcastToTenant(conversation.getTenantId(), notification);
+            messageNotificationPort.broadcastToTenant(conversation.getTenantId(), notification);
         } catch (Exception e) {
             log.warn("Failed to broadcast SLA escalation for conversation {}: {}", conversation.getId(), e.getMessage());
         }

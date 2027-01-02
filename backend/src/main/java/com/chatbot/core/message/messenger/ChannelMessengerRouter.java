@@ -1,7 +1,6 @@
 package com.chatbot.core.message.messenger;
 
 import com.chatbot.core.message.store.model.Channel;
-import com.chatbot.core.webchat.repository.WebWidgetConnectionRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Primary;
@@ -20,12 +19,9 @@ import java.util.UUID;
 @Slf4j
 public class ChannelMessengerRouter implements ChannelMessengerService {
 
-    private final WebWidgetConnectionRepository webWidgetConnectionRepository;
     private final ObjectProvider<ChannelMessengerService> adaptersProvider;
 
-    public ChannelMessengerRouter(WebWidgetConnectionRepository webWidgetConnectionRepository,
-                                  ObjectProvider<ChannelMessengerService> adaptersProvider) {
-        this.webWidgetConnectionRepository = webWidgetConnectionRepository;
+    public ChannelMessengerRouter(ObjectProvider<ChannelMessengerService> adaptersProvider) {
         this.adaptersProvider = adaptersProvider;
     }
 
@@ -73,23 +69,24 @@ public class ChannelMessengerRouter implements ChannelMessengerService {
     }
 
     private ChannelMessengerService adapterFor(UUID connectionId) {
-        Channel channel = resolveChannel(connectionId);
         List<ChannelMessengerService> all = adapters();
+        if (connectionId != null) {
+            var matchingAdapter = all.stream()
+                    .filter(a -> a instanceof ChannelAdapter channelAdapter
+                            && channelAdapter.supportsConnection(connectionId))
+                    .findFirst();
+            if (matchingAdapter.isPresent()) {
+                return matchingAdapter.get();
+            }
+        }
         return all.stream()
-                .filter(a -> channelOf(a) == channel)
+                .filter(a -> channelOf(a) == Channel.FACEBOOK)
                 .findFirst()
                 .orElseGet(() -> {
-                    log.warn("⚠️ [ChannelRouter] No adapter for channel {}, falling back to first adapter", channel);
+                    log.warn("⚠️ [ChannelRouter] No Facebook adapter for connection {}, falling back to first adapter",
+                            connectionId);
                     return all.get(0);
                 });
-    }
-
-    private Channel resolveChannel(UUID connectionId) {
-        if (connectionId == null) return Channel.FACEBOOK;
-        if (webWidgetConnectionRepository.existsById(connectionId)) {
-            return Channel.WEB;
-        }
-        return Channel.FACEBOOK;
     }
 
     private Channel channelOf(ChannelMessengerService adapter) {

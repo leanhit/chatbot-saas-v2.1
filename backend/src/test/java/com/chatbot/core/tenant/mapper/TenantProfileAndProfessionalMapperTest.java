@@ -1,13 +1,13 @@
 package com.chatbot.core.tenant.mapper;
 
 import com.chatbot.core.tenant.model.Tenant;
-import com.chatbot.core.tenantprofile.dto.TenantProfileResponse;
-import com.chatbot.core.tenantprofile.mapper.TenantProfileMapper;
-import com.chatbot.core.tenantprofile.model.TenantProfile;
-import com.chatbot.core.tenantprofessional.dto.TenantProfessionalRequest;
-import com.chatbot.core.tenantprofessional.dto.TenantProfessionalResponse;
-import com.chatbot.core.tenantprofessional.mapper.TenantProfessionalMapper;
-import com.chatbot.core.tenantprofessional.model.TenantProfessional;
+import com.chatbot.core.tenant.profile.dto.TenantProfileResponse;
+import com.chatbot.core.tenant.profile.mapper.TenantProfileMapper;
+import com.chatbot.core.tenant.profile.model.TenantProfile;
+import com.chatbot.core.tenant.professional.dto.TenantProfessionalRequest;
+import com.chatbot.core.tenant.professional.dto.TenantProfessionalResponse;
+import com.chatbot.core.tenant.professional.mapper.TenantProfessionalMapper;
+import com.chatbot.core.tenant.professional.model.TenantProfessional;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDateTime;

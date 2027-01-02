@@ -6,11 +6,11 @@ import com.chatbot.core.customer.mapper.FollowUpMapper;
 import com.chatbot.core.customer.model.CustomerProfile;
 import com.chatbot.core.customer.model.FollowUp;
 import com.chatbot.core.customer.model.FollowUpStatus;
+import com.chatbot.core.customer.port.CustomerAuditPort;
+import com.chatbot.core.customer.port.CustomerTenantAccessPort;
 import com.chatbot.core.customer.repository.CustomerProfileRepository;
 import com.chatbot.core.customer.repository.FollowUpRepository;
 import com.chatbot.core.message.store.repository.AgentRepository;
-import com.chatbot.core.tenant.service.TenantAuditLogService;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,8 +32,8 @@ class FollowUpServiceTest {
     @Mock FollowUpRepository followUpRepository;
     @Mock CustomerProfileRepository profileRepository;
     @Mock AgentRepository agentRepository;
-    @Mock TenantAuditLogService auditLogService;
-    @Mock TenantPermissionValidator permissionValidator;
+    @Mock CustomerAuditPort auditLogService;
+    @Mock CustomerTenantAccessPort permissionValidator;
 
     private FollowUpService service;
     private final FollowUpMapper mapper = new FollowUpMapper();

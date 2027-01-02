@@ -6,6 +6,7 @@ import com.chatbot.core.penny.rules.dto.DiffCustomLogicRequest;
 import com.chatbot.core.penny.rules.dto.ImportCustomLogicRequest;
 import com.chatbot.core.penny.rules.dto.ToggleCustomLogicRequest;
 import com.chatbot.core.kernel.tenant.TenantContext;
+import com.chatbot.core.penny.port.PennyTenantAccessPort;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ResponseEntity;
@@ -16,7 +17,6 @@ import java.security.Principal;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.exceptions.ErrorCode;
 import com.chatbot.shared.utils.DateUtils;
@@ -35,7 +35,7 @@ public class CustomLogicController {
     private final ResponseTemplateManager responseTemplateManager;
     private final ImportExportChangelogRepository changelogRepository;
     private final ObjectMapper objectMapper;
-    private final TenantPermissionValidator permissionValidator;
+    private final PennyTenantAccessPort permissionValidator;
     private final PennyBotRepository pennyBotRepository;
 
     /**
@@ -53,7 +53,7 @@ public class CustomLogicController {
                                 ResponseTemplateManager responseTemplateManager,
                                 ImportExportChangelogRepository changelogRepository,
                                 ObjectMapper objectMapper,
-                                TenantPermissionValidator permissionValidator,
+                                PennyTenantAccessPort permissionValidator,
                                 PennyBotRepository pennyBotRepository) {
         this.customLogicEngine = customLogicEngine;
         this.botRuleManager = botRuleManager;

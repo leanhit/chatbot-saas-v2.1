@@ -17,6 +17,7 @@ import com.chatbot.core.membership.model.TenantInvitation;
 import com.chatbot.core.membership.model.TenantMember;
 import com.chatbot.core.membership.model.InvitationStatus;
 import com.chatbot.core.membership.model.MembershipStatus;
+import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.membership.mapper.MembershipMapper;
 import com.chatbot.core.membership.repository.TenantInvitationRepository;
 import com.chatbot.core.membership.repository.TenantMemberRepository;
@@ -61,7 +62,8 @@ public class TenantInvitationService {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.INVITATION_PERMISSION_DENIED, "Only Admin or Tenant Owner can invite members");
         }
 
-        boolean canAssignRole = permissionValidator.canAssignRole(tenantId, admin.getEmail(), request.role())
+        boolean canAssignRole = permissionValidator.canAssignRole(
+                tenantId, admin.getEmail(), request.role() == TenantRole.OWNER)
                 || tenantAccessGuard.allowAdminBreakGlass(
                         tenantId, admin.getEmail(), "TENANT_INVITATION_ROLE_ASSIGN");
         if (!canAssignRole) {

@@ -7,7 +7,7 @@ import com.chatbot.core.penny.flow.repository.BotFlowRepository;
 import com.chatbot.core.penny.flow.repository.BotFlowVersionRepository;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.service.TenantAuditLogService;
+import com.chatbot.core.penny.port.PennyTenantAuditPort;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -33,7 +33,7 @@ public class BotFlowService {
     private final PennyBotRepository pennyBotRepository;
     private final FlowValidationService validationService;
     private final FlowSandboxService sandboxService;
-    private final TenantAuditLogService auditLogService;
+    private final PennyTenantAuditPort auditLogService;
     private final ObjectMapper objectMapper;
 
     // ---------- CRUD ----------

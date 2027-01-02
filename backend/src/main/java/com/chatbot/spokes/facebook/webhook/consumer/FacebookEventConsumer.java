@@ -1,6 +1,6 @@
 package com.chatbot.spokes.facebook.webhook.consumer;
 
-import com.chatbot.config.KafkaConfig;
+import com.chatbot.core.kernel.messaging.KafkaTopics;
 import com.chatbot.spokes.facebook.webhook.dto.FacebookKafkaEvent;
 import com.chatbot.spokes.facebook.webhook.processor.FacebookEventProcessor;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -22,7 +22,7 @@ public class FacebookEventConsumer {
     private final FacebookEventProcessor eventProcessor;
     private final ObjectMapper objectMapper;
 
-    @KafkaListener(topics = KafkaConfig.FACEBOOK_EVENT_TOPIC, groupId = "facebook-consumer-group", containerFactory = "facebookKafkaListenerContainerFactory")
+    @KafkaListener(topics = KafkaTopics.FACEBOOK_EVENT_TOPIC, groupId = "facebook-consumer-group", containerFactory = "facebookKafkaListenerContainerFactory")
     public void consume(String messageJson) {
         FacebookKafkaEvent event;
         try {

@@ -3,11 +3,10 @@ package com.chatbot.core.message.store.service;
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.model.ConversationStatus;
 import com.chatbot.core.message.store.model.EscalationTier;
+import com.chatbot.core.message.store.mapper.ConversationNotificationDataMapper;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.repository.EscalationTierRepository;
-import com.chatbot.core.notification.websocket.NotificationWebSocketHandler;
-import com.chatbot.core.notification.email.AgentEmailNotificationService;
-import com.chatbot.core.notification.slack.SlackNotificationService;
+import com.chatbot.core.message.store.port.MessageNotificationPort;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.model.TenantStatus;
 import com.chatbot.core.tenant.repository.TenantRepository;
@@ -37,11 +36,10 @@ import com.chatbot.shared.utils.DateUtils;
 public class EscalationService {
 
     private final ConversationRepository conversationRepository;
+    private final ConversationNotificationDataMapper conversationNotificationDataMapper;
     private final EscalationTierRepository escalationTierRepository;
-    private final NotificationWebSocketHandler notificationWebSocketHandler;
+    private final MessageNotificationPort messageNotificationPort;
     private final TenantRepository tenantRepository;
-    private final AgentEmailNotificationService agentEmailNotificationService;
-    private final SlackNotificationService slackNotificationService;
     private final TenantAuditLogService auditLogService;
     private final TenantPermissionValidator permissionValidator;
 
@@ -227,18 +225,24 @@ public class EscalationService {
         notification.put("escalationTierName", tier.getName());
         notification.put("priority", "high");
         notification.put("timestamp", DateUtils.nowUtcLocalDateTime());
-        notificationWebSocketHandler.broadcastToTenant(conversation.getTenantId(), notification);
+        messageNotificationPort.broadcastToTenant(conversation.getTenantId(), notification);
 
         // 2. Email notification (non-blocking, graceful fail)
         try {
-            agentEmailNotificationService.sendEscalationNotification(conversation, tier.getLevel(), tier.getName());
+            messageNotificationPort.sendEscalationEmail(
+                    conversationNotificationDataMapper.toNotificationData(conversation),
+                    tier.getLevel(),
+                    tier.getName());
         } catch (Exception e) {
             log.warn("Failed to send escalation email for conversation {}: {}", conversation.getId(), e.getMessage());
         }
 
         // 3. Slack notification (non-blocking, graceful fail)
         try {
-            slackNotificationService.sendEscalationAlert(conversation, tier.getLevel(), tier.getName());
+            messageNotificationPort.sendEscalationSlackAlert(
+                    conversationNotificationDataMapper.toNotificationData(conversation),
+                    tier.getLevel(),
+                    tier.getName());
         } catch (Exception e) {
             log.warn("Failed to send escalation Slack alert for conversation {}: {}", conversation.getId(), e.getMessage());
         }

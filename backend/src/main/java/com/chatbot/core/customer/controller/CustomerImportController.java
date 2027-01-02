@@ -1,9 +1,9 @@
 package com.chatbot.core.customer.controller;
 
 import com.chatbot.core.customer.dto.ImportResultResponse;
+import com.chatbot.core.customer.port.CustomerTenantAccessPort;
 import com.chatbot.core.customer.service.CustomerImportService;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.dto.ApiResponse;
 import com.chatbot.shared.exceptions.ErrorCode;
@@ -24,7 +24,7 @@ import org.springframework.web.multipart.MultipartFile;
 public class CustomerImportController {
 
     private final CustomerImportService customerImportService;
-    private final TenantPermissionValidator permissionValidator;
+    private final CustomerTenantAccessPort permissionValidator;
 
     private String requireOwnerOrEditor() {
         Long tenantId = TenantContext.getTenantId();

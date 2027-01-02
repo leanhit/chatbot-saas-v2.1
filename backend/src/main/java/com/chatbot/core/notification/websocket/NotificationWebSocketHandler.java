@@ -1,6 +1,6 @@
 package com.chatbot.core.notification.websocket;
 
-import com.chatbot.config.RedisPubSubConfig;
+import com.chatbot.core.kernel.messaging.RedisPubSubTopics;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -214,7 +214,7 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
         // Publish to Redis for cluster-wide broadcast
         try {
             String notificationJson = objectMapper.writeValueAsString(notificationWithTenant);
-            redisTemplate.convertAndSend(RedisPubSubConfig.WEBSOCKET_NOTIFICATION_TOPIC, notificationJson);
+            redisTemplate.convertAndSend(RedisPubSubTopics.WEBSOCKET_NOTIFICATION_TOPIC, notificationJson);
             log.debug("📡 [Redis Pub/Sub] Published notification event for tenant {}", tenantId);
         } catch (Exception e) {
             log.error("❌ [Redis Pub/Sub] Failed to publish notification event: {}", e.getMessage());

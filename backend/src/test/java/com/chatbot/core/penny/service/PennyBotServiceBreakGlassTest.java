@@ -5,11 +5,10 @@ import com.chatbot.core.penny.dto.PennyBotRequest;
 import com.chatbot.core.penny.model.PennyBot;
 import com.chatbot.core.penny.model.PennyBotType;
 import com.chatbot.core.penny.repository.PennyBotRepository;
+import com.chatbot.core.penny.port.PennyChatbotLimitPort;
+import com.chatbot.core.penny.port.PennyTenantAccessPort;
+import com.chatbot.core.penny.port.PennyTenantDirectoryPort;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.model.Tenant;
-import com.chatbot.core.tenant.repository.TenantRepository;
-import com.chatbot.core.tenant.guard.TenantAccessGuard;
-import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import com.chatbot.core.user.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -38,15 +37,12 @@ class PennyBotServiceBreakGlassTest {
         Long targetTenantId = 77L;
 
         PennyBotRepository pennyBotRepository = mock(PennyBotRepository.class);
-        TenantRepository tenantRepository = mock(TenantRepository.class);
-        TenantAccessGuard tenantAccessGuard = mock(TenantAccessGuard.class);
-        Tenant tenant = new Tenant();
-        tenant.setId(targetTenantId);
-        tenant.setTenantKey(tenantKey);
+        PennyTenantDirectoryPort tenantDirectoryPort = mock(PennyTenantDirectoryPort.class);
+        PennyTenantAccessPort tenantAccessPort = mock(PennyTenantAccessPort.class);
 
-        when(tenantRepository.findByTenantKey(tenantKey)).thenReturn(Optional.of(tenant));
-        when(tenantRepository.findById(targetTenantId)).thenReturn(Optional.of(tenant));
-        when(tenantAccessGuard.allowAdminBreakGlass(targetTenantId, adminEmail, "PENNY_BOT_CREATE"))
+        when(tenantDirectoryPort.findTenantIdByKey(tenantKey)).thenReturn(Optional.of(targetTenantId));
+        when(tenantDirectoryPort.findTenantKeyById(targetTenantId)).thenReturn(Optional.of(tenantKey));
+        when(tenantAccessPort.allowAdminBreakGlass(targetTenantId, adminEmail, "PENNY_BOT_CREATE"))
                 .thenReturn(true);
         when(pennyBotRepository.findByTenantIdAndIsActiveTrue(targetTenantId)).thenReturn(List.of());
         when(pennyBotRepository.save(any(PennyBot.class))).thenAnswer(inv -> {
@@ -59,11 +55,11 @@ class PennyBotServiceBreakGlassTest {
 
         PennyBotService service = new PennyBotService(
                 pennyBotRepository,
-                tenantRepository,
+                tenantDirectoryPort,
                 mock(UserRepository.class),
                 mock(TenantMemberRepository.class),
-                mock(PackageLimitValidationService.class),
-                tenantAccessGuard);
+                mock(PennyChatbotLimitPort.class),
+                tenantAccessPort);
 
         PennyBotRequest request = new PennyBotRequest(
                 "Support Bot",
@@ -76,6 +72,6 @@ class PennyBotServiceBreakGlassTest {
         var response = service.createBot(adminEmail, request);
 
         assertEquals(tenantKey, response.tenantKey());
-        verify(tenantAccessGuard).allowAdminBreakGlass(targetTenantId, adminEmail, "PENNY_BOT_CREATE");
+        verify(tenantAccessPort).allowAdminBreakGlass(targetTenantId, adminEmail, "PENNY_BOT_CREATE");
     }
 }

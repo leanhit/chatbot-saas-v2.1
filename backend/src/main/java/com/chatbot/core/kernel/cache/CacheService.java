@@ -1,6 +1,6 @@
 package com.chatbot.core.kernel.cache;
 
-import com.chatbot.config.StructuredLogging;
+import com.chatbot.core.kernel.logging.util.StructuredLogging;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.connection.RedisConnection;

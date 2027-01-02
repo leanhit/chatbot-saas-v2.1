@@ -178,11 +178,11 @@ public class TenantJoinRequestService {
      * User tự hủy yêu cầu tham gia của mình.
      */
     @Transactional(transactionManager = "tenantTransactionManager")
-    public void cancelUserRequest(Long requestId, User user) {
+    public void cancelUserRequest(Long requestId, Long userId, String userEmail) {
         TenantJoinRequest request = joinRequestRepo.findByIdWithLock(requestId)
                 .orElseThrow(() -> new BusinessLogicException(com.chatbot.shared.exceptions.ErrorCode.JOIN_REQUEST_NOT_FOUND, "Join request not found"));
 
-        if (!request.getUserId().equals(user.getId())) {
+        if (!request.getUserId().equals(userId)) {
             throw new InsufficientPermissionException(com.chatbot.shared.exceptions.ErrorCode.CANNOT_CANCEL_OTHERS_REQUEST, "You cannot cancel other people's requests");
         }
 
@@ -193,7 +193,7 @@ public class TenantJoinRequestService {
         Long tenantId = request.getTenant().getId();
         joinRequestRepo.delete(request);
 
-        auditLogService.logAction(tenantId, user.getEmail(), "CANCEL_JOIN_REQUEST",
+        auditLogService.logAction(tenantId, userEmail, "CANCEL_JOIN_REQUEST",
             "User cancelled their own join request");
     }
 

@@ -1,6 +1,7 @@
 package com.chatbot.config;
 
 import com.chatbot.spokes.facebook.metrics.FacebookMetricsService;
+import com.chatbot.core.kernel.messaging.KafkaTopics;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.junit.jupiter.api.Test;
@@ -42,10 +43,10 @@ class FacebookKafkaConfigTest {
                 new FacebookMetricsService(registry));
 
         listener.recovered(new ConsumerRecord<>(
-                KafkaConfig.FACEBOOK_EVENT_TOPIC, 0, 0L, "key", "payload"),
+                KafkaTopics.FACEBOOK_EVENT_TOPIC, 0, 0L, "key", "payload"),
                 new IllegalStateException("processor failed"));
         listener.recovered(new ConsumerRecord<>(
-                KafkaConfig.MINIO_EVENT_TOPIC, 0, 0L, "key", "payload"),
+                KafkaTopics.MINIO_EVENT_TOPIC, 0, 0L, "key", "payload"),
                 new IllegalStateException("processor failed"));
 
         assertEquals(1.0, registry.counter("facebook.webhook.kafka.dlt").count());

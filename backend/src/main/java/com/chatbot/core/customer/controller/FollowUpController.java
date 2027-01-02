@@ -4,9 +4,9 @@ import com.chatbot.core.customer.dto.CreateFollowUpRequest;
 import com.chatbot.core.customer.dto.FollowUpResponse;
 import com.chatbot.core.customer.dto.UpdateFollowUpRequest;
 import com.chatbot.core.customer.model.FollowUpStatus;
+import com.chatbot.core.customer.port.CustomerTenantAccessPort;
 import com.chatbot.core.customer.service.FollowUpService;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.dto.ApiResponse;
 import com.chatbot.shared.exceptions.ErrorCode;
@@ -29,7 +29,7 @@ import java.util.List;
 public class FollowUpController {
 
     private final FollowUpService followUpService;
-    private final TenantPermissionValidator permissionValidator;
+    private final CustomerTenantAccessPort permissionValidator;
 
     private void requireActiveMember() {
         Long tenantId = TenantContext.getTenantId();

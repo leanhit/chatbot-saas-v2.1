@@ -1,6 +1,6 @@
 package com.chatbot.core.message.grpc;
 
-import com.chatbot.core.tenant.exception.GrpcIntegrationException;
+import com.chatbot.core.kernel.grpc.exception.GrpcIntegrationException;
 import com.chatbot.message.grpc.MessageServiceGrpc;
 import com.chatbot.message.grpc.MessageServiceProto.*;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;

@@ -3,7 +3,7 @@ package com.chatbot.core.payment.controller;
 import com.chatbot.core.payment.transaction.controller.PaymentAnalyticsController;
 import com.chatbot.core.payment.transaction.repository.SimplePaymentRepository;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantSecurityEvaluator;
+import com.chatbot.core.payment.common.port.PaymentTenantAccessPort;
 import com.chatbot.core.user.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,12 +34,12 @@ class PaymentAnalyticsAuthorizationTest {
     private PaymentAnalyticsController controller;
 
     @Autowired
-    private TenantSecurityEvaluator tenantSecurity;
+    private PaymentTenantAccessPort tenantAccessPort;
 
     @BeforeEach
     void setUp() {
         TenantContext.setTenantId(9L);
-        reset(tenantSecurity);
+        reset(tenantAccessPort);
     }
 
     @AfterEach
@@ -51,7 +51,7 @@ class PaymentAnalyticsAuthorizationTest {
     @Test
     void tenantOwnerCanReadTenantAnalytics() {
         authenticate("ROLE_USER");
-        when(tenantSecurity.isTenantOwner(9L)).thenReturn(true);
+        when(tenantAccessPort.isCurrentUserTenantOwner(9L)).thenReturn(true);
 
         assertEquals(HttpStatus.OK, controller.getPaymentTrends(30).getStatusCode());
     }
@@ -59,7 +59,7 @@ class PaymentAnalyticsAuthorizationTest {
     @Test
     void unrelatedUserCannotReadTenantAnalytics() {
         authenticate("ROLE_USER");
-        when(tenantSecurity.isTenantOwner(9L)).thenReturn(false);
+        when(tenantAccessPort.isCurrentUserTenantOwner(9L)).thenReturn(false);
 
         assertThrows(AccessDeniedException.class, () -> controller.getPaymentTrends(30));
     }
@@ -67,7 +67,7 @@ class PaymentAnalyticsAuthorizationTest {
     @Test
     void managerWithoutTenantMembershipCannotReadTenantAnalytics() {
         authenticate("ROLE_MANAGER");
-        when(tenantSecurity.isTenantOwner(9L)).thenReturn(false);
+        when(tenantAccessPort.isCurrentUserTenantOwner(9L)).thenReturn(false);
 
         assertThrows(AccessDeniedException.class, () -> controller.getPaymentTrends(30));
     }
@@ -77,7 +77,7 @@ class PaymentAnalyticsAuthorizationTest {
         authenticate("ROLE_ADMIN");
 
         assertEquals(HttpStatus.OK, controller.getPaymentTrends(30).getStatusCode());
-        verifyNoInteractions(tenantSecurity);
+        verifyNoInteractions(tenantAccessPort);
     }
 
     private void authenticate(String role) {
@@ -91,9 +91,9 @@ class PaymentAnalyticsAuthorizationTest {
     @EnableMethodSecurity
     static class MethodSecurityTestConfig {
 
-        @Bean(name = "tenantSecurity")
-        TenantSecurityEvaluator tenantSecurityEvaluator() {
-            return mock(TenantSecurityEvaluator.class);
+        @Bean(name = "paymentTenantAccess")
+        PaymentTenantAccessPort paymentTenantAccessPort() {
+            return mock(PaymentTenantAccessPort.class);
         }
 
         @Bean

@@ -1,12 +1,10 @@
 package com.chatbot.core.tenant.guard;
 
-import com.chatbot.core.identity.model.SystemRole;
-import com.chatbot.core.membership.model.MembershipStatus;
-import com.chatbot.core.membership.model.TenantRole;
+import com.chatbot.core.user.model.SystemRole;
+import com.chatbot.core.tenant.port.TenantMembershipAuthorizationPort;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.UserRepository;
 import com.chatbot.core.user.repository.AuthRepository;
-import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.exceptions.ErrorCode;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
@@ -27,7 +25,7 @@ public class TenantPermissionValidator {
 
     private final UserRepository userRepository;
     private final AuthRepository authRepository;
-    private final TenantMemberRepository tenantMemberRepository;
+    private final TenantMembershipAuthorizationPort tenantMembershipAuthorizationPort;
 
     /**
      * Trả về email của user đang authenticate.
@@ -69,10 +67,7 @@ public class TenantPermissionValidator {
                 .map(User::getId)
                 .orElse(null);
         if (userId == null) return false;
-        return tenantMemberRepository
-                .findByTenantIdAndUserIdAndStatus(tenantId, userId, MembershipStatus.ACTIVE)
-                .map(member -> member.getRole() == TenantRole.OWNER)
-                .orElse(false);
+        return tenantMembershipAuthorizationPort.isOwner(tenantId, userId);
     }
 
     /**
@@ -93,32 +88,19 @@ public class TenantPermissionValidator {
                 .map(User::getId)
                 .orElse(null);
         if (userId == null) return false;
-        return tenantMemberRepository
-                .findByTenantIdAndUserIdAndStatus(tenantId, userId, MembershipStatus.ACTIVE)
-                .isPresent();
+        return tenantMembershipAuthorizationPort.isActiveMember(tenantId, userId);
     }
 
     /**
      * Kiểm tra user có quyền gán một role cụ thể cho thành viên khác không.
      * Áp dụng cho Update Role và Mời thành viên.
      */
-    public boolean canAssignRole(Long tenantId, String actorEmail, TenantRole targetRole) {
+    public boolean canAssignRole(Long tenantId, String actorEmail, boolean targetIsOwner) {
         Long userId = authRepository.findByEmail(actorEmail)
                 .map(User::getId)
                 .orElse(null);
         if (userId == null) return false;
-
-        TenantRole actorRole = tenantMemberRepository
-                .findByTenantIdAndUserIdAndStatus(tenantId, userId, MembershipStatus.ACTIVE)
-                .map(com.chatbot.core.membership.model.TenantMember::getRole)
-                .orElse(null);
-
-        if (actorRole == null) return false;
-
-        if (actorRole == TenantRole.OWNER) {
-            return targetRole != TenantRole.OWNER;
-        }
-        return false;
+        return tenantMembershipAuthorizationPort.canAssignRole(tenantId, userId, targetIsOwner);
     }
 
     /**
@@ -130,9 +112,6 @@ public class TenantPermissionValidator {
                 .map(User::getId)
                 .orElse(null);
         if (userId == null) return false;
-        return tenantMemberRepository
-                .findByTenantIdAndUserIdAndStatus(tenantId, userId, MembershipStatus.ACTIVE)
-                .map(member -> member.getRole() == TenantRole.OWNER || member.getRole() == TenantRole.EDITOR)
-                .orElse(false);
+        return tenantMembershipAuthorizationPort.isOwnerOrEditor(tenantId, userId);
     }
 }

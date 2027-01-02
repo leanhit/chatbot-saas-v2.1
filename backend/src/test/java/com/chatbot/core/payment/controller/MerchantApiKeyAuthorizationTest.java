@@ -6,7 +6,7 @@ import com.chatbot.core.payment.merchant.mapper.MerchantMapper;
 import com.chatbot.core.payment.merchant.model.MerchantApiKey;
 import com.chatbot.core.payment.merchant.repository.MerchantApiKeyRepository;
 import com.chatbot.core.payment.merchant.security.MerchantApiKeySecurityEvaluator;
-import com.chatbot.core.tenant.guard.TenantSecurityEvaluator;
+import com.chatbot.core.payment.common.port.PaymentTenantAccessPort;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -42,12 +42,12 @@ class MerchantApiKeyAuthorizationTest {
     private MerchantApiKeyRepository repository;
 
     @Autowired
-    private TenantSecurityEvaluator tenantSecurity;
+    private PaymentTenantAccessPort tenantAccessPort;
 
     @BeforeEach
     void setUp() {
         TenantContext.setTenantId(9L);
-        reset(repository, tenantSecurity);
+        reset(repository, tenantAccessPort);
     }
 
     @AfterEach
@@ -59,7 +59,7 @@ class MerchantApiKeyAuthorizationTest {
     @Test
     void tenantOwnerCanCreateApiKeyForTheirTenant() {
         authenticate("ROLE_USER");
-        when(tenantSecurity.isTenantOwner(9L)).thenReturn(true);
+        when(tenantAccessPort.isCurrentUserTenantOwner(9L)).thenReturn(true);
         when(repository.save(any(MerchantApiKey.class))).thenAnswer(invocation -> invocation.getArgument(0));
 
         var response = controller.createApiKey(
@@ -72,7 +72,7 @@ class MerchantApiKeyAuthorizationTest {
     @Test
     void userCannotCreateApiKeyForAnotherTenant() {
         authenticate("ROLE_USER");
-        when(tenantSecurity.isTenantOwner(12L)).thenReturn(false);
+        when(tenantAccessPort.isCurrentUserTenantOwner(12L)).thenReturn(false);
 
         assertThrows(AccessDeniedException.class, () -> controller.createApiKey(
             new MerchantApiKeyRequest(12L, "store", null, null, true, 100, null)));
@@ -84,7 +84,7 @@ class MerchantApiKeyAuthorizationTest {
         MerchantApiKey apiKey = new MerchantApiKey();
         apiKey.setTenantId(9L);
         when(repository.findById(4L)).thenReturn(Optional.of(apiKey));
-        when(tenantSecurity.isTenantOwner(9L)).thenReturn(true);
+        when(tenantAccessPort.isCurrentUserTenantOwner(9L)).thenReturn(true);
         when(repository.save(apiKey)).thenReturn(apiKey);
 
         var response = controller.regenerateSecret(4L);
@@ -107,7 +107,7 @@ class MerchantApiKeyAuthorizationTest {
         MerchantApiKey apiKey = new MerchantApiKey();
         apiKey.setTenantId(9L);
         when(repository.findById(4L)).thenReturn(Optional.of(apiKey));
-        when(tenantSecurity.isTenantOwner(9L)).thenReturn(false);
+        when(tenantAccessPort.isCurrentUserTenantOwner(9L)).thenReturn(false);
 
         assertThrows(AccessDeniedException.class, () -> controller.regenerateSecret(4L));
     }
@@ -123,9 +123,9 @@ class MerchantApiKeyAuthorizationTest {
     @EnableMethodSecurity
     static class MethodSecurityTestConfig {
 
-        @Bean(name = "tenantSecurity")
-        TenantSecurityEvaluator tenantSecurityEvaluator() {
-            return mock(TenantSecurityEvaluator.class);
+        @Bean(name = "paymentTenantAccess")
+        PaymentTenantAccessPort paymentTenantAccessPort() {
+            return mock(PaymentTenantAccessPort.class);
         }
 
         @Bean
@@ -136,8 +136,8 @@ class MerchantApiKeyAuthorizationTest {
         @Bean(name = "merchantApiKeySecurity")
         MerchantApiKeySecurityEvaluator merchantApiKeySecurityEvaluator(
                 MerchantApiKeyRepository repository,
-                TenantSecurityEvaluator tenantSecurity) {
-            return new MerchantApiKeySecurityEvaluator(repository, tenantSecurity);
+                PaymentTenantAccessPort tenantAccessPort) {
+            return new MerchantApiKeySecurityEvaluator(repository, tenantAccessPort);
         }
 
         @Bean

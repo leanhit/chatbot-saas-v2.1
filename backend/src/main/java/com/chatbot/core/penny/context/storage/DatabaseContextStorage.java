@@ -1,6 +1,6 @@
 package com.chatbot.core.penny.context.storage;
 
-import com.chatbot.config.StructuredLogging;
+import com.chatbot.core.kernel.logging.util.StructuredLogging;
 import com.chatbot.core.penny.context.ConversationContext;
 import com.chatbot.core.penny.dto.request.MiddlewareRequest;
 import com.chatbot.core.penny.model.PennyConversationContext;

@@ -33,7 +33,7 @@ public class MerchantApiKeyController {
      * Get merchant API keys for the current tenant
      */
     @GetMapping
-    @PreAuthorize("hasRole('ADMIN') or @tenantSecurity.isTenantOwner(T(com.chatbot.core.kernel.tenant.TenantContext).getTenantId())")
+    @PreAuthorize("hasRole('ADMIN') or @paymentTenantAccess.isCurrentUserTenantOwner(T(com.chatbot.core.kernel.tenant.TenantContext).getTenantId())")
     @Operation(
         summary = "Get current tenant API keys",
         description = "Get merchant API keys for the current tenant owner or a system admin"
@@ -54,7 +54,7 @@ public class MerchantApiKeyController {
      * Get API keys for a specific tenant
      */
     @GetMapping("/tenant/{tenantId}")
-    @PreAuthorize("hasRole('ADMIN') or @tenantSecurity.isTenantOwner(#tenantId)")
+    @PreAuthorize("hasRole('ADMIN') or @paymentTenantAccess.isCurrentUserTenantOwner(#tenantId)")
     @Operation(
         summary = "Get tenant API keys",
         description = "Get API keys for a tenant owner or a system admin"
@@ -71,7 +71,7 @@ public class MerchantApiKeyController {
      * Create new merchant API key
      */
     @PostMapping
-    @PreAuthorize("hasRole('ADMIN') or @tenantSecurity.isTenantOwner(#request.tenantId())")
+    @PreAuthorize("hasRole('ADMIN') or @paymentTenantAccess.isCurrentUserTenantOwner(#request.tenantId())")
     @Operation(
         summary = "Create API key",
         description = "Create a merchant API key for a tenant owned by the caller or by a system admin"

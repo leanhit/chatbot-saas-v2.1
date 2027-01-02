@@ -2,7 +2,7 @@ package com.chatbot.core.tenant.service;
 
 import com.chatbot.core.payment.plan.model.Package;
 import com.chatbot.core.payment.plan.service.PackageService;
-import com.chatbot.core.penny.repository.PennyBotRepository;
+import com.chatbot.core.penny.port.PennyChatbotCountPort;
 import com.chatbot.core.tenant.exception.BusinessLogicException;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.kernel.port.ChannelConnectionRegistry;
@@ -18,7 +18,7 @@ public class PackageLimitValidationService {
     
     private final TenantPackageService tenantPackageService;
     private final PackageService packageService;
-    private final PennyBotRepository pennyBotRepository;
+    private final PennyChatbotCountPort chatbotCountPort;
     private final TenantRepository tenantRepository;
     private final ChannelConnectionRegistry channelConnectionRegistry;
     
@@ -42,7 +42,7 @@ public class PackageLimitValidationService {
         
         // Get current chatbot count for this tenant (CORRECT: count actual chatbots)
         log.info("[STEP 3] Counting current active chatbots for tenant: {}", tenantId);
-        Long currentChatbotCount = pennyBotRepository.countByTenantIdAndIsActiveTrue(tenantId);
+        Long currentChatbotCount = chatbotCountPort.countActiveChatbots(tenantId);
         
         log.info("[STEP 3] Current chatbot count: {}, Package limit: {} for tenant: {}", 
                 currentChatbotCount, currentPackage.getChatbotLimit(), tenantId);
@@ -84,7 +84,7 @@ public class PackageLimitValidationService {
         }
         
         // Get current chatbot count (CORRECT: count actual chatbots)
-        Long currentChatbotCount = pennyBotRepository.countByTenantIdAndIsActiveTrue(tenantId);
+        Long currentChatbotCount = chatbotCountPort.countActiveChatbots(tenantId);
         int remaining = currentPackage.getChatbotLimit() - currentChatbotCount.intValue();
         
         return Math.max(0, remaining);
@@ -108,7 +108,7 @@ public class PackageLimitValidationService {
             throw new BusinessLogicException("No package assigned to tenant. Please contact support.");
         }
         
-        Long currentChatbotCount = pennyBotRepository.countByTenantIdAndIsActiveTrue(tenantId);
+        Long currentChatbotCount = chatbotCountPort.countActiveChatbots(tenantId);
         
         // Check if unlimited
         if (currentPackage.getChatbotLimit() == -1 || currentPackage.getChatbotLimit() >= Integer.MAX_VALUE) {
@@ -158,7 +158,7 @@ public class PackageLimitValidationService {
         }
         
         // Get current chatbot count (CORRECT: count actual chatbots)
-        Long currentChatbotCount = pennyBotRepository.countByTenantIdAndIsActiveTrue(tenantId);
+        Long currentChatbotCount = chatbotCountPort.countActiveChatbots(tenantId);
         boolean isUnlimited = currentPackage.getChatbotLimit() == -1 || currentPackage.getChatbotLimit() >= Integer.MAX_VALUE;
         int remaining;
         

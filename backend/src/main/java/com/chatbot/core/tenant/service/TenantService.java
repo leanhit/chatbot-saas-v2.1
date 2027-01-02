@@ -7,26 +7,19 @@ import com.chatbot.core.address.service.AddressService;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import com.chatbot.core.tenant.exception.*;
 
-import java.util.stream.Collectors;
-
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.UserRepository;
-import com.chatbot.core.membership.model.MembershipStatus;
 import com.chatbot.core.tenant.dto.*;
 import com.chatbot.core.tenant.mapper.TenantMapper;
 import com.chatbot.core.tenant.model.*;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.guard.TenantAccessGuard;
-import com.chatbot.core.membership.model.TenantRole;
-import com.chatbot.core.membership.repository.TenantMemberRepository;
-import com.chatbot.core.membership.model.TenantMember;
-import com.chatbot.core.tenantprofile.model.TenantProfile;
-import com.chatbot.core.tenantprofile.dto.TenantProfileResponse;
-import com.chatbot.core.tenantprofile.repository.TenantProfileRepository;
+import com.chatbot.core.tenant.port.TenantMembershipDataPort;
+import com.chatbot.core.tenant.profile.model.TenantProfile;
+import com.chatbot.core.tenant.profile.dto.TenantProfileResponse;
+import com.chatbot.core.tenant.profile.repository.TenantProfileRepository;
 import com.chatbot.core.user.repository.AuthRepository;
-import com.chatbot.core.tenantprofile.service.TenantProfileService;
-import com.chatbot.core.membership.event.MemberActivatedEvent;
-import com.chatbot.core.message.store.agent.AgentProvisioningService;
+import com.chatbot.core.tenant.profile.service.TenantProfileService;
 
 import com.chatbot.core.address.dto.AddressDetailResponse;
 
@@ -48,6 +41,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.util.List;
 import java.util.Map;
 import java.util.Collections;
+import java.util.Objects;
+import java.util.stream.Collectors;
 import com.chatbot.shared.utils.DateUtils;
 
 @Service
@@ -58,7 +53,7 @@ public class TenantService {
     private final TenantRepository tenantRepository;
     private final AuthRepository authRepository;
     private final UserRepository userRepository;
-    private final TenantMemberRepository tenantMemberRepository;
+    private final TenantMembershipDataPort tenantMembershipDataPort;
     private final TenantPackageService tenantPackageService;
     private final TenantProfileRepository tenantProfileRepository;
     private final TenantProfileService tenantProfileService;
@@ -67,9 +62,7 @@ public class TenantService {
     private final TenantPermissionValidator permissionValidator;
     private final TenantAccessGuard tenantAccessGuard;
     private final TenantValidationService tenantValidationService;
-    private final AgentProvisioningService agentProvisioningService;
     private final TenantMapper tenantMapper;
-
     @Qualifier("tenantTransactionManager")
     private final PlatformTransactionManager tenantTransactionManager;
     private final com.chatbot.core.tenant.mapper.TenantDetailMapper tenantDetailMapper;
@@ -102,37 +95,23 @@ public class TenantService {
             createOwnerMembership(tenant, currentUser.getId());
             logAuditAction(tenant.getId(), currentUserEmail, tenant.getTenantKey());
             tenantPackageService.assignDefaultPackageToTenant(tenant);
+            String fullName = currentUser.getProfile() != null
+                    ? currentUser.getProfile().getFullName()
+                    : currentUser.getEmail();
+            String avatar = currentUser.getProfile() != null
+                    ? currentUser.getProfile().getAvatar()
+                    : null;
+            tenantMembershipDataPort.publishOwnerActivated(
+                    tenant.getId(), currentUser.getId(), currentUser.getEmail(), fullName, avatar);
             return tenant;
         });
 
-        // 3. Tạo address trực tiếp sau khi tenant transaction đã commit (giống AuthService tạo user address)
-        // NOTE: Không dùng event vì @TransactionalEventListener(AFTER_COMMIT) không trigger
-        // khi TransactionTemplate tự commit bên trong — active transaction đã kết thúc trước khi event được publish.
+        // Create the address after the tenant transaction commits.
         try {
             addressService.getOrCreateSingleAddress(savedTenant.getId(), OwnerType.TENANT, savedTenant.getId());
             log.info("[TenantService] Created empty address for tenant: {}", savedTenant.getId());
         } catch (Exception e) {
             log.error("[TenantService] Failed to create address for tenant {}: {}", savedTenant.getId(), e.getMessage(), e);
-        }
-
-        // 4b. Provision Agent profile cho OWNER ngay sau khi transaction commit.
-        // Gọi trực tiếp (không qua event) vì TransactionTemplate đã commit rồi.
-        try {
-            String fullName = (currentUser.getProfile() != null) ? currentUser.getProfile().getFullName() : currentUser.getEmail();
-            String avatar  = (currentUser.getProfile() != null) ? currentUser.getProfile().getAvatar()   : null;
-            agentProvisioningService.provisionAgent(MemberActivatedEvent.builder()
-                    .tenantId(savedTenant.getId())
-                    .userId(currentUser.getId())
-                    .userEmail(currentUser.getEmail())
-                    .userName(fullName)
-                    .userAvatar(avatar)
-                    .tenantRole(com.chatbot.core.membership.model.TenantRole.OWNER)
-                    .build());
-            log.info("[TenantService] Provisioned Agent for OWNER userId={} in tenantId={}",
-                    currentUser.getId(), savedTenant.getId());
-        } catch (Exception e) {
-            log.error("[TenantService] Failed to provision Agent for OWNER userId={} in tenantId={}: {}",
-                    currentUser.getId(), savedTenant.getId(), e.getMessage(), e);
         }
 
         log.info("[TenantService] Tenant creation complete: key={}", savedTenant.getTenantKey());
@@ -153,13 +132,7 @@ public class TenantService {
     }
 
     private void createOwnerMembership(Tenant tenant, Long userId) {
-        TenantMember owner = TenantMember.builder()
-                .tenant(tenant)
-                .userId(userId)
-                .role(TenantRole.OWNER)
-                .status(MembershipStatus.ACTIVE)
-                .build();
-        tenantMemberRepository.save(owner);
+        tenantMembershipDataPort.createOwnerMembership(tenant.getId(), userId);
         log.info("[TenantService] Skipping profile creation for tenant: {}", tenant.getId());
     }
 
@@ -226,10 +199,12 @@ public class TenantService {
         Long userId = authRepository.findByEmail(currentUserEmail)
                 .map(User::getId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
-        TenantMember member = tenantMemberRepository
-                .findByTenantIdAndUserIdAndStatus(tenantId, userId, MembershipStatus.ACTIVE)
-                .orElseThrow(() -> new InsufficientPermissionException("Bạn không có quyền truy cập tenant này"));
-        return tenantMapper.toResponse(member.getTenant());
+        if (!tenantMembershipDataPort.isActiveMember(tenantId, userId)) {
+            throw new InsufficientPermissionException("Bạn không có quyền truy cập tenant này");
+        }
+        Tenant tenant = tenantRepository.findById(tenantId)
+                .orElseThrow(() -> new TenantNotFoundException("Tenant not found with ID: " + tenantId));
+        return tenantMapper.toResponse(tenant);
     }
 
     @Transactional(readOnly = true, transactionManager = "tenantTransactionManager")
@@ -294,15 +269,16 @@ public class TenantService {
                 .map(User::getId)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-        List<Tenant> tenants = tenantMemberRepository
-                .findByUserIdWithTenant(userId)
-                .stream()
-                .map(TenantMember::getTenant)
-                .collect(Collectors.toList());
+        List<Long> tenantIds = tenantMembershipDataPort.findTenantIdsByUserId(userId);
 
-        if (tenants.isEmpty()) return Collections.emptyList();
+        if (tenantIds.isEmpty()) return Collections.emptyList();
 
-        List<Long> tenantIds = tenants.stream().map(Tenant::getId).collect(Collectors.toList());
+        Map<Long, Tenant> tenantsById = tenantRepository.findAllById(tenantIds).stream()
+                .collect(java.util.stream.Collectors.toMap(Tenant::getId, tenant -> tenant));
+        List<Tenant> tenants = tenantIds.stream()
+                .map(tenantsById::get)
+                .filter(Objects::nonNull)
+                .collect(java.util.stream.Collectors.toList());
         Map<Long, TenantProfileResponse> profiles = tenantProfileService.getProfilesByTenantIds(tenantIds);
 
         return tenants.stream().map(tenant -> tenantDetailMapper.toResponse(
@@ -332,16 +308,15 @@ public class TenantService {
                 addressService.getAddressesByTenantIds(tenantIds);
         
         // Fix N+1 query: fetch only memberships for the tenants in the current page
-        List<TenantMember> userMemberships = tenantIds.isEmpty()
-                ? Collections.emptyList()
-                : tenantMemberRepository.findByUserIdAndTenantIdIn(userId, tenantIds);
+        Map<Long, TenantMembershipStatus> membershipStatuses =
+                tenantMembershipDataPort.findStatusesByUserIdAndTenantIds(userId, tenantIds);
 
         // Profiles are already fetched via FETCH JOIN, no need for separate query
-        Map<Long, com.chatbot.core.tenantprofile.dto.TenantProfileResponse> profilesMap = new java.util.HashMap<>();
+        Map<Long, com.chatbot.core.tenant.profile.dto.TenantProfileResponse> profilesMap = new java.util.HashMap<>();
         for (Tenant tenant : tenantsPage.getContent()) {
             if (tenant.getProfile() != null) {
-                com.chatbot.core.tenantprofile.model.TenantProfile profile = tenant.getProfile();
-                profilesMap.put(tenant.getId(), com.chatbot.core.tenantprofile.dto.TenantProfileResponse.builder()
+                com.chatbot.core.tenant.profile.model.TenantProfile profile = tenant.getProfile();
+                profilesMap.put(tenant.getId(), com.chatbot.core.tenant.profile.dto.TenantProfileResponse.builder()
                         .tenantId(profile.getId())
                         .description(profile.getDescription())
                         .industry(profile.getIndustry())
@@ -360,17 +335,10 @@ public class TenantService {
         }
 
         return tenantsPage.map(tenant -> {
-            TenantMembershipStatus status = userMemberships.stream()
-                    .filter(m -> m.getTenant().getId().equals(tenant.getId()))
-                    .findFirst()
-                    .map(m -> {
-                        if (m.getStatus() == MembershipStatus.PENDING)  return TenantMembershipStatus.PENDING;
-                        if (m.getStatus() == MembershipStatus.ACTIVE)   return TenantMembershipStatus.APPROVED;
-                        return TenantMembershipStatus.NONE;
-                    })
-                    .orElse(TenantMembershipStatus.NONE);
+            TenantMembershipStatus status =
+                    membershipStatuses.getOrDefault(tenant.getId(), TenantMembershipStatus.NONE);
 
-            com.chatbot.core.tenantprofile.dto.TenantProfileResponse profile = profilesMap.get(tenant.getId());
+            com.chatbot.core.tenant.profile.dto.TenantProfileResponse profile = profilesMap.get(tenant.getId());
 
             String province = "";
             AddressDetailResponse address = addressesByTenant.get(tenant.getId());

@@ -6,6 +6,7 @@ import com.chatbot.core.tenant.exception.BusinessLogicException;
 import com.chatbot.core.tenant.exception.TenantNotFoundException;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.repository.TenantRepository;
+import com.chatbot.core.tenant.port.TenantMembershipDataPort;
 import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.core.kernel.cache.CacheService;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
@@ -29,6 +30,7 @@ import static org.mockito.Mockito.*;
 class TenantPackageServiceTest {
 
     @Mock private TenantRepository tenantRepository;
+    @Mock private TenantMembershipDataPort tenantMembershipDataPort;
     @Mock private PackageRepository packageRepository;
     @Mock private AuthRepository authRepository;
     @Mock private TenantAuditLogService auditLogService;
@@ -192,6 +194,17 @@ class TenantPackageServiceTest {
     void extractTenantIdThrowsWhenNothingResolves() {
         assertThrows(TenantNotFoundException.class,
             () -> service.extractTenantIdWithFallback(null, null));
+    }
+
+    @Test
+    void extractTenantIdFromUserUsesFirstActiveTenant() {
+        com.chatbot.core.user.model.User user = new com.chatbot.core.user.model.User();
+        user.setId(7L);
+        when(authRepository.findByEmail("u@test.com")).thenReturn(Optional.of(user));
+        when(tenantMembershipDataPort.findActiveTenantsByUserId(7L))
+                .thenReturn(java.util.List.of(tenant(3L, "first", "free", null)));
+
+        assertEquals(3L, service.extractTenantIdWithFallback(null, "u@test.com"));
     }
 
     // ---------- getCurrentTenantPackage (cache + expiry) ----------

@@ -4,7 +4,7 @@ import com.chatbot.core.tenant.exception.TenantInactiveException;
 import com.chatbot.core.tenant.exception.TenantNotFoundException;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.tenant.model.TenantStatus;
-import com.chatbot.core.tenant.repository.TenantRepository;
+import com.chatbot.core.tenant.port.TenantMembershipDataPort;
 import com.chatbot.core.tenant.service.TenantService;
 import com.chatbot.core.tenant.service.TenantService.TenantKeyInfo;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,12 +22,13 @@ import org.springframework.web.servlet.HandlerInterceptor;
 @Slf4j
 public class TenantContextInterceptor implements HandlerInterceptor {
 
-    private final TenantRepository tenantRepository;
     private final TenantService tenantService;
+    private final TenantMembershipDataPort tenantMembershipDataPort;
 
-    public TenantContextInterceptor(TenantRepository tenantRepository, TenantService tenantService) {
-        this.tenantRepository = tenantRepository;
+    public TenantContextInterceptor(
+            TenantService tenantService, TenantMembershipDataPort tenantMembershipDataPort) {
         this.tenantService = tenantService;
+        this.tenantMembershipDataPort = tenantMembershipDataPort;
     }
 
     @Override
@@ -65,7 +66,8 @@ public class TenantContextInterceptor implements HandlerInterceptor {
             if (auth != null && auth.isAuthenticated() && auth.getPrincipal() instanceof com.chatbot.core.identity.security.CustomUserDetails userDetails) {
                 if (userDetails.getUser() != null && userDetails.getUser().getId() != null) {
                     Long userId = userDetails.getUser().getId();
-                    java.util.List<com.chatbot.core.tenant.model.Tenant> userTenants = tenantRepository.findByUserId(userId);
+                    java.util.List<com.chatbot.core.tenant.model.Tenant> userTenants =
+                            tenantMembershipDataPort.findActiveTenantsByUserId(userId);
                     userTenants.stream()
                         .filter(tenant -> tenant.getStatus() == TenantStatus.ACTIVE)
                         .findFirst()

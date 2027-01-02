@@ -4,7 +4,7 @@ import com.chatbot.core.user.dto.UserFullResponse;
 import com.chatbot.core.user.dto.UserRequest;
 import com.chatbot.core.user.dto.UserProfileResponse;
 import com.chatbot.core.user.service.UserService;
-import com.chatbot.core.identity.security.CustomUserDetails;
+import com.chatbot.core.user.port.AuthenticatedUserPrincipal;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -44,7 +44,7 @@ public class UserInfoController {
         }
     )
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserFullResponse>> getCurrentUser(
-            @AuthenticationPrincipal CustomUserDetails userDetails) {
+            @AuthenticationPrincipal AuthenticatedUserPrincipal userDetails) {
         if (userDetails == null || userDetails.getUser() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
@@ -65,7 +65,7 @@ public class UserInfoController {
         }
     )
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserFullResponse>> getUserProfile(
-            @AuthenticationPrincipal CustomUserDetails userDetails) {
+            @AuthenticationPrincipal AuthenticatedUserPrincipal userDetails) {
         if (userDetails == null || userDetails.getUser() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
@@ -86,7 +86,7 @@ public class UserInfoController {
         }
     )
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserProfileResponse>> updateCurrentUser(
-            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @AuthenticationPrincipal AuthenticatedUserPrincipal userDetails,
             @Valid @RequestBody UserRequest request) {
         if (userDetails == null || userDetails.getUser() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
@@ -109,7 +109,7 @@ public class UserInfoController {
         }
     )
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserProfileResponse>> updateAvatar(
-            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @AuthenticationPrincipal AuthenticatedUserPrincipal userDetails,
             @RequestParam("avatar") MultipartFile file) {
         if (userDetails == null || userDetails.getUser() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
@@ -131,7 +131,7 @@ public class UserInfoController {
         }
     )
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserProfileResponse>> updateBasicInfo(
-            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @AuthenticationPrincipal AuthenticatedUserPrincipal userDetails,
             @Valid @RequestBody UserRequest request) {
         if (userDetails == null || userDetails.getUser() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
@@ -153,7 +153,7 @@ public class UserInfoController {
         }
     )
     public ResponseEntity<com.chatbot.shared.dto.ApiResponse<UserProfileResponse>> updateProfessionalInfo(
-            @AuthenticationPrincipal CustomUserDetails userDetails,
+            @AuthenticationPrincipal AuthenticatedUserPrincipal userDetails,
             @Valid @RequestBody UserRequest request) {
         if (userDetails == null || userDetails.getUser() == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();

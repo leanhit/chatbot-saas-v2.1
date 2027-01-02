@@ -3,8 +3,7 @@ package com.chatbot.core.tenant.service;
 import com.chatbot.core.ai.repository.AiSuggestionRepository;
 import com.chatbot.core.ai.repository.ConversationSentimentRepository;
 import com.chatbot.core.customer.repository.FeedbackRepository;
-import com.chatbot.core.message.store.repository.ConversationRepository;
-import com.chatbot.core.message.store.repository.MessageRepository;
+import com.chatbot.core.tenant.port.TenantMessageDataPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -32,8 +31,7 @@ import com.chatbot.shared.utils.DateUtils;
 @Slf4j
 public class DataRetentionPurgeService {
 
-    private final ConversationRepository conversationRepository;
-    private final MessageRepository messageRepository;
+    private final TenantMessageDataPort tenantMessageDataPort;
     private final FeedbackRepository feedbackRepository;
     private final AiSuggestionRepository aiSuggestionRepository;
     private final ConversationSentimentRepository conversationSentimentRepository;
@@ -60,9 +58,10 @@ public class DataRetentionPurgeService {
         log.info("[DataRetention] Starting soft-delete purge job");
 
         purge("conversations", conversationsRetentionDays,
-                () -> conversationRepository.purgeSoftDeletedBefore(cutoff(conversationsRetentionDays)));
+                () -> tenantMessageDataPort.purgeSoftDeletedConversationsBefore(
+                        cutoff(conversationsRetentionDays)));
         purge("messages", messagesRetentionDays,
-                () -> messageRepository.purgeSoftDeletedBefore(cutoff(messagesRetentionDays)));
+                () -> tenantMessageDataPort.purgeSoftDeletedMessagesBefore(cutoff(messagesRetentionDays)));
         purge("feedback", feedbackRetentionDays,
                 () -> feedbackRepository.purgeSoftDeletedBefore(cutoff(feedbackRetentionDays)));
         purge("ai_suggestions", aiDataRetentionDays,

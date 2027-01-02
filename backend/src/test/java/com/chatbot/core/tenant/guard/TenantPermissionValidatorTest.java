@@ -1,10 +1,7 @@
 package com.chatbot.core.tenant.guard;
 
-import com.chatbot.core.identity.model.SystemRole;
-import com.chatbot.core.membership.model.MembershipStatus;
-import com.chatbot.core.membership.model.TenantMember;
-import com.chatbot.core.membership.model.TenantRole;
-import com.chatbot.core.membership.repository.TenantMemberRepository;
+import com.chatbot.core.user.model.SystemRole;
+import com.chatbot.core.tenant.port.TenantMembershipAuthorizationPort;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.AuthRepository;
@@ -28,7 +25,7 @@ class TenantPermissionValidatorTest {
 
     @Mock private UserRepository userRepository;
     @Mock private AuthRepository authRepository;
-    @Mock private TenantMemberRepository tenantMemberRepository;
+    @Mock private TenantMembershipAuthorizationPort tenantMembershipAuthorizationPort;
 
     @InjectMocks
     private TenantPermissionValidator validator;
@@ -49,12 +46,6 @@ class TenantPermissionValidatorTest {
         u.setEmail("u@test.com");
         u.setSystemRole(role);
         return u;
-    }
-
-    private TenantMember member(TenantRole role) {
-        TenantMember m = new TenantMember();
-        m.setRole(role);
-        return m;
     }
 
     // ---------- getCurrentUserEmail ----------
@@ -116,16 +107,14 @@ class TenantPermissionValidatorTest {
     @Test
     void isOwnerTrueForOwnerMember() {
         when(authRepository.findByEmail("o@test.com")).thenReturn(Optional.of(user(1L, null)));
-        when(tenantMemberRepository.findByTenantIdAndUserIdAndStatus(1L, 1L, MembershipStatus.ACTIVE))
-            .thenReturn(Optional.of(member(TenantRole.OWNER)));
+        when(tenantMembershipAuthorizationPort.isOwner(1L, 1L)).thenReturn(true);
         assertTrue(validator.isOwner(1L, "o@test.com"));
     }
 
     @Test
     void isOwnerFalseForEditor() {
         when(authRepository.findByEmail("e@test.com")).thenReturn(Optional.of(user(2L, null)));
-        when(tenantMemberRepository.findByTenantIdAndUserIdAndStatus(1L, 2L, MembershipStatus.ACTIVE))
-            .thenReturn(Optional.of(member(TenantRole.EDITOR)));
+        when(tenantMembershipAuthorizationPort.isOwner(1L, 2L)).thenReturn(false);
         assertFalse(validator.isOwner(1L, "e@test.com"));
     }
 
@@ -133,27 +122,24 @@ class TenantPermissionValidatorTest {
     void isOwnerFalseWhenUserUnknown() {
         when(authRepository.findByEmail("x@test.com")).thenReturn(Optional.empty());
         assertFalse(validator.isOwner(1L, "x@test.com"));
-        verifyNoInteractions(tenantMemberRepository);
+        verifyNoInteractions(tenantMembershipAuthorizationPort);
     }
 
     @Test
     void isActiveMemberTrueWhenMembershipExists() {
         when(authRepository.findByEmail("m@test.com")).thenReturn(Optional.of(user(3L, null)));
-        when(tenantMemberRepository.findByTenantIdAndUserIdAndStatus(1L, 3L, MembershipStatus.ACTIVE))
-            .thenReturn(Optional.of(member(TenantRole.EDITOR)));
+        when(tenantMembershipAuthorizationPort.isActiveMember(1L, 3L)).thenReturn(true);
         assertTrue(validator.isActiveMember(1L, "m@test.com"));
     }
 
     @Test
     void isOwnerOrEditorTrueForBothRoles() {
         when(authRepository.findByEmail("o@test.com")).thenReturn(Optional.of(user(1L, null)));
-        when(tenantMemberRepository.findByTenantIdAndUserIdAndStatus(1L, 1L, MembershipStatus.ACTIVE))
-            .thenReturn(Optional.of(member(TenantRole.OWNER)));
+        when(tenantMembershipAuthorizationPort.isOwnerOrEditor(1L, 1L)).thenReturn(true);
         assertTrue(validator.isOwnerOrEditor(1L, "o@test.com"));
 
         when(authRepository.findByEmail("e@test.com")).thenReturn(Optional.of(user(2L, null)));
-        when(tenantMemberRepository.findByTenantIdAndUserIdAndStatus(1L, 2L, MembershipStatus.ACTIVE))
-            .thenReturn(Optional.of(member(TenantRole.EDITOR)));
+        when(tenantMembershipAuthorizationPort.isOwnerOrEditor(1L, 2L)).thenReturn(true);
         assertTrue(validator.isOwnerOrEditor(1L, "e@test.com"));
     }
 
@@ -162,21 +148,18 @@ class TenantPermissionValidatorTest {
     @Test
     void isTenantAdminTrueForOwner() {
         when(authRepository.findByEmail("o@test.com")).thenReturn(Optional.of(user(1L, null)));
-        when(tenantMemberRepository.findByTenantIdAndUserIdAndStatus(1L, 1L, MembershipStatus.ACTIVE))
-            .thenReturn(Optional.of(member(TenantRole.OWNER)));
+        when(tenantMembershipAuthorizationPort.isOwner(1L, 1L)).thenReturn(true);
         assertTrue(validator.isTenantAdmin(1L, "o@test.com"));
     }
 
     @Test
     void isTenantAdminFalseForEditorAndMember() {
         when(authRepository.findByEmail("e@test.com")).thenReturn(Optional.of(user(2L, null)));
-        when(tenantMemberRepository.findByTenantIdAndUserIdAndStatus(1L, 2L, MembershipStatus.ACTIVE))
-            .thenReturn(Optional.of(member(TenantRole.EDITOR)));
+        when(tenantMembershipAuthorizationPort.isOwner(1L, 2L)).thenReturn(false);
         assertFalse(validator.isTenantAdmin(1L, "e@test.com"));
 
         when(authRepository.findByEmail("m@test.com")).thenReturn(Optional.of(user(3L, null)));
-        when(tenantMemberRepository.findByTenantIdAndUserIdAndStatus(1L, 3L, MembershipStatus.ACTIVE))
-            .thenReturn(Optional.of(member(TenantRole.MEMBER)));
+        when(tenantMembershipAuthorizationPort.isOwner(1L, 3L)).thenReturn(false);
         assertFalse(validator.isTenantAdmin(1L, "m@test.com"));
     }
 
@@ -191,29 +174,31 @@ class TenantPermissionValidatorTest {
     @Test
     void canAssignRoleDoesNotGrantSystemAdminImplicitTenantAccess() {
         when(authRepository.findByEmail("admin@test.com")).thenReturn(Optional.empty());
-        assertFalse(validator.canAssignRole(1L, "admin@test.com", TenantRole.OWNER));
+        assertFalse(validator.canAssignRole(1L, "admin@test.com", true));
     }
 
     @Test
     void canAssignRoleOwnerCannotAssignOwner() {
         when(authRepository.findByEmail("o@test.com")).thenReturn(Optional.of(user(1L, null)));
-        when(tenantMemberRepository.findByTenantIdAndUserIdAndStatus(1L, 1L, MembershipStatus.ACTIVE))
-            .thenReturn(Optional.of(member(TenantRole.OWNER)));
-        assertFalse(validator.canAssignRole(1L, "o@test.com", TenantRole.OWNER));
-        assertTrue(validator.canAssignRole(1L, "o@test.com", TenantRole.EDITOR));
+        when(tenantMembershipAuthorizationPort.canAssignRole(1L, 1L, true))
+            .thenReturn(false);
+        when(tenantMembershipAuthorizationPort.canAssignRole(1L, 1L, false))
+            .thenReturn(true);
+        assertFalse(validator.canAssignRole(1L, "o@test.com", true));
+        assertTrue(validator.canAssignRole(1L, "o@test.com", false));
     }
 
     @Test
     void canAssignRoleEditorCannotAssign() {
         when(authRepository.findByEmail("e@test.com")).thenReturn(Optional.of(user(2L, null)));
-        when(tenantMemberRepository.findByTenantIdAndUserIdAndStatus(1L, 2L, MembershipStatus.ACTIVE))
-            .thenReturn(Optional.of(member(TenantRole.EDITOR)));
-        assertFalse(validator.canAssignRole(1L, "e@test.com", TenantRole.EDITOR));
+        when(tenantMembershipAuthorizationPort.canAssignRole(1L, 2L, false))
+            .thenReturn(false);
+        assertFalse(validator.canAssignRole(1L, "e@test.com", false));
     }
 
     @Test
     void canAssignRoleFalseForUnknownUser() {
         when(authRepository.findByEmail("ghost@test.com")).thenReturn(Optional.empty());
-        assertFalse(validator.canAssignRole(1L, "ghost@test.com", TenantRole.EDITOR));
+        assertFalse(validator.canAssignRole(1L, "ghost@test.com", false));
     }
 }

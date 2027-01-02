@@ -1,10 +1,10 @@
 package com.chatbot.core.customer.controller;
 
 import com.chatbot.core.customer.dto.*;
+import com.chatbot.core.customer.port.CustomerTenantAccessPort;
 import com.chatbot.core.customer.service.FeedbackService;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.shared.exceptions.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -24,7 +24,7 @@ import com.chatbot.shared.dto.ApiResponse;
 public class FeedbackController {
 
     private final FeedbackService feedbackService;
-    private final TenantPermissionValidator permissionValidator;
+    private final CustomerTenantAccessPort permissionValidator;
 
     private Long requireActiveMember() {
         Long tenantId = TenantContext.getTenantId();

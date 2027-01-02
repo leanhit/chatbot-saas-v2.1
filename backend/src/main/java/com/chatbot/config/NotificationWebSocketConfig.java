@@ -1,5 +1,6 @@
 package com.chatbot.config;
 
+import com.chatbot.core.kernel.security.WebSocketOriginPolicy;
 import com.chatbot.core.notification.websocket.NotificationWebSocketHandler;
 import com.chatbot.core.message.store.takeover.websocket.WebSocketAuthInterceptor;
 import lombok.RequiredArgsConstructor;

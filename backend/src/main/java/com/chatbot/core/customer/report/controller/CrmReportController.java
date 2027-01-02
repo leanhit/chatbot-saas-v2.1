@@ -6,8 +6,8 @@ import com.chatbot.core.customer.report.dto.LeadConversionResponse;
 import com.chatbot.core.customer.report.dto.ResponseTimesResponse;
 import com.chatbot.core.customer.report.service.CrmReportService;
 import com.chatbot.core.customer.report.service.CrmReportService.Period;
+import com.chatbot.core.customer.port.CustomerTenantAccessPort;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.dto.ApiResponse;
 import com.chatbot.shared.exceptions.ErrorCode;
@@ -33,7 +33,7 @@ import java.util.List;
 public class CrmReportController {
 
     private final CrmReportService crmReportService;
-    private final TenantPermissionValidator permissionValidator;
+    private final CustomerTenantAccessPort permissionValidator;
 
     private Long requireTenantAndMember() {
         Long tenantId = TenantContext.getTenantId();

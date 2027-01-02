@@ -5,9 +5,9 @@ import com.chatbot.core.payment.plan.model.PackageUpgradeAudit;
 import com.chatbot.core.payment.plan.model.PackageUpgradeAudit.UpgradeStatus;
 import com.chatbot.core.payment.plan.port.PackageUpgradePaymentPort;
 import com.chatbot.core.payment.plan.port.PackageUpgradePaymentPort.UpgradePaymentSnapshot;
+import com.chatbot.core.payment.plan.port.PaymentTenantPackagePort;
 import com.chatbot.core.payment.plan.repository.PackageRepository;
 import com.chatbot.core.payment.plan.repository.PackageUpgradeAuditRepository;
-import com.chatbot.core.tenant.service.TenantPackageService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -32,7 +32,7 @@ class PaymentPackageUpgradeServiceTest {
     @Mock private PackageService packageService;
     @Mock private PackageUpgradePaymentPort packageUpgradePaymentPort;
     @Mock private PaymentAuditService paymentAuditService;
-    @Mock private TenantPackageService tenantPackageService;
+    @Mock private PaymentTenantPackagePort tenantPackagePort;
 
     private PaymentPackageUpgradeService service;
     private UpgradePaymentSnapshot payment;
@@ -45,7 +45,7 @@ class PaymentPackageUpgradeServiceTest {
             packageService,
             packageUpgradePaymentPort,
             paymentAuditService,
-            tenantPackageService
+            tenantPackagePort
         );
         payment = new UpgradePaymentSnapshot(
             "PAY-1", 7L, 9L, new BigDecimal("5000"), "pro", true);
@@ -71,7 +71,7 @@ class PaymentPackageUpgradeServiceTest {
         verify(packageUpgradePaymentPort, never()).creditUserBalance(
             org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any(),
             org.mockito.ArgumentMatchers.any());
-        verify(tenantPackageService, never()).upgradeTenantPackage(9L, "pro");
+        verify(tenantPackagePort, never()).upgradeTenantPackage(9L, "pro");
         verify(auditRepository, never()).save(existing);
     }
 

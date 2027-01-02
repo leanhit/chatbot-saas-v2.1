@@ -2,8 +2,8 @@ package com.chatbot.core.message.store.takeover.websocket;
 
 import com.chatbot.core.message.store.takeover.model.TakeoverMessage;
 import com.chatbot.core.message.store.repository.ConversationRepository;
-import com.chatbot.core.notification.websocket.NotificationWebSocketHandler;
-import com.chatbot.config.RedisPubSubConfig;
+import com.chatbot.core.message.store.port.MessageNotificationPort;
+import com.chatbot.core.kernel.messaging.RedisPubSubTopics;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -34,7 +34,7 @@ public class TakeoverWebSocketHandler extends TextWebSocketHandler {
 
     private final ObjectMapper objectMapper;
     private final ConversationRepository conversationRepository;
-    private final NotificationWebSocketHandler notificationWebSocketHandler;
+    private final MessageNotificationPort messageNotificationPort;
     private final RedisTemplate<String, String> redisTemplate;
 
     // Session tracking with metadata like traloitudongV2
@@ -353,7 +353,7 @@ public class TakeoverWebSocketHandler extends TextWebSocketHandler {
     public void broadcastToTenant(Long tenantId, String message) {
         // Publish to Redis for cluster-wide broadcast
         try {
-            redisTemplate.convertAndSend(RedisPubSubConfig.WEBSOCKET_TAKEOVER_TOPIC, message);
+            redisTemplate.convertAndSend(RedisPubSubTopics.WEBSOCKET_TAKEOVER_TOPIC, message);
             log.debug("📡 [Redis Pub/Sub] Published takeover event for tenant {}", tenantId);
         } catch (Exception e) {
             log.error("❌ [Redis Pub/Sub] Failed to publish takeover event: {}", e.getMessage());
@@ -417,7 +417,7 @@ public class TakeoverWebSocketHandler extends TextWebSocketHandler {
                 )
             );
             String messageJson = objectMapper.writeValueAsString(messageWithConversation);
-            redisTemplate.convertAndSend(RedisPubSubConfig.WEBSOCKET_TAKEOVER_TOPIC, messageJson);
+            redisTemplate.convertAndSend(RedisPubSubTopics.WEBSOCKET_TAKEOVER_TOPIC, messageJson);
             log.debug("📡 [Redis Pub/Sub] Published conversation message for {}", conversationId);
         } catch (Exception e) {
             log.error("❌ [Redis Pub/Sub] Failed to publish conversation message: {}", e.getMessage());
@@ -440,7 +440,7 @@ public class TakeoverWebSocketHandler extends TextWebSocketHandler {
             if (conversationOpt.isPresent()) {
                 var conversation = conversationOpt.get();
                 conversationTenantId = conversation.getTenantId();
-                if (conversationTenantId != null && notificationWebSocketHandler != null) {
+                if (conversationTenantId != null && messageNotificationPort != null) {
                     Map<String, Object> wsNotification = Map.of(
                         "type", "CONVERSATION_MESSAGE",
                         "data", Map.of(
@@ -451,7 +451,7 @@ public class TakeoverWebSocketHandler extends TextWebSocketHandler {
                             "timestamp", message.getTimestamp()
                         )
                     );
-                    notificationWebSocketHandler.broadcastToTenant(conversationTenantId, wsNotification);
+                    messageNotificationPort.broadcastToTenant(conversationTenantId, wsNotification);
                     log.info("📢 Broadcasted CONVERSATION_MESSAGE to notification WS for tenant: {}", conversationTenantId);
                 }
             }

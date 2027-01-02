@@ -6,6 +6,7 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 import com.chatbot.core.user.model.User;
+import com.chatbot.core.tenantgrpc.port.GrpcAuthenticatedPrincipal;
 import com.chatbot.core.kernel.security.TenantAwarePrincipal;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import java.util.Collection;
@@ -13,7 +14,7 @@ import java.util.List;
 
 @Data
 @NoArgsConstructor
-public class CustomUserDetails implements UserDetails, TenantAwarePrincipal {
+public class CustomUserDetails implements UserDetails, TenantAwarePrincipal, GrpcAuthenticatedPrincipal {
     private static final long serialVersionUID = 1L;
     
     private User user;
@@ -28,6 +29,7 @@ public class CustomUserDetails implements UserDetails, TenantAwarePrincipal {
         this.tenantId = tenantId;
     }
 
+    @Override
     public User getUser() {
         return user;
     }

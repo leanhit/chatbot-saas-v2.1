@@ -8,7 +8,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
-import com.chatbot.config.KafkaConfig;
+import com.chatbot.core.kernel.messaging.KafkaTopics;
 import com.fasterxml.jackson.core.JsonProcessingException;
 
 import java.util.concurrent.ExecutionException;
@@ -62,9 +62,9 @@ public class FacebookKafkaProducer {
 
         try {
             kafkaTemplate.send(
-                    new ProducerRecord<>(KafkaConfig.FACEBOOK_EVENT_TOPIC, key, json))
+                    new ProducerRecord<>(KafkaTopics.FACEBOOK_EVENT_TOPIC, key, json))
                     .get(sendTimeoutMs, TimeUnit.MILLISECONDS);
-            log.info("[Kafka] Published event to topic {}", KafkaConfig.FACEBOOK_EVENT_TOPIC);
+            log.info("[Kafka] Published event to topic {}", KafkaTopics.FACEBOOK_EVENT_TOPIC);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while publishing Facebook Kafka event", e);

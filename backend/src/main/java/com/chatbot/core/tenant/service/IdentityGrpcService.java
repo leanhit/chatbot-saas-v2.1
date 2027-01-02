@@ -1,7 +1,7 @@
 package com.chatbot.core.tenant.service;
 
 import lombok.RequiredArgsConstructor;
-import com.chatbot.core.tenant.exception.GrpcIntegrationException;
+import com.chatbot.core.kernel.grpc.exception.GrpcIntegrationException;
 import com.chatbot.core.identity.grpc.IdentityGrpcClient;
 import com.chatbot.core.identity.grpc.IdentityServiceOuterClass.*;
 import lombok.extern.slf4j.Slf4j;

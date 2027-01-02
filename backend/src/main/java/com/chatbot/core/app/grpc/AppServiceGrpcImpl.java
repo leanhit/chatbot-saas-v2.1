@@ -21,8 +21,8 @@ import com.chatbot.core.app.registry.service.AppRegistryService;
 import com.chatbot.core.app.subscription.dto.SubscriptionResponse;
 import com.chatbot.core.app.subscription.service.AppSubscriptionService;
 import com.chatbot.core.app.guard.service.AppGuardService;
-import com.chatbot.core.identity.security.CustomUserDetails;
 import com.chatbot.core.tenantgrpc.GrpcAuthInterceptor;
+import com.chatbot.core.tenantgrpc.port.GrpcAuthenticatedPrincipal;
 import io.grpc.Status;
 import io.grpc.stub.StreamObserver;
 import org.springframework.stereotype.Service;
@@ -64,7 +64,7 @@ class AppServiceGrpcImpl extends AppServiceGrpc.AppServiceImplBase {
         if (Boolean.TRUE.equals(GrpcAuthInterceptor.INTERNAL_SERVICE.get())) {
             return true;
         }
-        CustomUserDetails userDetails = GrpcAuthInterceptor.USER_DETAILS.get();
+        GrpcAuthenticatedPrincipal userDetails = GrpcAuthInterceptor.USER_DETAILS.get();
         if (userDetails != null && userDetails.getUser() != null
                 && Long.valueOf(requestedUserId).equals(userDetails.getUser().getId())) {
             return true;

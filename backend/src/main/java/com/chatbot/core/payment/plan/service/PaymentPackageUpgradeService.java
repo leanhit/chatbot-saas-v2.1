@@ -10,7 +10,7 @@ import com.chatbot.core.payment.plan.port.PackageUpgradePaymentPort;
 import com.chatbot.core.payment.plan.port.PackageUpgradePaymentPort.UpgradePaymentSnapshot;
 import com.chatbot.core.payment.plan.repository.PackageUpgradeAuditRepository;
 import com.chatbot.core.payment.plan.repository.PackageRepository;
-import com.chatbot.core.tenant.service.TenantPackageService;
+import com.chatbot.core.payment.plan.port.PaymentTenantPackagePort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.transaction.event.TransactionalEventListener;
@@ -33,7 +33,7 @@ public class PaymentPackageUpgradeService {
     private final PackageService packageService;
     private final PackageUpgradePaymentPort packageUpgradePaymentPort;
     private final PaymentAuditService paymentAuditService;
-    private final TenantPackageService tenantPackageService;
+    private final PaymentTenantPackagePort tenantPackagePort;
 
     /**
      * Event listener for PaymentCompletedEvent
@@ -154,7 +154,7 @@ public class PaymentPackageUpgradeService {
 
             // Upgrade tenant package
             if (payment.tenantId() != null) {
-                tenantPackageService.upgradeTenantPackage(payment.tenantId(), targetPackageId);
+                tenantPackagePort.upgradeTenantPackage(payment.tenantId(), targetPackageId);
                 log.info("📦 Tenant {} package successfully upgraded to: {}", payment.tenantId(), targetPackageId);
             }
 
@@ -218,7 +218,7 @@ public class PaymentPackageUpgradeService {
 
         // Upgrade tenant package
         if (tenantId != null) {
-            tenantPackageService.upgradeTenantPackage(tenantId, targetPackageId);
+            tenantPackagePort.upgradeTenantPackage(tenantId, targetPackageId);
         }
 
         log.info("✅ Upgrade with balance completed");
@@ -252,7 +252,7 @@ public class PaymentPackageUpgradeService {
     private String getCurrentPackageId(Long tenantId) {
         if (tenantId == null) return "free";
         try {
-            return tenantPackageService.getCurrentTenantPackage(tenantId).getPackageId();
+            return tenantPackagePort.getCurrentPackageId(tenantId);
         } catch (Exception e) {
             log.warn("Failed to get current package ID for tenant {}: {}", tenantId, e.getMessage());
             return "free";

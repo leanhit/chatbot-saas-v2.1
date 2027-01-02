@@ -1,6 +1,6 @@
 package com.chatbot.core.message.store.takeover.websocket;
 
-import com.chatbot.config.WebSocketOriginPolicy;
+import com.chatbot.core.kernel.security.WebSocketOriginPolicy;
 import com.chatbot.core.identity.security.CustomUserDetails;
 import com.chatbot.core.identity.service.AuthService;
 import com.chatbot.core.identity.service.JwtService;

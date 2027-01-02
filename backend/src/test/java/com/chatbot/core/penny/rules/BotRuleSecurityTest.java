@@ -5,7 +5,7 @@ import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.penny.rules.dto.CreateBotRuleRequest;
 import com.chatbot.core.penny.rules.dto.UpdateBotRuleRequest;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.penny.port.PennyTenantAccessPort;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +30,7 @@ class BotRuleSecurityTest {
     private WebClient webClient;
     private BotRuleManager botRuleManager;
 
-    private TenantPermissionValidator permissionValidator;
+    private PennyTenantAccessPort permissionValidator;
     private PennyBotRepository pennyBotRepository;
     private BotRuleController controller;
 
@@ -43,7 +43,7 @@ class BotRuleSecurityTest {
         botRuleManager = new BotRuleManager(
                 botRuleRepository, responseTemplateRepository, deadLetterRepository, new ObjectMapper(), webClient);
 
-        permissionValidator = mock(TenantPermissionValidator.class);
+        permissionValidator = mock(PennyTenantAccessPort.class);
         pennyBotRepository = mock(PennyBotRepository.class);
         controller = new BotRuleController(botRuleManager, permissionValidator, pennyBotRepository);
     }

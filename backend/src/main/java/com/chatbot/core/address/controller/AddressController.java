@@ -14,15 +14,11 @@ import org.springframework.web.bind.annotation.*;
 import com.chatbot.core.address.dto.*;
 import com.chatbot.core.address.dto.AddressDetailResponse;
 import com.chatbot.core.address.model.OwnerType;
+import com.chatbot.core.address.port.TenantAddressAccessPort;
 import com.chatbot.core.address.service.AddressService;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.model.Tenant;
-import com.chatbot.core.tenant.repository.TenantRepository;
-import com.chatbot.core.tenant.guard.TenantAccessGuard;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.exceptions.ErrorCode;
-import com.chatbot.core.user.model.User;
 import java.util.Objects;
 
 @RestController
@@ -33,23 +29,19 @@ import java.util.Objects;
 public class AddressController {
 
     private final AddressService addressService;
-    private final TenantRepository tenantRepository;
-    private final TenantPermissionValidator permissionValidator;
-    private final TenantAccessGuard tenantAccessGuard;
+    private final TenantAddressAccessPort tenantAddressAccessPort;
 
     private void requireTenantRead(Long tenantId) {
-        tenantAccessGuard.requireActiveMember(
-                tenantId, permissionValidator.getCurrentUserEmail(), "ADDRESS_READ");
+        tenantAddressAccessPort.requireTenantRead(tenantId);
     }
 
     private void requireTenantWrite(Long tenantId) {
-        tenantAccessGuard.requireOwnerOrEditor(
-                tenantId, permissionValidator.getCurrentUserEmail(), "ADDRESS_WRITE");
+        tenantAddressAccessPort.requireTenantWrite(tenantId);
     }
 
     private void requireUserOwner(OwnerType type, Long ownerId) {
-        User user = permissionValidator.getCurrentUser();
-        if (type != OwnerType.USER || !Objects.equals(ownerId, user.getId())) {
+        Long currentUserId = tenantAddressAccessPort.getCurrentUserId();
+        if (type != OwnerType.USER || !Objects.equals(ownerId, currentUserId)) {
             throw new InsufficientPermissionException(
                     ErrorCode.CANNOT_ACCESS_TENANT,
                     "You can only access your own user address");
@@ -249,10 +241,10 @@ public class AddressController {
             @PathVariable String tenantKey,
             @Valid @RequestBody AddressUpdateRequest dto) {
         
-        Tenant tenant = tenantRepository.findByTenantKey(tenantKey)
+        Long requestedTenantId = tenantAddressAccessPort.findTenantIdByKey(tenantKey)
                 .orElseThrow(() -> new IllegalArgumentException("Tenant not found"));
         Long tenantId = requireTenantContext();
-        if (!tenantId.equals(tenant.getId())) {
+        if (!tenantId.equals(requestedTenantId)) {
             throw new InsufficientPermissionException(
                     ErrorCode.CANNOT_ACCESS_TENANT, "Tenant context does not match the requested tenant");
         }

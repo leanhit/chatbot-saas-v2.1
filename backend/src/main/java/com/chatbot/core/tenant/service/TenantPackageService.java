@@ -7,6 +7,7 @@ import com.chatbot.core.tenant.exception.TenantNotFoundException;
 import com.chatbot.core.tenant.exception.BusinessLogicException;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.repository.TenantRepository;
+import com.chatbot.core.tenant.port.TenantMembershipDataPort;
 import com.chatbot.core.payment.plan.model.Package;
 import com.chatbot.core.payment.plan.repository.PackageRepository;
 import com.chatbot.core.kernel.cache.CacheService;
@@ -31,6 +32,7 @@ import com.chatbot.shared.utils.DateUtils;
 public class TenantPackageService {
 
     private final TenantRepository tenantRepository;
+    private final TenantMembershipDataPort tenantMembershipDataPort;
     private final PackageRepository packageRepository;
     private final AuthRepository authRepository;
     private final TenantAuditLogService auditLogService;
@@ -178,7 +180,7 @@ public class TenantPackageService {
             try {
                 User user = authRepository.findByEmail(username)
                         .orElseThrow(() -> new ResourceNotFoundException("User not found: " + username));
-                return tenantRepository.findByUserId(user.getId()).stream()
+                return tenantMembershipDataPort.findActiveTenantsByUserId(user.getId()).stream()
                         .findFirst()
                         .map(Tenant::getId)
                         .orElseThrow(() -> new TenantNotFoundException("No tenant for user: " + user.getId()));

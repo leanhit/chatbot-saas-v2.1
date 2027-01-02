@@ -15,7 +15,7 @@ import com.chatbot.core.penny.kb.DocumentProcessingService;
 import com.chatbot.core.penny.kb.KnowledgeIndexRebuildService;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.penny.port.PennyTenantAccessPort;
 import com.chatbot.core.kernel.security.SecurityUtils;
 import com.chatbot.shared.storage.UploadSafetyValidator;
 import org.junit.jupiter.api.AfterEach;
@@ -40,7 +40,7 @@ class PennyTenantRoleSecurityTest {
         Long tenantId = 1L;
         UUID botId = UUID.randomUUID();
         TenantContext.setTenantId(tenantId);
-        TenantPermissionValidator permissionValidator = mock(TenantPermissionValidator.class);
+        PennyTenantAccessPort permissionValidator = mock(PennyTenantAccessPort.class);
         when(permissionValidator.getCurrentUserEmail()).thenReturn("outsider@test");
         when(permissionValidator.isActiveMember(tenantId, "outsider@test")).thenReturn(false);
 
@@ -81,7 +81,7 @@ class PennyTenantRoleSecurityTest {
         UUID foreignBotId = UUID.randomUUID();
         UUID ticketId = UUID.randomUUID();
         TenantContext.setTenantId(tenantId);
-        TenantPermissionValidator permissionValidator = mock(TenantPermissionValidator.class);
+        PennyTenantAccessPort permissionValidator = mock(PennyTenantAccessPort.class);
         PennyBotRepository botRepo = mock(PennyBotRepository.class);
         EscalationTicketRepository ticketRepo = mock(EscalationTicketRepository.class);
 

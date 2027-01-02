@@ -8,7 +8,7 @@ import com.chatbot.core.penny.kb.dto.KnowledgeArticleResponse;
 import com.chatbot.core.penny.kb.KnowledgeBaseSearchService;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.penny.port.PennyTenantAccessPort;
 import com.chatbot.shared.exceptions.ErrorCode;
 import com.chatbot.core.kernel.security.SecurityUtils;
 import jakarta.validation.Valid;
@@ -47,7 +47,7 @@ public class KnowledgeBaseController {
     private final EmbeddingService embeddingService;
     private final KnowledgeBaseSearchService knowledgeBaseSearchService;
     private final com.chatbot.core.penny.kb.mapper.KnowledgeArticleMapper knowledgeArticleMapper;
-    private final TenantPermissionValidator permissionValidator;
+    private final PennyTenantAccessPort permissionValidator;
 
     private Long resolveTenantId(UUID botId) {
         return SecurityUtils.getCurrentTenantId()

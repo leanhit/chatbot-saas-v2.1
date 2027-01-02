@@ -7,7 +7,7 @@ import com.chatbot.core.penny.rules.dto.ImportCustomLogicRequest;
 import com.chatbot.core.penny.rules.dto.ToggleCustomLogicRequest;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.penny.port.PennyTenantAccessPort;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,7 +27,7 @@ class CustomLogicControllerSecurityTest {
     private BotRuleManager botRuleManager;
     private ResponseTemplateManager templateManager;
     private ImportExportChangelogRepository changelogRepository;
-    private TenantPermissionValidator permissionValidator;
+    private PennyTenantAccessPort permissionValidator;
     private PennyBotRepository pennyBotRepository;
     private CustomLogicController controller;
 
@@ -37,7 +37,7 @@ class CustomLogicControllerSecurityTest {
         botRuleManager = mock(BotRuleManager.class);
         templateManager = mock(ResponseTemplateManager.class);
         changelogRepository = mock(ImportExportChangelogRepository.class);
-        permissionValidator = mock(TenantPermissionValidator.class);
+        permissionValidator = mock(PennyTenantAccessPort.class);
         pennyBotRepository = mock(PennyBotRepository.class);
         controller = new CustomLogicController(
                 customLogicEngine, botRuleManager, templateManager, changelogRepository,

@@ -1,7 +1,7 @@
 package com.chatbot.core.penny.rules;
 
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.penny.port.PennyTenantAccessPort;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.penny.model.PennyBot;
@@ -28,10 +28,10 @@ import com.chatbot.shared.dto.ApiResponse;
 public class BotRuleController {
 
     private final BotRuleManager botRuleManager;
-    private final TenantPermissionValidator tenantPermissionValidator;
+    private final PennyTenantAccessPort tenantPermissionValidator;
     private final PennyBotRepository pennyBotRepository;
 
-    public BotRuleController(BotRuleManager botRuleManager, TenantPermissionValidator tenantPermissionValidator, PennyBotRepository pennyBotRepository) {
+    public BotRuleController(BotRuleManager botRuleManager, PennyTenantAccessPort tenantPermissionValidator, PennyBotRepository pennyBotRepository) {
         this.botRuleManager = botRuleManager;
         this.tenantPermissionValidator = tenantPermissionValidator;
         this.pennyBotRepository = pennyBotRepository;

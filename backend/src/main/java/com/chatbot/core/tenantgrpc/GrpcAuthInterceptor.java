@@ -1,8 +1,7 @@
 package com.chatbot.core.tenantgrpc;
 
-import com.chatbot.core.identity.service.AuthService;
-import com.chatbot.core.identity.service.JwtService;
-import com.chatbot.core.identity.security.CustomUserDetails;
+import com.chatbot.core.tenantgrpc.port.GrpcAuthenticatedPrincipal;
+import com.chatbot.core.tenantgrpc.port.GrpcUserAuthenticator;
 import io.grpc.Metadata;
 import io.grpc.Context;
 import io.grpc.Contexts;
@@ -10,10 +9,10 @@ import io.grpc.ServerCall;
 import io.grpc.ServerCallHandler;
 import io.grpc.ServerInterceptor;
 import io.grpc.Status;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.beans.factory.annotation.Value;
+import lombok.RequiredArgsConstructor;
 
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -30,10 +29,9 @@ import java.security.MessageDigest;
 @Slf4j
 public class GrpcAuthInterceptor implements ServerInterceptor {
 
-    private final JwtService jwtService;
-    private final AuthService authService;
+    private final GrpcUserAuthenticator userAuthenticator;
 
-    public static final Context.Key<CustomUserDetails> USER_DETAILS =
+    public static final Context.Key<GrpcAuthenticatedPrincipal> USER_DETAILS =
             Context.key("grpc-user-details");
     public static final Context.Key<Boolean> INTERNAL_SERVICE =
             Context.key("grpc-internal-service");
@@ -72,14 +70,13 @@ public class GrpcAuthInterceptor implements ServerInterceptor {
         }
 
         try {
-            String email = jwtService.extractEmail(token);
-            if (email != null) {
-                CustomUserDetails userDetails = (CustomUserDetails) authService.loadUserByUsername(email);
-                if (jwtService.validateToken(token, userDetails)) {
-                    log.info("✅ [gRPC Auth] Authenticated user: {} for method: {}", email, call.getMethodDescriptor().getFullMethodName());
-                    Context context = Context.current().withValue(USER_DETAILS, userDetails);
-                    return Contexts.interceptCall(context, call, headers, next);
-                }
+            var userDetails = userAuthenticator.authenticate(token);
+            if (userDetails.isPresent()) {
+                GrpcAuthenticatedPrincipal principal = userDetails.get();
+                log.info("✅ [gRPC Auth] Authenticated user: {} for method: {}",
+                        principal.getUsername(), call.getMethodDescriptor().getFullMethodName());
+                Context context = Context.current().withValue(USER_DETAILS, principal);
+                return Contexts.interceptCall(context, call, headers, next);
             }
         } catch (Exception e) {
             log.error("❌ [gRPC Auth] Token validation failed: {}", e.getMessage());

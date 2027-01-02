@@ -11,7 +11,7 @@ import com.chatbot.core.payment.common.context.PaymentContextService;
 import com.chatbot.core.payment.transaction.service.PaymentRefundService;
 import com.chatbot.core.payment.transaction.service.PaymentRetryService;
 import com.chatbot.core.payment.transaction.service.SimplePaymentService;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.payment.common.port.PaymentTenantAccessPort;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -51,7 +51,7 @@ public class SimplePaymentController {
     private final PaymentCancellationService paymentCancellationService;
     private final PaymentRefundService paymentRefundService;
     private final PaymentRetryService paymentRetryService;
-    private final TenantPermissionValidator tenantPermissionValidator;
+    private final PaymentTenantAccessPort tenantAccessPort;
     @Autowired
     private PaymentGatewayPort paymentGatewayPort;
     @org.springframework.beans.factory.annotation.Value("${simplepayment.payment.simulation-enabled:false}")
@@ -92,7 +92,7 @@ public class SimplePaymentController {
 
             // Check if user is OWNER of the tenant
             String userEmail = userDetails.getUsername();
-            if (!tenantPermissionValidator.isOwner(tenantId, userEmail)) {
+            if (!tenantAccessPort.isOwner(tenantId, userEmail)) {
                 throw new InsufficientPermissionException("Only OWNER can create deposits");
             }
 
@@ -302,7 +302,7 @@ public class SimplePaymentController {
 
             // Check if user is OWNER of the tenant
             String userEmail = userDetails.getUsername();
-            if (!tenantPermissionValidator.isOwner(tenantId, userEmail)) {
+            if (!tenantAccessPort.isOwner(tenantId, userEmail)) {
                 throw new InsufficientPermissionException("Only OWNER can cancel payments");
             }
 
@@ -393,7 +393,7 @@ public class SimplePaymentController {
 
             // Check if user is OWNER of the tenant
             String userEmail = userDetails.getUsername();
-            if (!tenantPermissionValidator.isOwner(tenantId, userEmail)) {
+            if (!tenantAccessPort.isOwner(tenantId, userEmail)) {
                 throw new InsufficientPermissionException("Only OWNER can retry payments");
             }
 

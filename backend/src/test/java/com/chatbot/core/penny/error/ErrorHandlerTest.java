@@ -49,7 +49,7 @@ class ErrorHandlerTest {
         errorProps.setMaxRetries(2);
         errorProps.setFailureThreshold(3);
         errorProps.setTimeoutDuration(Duration.ofSeconds(30));
-        errorProps.setRecoveryDuration(Duration.ofMillis(10)); // Very short for tests
+        errorProps.setRecoveryDuration(Duration.ofSeconds(1));
         properties.setError(errorProps);
 
         // Lenient stub for Redis ops (called during persistCircuitBreakerState)

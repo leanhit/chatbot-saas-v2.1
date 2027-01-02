@@ -3,6 +3,7 @@ package com.chatbot.core.ai.controller;
 import com.chatbot.core.ai.dto.AiSuggestionResponse;
 import com.chatbot.core.ai.dto.GenerateSuggestionRequest;
 import com.chatbot.core.ai.dto.RejectSuggestionRequest;
+import com.chatbot.core.ai.port.AiTenantAccessPort;
 import com.chatbot.core.ai.service.AiSuggestionService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -15,7 +16,6 @@ import java.util.List;
 import java.util.Map;
 import com.chatbot.shared.dto.ApiResponse;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.exceptions.ErrorCode;
 import com.chatbot.core.identity.security.CustomUserDetails;
@@ -33,12 +33,12 @@ public class AiSuggestionController {
 
     private final AiSuggestionService aiSuggestionService;
     private final com.chatbot.core.ai.mapper.AiMapper aiMapper;
-    private final TenantPermissionValidator permissionValidator;
+    private final AiTenantAccessPort aiTenantAccessPort;
 
     private void requireActiveMember() {
         Long tenantId = TenantContext.getTenantId();
-        String email = permissionValidator.getCurrentUserEmail();
-        if (tenantId == null || email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+        String email = aiTenantAccessPort.getCurrentUserEmail();
+        if (tenantId == null || email == null || !aiTenantAccessPort.isActiveMember(tenantId, email)) {
             throw new InsufficientPermissionException(
                     ErrorCode.CANNOT_ACCESS_TENANT,
                     "Only active tenant members can access AI suggestions");
@@ -54,7 +54,7 @@ public class AiSuggestionController {
         }
         Long tenantId = TenantContext.getTenantId();
         String email = currentUser.getUser().getEmail();
-        if (tenantId == null || email == null || !permissionValidator.isActiveMember(tenantId, email)) {
+        if (tenantId == null || email == null || !aiTenantAccessPort.isActiveMember(tenantId, email)) {
             throw new InsufficientPermissionException(
                     ErrorCode.CANNOT_ACCESS_TENANT,
                     "Only active tenant members can generate AI suggestions");
@@ -64,7 +64,7 @@ public class AiSuggestionController {
         // Tenant role (OWNER/EDITOR) is independent of SystemRole.
         if (request.agentId() != null
                 && !request.agentId().equals(currentUserId)
-                && !permissionValidator.isOwnerOrEditor(tenantId, email)) {
+                && !aiTenantAccessPort.isOwnerOrEditor(tenantId, email)) {
             throw new InsufficientPermissionException(
                     ErrorCode.INSUFFICIENT_PERMISSION,
                     "Cannot generate AI suggestions for another agent");

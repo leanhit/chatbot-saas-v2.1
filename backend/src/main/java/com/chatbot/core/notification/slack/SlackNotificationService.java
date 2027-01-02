@@ -1,6 +1,7 @@
 package com.chatbot.core.notification.slack;
 
 import com.chatbot.core.message.store.model.Conversation;
+import com.chatbot.core.message.store.port.ConversationNotificationData;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -51,10 +52,10 @@ public class SlackNotificationService {
      * @param tierName      Escalation tier name (e.g. "Team Lead")
      */
     @CircuitBreaker(name = "slackApi", fallbackMethod = "fallbackEscalationAlert")
-    public void sendEscalationAlert(Conversation conversation, int tierLevel, String tierName) {
+    public void sendEscalationAlert(ConversationNotificationData conversation, int tierLevel, String tierName) {
         if (!slackEnabled) {
             log.debug("Slack notifications disabled. Skipping escalation alert for conversation {}",
-                conversation.getId());
+                conversation.conversationId());
             return;
         }
 
@@ -67,15 +68,15 @@ public class SlackNotificationService {
             ">Action Required: Please respond immediately.",
             emoji,
             tierLevel, tierName,
-            conversation.getId(),
-            conversation.getUserName() != null ? conversation.getUserName() : conversation.getExternalUserId(),
-            conversation.getCustomerTier() != null ? conversation.getCustomerTier() : "Standard"
+            conversation.conversationId(),
+            conversation.customerDisplayName(),
+            conversation.customerTier() != null ? conversation.customerTier() : "Standard"
         );
 
         sendMessage(text, tierLevel >= 2 ? "danger" : "warning");
     }
 
-    public void fallbackEscalationAlert(Conversation conversation, int tierLevel, String tierName, Throwable t) {
+    public void fallbackEscalationAlert(ConversationNotificationData conversation, int tierLevel, String tierName, Throwable t) {
         log.warn("Slack CircuitBreaker active - Failed to send escalation alert: {}", t.getMessage());
     }
 
@@ -87,10 +88,10 @@ public class SlackNotificationService {
      * @param actualSeconds      Actual elapsed time in seconds
      */
     @CircuitBreaker(name = "slackApi", fallbackMethod = "fallbackSLABreachAlert")
-    public void sendSLABreachAlert(Conversation conversation, long expectedSeconds, long actualSeconds) {
+    public void sendSLABreachAlert(ConversationNotificationData conversation, long expectedSeconds, long actualSeconds) {
         if (!slackEnabled) {
             log.debug("Slack notifications disabled. Skipping SLA breach alert for conversation {}",
-                conversation.getId());
+                conversation.conversationId());
             return;
         }
 
@@ -101,18 +102,18 @@ public class SlackNotificationService {
             ">Customer Tier: %s\n" +
             ">Expected: %d min | Elapsed: %d min\n" +
             ">Breach Count: %d",
-            conversation.getId(),
-            conversation.getUserName() != null ? conversation.getUserName() : conversation.getExternalUserId(),
-            conversation.getCustomerTier() != null ? conversation.getCustomerTier() : "Standard",
+            conversation.conversationId(),
+            conversation.customerDisplayName(),
+            conversation.customerTier() != null ? conversation.customerTier() : "Standard",
             expectedSeconds / 60,
             actualSeconds / 60,
-            conversation.getSlaBreachCount()
+            conversation.slaBreachCount()
         );
 
         sendMessage(text, "warning");
     }
 
-    public void fallbackSLABreachAlert(Conversation conversation, long expectedSeconds, long actualSeconds, Throwable t) {
+    public void fallbackSLABreachAlert(ConversationNotificationData conversation, long expectedSeconds, long actualSeconds, Throwable t) {
         log.warn("Slack CircuitBreaker active - Failed to send SLA breach alert: {}", t.getMessage());
     }
 

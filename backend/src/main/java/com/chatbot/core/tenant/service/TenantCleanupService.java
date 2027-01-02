@@ -1,17 +1,10 @@
 package com.chatbot.core.tenant.service;
 
-import com.chatbot.core.message.store.repository.AgentRepository;
-import com.chatbot.core.message.store.repository.AutoAssignConfigRepository;
-import com.chatbot.core.message.store.repository.ConversationRepository;
-import com.chatbot.core.message.store.repository.MessageRepository;
-import com.chatbot.core.message.store.repository.RoutingRuleRepository;
-import com.chatbot.core.message.store.repository.SLAConfigurationRepository;
-import com.chatbot.core.membership.repository.TenantInvitationRepository;
-import com.chatbot.core.membership.repository.TenantJoinRequestRepository;
-import com.chatbot.core.membership.repository.TenantMemberRepository;
-import com.chatbot.core.tenantprofile.repository.TenantProfileRepository;
-import com.chatbot.core.tenantprofessional.repository.TenantProfessionalRepository;
+import com.chatbot.core.tenant.profile.repository.TenantProfileRepository;
+import com.chatbot.core.tenant.professional.repository.TenantProfessionalRepository;
 import com.chatbot.core.tenant.repository.TenantRepository;
+import com.chatbot.core.tenant.port.TenantMessageDataPort;
+import com.chatbot.core.tenant.port.TenantMembershipCleanupPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -31,18 +24,11 @@ import com.chatbot.shared.utils.DateUtils;
 @Slf4j
 public class TenantCleanupService {
 
-    private final TenantMemberRepository tenantMemberRepository;
     private final TenantProfileRepository tenantProfileRepository;
     private final TenantProfessionalRepository tenantProfessionalRepository;
-    private final TenantInvitationRepository tenantInvitationRepository;
-    private final TenantJoinRequestRepository tenantJoinRequestRepository;
     private final TenantRepository tenantRepository;
-    private final ConversationRepository conversationRepository;
-    private final MessageRepository messageRepository;
-    private final AgentRepository agentRepository;
-    private final RoutingRuleRepository routingRuleRepository;
-    private final SLAConfigurationRepository slaConfigurationRepository;
-    private final AutoAssignConfigRepository autoAssignConfigRepository;
+    private final TenantMessageDataPort tenantMessageDataPort;
+    private final TenantMembershipCleanupPort tenantMembershipCleanupPort;
 
     /**
      * Cleanup all related data for a deleted tenant
@@ -53,15 +39,8 @@ public class TenantCleanupService {
 
         try {
             // Cleanup in order of dependency (child entities first)
-            cleanupMessages(tenantId);
-            cleanupConversations(tenantId);
-            cleanupAgents(tenantId);
-            cleanupRoutingRules(tenantId);
-            cleanupSLAConfigurations(tenantId);
-            cleanupAutoAssignConfig(tenantId);
-            cleanupTenantMembers(tenantId);
-            cleanupTenantInvitations(tenantId);
-            cleanupTenantJoinRequests(tenantId);
+            cleanupMessageData(tenantId);
+            cleanupTenantMembershipData(tenantId);
             cleanupTenantProfile(tenantId);
             cleanupTenantProfessional(tenantId);
 
@@ -126,49 +105,13 @@ public class TenantCleanupService {
         }
     }
 
-    private void cleanupMessages(Long tenantId) {
-        log.info("[TenantCleanupService] Cleaning up messages for tenant: {}", tenantId);
-        messageRepository.deleteByTenantId(tenantId);
+    private void cleanupMessageData(Long tenantId) {
+        log.info("[TenantCleanupService] Cleaning up message data for tenant: {}", tenantId);
+        tenantMessageDataPort.cleanupTenantData(tenantId);
     }
 
-    private void cleanupConversations(Long tenantId) {
-        log.info("[TenantCleanupService] Cleaning up conversations for tenant: {}", tenantId);
-        conversationRepository.deleteByTenantId(tenantId);
-    }
-
-    private void cleanupAgents(Long tenantId) {
-        log.info("[TenantCleanupService] Cleaning up agents for tenant: {}", tenantId);
-        agentRepository.deleteByTenantId(tenantId);
-    }
-
-    private void cleanupRoutingRules(Long tenantId) {
-        log.info("[TenantCleanupService] Cleaning up routing rules for tenant: {}", tenantId);
-        routingRuleRepository.deleteByTenantId(tenantId);
-    }
-
-    private void cleanupSLAConfigurations(Long tenantId) {
-        log.info("[TenantCleanupService] Cleaning up SLA configurations for tenant: {}", tenantId);
-        slaConfigurationRepository.deleteByTenantId(tenantId);
-    }
-
-    private void cleanupAutoAssignConfig(Long tenantId) {
-        log.info("[TenantCleanupService] Cleaning up auto-assign config for tenant: {}", tenantId);
-        autoAssignConfigRepository.deleteByTenantId(tenantId);
-    }
-
-    private void cleanupTenantMembers(Long tenantId) {
-        log.info("[TenantCleanupService] Cleaning up tenant members for tenant: {}", tenantId);
-        tenantMemberRepository.deleteByTenantId(tenantId);
-    }
-
-    private void cleanupTenantInvitations(Long tenantId) {
-        log.info("[TenantCleanupService] Cleaning up tenant invitations for tenant: {}", tenantId);
-        tenantInvitationRepository.deleteByTenantId(tenantId);
-    }
-
-    private void cleanupTenantJoinRequests(Long tenantId) {
-        log.info("[TenantCleanupService] Cleaning up tenant join requests for tenant: {}", tenantId);
-        tenantJoinRequestRepository.deleteByTenantId(tenantId);
+    private void cleanupTenantMembershipData(Long tenantId) {
+        tenantMembershipCleanupPort.cleanupTenantMembershipData(tenantId);
     }
 
     private void cleanupTenantProfile(Long tenantId) {

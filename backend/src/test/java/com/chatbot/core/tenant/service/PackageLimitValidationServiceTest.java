@@ -2,7 +2,7 @@ package com.chatbot.core.tenant.service;
 
 import com.chatbot.core.payment.plan.model.Package;
 import com.chatbot.core.payment.plan.service.PackageService;
-import com.chatbot.core.penny.repository.PennyBotRepository;
+import com.chatbot.core.penny.port.PennyChatbotCountPort;
 import com.chatbot.core.tenant.exception.BusinessLogicException;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.repository.TenantRepository;
@@ -23,7 +23,7 @@ class PackageLimitValidationServiceTest {
 
     @Mock private TenantPackageService tenantPackageService;
     @Mock private PackageService packageService;
-    @Mock private PennyBotRepository pennyBotRepository;
+    @Mock private PennyChatbotCountPort chatbotCountPort;
     @Mock private TenantRepository tenantRepository;
 
     @InjectMocks
@@ -53,28 +53,28 @@ class PackageLimitValidationServiceTest {
     @Test
     void canCreateTrueWhenUnderLimit() {
         when(tenantPackageService.getCurrentTenantPackage(1L)).thenReturn(pkg("Pro", 5));
-        when(pennyBotRepository.countByTenantIdAndIsActiveTrue(1L)).thenReturn(3L);
+        when(chatbotCountPort.countActiveChatbots(1L)).thenReturn(3L);
         assertTrue(service.canCreateMoreChatbots(1L));
     }
 
     @Test
     void canCreateFalseWhenAtLimit() {
         when(tenantPackageService.getCurrentTenantPackage(1L)).thenReturn(pkg("Pro", 5));
-        when(pennyBotRepository.countByTenantIdAndIsActiveTrue(1L)).thenReturn(5L);
+        when(chatbotCountPort.countActiveChatbots(1L)).thenReturn(5L);
         assertFalse(service.canCreateMoreChatbots(1L));
     }
 
     @Test
     void canCreateTrueWhenUnlimitedNegativeOne() {
         when(tenantPackageService.getCurrentTenantPackage(1L)).thenReturn(pkg("Enterprise", -1));
-        when(pennyBotRepository.countByTenantIdAndIsActiveTrue(1L)).thenReturn(999L);
+        when(chatbotCountPort.countActiveChatbots(1L)).thenReturn(999L);
         assertTrue(service.canCreateMoreChatbots(1L));
     }
 
     @Test
     void canCreateTrueWhenUnlimitedMaxValue() {
         when(tenantPackageService.getCurrentTenantPackage(1L)).thenReturn(pkg("Enterprise", Integer.MAX_VALUE));
-        when(pennyBotRepository.countByTenantIdAndIsActiveTrue(1L)).thenReturn(999L);
+        when(chatbotCountPort.countActiveChatbots(1L)).thenReturn(999L);
         assertTrue(service.canCreateMoreChatbots(1L));
     }
 
@@ -83,14 +83,14 @@ class PackageLimitValidationServiceTest {
     @Test
     void remainingSlotsComputesDifference() {
         when(tenantPackageService.getCurrentTenantPackage(1L)).thenReturn(pkg("Pro", 5));
-        when(pennyBotRepository.countByTenantIdAndIsActiveTrue(1L)).thenReturn(3L);
+        when(chatbotCountPort.countActiveChatbots(1L)).thenReturn(3L);
         assertEquals(2, service.getRemainingChatbotSlots(1L));
     }
 
     @Test
     void remainingSlotsNeverNegative() {
         when(tenantPackageService.getCurrentTenantPackage(1L)).thenReturn(pkg("Pro", 5));
-        when(pennyBotRepository.countByTenantIdAndIsActiveTrue(1L)).thenReturn(10L);
+        when(chatbotCountPort.countActiveChatbots(1L)).thenReturn(10L);
         assertEquals(0, service.getRemainingChatbotSlots(1L));
     }
 
@@ -125,7 +125,7 @@ class PackageLimitValidationServiceTest {
     void validateThrowsWhenLimitExceeded() {
         stubTenantExists(1L);
         when(tenantPackageService.getCurrentTenantPackage(1L)).thenReturn(pkg("Pro", 2));
-        when(pennyBotRepository.countByTenantIdAndIsActiveTrue(1L)).thenReturn(2L);
+        when(chatbotCountPort.countActiveChatbots(1L)).thenReturn(2L);
         BusinessLogicException ex = assertThrows(BusinessLogicException.class,
             () -> service.validateChatbotCreation(1L));
         assertTrue(ex.getMessage().contains("limit exceeded"));
@@ -135,7 +135,7 @@ class PackageLimitValidationServiceTest {
     void validatePassesWhenUnderLimit() {
         stubTenantExists(1L);
         when(tenantPackageService.getCurrentTenantPackage(1L)).thenReturn(pkg("Pro", 5));
-        when(pennyBotRepository.countByTenantIdAndIsActiveTrue(1L)).thenReturn(4L);
+        when(chatbotCountPort.countActiveChatbots(1L)).thenReturn(4L);
         assertDoesNotThrow(() -> service.validateChatbotCreation(1L));
     }
 
@@ -143,7 +143,7 @@ class PackageLimitValidationServiceTest {
     void validatePassesWhenUnlimited() {
         stubTenantExists(1L);
         when(tenantPackageService.getCurrentTenantPackage(1L)).thenReturn(pkg("Ent", -1));
-        when(pennyBotRepository.countByTenantIdAndIsActiveTrue(1L)).thenReturn(1000L);
+        when(chatbotCountPort.countActiveChatbots(1L)).thenReturn(1000L);
         assertDoesNotThrow(() -> service.validateChatbotCreation(1L));
     }
 
@@ -162,7 +162,7 @@ class PackageLimitValidationServiceTest {
     @Test
     void limitInfoForLimitedPackage() {
         when(tenantPackageService.getCurrentTenantPackage(1L)).thenReturn(pkg("Pro", 5));
-        when(pennyBotRepository.countByTenantIdAndIsActiveTrue(1L)).thenReturn(3L);
+        when(chatbotCountPort.countActiveChatbots(1L)).thenReturn(3L);
         var info = service.getChatbotLimitInfo(1L);
         assertEquals("Pro", info.getPackageName());
         assertEquals(5, info.getTotalLimit());
@@ -175,7 +175,7 @@ class PackageLimitValidationServiceTest {
     @Test
     void limitInfoForUnlimitedPackage() {
         when(tenantPackageService.getCurrentTenantPackage(1L)).thenReturn(pkg("Ent", -1));
-        when(pennyBotRepository.countByTenantIdAndIsActiveTrue(1L)).thenReturn(50L);
+        when(chatbotCountPort.countActiveChatbots(1L)).thenReturn(50L);
         var info = service.getChatbotLimitInfo(1L);
         assertTrue(info.getIsUnlimited());
         assertTrue(info.getCanCreateMore());

@@ -4,11 +4,10 @@ import com.chatbot.core.customer.model.CustomerProfile;
 import com.chatbot.core.customer.model.Feedback;
 import com.chatbot.core.customer.repository.CustomerProfileRepository;
 import com.chatbot.core.customer.repository.FeedbackRepository;
-import com.chatbot.core.message.store.model.Conversation;
-import com.chatbot.core.message.store.model.Message;
-import com.chatbot.core.message.store.repository.ConversationRepository;
-import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.tenant.model.Tenant;
+import com.chatbot.core.tenant.port.TenantMessageDataPort;
+import com.chatbot.core.tenant.port.TenantMessageDataPort.ConversationExportData;
+import com.chatbot.core.tenant.port.TenantMessageDataPort.MessageExportData;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
@@ -19,9 +18,9 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.LinkedHashMap;
 import java.util.stream.Collectors;
 import com.chatbot.shared.utils.DateUtils;
 
@@ -46,8 +45,7 @@ public class DataExportService {
     private static final int MAX_FEEDBACK = 10000;
 
     private final TenantRepository tenantRepository;
-    private final ConversationRepository conversationRepository;
-    private final MessageRepository messageRepository;
+    private final TenantMessageDataPort tenantMessageDataPort;
     private final CustomerProfileRepository customerProfileRepository;
     private final FeedbackRepository feedbackRepository;
 
@@ -95,7 +93,8 @@ public class DataExportService {
     }
 
     private ExportSection<List<Map<String, Object>>> exportConversations(Long tenantId) {
-        List<Conversation> conversations = conversationRepository.findByTenantId(tenantId);
+        List<ConversationExportData> conversations =
+                tenantMessageDataPort.findConversationsByTenantId(tenantId);
         boolean truncated = false;
         if (conversations.size() > MAX_CONVERSATIONS) {
             log.warn("[DataExport] Tenant {} has {} conversations, truncating to {}", tenantId, conversations.size(), MAX_CONVERSATIONS);
@@ -104,31 +103,31 @@ public class DataExportService {
         }
 
         List<Long> conversationIds = conversations.stream()
-                .map(Conversation::getId)
+                .map(ConversationExportData::id)
                 .toList();
-        Map<Long, List<Message>> messagesByConversation = conversationIds.isEmpty()
+        Map<Long, List<MessageExportData>> messagesByConversation = conversationIds.isEmpty()
                 ? Map.of()
-                : messageRepository.findByConversationIdInAndTenantIdOrderByConversationIdAscCreatedAtAsc(
+                : tenantMessageDataPort.findMessagesByConversationIdsAndTenantId(
                         conversationIds, tenantId).stream()
                         .collect(Collectors.groupingBy(
-                                Message::getConversationId,
+                                MessageExportData::conversationId,
                                 LinkedHashMap::new,
                                 Collectors.toList()));
 
         List<Map<String, Object>> result = new ArrayList<>();
-        for (Conversation c : conversations) {
+        for (ConversationExportData c : conversations) {
             Map<String, Object> convMap = new HashMap<>();
-            convMap.put("id", c.getId());
-            convMap.put("externalUserId", c.getExternalUserId());
-            convMap.put("userName", c.getUserName());
-            convMap.put("status", c.getStatus() != null ? c.getStatus().name() : null);
-            convMap.put("channel", c.getChannel() != null ? c.getChannel().name() : null);
-            convMap.put("agentAssignedId", c.getAgentAssignedId());
-            convMap.put("createdAt", c.getCreatedAt() != null ? c.getCreatedAt().toString() : null);
-            convMap.put("updatedAt", c.getUpdatedAt() != null ? c.getUpdatedAt().toString() : null);
-            convMap.put("resolutionTime", c.getResolutionTime() != null ? c.getResolutionTime().toString() : null);
+            convMap.put("id", c.id());
+            convMap.put("externalUserId", c.externalUserId());
+            convMap.put("userName", c.userName());
+            convMap.put("status", c.status());
+            convMap.put("channel", c.channel());
+            convMap.put("agentAssignedId", c.agentAssignedId());
+            convMap.put("createdAt", c.createdAt() != null ? c.createdAt().toString() : null);
+            convMap.put("updatedAt", c.updatedAt() != null ? c.updatedAt().toString() : null);
+            convMap.put("resolutionTime", c.resolutionTime() != null ? c.resolutionTime().toString() : null);
             ExportSection<List<Map<String, Object>>> messages =
-                    exportMessages(c.getId(), messagesByConversation);
+                    exportMessages(c.id(), messagesByConversation);
             truncated |= messages.truncated();
             convMap.put("messages", messages.data());
             result.add(convMap);
@@ -137,21 +136,21 @@ public class DataExportService {
     }
 
     private ExportSection<List<Map<String, Object>>> exportMessages(
-            Long conversationId, Map<Long, List<Message>> messagesByConversation) {
-        List<Message> messages = messagesByConversation.getOrDefault(conversationId, List.of());
+            Long conversationId, Map<Long, List<MessageExportData>> messagesByConversation) {
+        List<MessageExportData> messages = messagesByConversation.getOrDefault(conversationId, List.of());
         boolean truncated = false;
         if (messages.size() > MAX_MESSAGES_PER_CONVERSATION) {
             messages = messages.subList(messages.size() - MAX_MESSAGES_PER_CONVERSATION, messages.size());
             truncated = true;
         }
         List<Map<String, Object>> result = new ArrayList<>();
-        for (Message m : messages) {
+        for (MessageExportData m : messages) {
             Map<String, Object> msgMap = new HashMap<>();
-            msgMap.put("id", m.getId());
-            msgMap.put("sender", m.getSender());
-            msgMap.put("content", m.getContent());
-            msgMap.put("messageType", m.getMessageType());
-            msgMap.put("createdAt", m.getCreatedAt() != null ? m.getCreatedAt().toString() : null);
+            msgMap.put("id", m.id());
+            msgMap.put("sender", m.sender());
+            msgMap.put("content", m.content());
+            msgMap.put("messageType", m.messageType());
+            msgMap.put("createdAt", m.createdAt() != null ? m.createdAt().toString() : null);
             result.add(msgMap);
         }
         return new ExportSection<>(result, truncated);

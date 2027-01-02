@@ -10,7 +10,7 @@ import com.chatbot.core.payment.transaction.service.PaymentRetryService;
 import com.chatbot.core.payment.transaction.service.PaymentSseService;
 import com.chatbot.core.payment.transaction.port.PaymentGatewayPort;
 import com.chatbot.core.payment.transaction.service.SimplePaymentService;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.payment.common.port.PaymentTenantAccessPort;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -136,7 +136,7 @@ class PaymentSimulationAuthorizationTest {
                 mock(PaymentCancellationService.class),
                 mock(PaymentRefundService.class),
                 mock(PaymentRetryService.class),
-                mock(TenantPermissionValidator.class));
+                mock(PaymentTenantAccessPort.class));
         }
     }
 }

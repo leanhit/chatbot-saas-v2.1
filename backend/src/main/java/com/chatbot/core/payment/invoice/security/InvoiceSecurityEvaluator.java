@@ -2,7 +2,7 @@ package com.chatbot.core.payment.invoice.security;
 
 import com.chatbot.core.payment.invoice.repository.InvoiceRepository;
 import com.chatbot.core.payment.common.context.PaymentContextService;
-import com.chatbot.core.tenant.guard.TenantSecurityEvaluator;
+import com.chatbot.core.payment.common.port.PaymentTenantAccessPort;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 
@@ -13,20 +13,20 @@ public class InvoiceSecurityEvaluator {
 
     private final InvoiceRepository invoiceRepository;
     private final PaymentContextService paymentContextService;
-    private final TenantSecurityEvaluator tenantSecurityEvaluator;
+    private final PaymentTenantAccessPort tenantAccessPort;
 
     public InvoiceSecurityEvaluator(
             InvoiceRepository invoiceRepository,
             PaymentContextService paymentContextService,
-            TenantSecurityEvaluator tenantSecurityEvaluator) {
+            PaymentTenantAccessPort tenantAccessPort) {
         this.invoiceRepository = invoiceRepository;
         this.paymentContextService = paymentContextService;
-        this.tenantSecurityEvaluator = tenantSecurityEvaluator;
+        this.tenantAccessPort = tenantAccessPort;
     }
 
     public boolean canReadInvoice(String invoiceNumber, Object principal) {
         return invoiceRepository.findByInvoiceNumber(invoiceNumber)
-            .map(invoice -> tenantSecurityEvaluator.isTenantOwner(invoice.getTenantId())
+            .map(invoice -> tenantAccessPort.isCurrentUserTenantOwner(invoice.getTenantId())
                 || principal instanceof UserDetails userDetails
                     && Objects.equals(invoice.getUserId(), paymentContextService.extractUserId(userDetails)))
             .orElse(false);

@@ -6,7 +6,7 @@ import com.chatbot.core.penny.flow.service.BotFlowService;
 import com.chatbot.core.penny.flow.service.FlowSandboxService;
 import com.chatbot.core.penny.flow.service.FlowValidationService;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.penny.port.PennyTenantAccessPort;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.dto.ApiResponse;
 import jakarta.validation.Valid;
@@ -35,7 +35,7 @@ import java.util.UUID;
 public class BotFlowController {
 
     private final BotFlowService flowService;
-    private final TenantPermissionValidator tenantPermissionValidator;
+    private final PennyTenantAccessPort tenantPermissionValidator;
 
     private Long getTenantId() {
         Long tenantId = TenantContext.getTenantId();

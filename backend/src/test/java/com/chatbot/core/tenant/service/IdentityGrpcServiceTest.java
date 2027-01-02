@@ -6,7 +6,7 @@ import com.chatbot.core.identity.grpc.IdentityServiceOuterClass.GetUserRoleRespo
 import com.chatbot.core.identity.grpc.IdentityServiceOuterClass.IsUserActiveResponse;
 import com.chatbot.core.identity.grpc.IdentityServiceOuterClass.ValidateTokenResponse;
 import com.chatbot.core.identity.grpc.IdentityServiceOuterClass.ValidateUserResponse;
-import com.chatbot.core.tenant.exception.GrpcIntegrationException;
+import com.chatbot.core.kernel.grpc.exception.GrpcIntegrationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;

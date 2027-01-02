@@ -6,7 +6,7 @@ import com.chatbot.core.penny.model.PennyBot;
 import com.chatbot.core.penny.model.PennyBotType;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.service.PackageLimitValidationService;
+import com.chatbot.core.penny.port.PennyChatbotLimitPort;
 import com.chatbot.core.penny.port.PennyConnectionPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -30,7 +30,7 @@ public class PennyBotCrudService {
     private final PennyBotRepository pennyBotRepository;
     private final ContextManager contextManager;
     private final AnalyticsCollector analyticsCollector;
-    private final PackageLimitValidationService limitValidationService;
+    private final PennyChatbotLimitPort limitValidationService;
     private final com.chatbot.core.penny.core.PennyMiddlewareEngine pennyMiddlewareEngine;
     private final com.chatbot.core.message.store.repository.ConversationRepository conversationRepository;
     private final com.chatbot.core.penny.security.InputSanitizer inputSanitizer;

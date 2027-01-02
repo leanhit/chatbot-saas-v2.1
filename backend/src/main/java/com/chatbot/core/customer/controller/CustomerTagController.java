@@ -6,6 +6,7 @@ import com.chatbot.core.customer.dto.CustomerProfileResponse;
 import com.chatbot.core.customer.dto.CustomerTagResponse;
 import com.chatbot.core.customer.dto.UpdateCustomerTagRequest;
 import com.chatbot.core.customer.mapper.CustomerProfileMapper;
+import com.chatbot.core.customer.port.CustomerTenantAccessPort;
 import com.chatbot.core.customer.service.CustomerTagService;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.shared.dto.ApiResponse;
@@ -16,7 +17,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.shared.exceptions.ErrorCode;
 
@@ -31,7 +31,7 @@ public class CustomerTagController {
 
     private final CustomerTagService customerTagService;
     private final CustomerProfileMapper customerProfileMapper;
-    private final TenantPermissionValidator permissionValidator;
+    private final CustomerTenantAccessPort permissionValidator;
 
     private void requireOwnerOrEditor() {
         Long tenantId = TenantContext.getTenantId();

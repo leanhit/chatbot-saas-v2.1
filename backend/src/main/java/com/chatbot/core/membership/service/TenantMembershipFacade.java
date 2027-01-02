@@ -29,6 +29,10 @@ public class TenantMembershipFacade {
         return memberService.getMember(tenantId, userId);
     }
 
+    public boolean isActiveMember(Long tenantId, Long userId) {
+        return memberService.isActiveMember(tenantId, userId);
+    }
+
     /** ✅ SPEC: members/me */
     public MemberResponse myMember(Long tenantId) {
         return memberService.getMyMember(tenantId);
@@ -56,8 +60,8 @@ public class TenantMembershipFacade {
         joinService.updateStatus(tenantId, requestId, status);
     }
 
-    public void cancelJoinRequest(Long requestId, User user) {
-        joinService.cancelUserRequest(requestId, user);
+    public void cancelJoinRequest(Long requestId, Long userId, String userEmail) {
+        joinService.cancelUserRequest(requestId, userId, userEmail);
     }
 
     /* ================= SELF ================= */

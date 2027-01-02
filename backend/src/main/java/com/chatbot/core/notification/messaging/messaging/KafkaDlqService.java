@@ -1,6 +1,6 @@
 package com.chatbot.core.notification.messaging;
 
-import com.chatbot.config.KafkaConfig;
+import com.chatbot.core.kernel.messaging.KafkaTopics;
 import jakarta.annotation.PreDestroy;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.kafka.clients.admin.AdminClient;
@@ -33,8 +33,8 @@ public class KafkaDlqService {
 
     public static final String DLT_SUFFIX = ".DLT";
     private static final Set<String> ALLOWED_DLT_TOPICS = Set.of(
-            KafkaConfig.FACEBOOK_EVENT_TOPIC + DLT_SUFFIX,
-            KafkaConfig.SPOKES_EVENT_TOPIC + DLT_SUFFIX);
+            KafkaTopics.FACEBOOK_EVENT_TOPIC + DLT_SUFFIX,
+            KafkaTopics.SPOKES_EVENT_TOPIC + DLT_SUFFIX);
 
     private final KafkaTemplate<String, String> kafkaTemplate;
     private final AdminClient adminClient;

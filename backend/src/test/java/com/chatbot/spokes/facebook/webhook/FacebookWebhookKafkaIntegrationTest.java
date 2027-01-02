@@ -11,7 +11,7 @@ import com.chatbot.core.message.store.service.ConversationService;
 import com.chatbot.core.message.store.service.ErrorWorkflow;
 import com.chatbot.core.message.store.service.MessageService;
 import com.chatbot.core.penny.service.PennyBotManager;
-import com.chatbot.config.KafkaConfig;
+import com.chatbot.core.kernel.messaging.KafkaTopics;
 import com.chatbot.spokes.facebook.connection.model.FacebookConnection;
 import com.chatbot.spokes.facebook.connection.repository.FacebookConnectionRepository;
 import com.chatbot.spokes.facebook.handler.FacebookErrorHandler;
@@ -94,7 +94,7 @@ import org.mockito.ArgumentCaptor;
 @ActiveProfiles("facebook-kafka-test")
 @EmbeddedKafka(
         partitions = 3,
-        topics = KafkaConfig.FACEBOOK_EVENT_TOPIC,
+        topics = KafkaTopics.FACEBOOK_EVENT_TOPIC,
         bootstrapServersProperty = "spring.kafka.bootstrap-servers")
 @TestPropertySource(properties = {
         "facebook.app.secret=facebook-kafka-test-secret",

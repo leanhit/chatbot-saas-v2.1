@@ -9,9 +9,8 @@ import com.chatbot.core.address.dto.*;
 import com.chatbot.core.address.mapper.AddressMapper;
 import com.chatbot.core.address.model.Address;
 import com.chatbot.core.address.model.OwnerType;
+import com.chatbot.core.address.port.TenantAddressAccessPort;
 import com.chatbot.core.address.repository.AddressRepository;
-import com.chatbot.core.tenant.model.Tenant;
-import com.chatbot.core.tenant.repository.TenantRepository;
 
 import java.util.Optional;
 import java.util.List;
@@ -26,7 +25,7 @@ public class AddressService {
 
     private final AddressRepository addressRepository;
     private final AddressMapper addressMapper;
-    private final TenantRepository tenantRepository;
+    private final TenantAddressAccessPort tenantAddressAccessPort;
 
     @Transactional("sharedTransactionManager")
     public AddressResponse createAddress(Long tenantId, AddressRequest dto) {
@@ -159,11 +158,11 @@ public class AddressService {
     @Transactional("sharedTransactionManager")
     public AddressDetailResponse updateTenantAddress(String tenantKey, AddressUpdateRequest dto) {
         // Find tenant by tenantKey to get tenantId
-        Tenant tenant = tenantRepository.findByTenantKey(tenantKey)
+        Long tenantId = tenantAddressAccessPort.findTenantIdByKey(tenantKey)
                 .orElseThrow(() -> new RuntimeException("Tenant not found with key: " + tenantKey));
         
         Address address = addressRepository.findByTenantIdAndOwnerTypeAndOwnerId(
-            tenant.getId(), OwnerType.TENANT, tenant.getId())
+            tenantId, OwnerType.TENANT, tenantId)
                 .orElseThrow(() -> new RuntimeException("Tenant address not found"));
 
         updateAddressFields(address, dto);

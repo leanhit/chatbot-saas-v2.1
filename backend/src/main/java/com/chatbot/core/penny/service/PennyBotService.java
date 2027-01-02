@@ -1,7 +1,5 @@
 package com.chatbot.core.penny.service;
 
-import com.chatbot.core.tenant.repository.TenantRepository;
-import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.membership.model.TenantMember;
 import com.chatbot.core.membership.model.TenantRole;
 import com.chatbot.core.membership.model.MembershipStatus;
@@ -12,10 +10,11 @@ import com.chatbot.core.penny.model.PennyBot;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.penny.dto.PennyBotRequest;
 import com.chatbot.core.penny.dto.PennyBotResponse;
+import com.chatbot.core.penny.port.PennyChatbotLimitPort;
+import com.chatbot.core.penny.port.PennyTenantAccessPort;
+import com.chatbot.core.penny.port.PennyTenantDirectoryPort;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantAccessGuard;
-import com.chatbot.core.tenant.service.PackageLimitValidationService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.cache.annotation.Cacheable;
@@ -38,11 +37,11 @@ import java.util.stream.Collectors;
 public class PennyBotService {
 
     private final PennyBotRepository pennyBotRepository;
-    private final TenantRepository tenantRepository;
+    private final PennyTenantDirectoryPort tenantDirectoryPort;
     private final UserRepository userRepository;
     private final TenantMemberRepository tenantMemberRepository;
-    private final PackageLimitValidationService limitValidationService;
-    private final TenantAccessGuard tenantAccessGuard;
+    private final PennyChatbotLimitPort limitValidationService;
+    private final PennyTenantAccessPort tenantAccessPort;
 
     /**
      * Convert tenantId to tenantKey using database lookup with caching
@@ -51,11 +50,11 @@ public class PennyBotService {
     private String convertTenantIdToTenantKey(Long tenantId) {
         try {
             // Look up tenant in database using tenantId
-            Tenant tenant = tenantRepository.findById(tenantId)
+            String tenantKey = tenantDirectoryPort.findTenantKeyById(tenantId)
                 .orElseThrow(() -> new RuntimeException("Tenant not found with ID: " + tenantId));
-            
-            log.info("Found tenant: {} with key: {}", tenantId, tenant.getTenantKey());
-            return tenant.getTenantKey();
+
+            log.info("Found tenant: {} with key: {}", tenantId, tenantKey);
+            return tenantKey;
         } catch (Exception e) {
             log.error("Error converting tenantId to tenantKey: {}", tenantId, e);
             throw new RuntimeException("Invalid tenant ID: " + tenantId, e);
@@ -69,11 +68,11 @@ public class PennyBotService {
     private Long convertTenantKeyToTenantId(String tenantKey) {
         try {
             // Look up tenant in database using tenantKey
-            Tenant tenant = tenantRepository.findByTenantKey(tenantKey)
+            Long tenantId = tenantDirectoryPort.findTenantIdByKey(tenantKey)
                 .orElseThrow(() -> new RuntimeException("Tenant not found with key: " + tenantKey));
-            
-            log.info("Found tenant: {} with ID: {}", tenantKey, tenant.getId());
-            return tenant.getId();
+
+            log.info("Found tenant: {} with ID: {}", tenantKey, tenantId);
+            return tenantId;
         } catch (Exception e) {
             log.error("Error converting tenantKey to tenantId: {}", tenantKey, e);
             throw new RuntimeException("Invalid tenant key: " + tenantKey, e);
@@ -394,13 +393,12 @@ public class PennyBotService {
             Long contextTenantId = TenantContext.getTenantId();
             Long auditTenantId = contextTenantId;
             if (tenantKey != null && !tenantKey.isBlank()) {
-                auditTenantId = tenantRepository.findByTenantKey(tenantKey)
-                        .map(Tenant::getId)
+                auditTenantId = tenantDirectoryPort.findTenantIdByKey(tenantKey)
                         .orElse(contextTenantId);
             }
 
-            // System ADMIN break-glass đi qua TenantAccessGuard để ghi audit log
-            if (tenantAccessGuard.allowAdminBreakGlass(auditTenantId, userId, "PENNY_BOT_CREATE")) {
+            // Keep system-admin access behind the tenant-owned guard and its audit logging.
+            if (tenantAccessPort.allowAdminBreakGlass(auditTenantId, userId, "PENNY_BOT_CREATE")) {
                 return true;
             }
 

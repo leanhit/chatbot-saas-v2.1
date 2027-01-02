@@ -3,9 +3,8 @@ package com.chatbot.core.tenant.service;
 import com.chatbot.core.customer.model.CustomerProfile;
 import com.chatbot.core.customer.repository.CustomerProfileRepository;
 import com.chatbot.core.customer.repository.FeedbackRepository;
-import com.chatbot.core.message.store.repository.ConversationRepository;
-import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.tenant.model.DataDeletionRequest;
+import com.chatbot.core.tenant.port.TenantMessageDataPort;
 import com.chatbot.core.tenant.repository.DataDeletionRequestRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,8 +25,7 @@ class DataDeletionServiceTest {
     @Mock private DataDeletionRequestRepository requestRepository;
     @Mock private CustomerProfileRepository customerProfileRepository;
     @Mock private FeedbackRepository feedbackRepository;
-    @Mock private ConversationRepository conversationRepository;
-    @Mock private MessageRepository messageRepository;
+    @Mock private TenantMessageDataPort tenantMessageDataPort;
     @Mock private TenantAuditLogService auditLogService;
 
     @InjectMocks
@@ -100,8 +98,8 @@ class DataDeletionServiceTest {
         when(customerProfileRepository.findByTenantId(1L)).thenReturn(List.of(p));
         when(customerProfileRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         when(feedbackRepository.deleteByTenantId(1L)).thenReturn(5);
-        when(messageRepository.deleteByTenantId(1L)).thenReturn(100);
-        when(conversationRepository.deleteByTenantId(1L)).thenReturn(20);
+        when(tenantMessageDataPort.deleteMessagesByTenantId(1L)).thenReturn(100);
+        when(tenantMessageDataPort.deleteConversationsByTenantId(1L)).thenReturn(20);
 
         DataDeletionRequest result = service.processRequest(1L, 1L, "admin@test.com");
 
@@ -112,6 +110,8 @@ class DataDeletionServiceTest {
         assertNull(p.getAvatarUrl());
         assertTrue(result.getResultSummary().contains("anonymized_profiles=1"));
         assertTrue(result.getResultSummary().contains("deleted_messages=100"));
+        verify(tenantMessageDataPort).deleteMessagesByTenantId(1L);
+        verify(tenantMessageDataPort).deleteConversationsByTenantId(1L);
         verify(auditLogService).logAction(eq(1L), eq("admin@test.com"), eq("GDPR_DELETION_COMPLETED"), anyString());
     }
 
@@ -122,8 +122,7 @@ class DataDeletionServiceTest {
         assertThrows(IllegalArgumentException.class,
             () -> service.processRequest(1L, 2L, "admin@test.com"));
 
-        verifyNoInteractions(customerProfileRepository, feedbackRepository,
-            conversationRepository, messageRepository);
+        verifyNoInteractions(customerProfileRepository, feedbackRepository, tenantMessageDataPort);
     }
 
     @Test

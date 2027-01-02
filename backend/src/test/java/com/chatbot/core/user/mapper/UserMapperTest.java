@@ -1,6 +1,6 @@
 package com.chatbot.core.user.mapper;
 
-import com.chatbot.core.identity.model.SystemRole;
+import com.chatbot.core.user.model.SystemRole;
 import com.chatbot.core.user.dto.UserFullResponse;
 import com.chatbot.core.user.dto.UserProfileResponse;
 import com.chatbot.core.user.dto.UserSummaryResponse;

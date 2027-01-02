@@ -1,22 +1,16 @@
 package com.chatbot.core.tenant.controller;
 
-import com.chatbot.core.user.model.User;
 import com.chatbot.core.tenant.dto.*;
-import com.chatbot.core.membership.dto.TransferOwnershipRequest;
-import com.chatbot.core.membership.dto.BulkInvitationRequest;
-import com.chatbot.core.membership.dto.BulkInviteResult;
 import com.chatbot.core.tenant.mapper.TenantMapper;
 import com.chatbot.core.tenant.service.TenantService;
-import com.chatbot.core.tenantprofile.service.TenantProfileService;
+import com.chatbot.core.tenant.profile.service.TenantProfileService;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.model.Tenant;
-import com.chatbot.core.membership.service.TenantMembershipFacade;
 import io.github.resilience4j.ratelimiter.annotation.RateLimiter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -35,7 +29,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
-import com.chatbot.shared.dto.ApiResponse;
 import com.chatbot.shared.storage.UploadSafetyValidator;
 
 @RestController
@@ -48,11 +41,9 @@ public class TenantController {
     private final TenantService tenantService;
     private final TenantProfileService tenantProfileService;
     private final TenantRepository tenantRepository;
-    private final TenantMembershipFacade tenantMembershipFacade;
     private final TenantPermissionValidator permissionValidator;
     private final TenantAccessGuard tenantAccessGuard;
     private final TenantMapper tenantMapper;
-    private final com.chatbot.core.membership.service.TenantMemberService tenantMemberService;
     private final UploadSafetyValidator uploadSafetyValidator;
 
 
@@ -307,165 +298,6 @@ public class TenantController {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, 
                 "Không thể cập nhật logo: " + e.getMessage(), e);
         }
-    }
-
-    /**
-     * Get tenant members
-     */
-    @GetMapping("/key/{tenantKey}/members")
-    public org.springframework.data.domain.Page<com.chatbot.core.membership.dto.MemberResponse> getTenantMembers(@PathVariable String tenantKey, Pageable pageable) {
-        Long tenantId = tenantMembershipFacade.getTenantIdByKey(tenantKey);
-        return tenantMembershipFacade.listMembers(tenantId, pageable);
-    }
-
-    /**
-     * Get tenant join requests
-     */
-    @GetMapping("/key/{tenantKey}/members/join-requests")
-    public java.util.List<com.chatbot.core.membership.dto.MemberResponse> getJoinRequests(@PathVariable String tenantKey) {
-        Long tenantId = tenantMembershipFacade.getTenantIdByKey(tenantKey);
-        return tenantMembershipFacade.pending(tenantId);
-    }
-
-    /**
-     * POST join-requests by tenantKey
-     */
-    @PostMapping("/key/{tenantKey}/members/join-requests")
-    public void requestJoinByTenantKey(
-            @PathVariable String tenantKey
-    ) {
-        Long tenantId = tenantMembershipFacade.getTenantIdByKey(tenantKey);
-        User user = permissionValidator.getCurrentUser();
-        tenantMembershipFacade.requestJoin(tenantId, user);
-    }
-
-    /**
-     * POST invitations by tenantKey
-     */
-    @PostMapping("/key/{tenantKey}/invitations")
-    public void createInvitation(
-            @PathVariable String tenantKey,
-            @Valid @RequestBody com.chatbot.core.membership.dto.InviteMemberRequest inviteData
-    ) {
-        Long tenantId = tenantMembershipFacade.getTenantIdByKey(tenantKey);
-        User user = permissionValidator.getCurrentUser();
-        tenantMembershipFacade.createInvitation(tenantId, inviteData.email(), inviteData.role().name(), user);
-    }
-
-    /**
-     * Get tenant invitations
-     */
-    @GetMapping("/key/{tenantKey}/invitations")
-    public java.util.List<com.chatbot.core.membership.dto.InvitationResponse> getInvitations(@PathVariable String tenantKey) {
-        Long tenantId = tenantMembershipFacade.getTenantIdByKey(tenantKey);
-        return tenantMembershipFacade.getInvitations(tenantId);
-    }
-
-    /**
-     * Revoke invitation
-     */
-    @DeleteMapping("/key/{tenantKey}/invitations/{invitationId}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void revokeInvitation(
-            @PathVariable String tenantKey,
-            @PathVariable Long invitationId) {
-        Long tenantId = tenantMembershipFacade.getTenantIdByKey(tenantKey);
-        tenantMembershipFacade.revokeInvitation(tenantId, invitationId);
-    }
-
-    /**
-     * Get member by ID
-     */
-    @GetMapping("/key/{tenantKey}/members/{userId}")
-    public com.chatbot.core.membership.dto.MemberResponse getMember(@PathVariable String tenantKey, @PathVariable Long userId) {
-        Long tenantId = tenantMembershipFacade.getTenantIdByKey(tenantKey);
-        return tenantMembershipFacade.getMember(tenantId, userId);
-    }
-
-    /**
-     * Get current member info
-     */
-    @GetMapping("/key/{tenantKey}/members/me")
-    public com.chatbot.core.membership.dto.MemberResponse getMyMember(@PathVariable String tenantKey) {
-        Long tenantId = tenantMembershipFacade.getTenantIdByKey(tenantKey);
-        return tenantMembershipFacade.myMember(tenantId);
-    }
-
-    /**
-     * Leave tenant
-     */
-    @DeleteMapping("/key/{tenantKey}/members/me")
-    public void leaveTenant(@PathVariable String tenantKey) {
-        Long tenantId = tenantMembershipFacade.getTenantIdByKey(tenantKey);
-        User user = permissionValidator.getCurrentUser();
-        tenantMembershipFacade.leave(tenantId, user);
-    }
-
-    /**
-     * Cancel join request
-     */
-    @DeleteMapping("/key/{tenantKey}/members/join-requests/{requestId}")
-    public void cancelJoinRequest(@PathVariable String tenantKey, @PathVariable Long requestId) {
-        User user = permissionValidator.getCurrentUser();
-        tenantMembershipFacade.cancelJoinRequest(requestId, user);
-    }
-
-    /**
-     * Update member role
-     */
-    @PutMapping("/key/{tenantKey}/members/{userId}/role")
-    public void updateMemberRole(
-            @PathVariable String tenantKey,
-            @PathVariable Long userId,
-            @Valid @RequestBody com.chatbot.core.membership.dto.UpdateMemberRoleRequest request) {
-        Long tenantId = tenantMembershipFacade.getTenantIdByKey(tenantKey);
-        tenantMembershipFacade.updateRole(tenantId, userId, request.role());
-    }
-
-    /**
-     * Remove member
-     */
-    @DeleteMapping("/key/{tenantKey}/members/{userId}")
-    public void removeMember(@PathVariable String tenantKey, @PathVariable Long userId) {
-        Long tenantId = tenantMembershipFacade.getTenantIdByKey(tenantKey);
-        tenantMembershipFacade.removeMember(tenantId, userId);
-    }
-
-    /**
-     * Update join request status
-     */
-    @PatchMapping("/key/{tenantKey}/members/join-requests/{requestId}")
-    public void updateJoinRequest(
-            @PathVariable String tenantKey,
-            @PathVariable Long requestId,
-            @Valid @RequestBody com.chatbot.core.membership.dto.UpdateJoinRequest request) {
-        Long tenantId = tenantMembershipFacade.getTenantIdByKey(tenantKey);
-        tenantMembershipFacade.updateJoinRequest(tenantId, requestId, request.status());
-    }
-
-    /**
-     * Bulk invite users
-     */
-    @PostMapping("/key/{tenantKey}/invitations/bulk")
-    @Operation(summary = "Bulk invite users", description = "Send multiple invitations to users for a tenant")
-    public ResponseEntity<ApiResponse<List<BulkInviteResult>>> bulkInvite(
-            @PathVariable String tenantKey,
-            @Valid @RequestBody BulkInvitationRequest request) {
-        List<BulkInviteResult> results = tenantMembershipFacade.bulkInviteUsers(tenantKey, request.invitations());
-        return ResponseEntity.ok(ApiResponse.success(results));
-    }
-
-    /**
-     * Transfer ownership to another member
-     */
-    @PostMapping("/key/{tenantKey}/transfer-ownership")
-    @Operation(summary = "Transfer ownership", description = "Transfer ownership from current owner to another member")
-    public ResponseEntity<Void> transferOwnership(
-            @PathVariable String tenantKey,
-            @Valid @RequestBody TransferOwnershipRequest request) {
-        Long tenantId = tenantMembershipFacade.getTenantIdByKey(tenantKey);
-        tenantMemberService.transferOwnership(tenantId, request.newOwnerId());
-        return ResponseEntity.ok().build();
     }
 
     /**

@@ -27,7 +27,7 @@ public interface UserRepository extends JpaRepository<User, Long> {
            "AND (:role IS NULL OR u.systemRole = :role)")
     org.springframework.data.domain.Page<User> searchUsers(
         @Param("keyword") String keyword, 
-        @Param("role") com.chatbot.core.identity.model.SystemRole role, 
+        @Param("role") com.chatbot.core.user.model.SystemRole role,
         org.springframework.data.domain.Pageable pageable);
     
     /**

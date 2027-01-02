@@ -3,7 +3,7 @@ package com.chatbot.core.identity.mapper;
 import com.chatbot.core.identity.dto.AuthUserResponse;
 import com.chatbot.core.identity.dto.TokenRefreshResponse;
 import com.chatbot.core.identity.dto.UserResponse;
-import com.chatbot.core.identity.model.SystemRole;
+import com.chatbot.core.user.model.SystemRole;
 import com.chatbot.core.user.model.User;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;

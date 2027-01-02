@@ -4,7 +4,7 @@ import com.chatbot.core.message.store.takeover.exception.ConversationNotFoundExc
 import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.message.store.model.ConversationStatus;
 import com.chatbot.core.message.store.repository.ConversationRepository;
-import com.chatbot.core.notification.websocket.NotificationWebSocketHandler;
+import com.chatbot.core.message.store.port.MessageNotificationPort;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.model.TenantStatus;
 import com.chatbot.core.tenant.repository.TenantRepository;
@@ -34,7 +34,7 @@ import com.chatbot.shared.utils.DateUtils;
 public class TimeoutWorkflow {
 
     private final ConversationRepository conversationRepository;
-    private final NotificationWebSocketHandler notificationWebSocketHandler;
+    private final MessageNotificationPort messageNotificationPort;
     private final TenantRepository tenantRepository;
     private final ConversationEndWorkflow conversationEndWorkflow;
     private final ChannelMessengerService channelMessengerService;
@@ -144,7 +144,7 @@ public class TimeoutWorkflow {
         notification.put("priority", "medium");
         notification.put("timestamp", DateUtils.nowUtcLocalDateTime());
 
-        notificationWebSocketHandler.broadcastToTenant(conversation.getTenantId(), notification);
+        messageNotificationPort.broadcastToTenant(conversation.getTenantId(), notification);
 
         log.info("Notified agents about timeout in conversation {}", conversation.getId());
     }
@@ -219,7 +219,7 @@ public class TimeoutWorkflow {
         notification.put("priority", "high");
         notification.put("timestamp", DateUtils.nowUtcLocalDateTime());
 
-        notificationWebSocketHandler.broadcastToTenant(conversation.getTenantId(), notification);
+        messageNotificationPort.broadcastToTenant(conversation.getTenantId(), notification);
 
         // Consider auto-releasing the conversation back to bot
         // This could be configurable
@@ -272,6 +272,6 @@ public class TimeoutWorkflow {
         notification.put("priority", "medium");
         notification.put("timestamp", DateUtils.nowUtcLocalDateTime());
 
-        notificationWebSocketHandler.broadcastToTenant(conversation.getTenantId(), notification);
+        messageNotificationPort.broadcastToTenant(conversation.getTenantId(), notification);
     }
 }

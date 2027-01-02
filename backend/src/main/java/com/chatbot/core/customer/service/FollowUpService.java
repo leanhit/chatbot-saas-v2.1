@@ -7,12 +7,12 @@ import com.chatbot.core.customer.mapper.FollowUpMapper;
 import com.chatbot.core.customer.model.CustomerProfile;
 import com.chatbot.core.customer.model.FollowUp;
 import com.chatbot.core.customer.model.FollowUpStatus;
+import com.chatbot.core.customer.port.CustomerAuditPort;
+import com.chatbot.core.customer.port.CustomerTenantAccessPort;
 import com.chatbot.core.customer.repository.CustomerProfileRepository;
 import com.chatbot.core.customer.repository.FollowUpRepository;
 import com.chatbot.core.message.store.model.Agent;
 import com.chatbot.core.message.store.repository.AgentRepository;
-import com.chatbot.core.tenant.service.TenantAuditLogService;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
 import com.chatbot.shared.utils.DateUtils;
 import lombok.RequiredArgsConstructor;
@@ -38,8 +38,8 @@ public class FollowUpService {
     private final CustomerProfileRepository profileRepository;
     private final AgentRepository agentRepository;
     private final FollowUpMapper followUpMapper;
-    private final TenantAuditLogService auditLogService;
-    private final TenantPermissionValidator permissionValidator;
+    private final CustomerAuditPort auditLogService;
+    private final CustomerTenantAccessPort permissionValidator;
 
     private String currentUserEmail() {
         try {

@@ -1,7 +1,7 @@
-package com.chatbot.core.tenantprofessional.controller;
+package com.chatbot.core.tenant.professional.controller;
 
-import com.chatbot.core.tenantprofessional.dto.TenantProfessionalRequest;
-import com.chatbot.core.tenantprofessional.service.TenantProfessionalService;
+import com.chatbot.core.tenant.professional.dto.TenantProfessionalRequest;
+import com.chatbot.core.tenant.professional.service.TenantProfessionalService;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.tenant.guard.TenantAccessGuard;

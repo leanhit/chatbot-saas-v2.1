@@ -2,7 +2,7 @@ package com.chatbot.core.identity.grpc;
 
 import com.chatbot.core.identity.grpc.IdentityServiceOuterClass.*;
 import com.chatbot.core.identity.grpc.IdentityServiceGrpc;
-import com.chatbot.core.tenant.exception.GrpcIntegrationException;
+import com.chatbot.core.kernel.grpc.exception.GrpcIntegrationException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.retry.Retry;
 import io.grpc.ManagedChannel;

@@ -1,5 +1,6 @@
 package com.chatbot.config;
 
+import com.chatbot.core.kernel.messaging.RedisPubSubTopics;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
@@ -18,10 +19,6 @@ import org.springframework.data.redis.listener.adapter.MessageListenerAdapter;
 @Slf4j
 public class RedisPubSubConfig {
 
-    public static final String WEBSOCKET_TAKEOVER_TOPIC = "websocket:takeover";
-    public static final String WEBSOCKET_NOTIFICATION_TOPIC = "websocket:notification";
-    public static final String WEBSOCKET_PRESENCE_TOPIC = "websocket:presence";
-
     @Bean
     RedisMessageListenerContainer redisMessageListenerContainer(RedisConnectionFactory connectionFactory,
                                                                 MessageListenerAdapter takeoverListener,
@@ -31,16 +28,21 @@ public class RedisPubSubConfig {
         container.setConnectionFactory(connectionFactory);
 
         // Subscribe to takeover events
-        container.addMessageListener(takeoverListener, new PatternTopic(WEBSOCKET_TAKEOVER_TOPIC));
+        container.addMessageListener(takeoverListener,
+                new PatternTopic(RedisPubSubTopics.WEBSOCKET_TAKEOVER_TOPIC));
 
         // Subscribe to notification events
-        container.addMessageListener(notificationListener, new PatternTopic(WEBSOCKET_NOTIFICATION_TOPIC));
+        container.addMessageListener(notificationListener,
+                new PatternTopic(RedisPubSubTopics.WEBSOCKET_NOTIFICATION_TOPIC));
 
         // Subscribe to presence events
-        container.addMessageListener(presenceListener, new PatternTopic(WEBSOCKET_PRESENCE_TOPIC));
+        container.addMessageListener(presenceListener,
+                new PatternTopic(RedisPubSubTopics.WEBSOCKET_PRESENCE_TOPIC));
 
         log.info("✅ Redis Pub/Sub container configured for topics: {}, {}, {}",
-                 WEBSOCKET_TAKEOVER_TOPIC, WEBSOCKET_NOTIFICATION_TOPIC, WEBSOCKET_PRESENCE_TOPIC);
+                 RedisPubSubTopics.WEBSOCKET_TAKEOVER_TOPIC,
+                 RedisPubSubTopics.WEBSOCKET_NOTIFICATION_TOPIC,
+                 RedisPubSubTopics.WEBSOCKET_PRESENCE_TOPIC);
 
         return container;
     }

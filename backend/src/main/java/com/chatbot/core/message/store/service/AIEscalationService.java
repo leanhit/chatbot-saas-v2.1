@@ -6,7 +6,7 @@ import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.message.store.repository.ConversationRepository;
 import com.chatbot.core.message.store.repository.MessageRepository;
-import com.chatbot.core.notification.websocket.NotificationWebSocketHandler;
+import com.chatbot.core.message.store.port.MessageNotificationPort;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Async;
@@ -30,7 +30,7 @@ public class AIEscalationService {
     private final LLMClient llmClient;
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
-    private final NotificationWebSocketHandler notificationWebSocketHandler;
+    private final MessageNotificationPort messageNotificationPort;
     private final ConversationService conversationService;
     private final AgentAssignmentService agentAssignmentService;
 
@@ -217,7 +217,7 @@ public class AIEscalationService {
         notification.put("priority", "high");
         notification.put("timestamp", DateUtils.nowUtcLocalDateTime());
 
-        notificationWebSocketHandler.broadcastToTenant(conversation.getTenantId(), notification);
+        messageNotificationPort.broadcastToTenant(conversation.getTenantId(), notification);
     }
 
     /**
@@ -241,7 +241,7 @@ public class AIEscalationService {
         notification.put("priority", "urgent");
         notification.put("timestamp", DateUtils.nowUtcLocalDateTime());
 
-        notificationWebSocketHandler.broadcastToTenant(conversation.getTenantId(), notification);
+        messageNotificationPort.broadcastToTenant(conversation.getTenantId(), notification);
     }
 
     /**

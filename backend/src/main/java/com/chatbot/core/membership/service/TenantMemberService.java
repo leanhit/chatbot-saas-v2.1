@@ -63,6 +63,11 @@ public class TenantMemberService {
                 .orElseThrow(() -> new ResourceNotFoundException("Member not found"));
     }
 
+    public boolean isActiveMember(Long tenantId, Long userId) {
+        return memberRepo.existsByTenantIdAndUserIdAndStatus(
+                tenantId, userId, MembershipStatus.ACTIVE);
+    }
+
     /** GET /tenants/{tenantId}/members/me */
     public MemberResponse getMyMember(Long tenantId) {
         String email = permissionValidator.getCurrentUserEmail();
@@ -88,7 +93,8 @@ public class TenantMemberService {
         }
 
         // Kiểm tra actor có thể gán role này không (Dùng Validator chung)
-        boolean canAssignRole = permissionValidator.canAssignRole(tenantId, actorEmail, newRole)
+        boolean canAssignRole = permissionValidator.canAssignRole(
+                tenantId, actorEmail, newRole == TenantRole.OWNER)
                 || tenantAccessGuard.allowAdminBreakGlass(
                         tenantId, actorEmail, "TENANT_MEMBER_ROLE_ASSIGN");
         if (!canAssignRole) {

@@ -7,7 +7,7 @@ import com.chatbot.core.penny.escalation.dto.ResolveEscalationTicketRequest;
 import com.chatbot.core.penny.escalation.mapper.EscalationTicketMapper;
 import com.chatbot.core.penny.model.PennyBot;
 import com.chatbot.core.penny.repository.PennyBotRepository;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.penny.port.PennyTenantAccessPort;
 import com.chatbot.core.kernel.security.SecurityUtils;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
@@ -34,7 +34,7 @@ class EscalationTicketRequestContractTest {
     void assignmentKeepsAgentIdFieldAndRejectsBlankBeforeRepository() throws Exception {
         EscalationTicketRepository repository = mock(EscalationTicketRepository.class);
         PennyBotRepository botRepository = mock(PennyBotRepository.class);
-        TenantPermissionValidator permissionValidator = mock(TenantPermissionValidator.class);
+        PennyTenantAccessPort permissionValidator = mock(PennyTenantAccessPort.class);
         EscalationTicketController controller = new EscalationTicketController(
                 repository, new EscalationTicketMapper(), botRepository, permissionValidator);
         UUID botId = UUID.randomUUID();
@@ -75,7 +75,7 @@ class EscalationTicketRequestContractTest {
     void resolutionPreservesOptionalNotes() throws Exception {
         EscalationTicketRepository repository = mock(EscalationTicketRepository.class);
         PennyBotRepository botRepository = mock(PennyBotRepository.class);
-        TenantPermissionValidator permissionValidator = mock(TenantPermissionValidator.class);
+        PennyTenantAccessPort permissionValidator = mock(PennyTenantAccessPort.class);
         EscalationTicketController controller = new EscalationTicketController(
                 repository, new EscalationTicketMapper(), botRepository, permissionValidator);
         UUID botId = UUID.randomUUID();

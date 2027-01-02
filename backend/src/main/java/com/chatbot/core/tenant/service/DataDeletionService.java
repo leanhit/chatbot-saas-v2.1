@@ -3,9 +3,8 @@ package com.chatbot.core.tenant.service;
 import com.chatbot.core.customer.model.CustomerProfile;
 import com.chatbot.core.customer.repository.CustomerProfileRepository;
 import com.chatbot.core.customer.repository.FeedbackRepository;
-import com.chatbot.core.message.store.repository.ConversationRepository;
-import com.chatbot.core.message.store.repository.MessageRepository;
 import com.chatbot.core.tenant.model.DataDeletionRequest;
+import com.chatbot.core.tenant.port.TenantMessageDataPort;
 import com.chatbot.core.tenant.repository.DataDeletionRequestRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -38,8 +37,7 @@ public class DataDeletionService {
     private final DataDeletionRequestRepository requestRepository;
     private final CustomerProfileRepository customerProfileRepository;
     private final FeedbackRepository feedbackRepository;
-    private final ConversationRepository conversationRepository;
-    private final MessageRepository messageRepository;
+    private final TenantMessageDataPort tenantMessageDataPort;
     private final TenantAuditLogService auditLogService;
 
     @Transactional(value = "tenantTransactionManager", rollbackFor = Exception.class)
@@ -158,9 +156,8 @@ public class DataDeletionService {
     }
 
     // ─── Step implementations ───
-    // Each repository method carries its own @Transactional with the
-    // correct transaction manager; calling them directly avoids
-    // self-invocation proxy bypass.
+    // Keep these persistence steps independent; each collaborator owns its
+    // database transaction and a failure leaves the request marked FAILED.
 
     protected int anonymizeCustomerProfiles(Long tenantId) {
         List<CustomerProfile> profiles = customerProfileRepository.findByTenantId(tenantId);
@@ -181,10 +178,10 @@ public class DataDeletionService {
     }
 
     protected int deleteMessages(Long tenantId) {
-        return messageRepository.deleteByTenantId(tenantId);
+        return tenantMessageDataPort.deleteMessagesByTenantId(tenantId);
     }
 
     protected int deleteConversations(Long tenantId) {
-        return conversationRepository.deleteByTenantId(tenantId);
+        return tenantMessageDataPort.deleteConversationsByTenantId(tenantId);
     }
 }

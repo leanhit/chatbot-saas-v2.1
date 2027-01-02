@@ -1,7 +1,7 @@
 package com.chatbot.core.penny.rules;
 
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.penny.port.PennyTenantAccessPort;
 import com.chatbot.core.penny.model.PennyBot;
 import com.chatbot.core.penny.repository.PennyBotRepository;
 import com.chatbot.core.penny.rules.dto.CreateResponseTemplateRequest;
@@ -30,11 +30,11 @@ public class ResponseTemplateController {
 
     private final ResponseTemplateManager responseTemplateManager;
     private final PennyBotRepository pennyBotRepository;
-    private final com.chatbot.core.tenant.guard.TenantPermissionValidator permissionValidator;
+    private final PennyTenantAccessPort permissionValidator;
 
     public ResponseTemplateController(ResponseTemplateManager responseTemplateManager,
                                       PennyBotRepository pennyBotRepository,
-                                      com.chatbot.core.tenant.guard.TenantPermissionValidator permissionValidator) {
+                                      PennyTenantAccessPort permissionValidator) {
         this.responseTemplateManager = responseTemplateManager;
         this.pennyBotRepository = pennyBotRepository;
         this.permissionValidator = permissionValidator;

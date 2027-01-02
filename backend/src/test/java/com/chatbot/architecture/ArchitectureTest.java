@@ -72,6 +72,159 @@ class ArchitectureTest {
                     .allowEmptyShould(true);
 
     @ArchTest
+    static final ArchRule coreAndSpokesIndependentOfConfig =
+            noClasses()
+                    .that().resideInAnyPackage("com.chatbot.core..", "com.chatbot.spokes..")
+                    .should().dependOnClassesThat().resideInAPackage("com.chatbot.config..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule userIndependentOfMembership =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.user..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.membership..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule userIndependentOfIdentity =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.user..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.identity..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule userIndependentOfPayment =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.user..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.payment..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule paymentIndependentOfTenant =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.payment..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.tenant..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule pennyIndependentOfTenant =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.penny..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.tenant..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule tenantIndependentOfTenantGrpc =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.tenant..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.tenantgrpc..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule userIndependentOfTenant =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.user..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.tenant..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule tenantControllersDoNotDependOnMessagePersistence =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.tenant.controller..")
+                    .should().dependOnClassesThat()
+                    .resideInAnyPackage(
+                            "com.chatbot.core.message.store.model..",
+                            "com.chatbot.core.message.store.repository..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule tenantIndependentOfMessage =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.tenant..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.message..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule tenantIndependentOfMembership =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.tenant..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.membership..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule membershipIndependentOfMessage =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.membership..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.message..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule messageIndependentOfNotification =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.message..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.notification..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule messageIndependentOfWebchat =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.message..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.webchat..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule addressIndependentOfTenant =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.address..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.tenant..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule addressIndependentOfUser =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.address..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.user..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule aiIndependentOfTenant =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.ai..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.tenant..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule customerIndependentOfTenant =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.customer..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.tenant..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
+    static final ArchRule tenantGrpcIndependentOfIdentity =
+            noClasses()
+                    .that().resideInAPackage("com.chatbot.core.tenantgrpc..")
+                    .should().dependOnClassesThat()
+                    .resideInAPackage("com.chatbot.core.identity..")
+                    .allowEmptyShould(true);
+
+    @ArchTest
     static final ArchRule sharedIndependentOfCore =
             noClasses()
                     .that().resideInAPackage("com.chatbot.shared..")
@@ -158,9 +311,9 @@ class ArchitectureTest {
     @ArchTest
     static final ArchRule tenantSubDomainIsolation =
             noClasses()
-                    .that().resideInAPackage("com.chatbot.core.tenantprofile..")
+                    .that().resideInAPackage("com.chatbot.core.tenant.profile..")
                     .should().dependOnClassesThat()
-                    .resideInAPackage("com.chatbot.core.tenantprofessional..")
+                    .resideInAPackage("com.chatbot.core.tenant.professional..")
                     .allowEmptyShould(true);
 
     @ArchTest

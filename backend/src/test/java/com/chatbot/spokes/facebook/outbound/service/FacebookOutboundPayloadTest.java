@@ -289,6 +289,7 @@ class FacebookOutboundPayloadTest {
         MessageRepository messageRepository = mock(MessageRepository.class);
         FacebookConnection connection = new FacebookConnection();
         connection.setTenantId(7L);
+        connection.setActive(true);
         connection.setPageAccessToken("test-token");
         when(connectionRepository.findById(connectionId)).thenReturn(Optional.of(connection));
         when(outboundRepository.claimPendingMessage(
@@ -460,6 +461,7 @@ class FacebookOutboundPayloadTest {
         connection.setId(connectionId);
         connection.setTenantId(7L);
         connection.setPageId("page-1");
+        connection.setActive(true);
         when(outboundRepository.findByTenantIdAndIdempotencyKey(7L, "operation-2"))
                 .thenReturn(Optional.empty());
         when(connectionRepository.findById(connectionId)).thenReturn(Optional.of(connection));
@@ -497,6 +499,7 @@ class FacebookOutboundPayloadTest {
         WebClient webClient = mock(WebClient.class);
         FacebookConnection connection = new FacebookConnection();
         connection.setTenantId(7L);
+        connection.setActive(true);
         when(connectionRepository.findById(connectionId))
                 .thenReturn(Optional.of(connection));
         when(messageRepository.findLastUserMessageAt(
@@ -547,6 +550,7 @@ class FacebookOutboundPayloadTest {
         WebClient webClient = mock(WebClient.class);
         FacebookConnection connection = new FacebookConnection();
         connection.setTenantId(7L);
+        connection.setActive(true);
         FacebookOutboundMessage alreadySent = FacebookOutboundMessage.builder()
                 .id(outboundId)
                 .status(FacebookOutboundMessage.Status.SENT)
@@ -612,6 +616,7 @@ class FacebookOutboundPayloadTest {
         FacebookConnection connection = new FacebookConnection();
         connection.setTenantId(7L);
         connection.setPageAccessToken("test-token");
+        connection.setActive(true);
         when(connectionRepository.findById(connectionId))
                 .thenReturn(Optional.of(connection));
         when(outboundRepository.claimPendingMessage(

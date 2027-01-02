@@ -8,11 +8,11 @@ import com.chatbot.core.tenant.dto.TenantBasicInfoRequest;
 import org.springframework.security.core.context.SecurityContextHolder;
 import com.chatbot.core.tenant.dto.TenantResponse;
 import com.chatbot.core.tenant.repository.TenantRepository;
-import com.chatbot.core.tenantprofile.repository.TenantProfileRepository;
+import com.chatbot.core.tenant.profile.repository.TenantProfileRepository;
 import com.chatbot.core.tenant.service.TenantService;
 import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.tenant.guard.TenantAccessGuard;
-import com.chatbot.core.identity.model.SystemRole;
+import com.chatbot.core.user.model.SystemRole;
 import com.chatbot.core.identity.security.CustomUserDetails;
 import com.chatbot.core.user.model.User;
 import io.grpc.Context;
@@ -60,6 +60,7 @@ class TenantServiceGrpcImplTest {
 
     @BeforeEach
     void setUp() {
+        SecurityContextHolder.clearContext();
         service = new TenantServiceGrpcImpl(
                 tenantRepository, tenantService, tenantProfileRepository,
                 permissionValidator, tenantAccessGuard);
@@ -80,6 +81,7 @@ class TenantServiceGrpcImplTest {
     @AfterEach
     void tearDown() {
         Context.current().detach(previousGrpcContext);
+        SecurityContextHolder.clearContext();
     }
 
     @Test
@@ -385,7 +387,7 @@ class TenantServiceGrpcImplTest {
     void activateTenantRejectsNonSystemAdmin() {
         User owner = User.builder()
                 .email("owner@test.com")
-                .systemRole(com.chatbot.core.identity.model.SystemRole.USER)
+                .systemRole(com.chatbot.core.user.model.SystemRole.USER)
                 .build();
         Context ownerContext = Context.current()
                 .withValue(GrpcAuthInterceptor.USER_DETAILS, new CustomUserDetails(owner))

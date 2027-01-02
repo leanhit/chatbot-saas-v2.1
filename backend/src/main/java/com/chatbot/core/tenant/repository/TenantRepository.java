@@ -68,23 +68,6 @@ public interface TenantRepository extends JpaRepository<Tenant, Long> {
     @Query("SELECT t FROM Tenant t LEFT JOIN FETCH t.profile LEFT JOIN FETCH t.professional WHERE t.id IN :ids")
     List<Tenant> findAllByIdsWithProfile(@Param("ids") List<Long> ids);
 
-    // Tìm tenant theo user ID (thông qua tenant membership)
-    @Query("SELECT t FROM Tenant t WHERE EXISTS (" +
-           "  SELECT 1 FROM TenantMember tm " +
-           "  WHERE tm.tenant.id = t.id AND tm.userId = :userId " +
-           "  AND tm.status = com.chatbot.core.membership.model.MembershipStatus.ACTIVE" +
-           ") ORDER BY t.id ASC")
-    List<Tenant> findByUserId(@Param("userId") Long userId);
-
-    // Kiêm tra user có access vào tenant không (thông qua tenant membership)
-    @Query("SELECT COUNT(t) > 0 FROM Tenant t " +
-           "WHERE t.id = :tenantId AND EXISTS (" +
-           "  SELECT 1 FROM TenantMember tm " +
-           "  WHERE tm.tenant.id = t.id AND tm.userId = :userId " +
-           "  AND tm.status = com.chatbot.core.membership.model.MembershipStatus.ACTIVE" +
-           ")")
-    boolean existsByUserIdAndTenantId(@Param("userId") Long userId, @Param("tenantId") Long tenantId);
-
     // Tìm tenants chưa có gói dịch vụ
     @Query("SELECT t FROM Tenant t WHERE t.currentPackageId IS NULL")
     List<Tenant> findByCurrentPackageIdIsNull();

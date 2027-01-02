@@ -8,7 +8,7 @@ import com.chatbot.core.penny.kb.DocumentProcessingService;
 import com.chatbot.core.penny.kb.KnowledgeIndexRebuildService;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.penny.port.PennyTenantAccessPort;
 import com.chatbot.shared.exceptions.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -42,7 +42,7 @@ public class KnowledgeDocumentController {
     private final com.chatbot.core.penny.mapper.KnowledgeDocumentMapper knowledgeDocumentMapper;
     private final UploadSafetyValidator uploadSafetyValidator;
     private final PennyBotRepository pennyBotRepository;
-    private final TenantPermissionValidator permissionValidator;
+    private final PennyTenantAccessPort permissionValidator;
 
     private Long getTenantId() {
         Long tenantId = TenantContext.getTenantId();

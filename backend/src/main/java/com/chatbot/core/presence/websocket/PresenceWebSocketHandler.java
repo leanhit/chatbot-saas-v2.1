@@ -1,6 +1,6 @@
 package com.chatbot.core.presence.websocket;
 
-import com.chatbot.config.RedisPubSubConfig;
+import com.chatbot.core.kernel.messaging.RedisPubSubTopics;
 import com.chatbot.core.message.store.model.Agent;
 import com.chatbot.core.message.store.repository.AgentRepository;
 import com.chatbot.core.presence.service.PresenceService;
@@ -192,7 +192,7 @@ public class PresenceWebSocketHandler extends TextWebSocketHandler {
     private void broadcastToTenantWithRedis(Long tenantId, String message) {
         // Publish to Redis for cluster-wide broadcast
         try {
-            redisTemplate.convertAndSend(RedisPubSubConfig.WEBSOCKET_PRESENCE_TOPIC, message);
+            redisTemplate.convertAndSend(RedisPubSubTopics.WEBSOCKET_PRESENCE_TOPIC, message);
             log.debug("📡 [Redis Pub/Sub] Published presence event for tenant {}", tenantId);
         } catch (Exception e) {
             log.error("❌ [Redis Pub/Sub] Failed to publish presence event: {}", e.getMessage());

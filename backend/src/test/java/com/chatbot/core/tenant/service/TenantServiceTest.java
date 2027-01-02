@@ -1,11 +1,6 @@
 package com.chatbot.core.tenant.service;
 
 import com.chatbot.core.tenant.guard.TenantPermissionValidator;
-import com.chatbot.core.membership.model.MembershipStatus;
-import com.chatbot.core.membership.model.TenantMember;
-import com.chatbot.core.membership.model.TenantRole;
-import com.chatbot.core.membership.repository.TenantMemberRepository;
-import com.chatbot.core.message.store.agent.AgentProvisioningService;
 import com.chatbot.core.tenant.mapper.TenantMapper;
 import com.chatbot.core.tenant.dto.CreateTenantRequest;
 import com.chatbot.core.tenant.dto.TenantBasicInfoRequest;
@@ -17,11 +12,13 @@ import com.chatbot.core.tenant.exception.TenantStatusTransitionException;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.model.TenantStatus;
 import com.chatbot.core.tenant.model.TenantVisibility;
-import com.chatbot.core.tenantprofile.model.TenantProfile;
-import com.chatbot.core.tenantprofile.repository.TenantProfileRepository;
-import com.chatbot.core.tenantprofile.service.TenantProfileService;
+import com.chatbot.core.tenant.profile.model.TenantProfile;
+import com.chatbot.core.tenant.profile.repository.TenantProfileRepository;
+import com.chatbot.core.tenant.profile.service.TenantProfileService;
 import com.chatbot.core.tenant.repository.TenantRepository;
 import com.chatbot.core.tenant.guard.TenantAccessGuard;
+import com.chatbot.core.tenant.port.TenantMembershipDataPort;
+import com.chatbot.core.tenant.dto.TenantMembershipStatus;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.core.user.repository.UserRepository;
@@ -31,6 +28,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -51,7 +49,7 @@ class TenantServiceTest {
     @Mock private TenantRepository tenantRepository;
     @Mock private AuthRepository authRepository;
     @Mock private UserRepository userRepository;
-    @Mock private TenantMemberRepository tenantMemberRepository;
+    @Mock private TenantMembershipDataPort tenantMembershipDataPort;
     @Mock private TenantPackageService tenantPackageService;
     @Mock private TenantProfileRepository tenantProfileRepository;
     @Mock private TenantProfileService tenantProfileService;
@@ -60,7 +58,6 @@ class TenantServiceTest {
     @Mock private TenantPermissionValidator permissionValidator;
     @Mock private TenantAccessGuard tenantAccessGuard;
     @Mock private TenantValidationService tenantValidationService;
-    @Mock private AgentProvisioningService agentProvisioningService;
     @Mock private PlatformTransactionManager tenantTransactionManager;
     @Spy private TenantMapper tenantMapper = new TenantMapper();
 
@@ -87,15 +84,6 @@ class TenantServiceTest {
         u.setId(id);
         u.setEmail(email);
         return u;
-    }
-
-    private TenantMember member(Tenant tenant, Long userId, TenantRole role) {
-        TenantMember m = new TenantMember();
-        m.setTenant(tenant);
-        m.setUserId(userId);
-        m.setRole(role);
-        m.setStatus(MembershipStatus.ACTIVE);
-        return m;
     }
 
     // ---------- getTenant / getTenantIdByKey / getTenantInfoByKey ----------
@@ -151,8 +139,8 @@ class TenantServiceTest {
         Tenant t = tenant(1L, "acme", TenantStatus.ACTIVE);
         when(permissionValidator.getCurrentUserEmail()).thenReturn("u@t.com");
         when(authRepository.findByEmail("u@t.com")).thenReturn(Optional.of(user(7L, "u@t.com")));
-        when(tenantMemberRepository.findByTenantIdAndUserIdAndStatus(1L, 7L, MembershipStatus.ACTIVE))
-            .thenReturn(Optional.of(member(t, 7L, TenantRole.EDITOR)));
+        when(tenantMembershipDataPort.isActiveMember(1L, 7L)).thenReturn(true);
+        when(tenantRepository.findById(1L)).thenReturn(Optional.of(t));
 
         var resp = service.getTenantForCurrentUser(1L);
         assertEquals("acme", resp.tenantKey());
@@ -162,8 +150,7 @@ class TenantServiceTest {
     void getTenantForCurrentUserRejectsNonMember() {
         when(permissionValidator.getCurrentUserEmail()).thenReturn("u@t.com");
         when(authRepository.findByEmail("u@t.com")).thenReturn(Optional.of(user(7L, "u@t.com")));
-        when(tenantMemberRepository.findByTenantIdAndUserIdAndStatus(1L, 7L, MembershipStatus.ACTIVE))
-            .thenReturn(Optional.empty());
+        when(tenantMembershipDataPort.isActiveMember(1L, 7L)).thenReturn(false);
 
         assertThrows(InsufficientPermissionException.class, () -> service.getTenantForCurrentUser(1L));
     }
@@ -426,7 +413,7 @@ class TenantServiceTest {
     void getUserTenantsDetailReturnsEmptyForNoMemberships() {
         when(permissionValidator.getCurrentUserEmail()).thenReturn("u@t.com");
         when(authRepository.findByEmail("u@t.com")).thenReturn(Optional.of(user(7L, "u@t.com")));
-        when(tenantMemberRepository.findByUserIdWithTenant(7L)).thenReturn(List.of());
+        when(tenantMembershipDataPort.findTenantIdsByUserId(7L)).thenReturn(List.of());
 
         assertTrue(service.getUserTenantsDetail().isEmpty());
     }
@@ -451,16 +438,20 @@ class TenantServiceTest {
             t.setTenantKey("acme");
             return t;
         });
-        when(tenantMemberRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         CreateTenantRequest req = CreateTenantRequest.builder().name("Acme").visibility(TenantVisibility.PUBLIC).build();
 
         var resp = service.createTenant(req);
 
         assertNotNull(resp);
-        verify(tenantMemberRepository).save(argThat(m ->
-            m.getRole() == TenantRole.OWNER && m.getUserId().equals(7L)));
+        verify(tenantMembershipDataPort).createOwnerMembership(1L, 7L);
         verify(addressService).getOrCreateSingleAddress(eq(1L), any(), eq(1L));
-        verify(agentProvisioningService).provisionAgent(any());
+        InOrder transactionOrder = inOrder(
+                tenantMembershipDataPort, tenantPackageService, tenantTransactionManager);
+        transactionOrder.verify(tenantMembershipDataPort).createOwnerMembership(1L, 7L);
+        transactionOrder.verify(tenantPackageService).assignDefaultPackageToTenant(any());
+        transactionOrder.verify(tenantMembershipDataPort).publishOwnerActivated(
+                1L, 7L, "owner@t.com", "owner@t.com", null);
+        transactionOrder.verify(tenantTransactionManager).commit(txStatus);
         verify(tenantPackageService).assignDefaultPackageToTenant(any());
         verify(auditLogService).logAction(eq(1L), eq("owner@t.com"), eq("CREATE_TENANT"), anyString());
     }
@@ -490,7 +481,6 @@ class TenantServiceTest {
             t.setTenantKey("acme");
             return t;
         });
-        when(tenantMemberRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
         doThrow(new IllegalStateException("package unavailable"))
                 .when(tenantPackageService).assignDefaultPackageToTenant(any());
 
@@ -499,6 +489,9 @@ class TenantServiceTest {
 
         assertThrows(IllegalStateException.class, () -> service.createTenant(req));
         verify(tenantTransactionManager).rollback(txStatus);
+        verify(tenantMembershipDataPort, never())
+                .publishOwnerActivated(
+                        anyLong(), anyLong(), anyString(), anyString(), nullable(String.class));
         verify(addressService, never()).getOrCreateSingleAddress(any(), any(), any());
     }
 }

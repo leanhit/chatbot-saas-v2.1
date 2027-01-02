@@ -1,9 +1,9 @@
 package com.chatbot.core.user.controller;
 
-import com.chatbot.core.tenant.service.TenantPackageService;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
-import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.user.mapper.UserMapper;
+import com.chatbot.core.user.port.TenantMembershipPort;
+import com.chatbot.core.user.port.UserTenantAccessPort;
+import com.chatbot.core.user.port.UserTenantPackagePort;
 import com.chatbot.core.user.service.UserService;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.web.servlet.MockMvc;
@@ -21,8 +21,8 @@ class UserStatusRequestContractTest {
     @Test
     void updateStatusPreservesExplicitFalse() throws Exception {
         UserService userService = mock(UserService.class);
-        TenantPermissionValidator permissionValidator = authorizedAdmin();
-        MockMvc mockMvc = createMockMvc(userService, permissionValidator);
+        UserTenantAccessPort userTenantAccessPort = authorizedAdmin();
+        MockMvc mockMvc = createMockMvc(userService, userTenantAccessPort);
 
         mockMvc.perform(put("/api/users/7/status")
                         .contentType("application/json")
@@ -45,22 +45,22 @@ class UserStatusRequestContractTest {
         verifyNoInteractions(userService);
     }
 
-    private TenantPermissionValidator authorizedAdmin() {
-        TenantPermissionValidator permissionValidator = mock(TenantPermissionValidator.class);
-        when(permissionValidator.getCurrentUserEmail()).thenReturn("admin@example.test");
-        when(permissionValidator.isAdmin("admin@example.test")).thenReturn(true);
-        return permissionValidator;
+    private UserTenantAccessPort authorizedAdmin() {
+        UserTenantAccessPort userTenantAccessPort = mock(UserTenantAccessPort.class);
+        when(userTenantAccessPort.getCurrentUserEmail()).thenReturn("admin@example.test");
+        when(userTenantAccessPort.isSystemAdmin("admin@example.test")).thenReturn(true);
+        return userTenantAccessPort;
     }
 
     private MockMvc createMockMvc(
             UserService userService,
-            TenantPermissionValidator permissionValidator) {
+            UserTenantAccessPort userTenantAccessPort) {
         UserController controller = new UserController(
                 userService,
                 mock(UserMapper.class),
-                mock(TenantPackageService.class),
-                permissionValidator,
-                mock(TenantMemberRepository.class));
+                mock(UserTenantPackagePort.class),
+                userTenantAccessPort,
+                mock(TenantMembershipPort.class));
         return MockMvcBuilders.standaloneSetup(controller).build();
     }
 }

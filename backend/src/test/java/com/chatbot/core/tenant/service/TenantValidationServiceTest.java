@@ -1,13 +1,12 @@
 package com.chatbot.core.tenant.service;
 
 import com.chatbot.core.tenant.guard.TenantPermissionValidator;
-import com.chatbot.core.membership.model.MembershipStatus;
-import com.chatbot.core.membership.repository.TenantMemberRepository;
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.tenant.exception.TenantStatusTransitionException;
 import com.chatbot.core.tenant.model.Tenant;
 import com.chatbot.core.tenant.model.TenantStatus;
 import com.chatbot.core.tenant.model.TenantVisibility;
+import com.chatbot.core.tenant.port.TenantMembershipAuthorizationPort;
 import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.repository.AuthRepository;
 import com.chatbot.shared.exceptions.ResourceNotFoundException;
@@ -26,7 +25,7 @@ import static org.mockito.Mockito.*;
 class TenantValidationServiceTest {
 
     @Mock private TenantPermissionValidator permissionValidator;
-    @Mock private TenantMemberRepository tenantMemberRepository;
+    @Mock private TenantMembershipAuthorizationPort tenantMembershipAuthorizationPort;
     @Mock private AuthRepository authRepository;
 
     @InjectMocks
@@ -83,7 +82,7 @@ class TenantValidationServiceTest {
     @Test
     void publicTenantAlwaysAccessible() {
         assertDoesNotThrow(() -> service.validatePrivateTenantAccess(tenant(1L, TenantVisibility.PUBLIC)));
-        verifyNoInteractions(permissionValidator, authRepository, tenantMemberRepository);
+        verifyNoInteractions(permissionValidator, authRepository, tenantMembershipAuthorizationPort);
     }
 
     @Test
@@ -93,8 +92,7 @@ class TenantValidationServiceTest {
         User u = new User();
         u.setId(5L);
         when(authRepository.findByEmail("member@test.com")).thenReturn(Optional.of(u));
-        when(tenantMemberRepository.findByTenantIdAndUserIdAndStatus(1L, 5L, MembershipStatus.ACTIVE))
-            .thenReturn(Optional.of(new com.chatbot.core.membership.model.TenantMember()));
+        when(tenantMembershipAuthorizationPort.isActiveMember(1L, 5L)).thenReturn(true);
 
         assertDoesNotThrow(() -> service.validatePrivateTenantAccess(t));
     }
@@ -106,8 +104,7 @@ class TenantValidationServiceTest {
         User u = new User();
         u.setId(9L);
         when(authRepository.findByEmail("outsider@test.com")).thenReturn(Optional.of(u));
-        when(tenantMemberRepository.findByTenantIdAndUserIdAndStatus(1L, 9L, MembershipStatus.ACTIVE))
-            .thenReturn(Optional.empty());
+        when(tenantMembershipAuthorizationPort.isActiveMember(1L, 9L)).thenReturn(false);
 
         assertThrows(InsufficientPermissionException.class,
             () -> service.validatePrivateTenantAccess(t));

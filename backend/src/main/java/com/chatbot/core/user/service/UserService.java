@@ -6,10 +6,7 @@ import com.chatbot.core.user.model.User;
 import com.chatbot.core.user.profile.UserProfile;
 import com.chatbot.core.user.repository.UserRepository;
 import com.chatbot.core.user.repository.UserProfileRepository;
-import com.chatbot.core.membership.model.TenantJoinRequest;
-import com.chatbot.core.membership.model.MembershipStatus;
-import com.chatbot.core.membership.repository.TenantJoinRequestRepository;
-import com.chatbot.core.identity.exception.UserNotFoundException;
+import com.chatbot.core.user.exception.UserNotFoundException;
 import com.chatbot.core.address.service.AddressService;
 import com.chatbot.core.address.dto.AddressDetailResponse;
 import com.chatbot.core.address.model.OwnerType;
@@ -36,7 +33,6 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final UserProfileRepository userProfileRepository;
-    private final TenantJoinRequestRepository joinRequestRepository;
     private final AddressService addressService;
     private final StorageService storageService;
     private final UploadSafetyValidator uploadSafetyValidator;
@@ -72,7 +68,7 @@ public class UserService {
      * Search users with pagination
      */
     @Transactional(value = "userTransactionManager", readOnly = true, rollbackFor = Exception.class)
-    public org.springframework.data.domain.Page<UserSummaryResponse> searchUsers(String keyword, com.chatbot.core.identity.model.SystemRole role, org.springframework.data.domain.Pageable pageable) {
+    public org.springframework.data.domain.Page<UserSummaryResponse> searchUsers(String keyword, com.chatbot.core.user.model.SystemRole role, org.springframework.data.domain.Pageable pageable) {
         return userRepository.searchUsers(keyword, role, pageable)
                 .map(userMapper::toSummaryResponse);
     }
@@ -221,30 +217,6 @@ public class UserService {
         } catch (Exception e) {
             log.error("Failed to create empty address for user {}: {}", userId, e.getMessage());
         }
-    }
-
-    /**
-     * Cancel user's own join request
-     */
-    @Transactional(transactionManager = "userTransactionManager", rollbackFor = Exception.class)
-    public void cancelJoinRequest(Long requestId, User user) {
-        // Find the join request
-        TenantJoinRequest request = joinRequestRepository.findById(requestId)
-                .orElseThrow(() -> new UserNotFoundException("Join request not found: " + requestId));
-
-        // Verify that the request belongs to the user
-        if (!request.getUserId().equals(user.getId())) {
-            throw new com.chatbot.shared.exceptions.UnauthorizedException("You can only cancel your own join requests");
-        }
-
-        // Verify that the request is still pending
-        if (request.getStatus() != MembershipStatus.PENDING) {
-            throw new IllegalStateException("Can only cancel pending requests");
-        }
-
-        // Delete the request
-        joinRequestRepository.delete(request);
-        log.info("Cancelled join request: {} for user: {}", requestId, user.getEmail());
     }
 
     // ===== Mappers =====

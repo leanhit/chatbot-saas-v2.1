@@ -5,20 +5,40 @@ import com.chatbot.core.webchat.dto.WebChatMessageRequest;
 import com.chatbot.core.message.messenger.dto.InboundChannelMessage;
 import com.chatbot.core.message.messenger.dto.OutboundChannelMessage;
 import com.chatbot.core.message.messenger.dto.SendChannelMessageRequest;
+import com.chatbot.core.webchat.repository.WebWidgetConnectionRepository;
 import org.junit.jupiter.api.Test;
 
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.Mockito.*;
 
 class WebChannelAdapterTest {
 
-    private final WebChannelAdapter adapter = new WebChannelAdapter(null);
+    private final WebWidgetConnectionRepository connectionRepository = mock(WebWidgetConnectionRepository.class);
+    private final WebChannelAdapter adapter = new WebChannelAdapter(connectionRepository);
 
     @Test
     void getChannelReturnsWeb() {
         assertEquals(Channel.WEB, adapter.getChannel());
+    }
+
+    @Test
+    void supportsConnectionWhenRepositoryContainsIt() {
+        UUID connectionId = UUID.randomUUID();
+        when(connectionRepository.existsById(connectionId)).thenReturn(true);
+
+        assertTrue(adapter.supportsConnection(connectionId));
+    }
+
+    @Test
+    void doesNotLookUpNullConnectionId() {
+        assertFalse(adapter.supportsConnection(null));
+
+        verifyNoInteractions(connectionRepository);
     }
 
     @Test

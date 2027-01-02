@@ -1,7 +1,7 @@
 package com.chatbot.core.user.repository;
 
 import com.chatbot.core.user.model.User;
-import com.chatbot.core.identity.model.SystemRole;
+import com.chatbot.core.user.model.SystemRole;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;

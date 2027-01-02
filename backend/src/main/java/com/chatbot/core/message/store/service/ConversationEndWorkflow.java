@@ -5,7 +5,7 @@ import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.message.store.model.ConversationStatus;
 import com.chatbot.core.message.store.repository.ConversationRepository;
-import com.chatbot.core.notification.websocket.NotificationWebSocketHandler;
+import com.chatbot.core.message.store.port.MessageNotificationPort;
 import com.chatbot.core.message.messenger.ChannelMessengerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -28,7 +28,7 @@ import com.chatbot.shared.utils.DateUtils;
 public class ConversationEndWorkflow {
 
     private final ConversationRepository conversationRepository;
-    private final NotificationWebSocketHandler notificationWebSocketHandler;
+    private final MessageNotificationPort messageNotificationPort;
     private final ChannelMessengerService channelMessengerService;
 
     /**
@@ -155,7 +155,7 @@ public class ConversationEndWorkflow {
         notification.put("priority", "low");
         notification.put("timestamp", DateUtils.nowUtcLocalDateTime());
 
-        notificationWebSocketHandler.broadcastToTenant(conversation.getTenantId(), notification);
+        messageNotificationPort.broadcastToTenant(conversation.getTenantId(), notification);
 
         log.info("Notified agents about conversation end for {}", conversation.getId());
     }
@@ -190,7 +190,7 @@ public class ConversationEndWorkflow {
         notification.put("priority", "medium");
         notification.put("timestamp", DateUtils.nowUtcLocalDateTime());
 
-        notificationWebSocketHandler.broadcastToTenant(conversation.getTenantId(), notification);
+        messageNotificationPort.broadcastToTenant(conversation.getTenantId(), notification);
     }
 
     /**

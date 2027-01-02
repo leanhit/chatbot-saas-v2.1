@@ -2,13 +2,9 @@ package com.chatbot.core.address.controller;
 
 import com.chatbot.core.kernel.tenant.exception.InsufficientPermissionException;
 import com.chatbot.core.kernel.tenant.TenantContext;
-import com.chatbot.core.tenant.model.Tenant;
-import com.chatbot.core.tenant.repository.TenantRepository;
-import com.chatbot.core.tenant.guard.TenantAccessGuard;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
-import com.chatbot.core.user.model.User;
 import com.chatbot.core.address.dto.AddressDetailResponse;
 import com.chatbot.core.address.model.OwnerType;
+import com.chatbot.core.address.port.TenantAddressAccessPort;
 import com.chatbot.core.address.service.AddressService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -21,11 +17,9 @@ import static org.mockito.Mockito.*;
 class AddressControllerAuthorizationTest {
 
     private final AddressService addressService = mock(AddressService.class);
-    private final TenantRepository tenantRepository = mock(TenantRepository.class);
-    private final TenantPermissionValidator permissionValidator = mock(TenantPermissionValidator.class);
-    private final TenantAccessGuard tenantAccessGuard = mock(TenantAccessGuard.class);
+    private final TenantAddressAccessPort tenantAddressAccessPort = mock(TenantAddressAccessPort.class);
     private final AddressController controller = new AddressController(
-            addressService, tenantRepository, permissionValidator, tenantAccessGuard);
+            addressService, tenantAddressAccessPort);
 
     @AfterEach
     void clearTenantContext() {
@@ -34,8 +28,7 @@ class AddressControllerAuthorizationTest {
 
     @Test
     void userAddressRoutesRejectAnotherUsersAddress() {
-        when(permissionValidator.getCurrentUser()).thenReturn(
-                User.builder().id(10L).email("member@example.com").build());
+        when(tenantAddressAccessPort.getCurrentUserId()).thenReturn(10L);
 
         assertThrows(InsufficientPermissionException.class,
                 () -> controller.getUserAddress(OwnerType.USER, 11L));
@@ -44,34 +37,45 @@ class AddressControllerAuthorizationTest {
 
     @Test
     void systemAdminCannotUseUserAddressRouteToBypassOwnership() {
-        when(permissionValidator.getCurrentUser()).thenReturn(
-                User.builder().id(10L).email("admin@example.com").build());
+        when(tenantAddressAccessPort.getCurrentUserId()).thenReturn(10L);
 
         assertThrows(InsufficientPermissionException.class,
                 () -> controller.getUserAddress(OwnerType.USER, 11L));
         verifyNoInteractions(addressService);
-        verify(permissionValidator, never()).isAdmin(anyString());
+    }
+
+    @Test
+    void userAddressRoutePropagatesUnauthenticatedFailure() {
+        when(tenantAddressAccessPort.getCurrentUserId()).thenThrow(
+                new InsufficientPermissionException(
+                        com.chatbot.shared.exceptions.ErrorCode.USER_NOT_AUTHENTICATED,
+                        "User not authenticated"));
+
+        assertThrows(InsufficientPermissionException.class,
+                () -> controller.getUserAddress(OwnerType.USER, 10L));
+        verifyNoInteractions(addressService);
     }
 
     @Test
     void tenantAddressUpdateRejectsTenantOutsideCurrentContext() {
         TenantContext.setTenantId(1L);
-        when(tenantRepository.findByTenantKey("tenant-two"))
-                .thenReturn(Optional.of(Tenant.builder().id(2L).tenantKey("tenant-two").build()));
+        when(tenantAddressAccessPort.findTenantIdByKey("tenant-two"))
+                .thenReturn(Optional.of(2L));
 
         assertThrows(InsufficientPermissionException.class,
                 () -> controller.updateTenantAddress("tenant-two", null));
-        verifyNoInteractions(tenantAccessGuard, addressService);
+        verify(tenantAddressAccessPort, never()).requireTenantWrite(any());
+        verifyNoInteractions(addressService);
     }
 
     @Test
     void tenantAddressReadRequiresActiveMembership() {
         TenantContext.setTenantId(22L);
-        when(permissionValidator.getCurrentUserEmail()).thenReturn("member@example.com");
         when(addressService.getAddressDetail(22L, 3L)).thenReturn(AddressDetailResponse.builder().id(3L).build());
 
         controller.getById(3L);
 
-        verify(tenantAccessGuard).requireActiveMember(22L, "member@example.com", "ADDRESS_READ");
+        verify(tenantAddressAccessPort).requireTenantRead(22L);
     }
+
 }

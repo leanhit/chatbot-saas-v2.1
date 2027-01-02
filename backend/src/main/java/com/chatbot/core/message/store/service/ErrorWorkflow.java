@@ -5,7 +5,7 @@ import com.chatbot.core.message.store.model.Conversation;
 import com.chatbot.core.kernel.tenant.TenantContext;
 import com.chatbot.core.message.store.model.ConversationStatus;
 import com.chatbot.core.message.store.repository.ConversationRepository;
-import com.chatbot.core.notification.websocket.NotificationWebSocketHandler;
+import com.chatbot.core.message.store.port.MessageNotificationPort;
 import com.chatbot.core.message.messenger.ChannelMessengerService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,7 +25,7 @@ import com.chatbot.shared.utils.DateUtils;
 public class ErrorWorkflow {
 
     private final ConversationRepository conversationRepository;
-    private final NotificationWebSocketHandler notificationWebSocketHandler;
+    private final MessageNotificationPort messageNotificationPort;
     private final ChannelMessengerService channelMessengerService;
 
     /**
@@ -105,7 +105,7 @@ public class ErrorWorkflow {
         notification.put("priority", "high".equals(severity) ? "high" : "urgent");
         notification.put("timestamp", DateUtils.nowUtcLocalDateTime());
 
-        notificationWebSocketHandler.broadcastToTenant(conversation.getTenantId(), notification);
+        messageNotificationPort.broadcastToTenant(conversation.getTenantId(), notification);
 
         log.info("Notified admin about error in conversation {}", conversation.getId());
     }
@@ -173,7 +173,7 @@ public class ErrorWorkflow {
         notification.put("priority", "urgent");
         notification.put("timestamp", DateUtils.nowUtcLocalDateTime());
 
-        notificationWebSocketHandler.broadcastToTenant(conversation.getTenantId(), notification);
+        messageNotificationPort.broadcastToTenant(conversation.getTenantId(), notification);
 
         // Fallback for Ticket System: Log the escalation as a critical error entry in the conversation
         log.info("Ticket System Fallback: Simulating ticket creation for conversation {}", conversation.getId());
@@ -202,7 +202,7 @@ public class ErrorWorkflow {
             notification.put("message", "Conversation " + conversationId + " is ready for recovery.");
             notification.put("conversationId", conversationId);
             notification.put("timestamp", DateUtils.nowUtcLocalDateTime());
-            notificationWebSocketHandler.broadcastToTenant(conversation.getTenantId(), notification);
+            messageNotificationPort.broadcastToTenant(conversation.getTenantId(), notification);
         }
     }
 }

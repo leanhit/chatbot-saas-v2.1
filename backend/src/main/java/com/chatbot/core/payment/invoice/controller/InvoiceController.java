@@ -56,7 +56,7 @@ public class InvoiceController {
      * Get invoices for current user
      */
     @GetMapping("/user/{userId}")
-    @PreAuthorize("hasRole('ADMIN') or #userId == @paymentContextService.extractUserId(principal) or @tenantSecurity.isTenantOwner(T(com.chatbot.core.kernel.tenant.TenantContext).getTenantId())")
+    @PreAuthorize("hasRole('ADMIN') or #userId == @paymentContextService.extractUserId(principal) or @paymentTenantAccess.isCurrentUserTenantOwner(T(com.chatbot.core.kernel.tenant.TenantContext).getTenantId())")
     @Operation(
         summary = "Get user invoices",
         description = "Get all invoices for a specific user"
@@ -77,7 +77,7 @@ public class InvoiceController {
      * Get invoices for tenant
      */
     @GetMapping("/tenant/{tenantId}")
-    @PreAuthorize("hasRole('ADMIN') or @tenantSecurity.isTenantOwner(#tenantId)")
+    @PreAuthorize("hasRole('ADMIN') or @paymentTenantAccess.isCurrentUserTenantOwner(#tenantId)")
     @Operation(
         summary = "Get tenant invoices",
         description = "Get all invoices for a specific tenant"

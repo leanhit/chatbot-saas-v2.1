@@ -5,7 +5,7 @@ import com.chatbot.core.penny.kb.KnowledgeArticleRepository;
 import com.chatbot.core.penny.kb.KnowledgeBaseSearchService;
 import com.chatbot.core.penny.kb.mapper.KnowledgeArticleMapper;
 import com.chatbot.core.penny.repository.PennyBotRepository;
-import com.chatbot.core.tenant.guard.TenantPermissionValidator;
+import com.chatbot.core.penny.port.PennyTenantAccessPort;
 import com.chatbot.core.kernel.security.SecurityUtils;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -33,7 +33,7 @@ class KnowledgeBaseControllerValidationTest {
                 mock(EmbeddingService.class),
                 mock(KnowledgeBaseSearchService.class),
                 mock(KnowledgeArticleMapper.class),
-                mock(TenantPermissionValidator.class));
+                mock(PennyTenantAccessPort.class));
         LocalValidatorFactoryBean validator = new LocalValidatorFactoryBean();
         validator.afterPropertiesSet();
         MockMvc mockMvc = MockMvcBuilders.standaloneSetup(controller)

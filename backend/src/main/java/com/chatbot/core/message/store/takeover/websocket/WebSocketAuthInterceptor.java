@@ -5,7 +5,7 @@ import com.chatbot.core.identity.service.AuthService;
 import com.chatbot.core.identity.service.JwtService;
 import com.chatbot.core.tenant.guard.TenantPermissionValidator;
 import com.chatbot.core.tenant.service.TenantService;
-import com.chatbot.config.WebSocketOriginPolicy;
+import com.chatbot.core.kernel.security.WebSocketOriginPolicy;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
